@@ -33,7 +33,10 @@ public static class RuntimePayloadBuilder
 
     /// <summary>The number line's placeholder where no web app reports its calls.</summary>
     public const string NoNumber = "–";
-    public const string CallsUnit = "calls/min";
+    public const string CallsUnit = "calls" + PerMinute;
+
+    /// <summary>The mark that says a count covers the last minute.</summary>
+    private const string PerMinute = "/min";
 
     /// <summary>What the background SQL commands are (<see cref="TelemetrySnapshot.SqlBackground" />), said after their count.</summary>
     public const string BackgroundSql = "in the background (mostly the message bus polling the database)";
@@ -111,7 +114,7 @@ public static class RuntimePayloadBuilder
     /// <summary>How many characters of a health check entry's name fit the line of a dependency's tile, where no description stands in for it.</summary>
     private const int CheckNameLength = 14;
 
-    /// <summary>The mark between the parts of one tile line: `120 req/min · p95 40 ms`.</summary>
+    /// <summary>The mark between the parts of one tile line: the request rate, then ` · p95 40 ms`.</summary>
     internal const string PartSeparator = " · ";
 
     /// <summary>The mark between the app names a reachable title speaks: `app1, app2`.</summary>
@@ -682,7 +685,7 @@ public static class RuntimePayloadBuilder
                 node,
                 reached,
                 PassedLine(reached.Count, reached[0].Label, WebApps),
-                queries.Count == 0 ? null : string.Create(CultureInfo.InvariantCulture, $"{queries.Sum(telemetry => telemetry.SqlOfTraffic)} queries/min"),
+                queries.Count == 0 ? null : PerMinuteRate(queries.Sum(telemetry => telemetry.SqlOfTraffic), "queries"),
                 queries,
                 zone);
         }
@@ -910,13 +913,17 @@ public static class RuntimePayloadBuilder
         : target.State == HealthState.Pending ? new RuntimeTileLine(Checking, RuntimeLineTone.Muted)
         : new RuntimeTileLine(NotServing, RuntimeLineTone.Plain);
 
+    /// <summary>A count of the last minute with its noun and the <see cref="PerMinute" /> mark, as in "120 req" per minute.</summary>
+    private static string PerMinuteRate(int count, string noun) =>
+        string.Create(CultureInfo.InvariantCulture, $"{count} {noun}{PerMinute}");
+
     /// <summary>
     /// A web app's own numbers: its traffic of the last minute with the trend of the requests, what failed, and its
     /// process's vitals (an app that reports none gets the first two lines only).
     /// </summary>
     private static IEnumerable<RuntimeTileLine> TelemetryLines(RuntimeNode node, TargetStatus target, TelemetrySnapshot telemetry)
     {
-        var requests = string.Create(CultureInfo.InvariantCulture, $"{telemetry.Requests} req/min");
+        var requests = PerMinuteRate(telemetry.Requests, "req");
         var traffic = new List<RuntimeTextPart> { new(requests, RuntimeTargetLink.To(target, LinkSet.Performance, node.Name)) };
         if (telemetry.P95Ms is { } p95)
         {
@@ -929,7 +936,7 @@ public static class RuntimePayloadBuilder
         var failed = new List<RuntimeTextPart> { new(Errors(telemetry.Errors), RuntimeTargetLink.To(target, LinkSet.Failures, node.Name)) };
         if (vitals?.ExceptionsPerMinute is { } exceptions)
         {
-            failed.Add(new RuntimeTextPart(string.Create(CultureInfo.InvariantCulture, $"{PartSeparator}{exceptions} exceptions/min")));
+            failed.Add(new RuntimeTextPart(PartSeparator + PerMinuteRate(exceptions, "exceptions")));
         }
 
         yield return RuntimeTileLine.Of(telemetry.Errors > 0 || vitals?.ExceptionsPerMinute > 0 ? RuntimeLineTone.Warn : RuntimeLineTone.Plain, failed);

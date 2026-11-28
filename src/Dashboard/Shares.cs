@@ -12,7 +12,8 @@ namespace Dashboard;
 /// share has always been cut in, and because the whole then brings the part down before the scale lifts it, so a part no double holds never overflows into the
 /// scale. The rule says the number. The two cards that round it to the even whole - the language bar and the
 /// cluster view - share its word too, <see cref="WholePercent" />; the cost estimate, away from zero, and the
-/// availability and rework lines, to a tenth, keep their own rounding, pinned beside their words.
+/// availability and rework lines, to a tenth, keep their own rounding, pinned beside their words
+/// (<see cref="CostText.EstimateShare" /> for the cost estimate).
 /// </summary>
 internal static class Shares
 {

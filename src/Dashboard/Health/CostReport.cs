@@ -291,6 +291,15 @@ public static class CostText
     /// <summary>The format of an amount: thousands grouped, exactly <see cref="CentsDigits"/> digits after the point (<c>1,204.00</c>).</summary>
     private const string MoneyFormat = "#,0.00";
 
+    /// <summary>The whole a <see cref="CostEstimate.Share"/> is a fraction of: the share is 0 to 1, so the whole is 1.</summary>
+    private const double EstimateWhole = 1d;
+
+    /// <summary>The format of the whole number the estimate's share is rounded to and said with: a whole percent (<c>20</c>).</summary>
+    private const string EstimatePercentFormat = "0";
+
+    /// <summary>The tail of the estimate's share clause: <c> of what all pods request</c>.</summary>
+    private const string EstimateShareTail = " of what all pods request";
+
     public static string Date(DateOnly day) => day.ToString(DayFormat, CultureInfo.InvariantCulture);
 
     /// <summary>A month of the file named for a viewer who stands in another one: <c>in September</c>,
@@ -344,6 +353,13 @@ public static class CostText
         $"{service.Name} {Money(service.MonthToDate, currency)}";
 
     /// <summary>
+    /// <c>(20 % of what all pods request)</c>: the estimate's share of what all pods request, rounded away from zero
+    /// to the whole percent it stands on, in the invariant culture.
+    /// </summary>
+    internal static string EstimateShare(double share) =>
+        $" ({Math.Round(Shares.Of(share, EstimateWhole), MidpointRounding.AwayFromZero).ToString(EstimatePercentFormat, CultureInfo.InvariantCulture)}{Shares.PercentSign}{EstimateShareTail})";
+
+    /// <summary>
     /// <c>plus about $2.69 this month of what the environments share (20 % of what all pods request)</c>; null when
     /// the estimate has no amount for the month.
     /// </summary>
@@ -355,9 +371,7 @@ public static class CostText
             return null;
         }
 
-        var share = estimate.Share is { } part
-            ? string.Create(CultureInfo.InvariantCulture, $" ({Math.Round(Shares.Of(part, 1d), MidpointRounding.AwayFromZero):0} % of what all pods request)")
-            : string.Empty;
+        var share = estimate.Share is { } part ? EstimateShare(part) : string.Empty;
         return $"plus about {Money(amount, report.Currency)} {Month(report.AsOf, now)} of what the environments share{share}";
     }
 

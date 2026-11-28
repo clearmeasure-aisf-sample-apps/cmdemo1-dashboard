@@ -31,6 +31,12 @@ public sealed record AksService(
     public const string Stopped = "Stopped";
     public const string Succeeded = "Succeeded";
 
+    /// <summary>
+    /// The file's section word for the Resource Health verdict. The lookup is ordinal and case-sensitive, so the
+    /// casing must stay exact: <c>availability</c>, not <c>Availability</c>.
+    /// </summary>
+    private const string AvailabilityField = "availability";
+
     /// <summary>The facts are old from this age on: the workflow that publishes them may not be running.</summary>
     public static readonly TimeSpan OldAfter = TimeSpan.FromMinutes(90);
 
@@ -62,7 +68,7 @@ public sealed record AksService(
                     Name: JsonRead.Text(root, "name"),
                     ResourceGroup: JsonRead.Text(root, "resourceGroup"),
                     Location: JsonRead.Text(root, "location"),
-                    Availability: AksAvailability.Read(JsonRead.Section(root, "availability")),
+                    Availability: AksAvailability.Read(JsonRead.Section(root, AvailabilityField)),
                     PowerState: JsonRead.Text(root, AksFields.PowerState),
                     ProvisioningState: JsonRead.Text(root, AksFields.ProvisioningState),
                     KubernetesVersion: JsonRead.Text(root, AksFields.KubernetesVersion),
@@ -70,7 +76,7 @@ public sealed record AksService(
                     Pools: JsonRead.Named(root, "pools", AksPool.Read),
                     Metrics: AksMetrics.Read(JsonRead.Section(root, "metrics")));
                 return service is { Availability: null, PowerState: null, ProvisioningState: null }
-                    ? new Parsed<AksService>(null, $"the file says nothing about the service: no availability, no {AksFields.PowerState} and no {AksFields.ProvisioningState}")
+                    ? new Parsed<AksService>(null, $"the file says nothing about the service: no {AvailabilityField}, no {AksFields.PowerState} and no {AksFields.ProvisioningState}")
                     : new Parsed<AksService>(service);
             },
             problem => new Parsed<AksService>(null, problem));

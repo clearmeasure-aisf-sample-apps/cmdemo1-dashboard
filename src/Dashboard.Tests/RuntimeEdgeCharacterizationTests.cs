@@ -3,13 +3,8 @@ namespace Dashboard.Tests;
 /// <summary>
 /// The edge marks <see cref="RuntimePayloadBuilder.Build"/> gives the branches the other edge tests leave open,
 /// each asserted as the whole mark - the id, the state, the number and its unit, the short text, the tooltip, the
-/// link and the trend. The manifest is read with <see cref="RuntimeManifestParser"/>, nothing but <c>Build</c> is
-/// asked for the payload, and the topologies these tests draw name no links, so a link the builder would not give
-/// stays absent. What this file adds is the rest of the builder's switch: the sentence the database arrow of an
-/// older app ends in, the states of a container app's arrow to the database, a Front Door whose origins report no
-/// telemetry and the one still being checked, the public arrow that finds no node at its end, the dashboard still
-/// being checked, and the arrows out of the default - a dashboard arrow without its node and a kind the page does
-/// not name. The states and counted numbers of the other branches stay pinned where they are.
+/// link and the trend. The manifest is read with <see cref="RuntimeManifestParser"/> and the topologies these tests
+/// draw name no links, so a link the builder would not give stays absent.
 /// </summary>
 public class RuntimeEdgeCharacterizationTests
 {
@@ -50,8 +45,7 @@ public class RuntimeEdgeCharacterizationTests
 
     private static RuntimeEdgeMark Edge(RuntimePayload payload, string id) => payload.Edges.Single(edge => edge.Id == id);
 
-    /// <summary>The tooltip of the database arrow ends in the sentence the counted-queries tests stop before: the
-    /// app's health checks query the database too.</summary>
+    /// <summary>The tooltip of the database arrow ends in the sentence the counted-queries tests stop before.</summary>
     [Fact]
     public void TheDatabaseArrowOfAnOlderAppEndsItsTooltipInTheHealthChecks()
     {
@@ -66,9 +60,7 @@ public class RuntimeEdgeCharacterizationTests
             Edge(RuntimePayloadBuilder.Build(Manifest($"{Primary}, {Database}", """"{ "id": "app_ui_primary-to-sqldb", "from": "app_ui_primary", "to": "sqldb", "kind": "sql" }""""), system, Page, TimeZoneInfo.Utc), "app_ui_primary-to-sqldb"));
     }
 
-    /// <summary>One state of the page's probe per line of the container app's arrow: healthy carries the traffic, an
-    /// app that is down or silent is idle, one being woken or probed is being checked, and the one that answers
-    /// without allowing this page is not checked at all.</summary>
+    /// <summary>One state of the page's probe per line of the container app's arrow to the database.</summary>
     [Theory]
     [InlineData(ContainerAppState.Healthy, "active", "Carries the traffic.")]
     [InlineData(ContainerAppState.Unhealthy, "idle", "Idle: no traffic expected.")]
@@ -88,8 +80,7 @@ public class RuntimeEdgeCharacterizationTests
             Edge(payload, "ca_ui-to-sqldb"));
     }
 
-    /// <summary>A Front Door whose origins all report no telemetry: a dash, and the tooltip says that no origin
-    /// reports them, not that the web app does.</summary>
+    /// <summary>A Front Door whose origins all report no telemetry: a dash, not that the web app does.</summary>
     [Fact]
     public void AFrontDoorWhoseOriginsReportNoTelemetryCountsNoCalls()
     {
@@ -118,8 +109,7 @@ public class RuntimeEdgeCharacterizationTests
             Edge(RuntimePayloadBuilder.Build(manifest, System(WithFrontDoor), Page, TimeZoneInfo.Utc), "browser-to-fd_ui"));
     }
 
-    /// <summary>A public arrow whose end is no node the monitor checks: the state of the node it has, and the web
-    /// app reports no calls.</summary>
+    /// <summary>A public arrow whose end is no node the monitor checks.</summary>
     [Fact]
     public void APublicArrowWithoutANodeAtItsEndTakesTheStateOfTheNodeItHas()
     {
@@ -133,8 +123,7 @@ public class RuntimeEdgeCharacterizationTests
             Edge(RuntimePayloadBuilder.Build(manifest, system, Page, TimeZoneInfo.Utc), "app_ui_primary-to-gone"));
     }
 
-    /// <summary>A dashboard the topology lists, before the first check has reached it: being checked, and the
-    /// tooltip says nothing but that.</summary>
+    /// <summary>A dashboard the topology lists, before the first check has reached it: being checked.</summary>
     [Fact]
     public void ADashboardTheTopologyListsButNoCheckHasReachedIsBeingChecked()
     {
@@ -145,9 +134,7 @@ public class RuntimeEdgeCharacterizationTests
             Edge(RuntimePayloadBuilder.Build(manifest, System(DashboardSite), Page, TimeZoneInfo.Utc), "browser-to-swa_dashboard"));
     }
 
-    /// <summary>The arrows the builder has no arm for - a dashboard arrow whose end is no node of the diagram, and a
-    /// kind the page does not name, kept apart and not refused by the reader: out of the default, neutral, with the
-    /// two aliases they join and nothing else.</summary>
+    /// <summary>The arrows the builder has no arm for - a dashboard arrow without its node and a kind the page does not name: neutral, with the two aliases they join and nothing else.</summary>
     [Theory]
     [InlineData(""""{ "id": "browser-to-swa_gone", "from": "browser", "to": "swa_gone", "kind": "dashboard" }"""", "browser-to-swa_gone", "browser to swa_gone")]
     [InlineData(""""{ "id": "browser-to-fd_ui", "from": "browser", "to": "fd_ui", "kind": "cache" }"""", "browser-to-fd_ui", "browser to fd_ui")]

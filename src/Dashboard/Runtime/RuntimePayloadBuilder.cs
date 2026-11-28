@@ -79,8 +79,8 @@ public static class RuntimePayloadBuilder
     /// <summary>The line of a checked node the deployable's serving decision sends traffic through; <see cref="RoleLine"/> says it with the node's role, <see cref="SingleNodeLine"/> bare.</summary>
     private const string ServesTraffic = "serves traffic";
 
-    /// <summary>The line of a checked node the serving decision does not send traffic through, in its failed or unreachable state; the healthy-but-unrouted node says "ready, no traffic" instead.</summary>
-    private const string NotServing = "not serving";
+    /// <summary>The line of a checked node the serving decision does not send traffic through, in its failed or unreachable state; the healthy-but-unrouted node says "ready, no traffic" instead. <see cref="RuntimeRegionMarks" /> reads it too, for the label of a region whose web apps are all in a failed or unreachable state and none serves.</summary>
+    internal const string NotServing = "not serving";
 
     // The nouns naming which apps a tile waits for or was reached through (#1708): WaitingTile and PassedLine say the
     // same pair in two sentences, so each noun has one name here and a typo cannot split them. The database's

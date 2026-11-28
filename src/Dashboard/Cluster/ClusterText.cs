@@ -90,11 +90,17 @@ public static class ClusterText
     /// <summary>The cell a cluster table shows when the cluster file does not give that fact.</summary>
     public const string NotGiven = "—";
 
-    private const double Kibibyte = 1024;
-    private const double Mebibyte = Kibibyte * 1024;
+    /// <summary>The factor between one binary unit and the next: the bytes in a KiB, the KiB in a MiB, the MiB in a GiB.</summary>
+    private const double BinaryStep = 1024;
+
+    /// <summary>The bytes in one KiB (1024): the smallest unit the cluster says memory in.</summary>
+    private const double Kibibyte = BinaryStep;
+
+    /// <summary>The bytes in one MiB (1024²): the unit the cluster says memory in, below a GiB.</summary>
+    private const double Mebibyte = Kibibyte * BinaryStep;
 
     /// <summary>The bytes in one GiB (1024³): the cluster reads memory in bytes and says it, from a GiB on, in GiB.</summary>
-    internal const double Gibibyte = Mebibyte * 1024;
+    internal const double Gibibyte = Mebibyte * BinaryStep;
 
     /// <summary>
     /// The binary units memory is said in, largest first: a number of bytes is said in the first unit it is at least

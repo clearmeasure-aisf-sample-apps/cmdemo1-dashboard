@@ -58,6 +58,30 @@ public class ClusterTextFormatTests
         Assert.DoesNotContain("\" %\"", source, StringComparison.Ordinal);
     }
 
+    // ----- the binary unit edges
+
+    /// <summary>The bytes at the exact edge of each binary unit: the last byte still said in the smaller unit,
+    /// then the first byte said in the next, so the rewrite of the unit chain cannot move an edge.</summary>
+    [Theory]
+    [InlineData(1024, "1 KiB")]
+    [InlineData(1048575, "1024 KiB")]
+    [InlineData(1048576, "1 MiB")]
+    [InlineData(1073741823, "1024 MiB")]
+    [InlineData(1073741824, "1 GiB")]
+    public void TheMemoryIsSaidInTheUnitItReaches(double bytes, string words) =>
+        Assert.Equal(words, ClusterText.Memory(bytes));
+
+    /// <summary>The factor between one binary unit and the next is named once in <see cref="ClusterText" /> as
+    /// <c>BinaryStep</c>: the literal 1024 stands only there, and the unit chain is built from it.</summary>
+    [Fact]
+    public void TheBinaryStepIsNamedAndTheChainIsBuiltFromIt()
+    {
+        var source = File.ReadAllText(Path.Combine(RepoRoot(), "src", "Dashboard", "Cluster", "ClusterText.cs"));
+
+        Assert.Contains("private const double BinaryStep", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("* 1024", source, StringComparison.Ordinal);
+    }
+
     private static string RepoRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);

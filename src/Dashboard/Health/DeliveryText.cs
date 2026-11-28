@@ -206,34 +206,20 @@ public static class DeliveryText
     /// <summary>Hours per day, for converting lead times of two days or more.</summary>
     private const double HoursPerDay = 24.0;
 
-    /// <summary>
-    /// The tenth format: at most one decimal, and a whole number is written without it (<c>5.2</c>, <c>2</c>).
-    /// Both lead-time units (hours and days) and the failover seconds use it through <see cref="Tenth" />.
-    /// </summary>
-    private const string TenthFormat = "0.#";
-
     /// <summary>The whole-minute format: the already-rounded minutes of a lead time, written without decimals.</summary>
     private const string WholeFormat = "0";
 
     /// <summary>
     /// <c>5.2 h</c>; under an hour <c>40 min</c>; from two days on <c>3.5 d</c>. Unlike
-    /// <see cref="DeploymentText.Age" />, a lead time keeps its tenth (<see cref="TenthFormat" />) rather than
+    /// <see cref="DeploymentText.Age" />, a lead time keeps its tenth (<see cref="TimeText.Tenth" />) rather than
     /// rounding to whole units.
     /// </summary>
     public static string LeadTime(double hours) => hours switch
     {
         < OneHour => $"{Math.Round(hours * MinutesPerHour).ToString(WholeFormat, CultureInfo.InvariantCulture)} {TimeText.MinutesUnit}",
-        < HoursBeforeDays => Tenth(hours, TimeText.HoursUnit),
-        _ => Tenth(hours / HoursPerDay, TimeText.DaysUnit),
+        < HoursBeforeDays => TimeText.Tenth(hours, TimeText.HoursUnit),
+        _ => TimeText.Tenth(hours / HoursPerDay, TimeText.DaysUnit),
     };
-
-    /// <summary>
-    /// The one home of how a length to one decimal is said: the number in <see cref="TenthFormat" />, in the
-    /// invariant culture, a space, then the unit - <c>5.2 h</c>, <c>3.5 d</c>, <c>4.2 s</c>. The counterpart of
-    /// <see cref="TimeText.Whole" /> for the whole-unit shape.
-    /// </summary>
-    private static string Tenth(double amount, string unit) =>
-        $"{amount.ToString(TenthFormat, CultureInfo.InvariantCulture)} {unit}";
 
     /// <summary>Whose delivery a card shows: <c>ui in uat</c>; the system project by what it is.</summary>
     public static string Context(string name, string environment) =>
@@ -324,7 +310,7 @@ public static class DeliveryText
         var text = parts.Join();
         if (test.Seconds is { } seconds)
         {
-            var took = $"the standby answered after {Tenth(seconds, TimeText.SecondsUnit)}";
+            var took = $"the standby answered after {TimeText.Tenth(seconds, TimeText.SecondsUnit)}";
             text = text.Length > 0 ? $"{text}: {took}" : took;
         }
 

@@ -44,6 +44,15 @@ public static class RuntimePayloadBuilder
     /// <summary>The label of a neutral tile whose address is not known.</summary>
     private const string NoAddress = "No address";
 
+    /// <summary>The muted line of a neutral tile whose clients are probed with Liveness only: the probe neither reads the dependency's health-check entry nor connects to the database, so the tile says the probe leaves the node alone.</summary>
+    private const string LivenessLine = "probe Liveness leaves it alone";
+
+    /// <summary>The lead of the reason a Liveness-only probe cannot tell a node's state, shared by the dependency's and the database's reasons.</summary>
+    private const string LivenessLead = "the probe is Liveness, which ";
+
+    /// <summary>The advice both Liveness-only reasons end with: choosing Health check is what makes the tile see the node's state.</summary>
+    private const string ChooseHealthCheck = "Choose Health check to see ";
+
     // The rest of this page's tile-label vocabulary, one name per word (#1672): a word is one word here, so a typo
     // at a call site cannot silently split the page's vocabulary. "Not known" (the checks say nothing about it) and
     // "Not confirmed" (an entry speaks well of it, but nothing vouches for the speaker) are different words and keep
@@ -545,8 +554,8 @@ public static class RuntimePayloadBuilder
         {
             return NotProbedTile(
                 node,
-                "probe Liveness leaves it alone",
-                $"{node.Name}: the probe is Liveness, which does not read what the web apps' health checks found. Choose Health check to see its state.");
+                LivenessLine,
+                $"{node.Name}: {LivenessLead}does not read what the web apps' health checks found. {ChooseHealthCheck}its state.");
         }
 
         var found = clients
@@ -679,8 +688,8 @@ public static class RuntimePayloadBuilder
 
         if (OnlyProbesLiveness(clients))
         {
-            const string Why = "the probe is Liveness, which does not connect to the database. Choose Health check to see whether it answers.";
-            return UnprobedUnder(node, health, Why, "probe Liveness leaves it alone");
+            const string Why = $"{LivenessLead}does not connect to the database. {ChooseHealthCheck}whether it answers.";
+            return UnprobedUnder(node, health, Why, LivenessLine);
         }
 
         if (clients.Any(entry => entry.Target.State == HealthState.Pending))

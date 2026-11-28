@@ -120,8 +120,14 @@ public static class VitalsText
     {
         var span = TimeSpan.FromSeconds(seconds);
         var length = TimeText.Span(span);
-        return ProcessVitals.IsRecentRestart(span.TotalSeconds) ? RestartedLead + TimeText.Before(length) : UpLead + length;
+        return ProcessVitals.IsRecentRestart(span.TotalSeconds) ? RestartedLead + TimeText.Before(length) : Up(seconds);
     }
+
+    /// <summary>
+    /// <c>up 12 s</c>: the settled-process phrase — the <see cref="Uptime" /> of a process from
+    /// <see cref="ProcessVitals.RecentRestart" /> on, and the uptime clause of a restart event alike.
+    /// </summary>
+    internal static string Up(long seconds) => UpLead + TimeText.Span(TimeSpan.FromSeconds(seconds));
 
     /// <summary>The memory in full, for the tooltip: <c>Working set 412 MB, of which managed heap 96 MB; 41 threads</c>.</summary>
     public static string? MemoryDetail(ProcessVitals vitals)

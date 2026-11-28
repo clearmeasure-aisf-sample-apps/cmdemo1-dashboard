@@ -232,6 +232,23 @@ public class RuntimePayloadBuilderTests
         Assert.Equal(new RuntimeTileLine("probe Liveness leaves it alone", "muted"), Assert.Single(database.Lines));
     }
 
+    [Fact]
+    public void TheLivenessProbeTitlesTheDatabaseWithWhatItDoesNotDoAndWhatToChooseInstead()
+    {
+        var uat = Environment("uat");
+        foreach (var node in uat.Deployables[0].Nodes)
+        {
+            node.Record(Answer(200) with { Probe = ProbeKind.Liveness });
+        }
+
+        var database = Tile(Build(uat), "sqldb");
+        var name = Manifest("uat").Nodes.Single(node => node.Alias == "sqldb").Name;
+
+        Assert.Equal(
+            $"{name}: the probe is Liveness, which does not connect to the database. Choose Health check to see whether it answers.",
+            database.Title);
+    }
+
     /// <summary>uat with a container app, as the deployment draws one: kind containerapp, its deployable and its address.</summary>
     private static RuntimeManifest WithContainerApp()
     {

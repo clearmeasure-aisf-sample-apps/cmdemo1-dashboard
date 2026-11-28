@@ -44,6 +44,9 @@ public static class RuntimePayloadBuilder
     /// <summary>The label of a neutral tile whose address is not known.</summary>
     private const string NoAddress = "No address";
 
+    /// <summary>The muted line of a node tile whose clients are all probed for liveness only (<see cref="OnlyProbesLiveness"/>).</summary>
+    private const string LivenessLine = "probe Liveness leaves it alone";
+
     // The rest of this page's tile-label vocabulary, one name per word (#1672): a word is one word here, so a typo
     // at a call site cannot silently split the page's vocabulary. "Not known" (the checks say nothing about it) and
     // "Not confirmed" (an entry speaks well of it, but nothing vouches for the speaker) are different words and keep
@@ -521,6 +524,13 @@ public static class RuntimePayloadBuilder
         clients.All(entry => entry.Target.Last is { Probe: ProbeKind.Liveness });
 
     /// <summary>
+    /// Why a node whose clients are all probed for liveness only is not probed: what the Liveness probe does not do
+    /// (<paramref name="cannot"/>) and what choosing Health check would show (<paramref name="toSee"/>).
+    /// </summary>
+    private static string LivenessWhy(string cannot, string toSee) =>
+        $"the probe is Liveness, which does not {cannot}. Choose Health check to see {toSee}.";
+
+    /// <summary>
     /// A dependency from the detailed health checks of the web apps that use it: the entry the manifest names says its
     /// state. Reachable when that entry is healthy on a web app that passes its health check; degraded or unhealthy as
     /// the entry says; and neutral, with the reason in words, whenever no web app tells (no entry named, no detailed
@@ -545,8 +555,8 @@ public static class RuntimePayloadBuilder
         {
             return NotProbedTile(
                 node,
-                "probe Liveness leaves it alone",
-                $"{node.Name}: the probe is Liveness, which does not read what the web apps' health checks found. Choose Health check to see its state.");
+                LivenessLine,
+                $"{node.Name}: {LivenessWhy("read what the web apps' health checks found", "its state")}");
         }
 
         var found = clients
@@ -679,8 +689,7 @@ public static class RuntimePayloadBuilder
 
         if (OnlyProbesLiveness(clients))
         {
-            const string Why = "the probe is Liveness, which does not connect to the database. Choose Health check to see whether it answers.";
-            return UnprobedUnder(node, health, Why, "probe Liveness leaves it alone");
+            return UnprobedUnder(node, health, LivenessWhy("connect to the database", "whether it answers"), LivenessLine);
         }
 
         if (clients.Any(entry => entry.Target.State == HealthState.Pending))

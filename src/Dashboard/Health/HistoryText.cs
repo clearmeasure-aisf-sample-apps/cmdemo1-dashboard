@@ -74,6 +74,12 @@ public static class HistoryText
     /// <summary>The millisecond word of a probe answer: <c>85 ms</c>.</summary>
     public static string Milliseconds(int ms) => string.Create(CultureInfo.InvariantCulture, $"{ms} ms");
 
+    /// <summary>The 95th-percentile latency of a minute: <c>p95 85 ms</c>.</summary>
+    public static string Percentile95(int ms) => $"{Percentile95Lead}{Milliseconds(ms)}";
+
+    /// <summary>The lead word of the 95th-percentile latency phrase: <c>p95</c>.</summary>
+    private const string Percentile95Lead = "p95 ";
+
     /// <summary>The HTTP status and latency parts of a check result, joined by <paramref name="separator"/>.
     /// Empty when neither is present.</summary>
     public static string ResultFacts(ProbeResult result, string separator)

@@ -911,7 +911,7 @@ public static class RuntimePayloadBuilder
         var traffic = new List<RuntimeTextPart> { new(requests, RuntimeTargetLink.To(target, LinkSet.Performance, node.Name)) };
         if (telemetry.P95Ms is { } p95)
         {
-            traffic.Add(new RuntimeTextPart(string.Create(CultureInfo.InvariantCulture, $"{PartSeparator}p95 {p95} ms")));
+            traffic.Add(new RuntimeTextPart(PartSeparator + HistoryText.Percentile95(p95)));
         }
 
         yield return RuntimeTileLine.Of(RuntimeLineTone.Plain, traffic, RuntimeTrend.Of(Trends.Requests(target)));

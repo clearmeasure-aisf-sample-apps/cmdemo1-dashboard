@@ -15,11 +15,14 @@ namespace Dashboard.Health;
 /// The primary nodes the Front Door rotates over, in the order of the topology; null for a deployable that is not a
 /// rotation. <see cref="Expected"/> is then the first of them that is healthy.
 /// </param>
+/// <param name="FrontDoorState">
+/// The state of the deployable's Front Door endpoint; null when it has none. The one part that says the endpoint:
+/// <see cref="FrontDoor"/> is read from it, so an absent endpoint and an agreement about one cannot be said apart.
+/// </param>
 public sealed record ServingAssessment(
     ServingState State,
     NodeHealth? Expected,
     NodeHealth? FailedPrimary,
-    FrontDoorAgreement FrontDoor,
     HealthState? FrontDoorState,
     NodeHealth? OnlyNode = null,
     IReadOnlyList<NodeHealth>? Rotation = null)
@@ -27,34 +30,50 @@ public sealed record ServingAssessment(
     /// <summary>How many nodes that left a rotation the headline names before it counts the rest.</summary>
     public const int MostNamed = 3;
 
+    /// <summary>
+    /// Whether the Front Door endpoint shows what the nodes predict, read from <see cref="FrontDoorState"/> and
+    /// <see cref="State"/>: <see cref="FrontDoorAgreement.NotPresent"/> exactly when there is no endpoint.
+    /// </summary>
+    public FrontDoorAgreement FrontDoor => Compare(State, FrontDoorState);
+
     public bool IsFailedOver => State == ServingState.FailedOver;
 
+    /// <summary>
+    /// The shape of the deployable, said once from the two optional parts (see <see cref="ServingShape.Of"/>): every
+    /// member below reads it instead of asking the parts again. Private, so the public surface and the words of the
+    /// record stay its own.
+    /// </summary>
+    private ServingShape Shape => ServingShape.Of(OnlyNode, Rotation);
+
     /// <summary>True when the Front Door rotates over several primary nodes.</summary>
-    public bool IsRotation => Rotation is not null;
+    public bool IsRotation => Shape is ServingShape.Rotation;
 
     /// <summary>
     /// The nodes expected to serve the traffic: every healthy primary node of a rotation, and otherwise the one node
     /// <see cref="Expected"/> names (none when nothing serves or nothing is decided).
     /// </summary>
     public IReadOnlyList<NodeHealth> Serving =>
-        Rotation is not null && State == ServingState.Primary ? [.. Rotation.Where(node => node.State == HealthState.Healthy)]
+        Shape is ServingShape.Rotation rotation && State == ServingState.Primary ? rotation.Healthy
         : Expected is null ? []
         : [Expected];
 
     /// <summary>The primary nodes of a rotation that are not healthy, in the order of the topology; none without a rotation.</summary>
     public IReadOnlyList<NodeHealth> OutOfRotation =>
-        Rotation is null ? [] : [.. Rotation.Where(node => node.State != HealthState.Healthy)];
+        Shape is ServingShape.Rotation rotation ? rotation.NotHealthy : [];
 
     /// <summary>The headline in the words of the deployable's shape: a rotation, an only node, or a plain deployable.</summary>
-    public string Headline => Rotation is { } rotation ? RotationWords(rotation)
-        : OnlyNode is { } only ? OnlyNodeWords(only)
-        : PlainWords();
+    public string Headline => Shape switch
+    {
+        ServingShape.Rotation rotation => RotationWords(rotation),
+        ServingShape.Only only => OnlyNodeWords(only.Node),
+        _ => PlainWords(),
+    };
 
     /// <summary>A rotation names regions in the plural: the Front Door rotates over several.</summary>
-    private string RotationWords(IReadOnlyList<NodeHealth> rotation) => State switch
+    private string RotationWords(ServingShape.Rotation rotation) => State switch
     {
         ServingState.Pending => "Checking which regions serve traffic",
-        ServingState.Primary => RotationHeadline(rotation.Count, OutOfRotation),
+        ServingState.Primary => RotationHeadline(rotation.Primaries.Count, rotation.NotHealthy),
         ServingState.FailedOver => FailedOverWords(),
         _ => "No region is healthy",
     };
@@ -80,22 +99,41 @@ public sealed record ServingAssessment(
     /// <summary>A rotation and a plain deployable fail over in the same words.</summary>
     private string FailedOverWords() => $"Failed over to {Expected!.Label}";
 
-    /// <summary>Why the deployable failed over; null in every other state, and for a single node.</summary>
+    /// <summary>
+    /// Why the deployable failed over; null in every other state, and for a single node. It asks for the only node
+    /// part itself rather than <see cref="Shape"/>, where a rotation outranks it: an assessment handed both a rotation
+    /// and an only node (which <see cref="Assess"/> never builds) has always told no detail.
+    /// </summary>
     public string? FailoverDetail => State != ServingState.FailedOver || OnlyNode is not null
         ? null
         : FailedPrimary is null
-            ? $"No primary node is healthy; {Expected!.Label} is expected to serve traffic."
-            : $"Primary {FailedPrimary.Label} is {HealthClassifier.Sentence(FailedPrimary.State)}; {Expected!.Label} is expected to serve traffic.";
+            ? $"No primary node is healthy; {ExpectedToServe(Expected!)}"
+            : $"Primary {FailedPrimary.Label} is {HealthClassifier.Sentence(FailedPrimary.State)}; {ExpectedToServe(Expected!)}";
+
+    /// <summary>The words <see cref="FailoverDetail" /> ends with in both arms: <c>{label} is expected to serve traffic.</c>.</summary>
+    private static string ExpectedToServe(NodeHealth node) => $"{node.Label} is expected to serve traffic.";
+
+    /// <summary>The words <see cref="FrontDoorText" /> says before the healthy arm's <c>healthy.</c> and the not-healthy arm's state: <c>Front Door agrees: it is </c>.</summary>
+    private const string AgreesLead = "Front Door agrees: it is ";
+
+    /// <summary>The words <see cref="FrontDoorText" /> says before both disagrees arms: <c>Front Door disagrees: it is </c>.</summary>
+    private const string DisagreesLead = "Front Door disagrees: it is ";
+
+    /// <summary>The words <see cref="FrontDoorText" /> names when <see cref="Expected"/> is null: <c>a node</c>.</summary>
+    private const string SomeNode = "a node";
+
+    /// <summary>The words <see cref="RotationHeadline" /> says before both returns: <c>Front Door rotates over </c>.</summary>
+    private const string RotatesLead = "Front Door rotates over ";
 
     /// <summary>Whether the Front Door endpoint shows what the nodes predict; null without a Front Door endpoint.</summary>
     public string? FrontDoorText => FrontDoor switch
     {
         FrontDoorAgreement.NotPresent => null,
         FrontDoorAgreement.Pending => "Front Door is being checked.",
-        FrontDoorAgreement.Agrees when FrontDoorState == HealthState.Healthy => "Front Door agrees: it is healthy.",
-        FrontDoorAgreement.Agrees => $"Front Door agrees: it is {HealthClassifier.Sentence(FrontDoorState)} too.",
-        _ when FrontDoorState == HealthState.Healthy => "Front Door disagrees: it is healthy although no node is.",
-        _ => $"Front Door disagrees: it is {HealthClassifier.Sentence(FrontDoorState)} although {Expected?.Label ?? "a node"} is healthy.",
+        FrontDoorAgreement.Agrees when FrontDoorState == HealthState.Healthy => $"{AgreesLead}healthy.",
+        FrontDoorAgreement.Agrees => $"{AgreesLead}{HealthClassifier.Sentence(FrontDoorState)} too.",
+        _ when FrontDoorState == HealthState.Healthy => $"{DisagreesLead}healthy although no node is.",
+        _ => $"{DisagreesLead}{HealthClassifier.Sentence(FrontDoorState)} although {Expected?.Label ?? SomeNode} is healthy.",
     };
 
     public static ServingAssessment Assess(IEnumerable<NodeHealth> nodes, HealthState? frontDoor)
@@ -108,44 +146,36 @@ public sealed record ServingAssessment(
         if (frontDoor is not null && primaries.Count > 1)
         {
             var (rotating, first) = DecideRotation(primaries, byPriority);
-            return RotationOf(rotating, first, frontDoor.Value, primaries);
+            // No primary is named as the failed one: the detail says that none is healthy.
+            return Decided(rotating, first, frontDoor, rotation: primaries);
         }
 
         var (state, expected) = Decide(byPriority);
         var failedPrimary = state == ServingState.FailedOver ? byPriority.FirstOrDefault(node => node.IsPrimary) : null;
         var single = frontDoor is null && byPriority.Count == 1 ? byPriority[0] : null;
-        return OneNode(state, expected, failedPrimary, frontDoor, single);
+        return Decided(state, expected, frontDoor, failedPrimary, onlyNode: single);
     }
 
     /// <summary>
-    /// A rotation: the Front Door rotates over <paramref name="primaries"/>. No primary is named as the failed one:
-    /// the detail says that none is healthy.
+    /// The one way a decision becomes an assessment: the Front Door endpoint is handed over the same for every shape
+    /// (the agreement is read from it), and the shape is the one of <paramref name="onlyNode"/> and
+    /// <paramref name="rotation"/> that is set (<paramref name="onlyNode"/> for a lone node without a Front Door endpoint, <paramref name="rotation"/> for the
+    /// primary nodes a Front Door rotates over, neither for a plain deployable).
     /// </summary>
-    private static ServingAssessment RotationOf(
-        ServingState state, NodeHealth? expected, HealthState frontDoor, IReadOnlyList<NodeHealth> primaries) =>
-        new(
-            State: state,
-            Expected: expected,
-            FailedPrimary: null,
-            FrontDoor: Compare(state, frontDoor),
-            FrontDoorState: frontDoor,
-            OnlyNode: null,
-            Rotation: primaries);
-
-    /// <summary>
-    /// A deployable where one node is expected to serve: <paramref name="onlyNode"/> is set when that node is the only
-    /// one and has no Front Door endpoint in front of it.
-    /// </summary>
-    private static ServingAssessment OneNode(
-        ServingState state, NodeHealth? expected, NodeHealth? failedPrimary, HealthState? frontDoor, NodeHealth? onlyNode) =>
+    private static ServingAssessment Decided(
+        ServingState state,
+        NodeHealth? expected,
+        HealthState? frontDoor,
+        NodeHealth? failedPrimary = null,
+        NodeHealth? onlyNode = null,
+        IReadOnlyList<NodeHealth>? rotation = null) =>
         new(
             State: state,
             Expected: expected,
             FailedPrimary: failedPrimary,
-            FrontDoor: Compare(state, frontDoor),
             FrontDoorState: frontDoor,
             OnlyNode: onlyNode,
-            Rotation: null);
+            Rotation: rotation);
 
     /// <summary>
     /// A rotation is decided when every primary node is checked: the healthy ones serve. With none healthy, the
@@ -168,11 +198,11 @@ public sealed record ServingAssessment(
     {
         if (stopped.Count == 0)
         {
-            return $"Front Door rotates over {count} regions: all healthy";
+            return $"{RotatesLead}{count} regions: all healthy";
         }
 
         var listed = NamedList.Words([.. stopped.Select(node => node.Label)], MostNamed);
-        return $"Front Door rotates over {count - stopped.Count} of {count} regions: {listed} {(stopped.Count == 1 ? "is" : "are")} not healthy";
+        return $"{RotatesLead}{count - stopped.Count} of {count} regions: {listed} {Plural.Be(stopped.Count)} not healthy";
     }
 
     private static (ServingState State, NodeHealth? Expected) Decide(List<NodeHealth> byPriority)

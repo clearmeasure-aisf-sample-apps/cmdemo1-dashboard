@@ -1,3 +1,5 @@
+using System.Reflection;
+
 namespace Dashboard.Tests;
 
 /// <summary>
@@ -423,4 +425,68 @@ public class CostReportEdgeCaseTests
         Assert.Equal("report", Assert.Throws<ArgumentNullException>(() => CostText.Estimate(null, null!, Now)).ParamName);
         Assert.Equal("report", Assert.Throws<ArgumentNullException>(() => CostText.Help(null!)).ParamName);
     }
+}
+
+/// <summary>
+/// The estimate's share clause pinned where it belongs: <see cref="CostText.EstimateShare" /> is the one place the
+/// dashboard says the percent an environment's pods request of what all pods request, and it is internal to an app
+/// that declares no <c>InternalsVisibleTo</c>, so it is pinned through reflection the way the app's other internals
+/// are pinned. The clause is the lead, the rounded percent, the percent sign, the tail, and the close - every part
+/// in its place, in the invariant culture whatever the viewer's, and the rounding is away from zero, not half to
+/// even.
+/// </summary>
+public class CostTextEstimateShareTests
+{
+    /// <summary>The method the app keeps to itself: the share clause, internal and static on a public class.</summary>
+    private static readonly MethodInfo EstimateShare =
+        typeof(CostText).GetMethod("EstimateShare", BindingFlags.NonPublic | BindingFlags.Static, [typeof(double)])!;
+
+    /// <summary>The report the estimate is said of: the one the test brings, with its day and its currency.</summary>
+    private static readonly CostReport Report = new(null, "USD", new DateOnly(2026, 10, 3), null, []);
+
+    /// <summary>The moment the test brings: the one the words are said at, not one the clock gives.</summary>
+    private static readonly DateTimeOffset Now = new(2026, 10, 4, 22, 0, 0, TimeSpan.Zero);
+
+    /// <summary>The words the method says for a share, taken by reflection whatever the viewer's culture.</summary>
+    private static string Share(double share) => (string)EstimateShare.Invoke(null, [share])!;
+
+    /// <summary>The share clause is the clause it is, at the ends the share stands on and at the rounding edges:
+    /// the nothing is the nothing percent, a hair below the half of one percent is no percent, the half is the
+    /// percent it rounds away from the zero to, a hair below the whole is the whole the rounding takes it to, and
+    /// the whole is the whole percent. The midpoint 0.125 is 12.5 percent, which rounds away from zero to 13, where
+    /// half-to-even would give 12 - the one place the two roundings say different words, pinned here so the rule
+    /// cannot be turned around silently.</summary>
+    [Theory]
+    [InlineData(0d, " (0 % of what all pods request)")]
+    [InlineData(0.004d, " (0 % of what all pods request)")]
+    [InlineData(0.005d, " (1 % of what all pods request)")]
+    [InlineData(0.995d, " (100 % of what all pods request)")]
+    [InlineData(1d, " (100 % of what all pods request)")]
+    [InlineData(0.125d, " (13 % of what all pods request)")]
+    public void TheShareClauseSaysThePercentItRoundsToAwayFromZero(double share, string expected) =>
+        Assert.Equal(expected, Share(share));
+
+    /// <summary>The clause is the invariant words whatever the viewer reads: a reader of German is told the same
+    /// percent in the same order with the same sign, because the dashboard's words are the dashboard's and not the
+    /// viewer's - the number, the space, the sign, and the tail are all pinned by the invariant culture and the
+    /// dashboard's own consts, and the viewer's culture turns none of them.</summary>
+    [Theory]
+    [InlineData(0d, " (0 % of what all pods request)")]
+    [InlineData(0.005d, " (1 % of what all pods request)")]
+    [InlineData(0.125d, " (13 % of what all pods request)")]
+    [InlineData(0.995d, " (100 % of what all pods request)")]
+    [InlineData(1d, " (100 % of what all pods request)")]
+    public void TheShareClauseStaysTheDashboardWordsUnderAViewerOfAnotherCulture(double share, string expected) =>
+        ViewerCulture.German(() => Assert.Equal(expected, Share(share)));
+
+    /// <summary>The estimate sentence ends with the share clause the method says for the share it carries: the
+    /// whole sentence is the lead, the amount, the month, and the share clause the method says, and the clause the
+    /// method says is the clause the sentence ends with - pinned here so the sentence and the method cannot drift
+    /// apart.</summary>
+    [Theory]
+    [InlineData(0.2048, "plus about $2.69 this month of what the environments share (20 % of what all pods request)")]
+    [InlineData(0.5, "plus about $2.69 this month of what the environments share (50 % of what all pods request)")]
+    [InlineData(0.995, "plus about $2.69 this month of what the environments share (100 % of what all pods request)")]
+    public void TheEstimateEndsWithTheShareClauseTheMethodSays(double share, string expected) =>
+        Assert.Equal(expected, CostText.Estimate(new CostEstimate(share, new CostAmounts(null, null, 2.69)), Report, Now));
 }

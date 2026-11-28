@@ -297,6 +297,85 @@ public class BuildTextEdgeCaseTests
         Assert.Equal("source", error.ParamName);
     }
 
+    /// <summary>A bar that folds more than a fold stands on the slots the bar's colours are drawn for: seven
+    /// languages are six parts - the five named on the slots that count from one and the folded rest on the slot
+    /// of nothing named - one to five and then zero, the colours <c>langbar__part--1</c> to <c>langbar__part--5</c>
+    /// and <c>langbar__part--0</c> of the stylesheet, which knows no other slot.</summary>
+    [Fact]
+    public void TheBarOfSevenLanguagesStandsOnTheSlotsOneToFiveAndZero()
+    {
+        var seven = BuildText.Shares(Bar(("C#", 100), ("Razor", 90), ("SQL", 80), ("JavaScript", 70), ("CSS", 60), ("PowerShell", 50), ("YAML", 40)));
+
+        Assert.Equal(6, seven.Count);
+        Assert.Equal(["C#", "Razor", "SQL", "JavaScript", "CSS", "Other"], seven.Select(share => share.Name));
+        Assert.Equal([1, 2, 3, 4, 5, 0], seven.Select(share => share.Slot));
+    }
+
+    /// <summary>Every part of a bar, named and folded, is cut from one whole: their percents, each the part's lines
+    /// over the lines of all languages, add up to the hundred the whole says, within the rounding of the numbers
+    /// they are cut in - a fold that lost a line of the whole would show here as a sum short of it.</summary>
+    [Fact]
+    public void ThePercentsOfEveryPartAddUpToTheWhole()
+    {
+        var seven = BuildText.Shares(Bar(("C#", 100), ("Razor", 90), ("SQL", 80), ("JavaScript", 70), ("CSS", 60), ("PowerShell", 50), ("YAML", 40)));
+
+        Assert.Equal(100, seven.Sum(share => share.Percent), 6);
+    }
+
+    /// <summary>A language that holds every line of the bar holds the whole of it: its share is the hundred itself
+    /// - the scale times the lines over the whole, cut in the order the bar always cut it - and it stands on the
+    /// slot of the largest language.</summary>
+    [Fact]
+    public void ALanguageThatHoldsAllTheLinesHoldsTheWhole()
+    {
+        var whole = Assert.Single(BuildText.Shares(Bar(("C#", 1_000))));
+
+        Assert.Equal(100d, whole.Percent);
+        Assert.Equal(1, whole.Slot);
+    }
+
+    /// <summary>The rule each part of the bar stands on is said once, under a name: the scale of a share and the
+    /// slots of the first named language and of the "Other" part are private constants of the class that says them,
+    /// and the share is said by the one private helper they were named for - pinned here by reflection, the way the
+    /// card's other fixed facts are pinned, so the numbers the stylesheet's <c>langbar__part--N</c> colours are drawn
+    /// from cannot drift from the names.</summary>
+    [Fact]
+    public void TheShareRuleIsSaidOnceUnderNames()
+    {
+        var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.DeclaredOnly;
+        var fields = typeof(BuildText).GetFields(flags).Where(field => field.IsLiteral && !field.IsPublic).ToList();
+
+        Assert.Contains(fields, field => field.Name == "PercentScale" && Equals(field.GetRawConstantValue(), 100d));
+        Assert.Contains(fields, field => field.Name == "FirstNamedSlot" && Equals(field.GetRawConstantValue(), 1));
+        Assert.Contains(fields, field => field.Name == "OtherSlot" && Equals(field.GetRawConstantValue(), 0));
+
+        var shareOf = typeof(BuildText).GetMethod("ShareOf", flags);
+        Assert.NotNull(shareOf);
+        Assert.Equal(typeof(double), shareOf!.ReturnType);
+        Assert.Equal([typeof(long), typeof(long)], shareOf.GetParameters().Select(parameter => parameter.ParameterType).ToArray());
+    }
+
+    /// <summary>The window of the small share is said once, under a name: its upper edge is a private constant of
+    /// one, and the words on either side of it are the ones the bar always said - just under it is <c>&lt;1 %</c>,
+    /// on it is <c>1 %</c>, and a hair past it rounds to the whole it is.</summary>
+    [Fact]
+    public void TheSmallShareBoundIsSaidOnceUnderAName()
+    {
+        var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.DeclaredOnly;
+        var bound = typeof(BuildText).GetField("SmallShareBound", flags);
+
+        Assert.NotNull(bound);
+        Assert.True(bound!.IsLiteral);
+        Assert.Equal(1d, bound.GetRawConstantValue());
+
+        Assert.Equal("<1 %", BuildText.SharePercent(Math.BitDecrement(1d)));
+        Assert.Equal("<1 %", BuildText.SharePercent(0.5));
+        Assert.Equal("1 %", BuildText.SharePercent(1d));
+        Assert.Equal("1 %", BuildText.SharePercent(Math.BitIncrement(1d)));
+        Assert.Equal("-0 %", BuildText.SharePercent(Math.BitDecrement(0d)));
+        Assert.Equal("-Infinity %", BuildText.SharePercent(double.NegativeInfinity));
+    }
+
     // ----- Tests, Coverage, Complexity and Crap: a line each, out of the parts that are there
 
     /// <summary>The tests line is the total before a colon and the kinds after it - and what it says when the build
@@ -328,6 +407,19 @@ public class BuildTextEdgeCaseTests
         Assert.Equal("-1: 2,147,483,647 unit, -2,147,483,648 acceptance", BuildText.Tests(new TestCounts(int.MaxValue, null, int.MinValue)));
         Assert.Equal("2,147,483,647 unit", BuildText.Tests(new TestCounts(int.MaxValue, null, null)));
     }
+
+    /// <summary>
+    /// The card's words of the total the parts cannot make are pinned on purpose, the way <see cref="TestCounts" />
+    /// 's doc says it is decided: the total comes back around in the <c>int</c> the counts are held in, and the
+    /// line says it first, where a reader looks - the top twice over is <c>-2</c> before the colon, and the bottom
+    /// twice over is the zero that adds the two bottoms up.
+    /// </summary>
+    [Theory]
+    [InlineData(int.MaxValue, 1, null, "-2,147,483,648: 2,147,483,647 unit, 1 integration")]
+    [InlineData(int.MaxValue, int.MaxValue, null, "-2: 2,147,483,647 unit, 2,147,483,647 integration")]
+    [InlineData(int.MinValue, int.MinValue, null, "0: -2,147,483,648 unit, -2,147,483,648 integration")]
+    public void TheCardWordOfTheTotalPastTheTopIsTheWrap(int? unit, int? integration, int? acceptance, string expected) =>
+        Assert.Equal(expected, BuildText.Tests(new TestCounts(unit, integration, acceptance)));
 
     /// <summary>Coverage the build did not measure says nothing: no percent of lines, no percent of branches, and
     /// no comma where the two would meet - the empty string, which leaves the line off the card. Either half alone
@@ -444,6 +536,97 @@ public class BuildTextEdgeCaseTests
         // The words in the bracket are the chip's own, so the two can never be reworded apart.
         Assert.Equal($"x ({BuildText.ThisPage})", BuildText.DashboardContext("x"));
     }
+
+    // ----- ShortCommit: the dashboard-wide short SHA
+
+    /// <summary>A full forty-character SHA is shown as git's short form, its first seven characters.</summary>
+    [Fact]
+    public void AFullShaIsCutToItsFirstSevenCharacters() =>
+        Assert.Equal("a1b2c3d", BuildText.ShortCommit("a1b2c3d4e5f6789012345678abcdef9012345678"));
+
+    /// <summary>A commit of exactly seven characters is already short and comes back as it is, not cut; one of
+    /// eight loses only its last.</summary>
+    [Fact]
+    public void ACommitOfExactlySevenCharactersIsNotCut()
+    {
+        Assert.Equal("5c0ffee", BuildText.ShortCommit("5c0ffee"));
+        Assert.Equal("5c0ffee", BuildText.ShortCommit("5c0ffee1"));
+        Assert.Equal("abc", BuildText.ShortCommit("abc"));
+    }
+
+    /// <summary>An empty commit comes back empty, and a commit that is not there is refused by name.</summary>
+    [Fact]
+    public void AnEmptyCommitIsEmptyAndNoCommitIsRefused()
+    {
+        Assert.Equal(string.Empty, BuildText.ShortCommit(string.Empty));
+        Assert.Equal("commit", Assert.Throws<ArgumentNullException>(() => BuildText.ShortCommit(null!)).ParamName);
+    }
+
+    // ----- Plural: the singular/plural choice now owned by Plural.Of
+
+    /// <summary>Problems routes through <see cref="Plural.Of(long, string)" />: only exactly one takes the
+    /// singular, every other count - zero excluded by its own sentence, two and more and the ends of the integer -
+    /// takes the plural with its grouping. The count keeps its thousands separators from the <c>long</c> overload.</summary>
+    [Theory]
+    [InlineData(0, "no problems")]
+    [InlineData(1, "1 problem")]
+    [InlineData(2, "2 problems")]
+    [InlineData(1_000, "1,000 problems")]
+    [InlineData(int.MaxValue, "2,147,483,647 problems")]
+    public void ProblemsChoosesSingularAndPluralThroughPlural(int problems, string expected) =>
+        Assert.Equal(expected, BuildText.Problems(problems));
+
+    /// <summary>The CRAP count routes through <see cref="Plural.Of(long, string)" />: only exactly one says
+    /// <c>1 method</c>, every other count says the plural with its grouping - with and without a threshold, and
+    /// at the ends of the integer the count is held in.</summary>
+    [Theory]
+    [InlineData(0, null, "worst 41, none over the threshold")]
+    [InlineData(1, null, "worst 41, 1 method over the threshold")]
+    [InlineData(2, null, "worst 41, 2 methods over the threshold")]
+    [InlineData(1_000, null, "worst 41, 1,000 methods over the threshold")]
+    [InlineData(int.MaxValue, null, "worst 41, 2,147,483,647 methods over the threshold")]
+    [InlineData(0, 30d, "worst 41, none over 30")]
+    [InlineData(1, 30d, "worst 41, 1 method over 30")]
+    [InlineData(2, 30d, "worst 41, 2 methods over 30")]
+    [InlineData(1_000, 30d, "worst 41, 1,000 methods over 30")]
+    [InlineData(int.MaxValue, 30d, "worst 41, 2,147,483,647 methods over 30")]
+    public void CrapOverChoosesSingularAndPluralThroughPlural(int? over, double? threshold, string expected) =>
+        Assert.Equal(expected, BuildText.Crap(new CrapFacts(41, threshold, over)));
+
+    /// <summary>A negative count is not one: it takes the plural and its sign, in both sentences. Exactly one is
+    /// singular and nothing else is - the rule <see cref="Plural" /> owns, said once.</summary>
+    [Fact]
+    public void ANegativeCountIsPluralInBothSentences()
+    {
+        Assert.Equal("-1 problems", BuildText.Problems(-1));
+        Assert.Equal("worst 41, -1 methods over 30", BuildText.Crap(new CrapFacts(41, 30, -1)));
+    }
+
+    /// <summary>The words of <see cref="BuildText.Problems(int)" /> and <see cref="BuildText.Crap" />'s CRAP count
+    /// follow the invariant culture and not the viewer: a reader of Finnish, whose culture writes thousands with a
+    /// period, is told the same words the build published them in - the comma of <c>1,000</c> and the singular of
+    /// exactly one, in both sentences.</summary>
+    [Fact]
+    public void ThePluralWordsFollowTheDashboardAndNotTheViewer() =>
+        CultureScope.Runs("fi-FI", () =>
+        {
+            Assert.Equal("no problems", BuildText.Problems(0));
+            Assert.Equal("1 problem", BuildText.Problems(1));
+            Assert.Equal("2 problems", BuildText.Problems(2));
+            Assert.Equal("1,000 problems", BuildText.Problems(1_000));
+            Assert.Equal("2,147,483,647 problems", BuildText.Problems(int.MaxValue));
+            Assert.Equal("-1 problems", BuildText.Problems(-1));
+
+            Assert.Equal("worst 41, none over 30", BuildText.Crap(new CrapFacts(41, 30, 0)));
+            Assert.Equal("worst 41, 1 method over 30", BuildText.Crap(new CrapFacts(41, 30, 1)));
+            Assert.Equal("worst 41, 2 methods over 30", BuildText.Crap(new CrapFacts(41, 30, 2)));
+            Assert.Equal("worst 41, 1,000 methods over 30", BuildText.Crap(new CrapFacts(41, 30, 1_000)));
+            Assert.Equal("worst 41, 2,147,483,647 methods over 30", BuildText.Crap(new CrapFacts(41, 30, int.MaxValue)));
+            Assert.Equal("worst 41, -1 methods over 30", BuildText.Crap(new CrapFacts(41, 30, -1)));
+
+            Assert.Equal("worst 41, 1 method over the threshold", BuildText.Crap(new CrapFacts(41, null, 1)));
+            Assert.Equal("worst 41, 3 methods over the threshold", BuildText.Crap(new CrapFacts(41, null, 3)));
+        });
 
     // ----- the fixture
 

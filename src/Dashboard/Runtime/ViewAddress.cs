@@ -39,6 +39,8 @@ public sealed record ViewAddress(DashboardView View, string? Environment = null,
     private const string DatabaseName = "database";
     private const string ApplicationName = "app";
 
+    private static readonly ViewAddress PlainRuntime = new(DashboardView.Runtime);
+
     public static ViewAddress Health { get; } = new(DashboardView.Health);
 
     public static ViewAddress Cluster { get; } = new(DashboardView.Cluster);
@@ -55,11 +57,11 @@ public sealed record ViewAddress(DashboardView View, string? Environment = null,
             return Cluster;
         }
 
+        var tail = slash < 0 ? string.Empty : text[(slash + 1)..].Trim('/');
+
         if (string.Equals(head, WorkItemsName, StringComparison.OrdinalIgnoreCase))
         {
-            var rest = slash < 0 ? string.Empty : text[(slash + 1)..].Trim('/');
-            var segment = rest.Split('/', 2)[0];
-            return new ViewAddress(DashboardView.WorkItems, Audience: WorkItemsText.AudienceOf(segment));
+            return new ViewAddress(DashboardView.WorkItems, Audience: WorkItemsText.AudienceOf(AudienceSegment(tail)));
         }
 
         if (!string.Equals(head, RuntimeName, StringComparison.OrdinalIgnoreCase))
@@ -67,32 +69,63 @@ public sealed record ViewAddress(DashboardView View, string? Environment = null,
             return Health;
         }
 
-        var environment = slash < 0 ? string.Empty : text[(slash + 1)..].Trim('/');
-
-        // An environment's name has no slash: what follows one is a part of its view, "app/<deployable>" or "database".
-        // A deployable's name the address refuses names no view: the environment's diagram is shown.
-        var last = environment.LastIndexOf('/');
-        var marker = $"/{ApplicationName}";
-        if (last > marker.Length && environment[..last].EndsWith(marker, StringComparison.OrdinalIgnoreCase))
-        {
-            var application = environment[(last + 1)..];
-            environment = environment[..(last - marker.Length)].TrimEnd('/');
-            return string.IsNullOrWhiteSpace(environment)
-                ? new ViewAddress(DashboardView.Runtime)
-                : new ViewAddress(DashboardView.Runtime, environment, Application: ApplicationText.IsName(application) ? application : null);
-        }
-
-        var database = false;
-        if (last > 0 && string.Equals(environment[(last + 1)..], DatabaseName, StringComparison.OrdinalIgnoreCase))
-        {
-            database = true;
-            environment = environment[..last].TrimEnd('/');
-        }
-
-        return string.IsNullOrWhiteSpace(environment)
-            ? new ViewAddress(DashboardView.Runtime)
-            : new ViewAddress(DashboardView.Runtime, environment, database);
+        return RuntimeOf(tail);
     }
+
+    /// <summary>
+    /// The first segment of a work items tail: the filter's word, or nothing. A trimmed tail has no slash at either
+    /// end, so the first segment is the whole of what stands before the first slash inside it.
+    /// </summary>
+    private static string AudienceSegment(string tail) => tail.Split('/', 2)[0];
+
+    /// <summary>
+    /// The runtime view a trimmed tail names: no tail is the plain runtime view; a tail whose last segment is
+    /// <c>database</c> is that environment's database view; a tail whose text before the last slash ends with
+    /// <c>/app</c> is that environment's application view of the deployable named in the last segment - a name the
+    /// address refuses is no view, and the environment's diagram is shown instead; anything else is the environment's
+    /// diagram, its name read whole, marks and all.
+    /// </summary>
+    private static ViewAddress RuntimeOf(string tail)
+    {
+        // A trimmed tail has no slash at either end.
+        if (string.IsNullOrWhiteSpace(tail))
+        {
+            return PlainRuntime;
+        }
+
+        var last = tail.LastIndexOf('/');
+        if (last < 0)
+        {
+            return new ViewAddress(DashboardView.Runtime, tail);
+        }
+
+        var beforeLastSlash = tail[..last];
+        var lastSegment = tail[(last + 1)..];
+
+        // Application zoom: the text before the last slash ends with "/app".
+        // The trimmed tail never begins with a slash, so EndsWith is the whole check - no length guard needed.
+        if (beforeLastSlash.EndsWith($"/{ApplicationName}", StringComparison.OrdinalIgnoreCase))
+        {
+            // Strip the "app" word; TrimEnd handles the edge case of consecutive slashes.
+            var environment = beforeLastSlash[..^ApplicationName.Length].TrimEnd('/');
+            return ZoomedOr(environment, env => new ViewAddress(DashboardView.Runtime, env, Application: ApplicationText.IsName(lastSegment) ? lastSegment : null));
+        }
+
+        // Database zoom: the last segment is the whole word "database".
+        if (string.Equals(lastSegment, DatabaseName, StringComparison.OrdinalIgnoreCase))
+        {
+            // TrimEnd handles the edge case of consecutive slashes ("uat//database" → "uat/").
+            var environment = beforeLastSlash.TrimEnd('/');
+            return ZoomedOr(environment, env => new ViewAddress(DashboardView.Runtime, env, Database: true));
+        }
+
+        // No zoom: the whole tail is the environment's name.
+        return new ViewAddress(DashboardView.Runtime, tail);
+    }
+
+    /// <summary>A zoomed address for <paramref name="environment" />, or <see cref="PlainRuntime" /> when the environment is blank.</summary>
+    private static ViewAddress ZoomedOr(string environment, Func<string, ViewAddress> zoom) =>
+        string.IsNullOrWhiteSpace(environment) ? PlainRuntime : zoom(environment);
 
     /// <summary>The hash for this view, without <c>#</c>: empty for the health view.</summary>
     public string ToHash() => View switch

@@ -11,7 +11,7 @@ namespace Dashboard.Tests;
 /// and the sixty-fifth, the nothing and the empty word - along with <see cref="ApplicationText.RefusedLine" />, the
 /// two titles of <see cref="ApplicationText.VersionTitle" /> and <see cref="ApplicationText.Package" /> (with its
 /// nothing version, its empty version and its refusal of no package at all);
-/// <see cref="ApplicationViewTests" /> pins which node's version <see cref="ApplicationText.Version(IEnumerable{ValueTuple{string, string}}, string)" />
+/// <see cref="ApplicationViewTests" /> pins which node's version <see cref="ApplicationText.Version(IEnumerable{NodeReport}, string)" />
 /// shows, the three lines of <see cref="ApplicationText.VersionLine" />, the reading of a file and the four branches
 /// of <see cref="ApplicationText.KindLine" /> that a file can reach, the two lines of
 /// <see cref="ApplicationText.ProblemLine" /> and its silence when the file was read, the asking of
@@ -346,7 +346,7 @@ public class ApplicationTextEdgeCaseTests
     [InlineData("  1.0.42-beta.1+build_7  ", "1.0.42-beta.1+build_7")]
     [InlineData("1.0.42", "1.0.42")]
     public void AReportedVersionIsSaidWithoutTheWhitespaceItArrivedWith(string reported, string shown) =>
-        Assert.Equal(new ApplicationVersion(shown, Runs: true), ApplicationText.Version([("primary", reported)], "9.9.9"));
+        Assert.Equal(new ApplicationVersion(shown, Runs: true), ApplicationText.Version([new("primary", reported)], "9.9.9"));
 
     /// <summary>One node reporting is enough to refuse the pin whatever the role that reported: the environment's
     /// word is not asked at all while any node has a version, so the standby's answer and the answer of a node whose
@@ -358,7 +358,7 @@ public class ApplicationTextEdgeCaseTests
     [InlineData("data")]
     [InlineData("primary")]
     public void OneReportIsEnoughToRefuseThePinWhateverTheRoleThatMadeIt(string? role) =>
-        Assert.Equal(new ApplicationVersion("1.0.41", Runs: true), ApplicationText.Version([(role, " 1.0.41 ")], "1.0.40"));
+        Assert.Equal(new ApplicationVersion("1.0.41", Runs: true), ApplicationText.Version([new(role, " 1.0.41 ")], "1.0.40"));
 
     /// <summary>The pin is trimmed as a report is - the whitespace it arrives with is no part of the version - and a
     /// pin of nothing but whitespace is no pin at all: the view answers with the nothing rather than with a version of
@@ -368,7 +368,7 @@ public class ApplicationTextEdgeCaseTests
     [InlineData("  1.0.40  ", "1.0.40")]
     [InlineData("1.0.40", "1.0.40")]
     public void APinIsTrimmedToItsWord(string pinned, string shown) =>
-        Assert.Equal(new ApplicationVersion(shown, Runs: false), ApplicationText.Version([("primary", null)], pinned));
+        Assert.Equal(new ApplicationVersion(shown, Runs: false), ApplicationText.Version([new("primary", null)], pinned));
 
     /// <summary>The first of several primaries is the one the view shows - the order of the nodes decides between two
     /// nodes that both claim the primary's role - and a role with whitespace about it is no primary at all: the role
@@ -377,17 +377,28 @@ public class ApplicationTextEdgeCaseTests
     [Fact]
     public void TheFirstOfSeveralPrimariesIsTheOneShownAndARoleOfSpacesIsNoPrimary()
     {
-        Assert.Equal("1.0.1", ApplicationText.Version([("primary", "1.0.1"), ("primary", "1.0.2")], null)!.Text);
-        Assert.Equal("1.0.2", ApplicationText.Version([("standby", "1.0.1"), ("primary", "1.0.2")], null)!.Text);
+        Assert.Equal("1.0.1", ApplicationText.Version([new NodeReport("primary", "1.0.1"), new("primary", "1.0.2")], null)!.Text);
+        Assert.Equal("1.0.2", ApplicationText.Version([new NodeReport("standby", "1.0.1"), new("primary", "1.0.2")], null)!.Text);
 
         // Neither of these roles is the primary's, so the first node that reported is shown.
-        Assert.Equal("1.0.1", ApplicationText.Version([(null, "1.0.1"), (" primary ", "1.0.2")], null)!.Text);
-        Assert.Equal("1.0.1", ApplicationText.Version([("PRIMARY ", "1.0.1"), ("primary\t", "1.0.2")], null)!.Text);
-        Assert.Equal("1.0.1", ApplicationText.Version([("standby", "1.0.1"), ("", "1.0.2")], null)!.Text);
+        Assert.Equal("1.0.1", ApplicationText.Version([new NodeReport(null, "1.0.1"), new(" primary ", "1.0.2")], null)!.Text);
+        Assert.Equal("1.0.1", ApplicationText.Version([new NodeReport("PRIMARY ", "1.0.1"), new("primary\t", "1.0.2")], null)!.Text);
+        Assert.Equal("1.0.1", ApplicationText.Version([new NodeReport("standby", "1.0.1"), new("", "1.0.2")], null)!.Text);
 
         // The primary that reported nothing is not a report: the node that did speak is shown, and its role does not matter.
-        Assert.Equal("1.0.2", ApplicationText.Version([("primary", null), ("primary", "1.0.2")], "1.0.9")!.Text);
-        Assert.Equal("1.0.2", ApplicationText.Version([("primary", "   "), ("standby", "1.0.2")], "1.0.9")!.Text);
+        Assert.Equal("1.0.2", ApplicationText.Version([new("primary", null), new("primary", "1.0.2")], "1.0.9")!.Text);
+        Assert.Equal("1.0.2", ApplicationText.Version([new("primary", "   "), new("standby", "1.0.2")], "1.0.9")!.Text);
+    }
+
+    /// <summary>A node report says itself whether it is a report and whether it is the primary's: a version of
+    /// whitespace is no report, the primary's role is known whatever its case, and a role with spaces about it is
+    /// compared as it stands, so it is no primary.</summary>
+    [Fact]
+    public void ANodeReportSaysWhetherItReportedAndWhetherItIsThePrimarys()
+    {
+        Assert.False(new NodeReport("primary", " ").Reported);
+        Assert.True(new NodeReport("Primary", "1.0.1").IsPrimary);
+        Assert.False(new NodeReport(" primary ", "1.0.1").IsPrimary);
     }
 
     /// <summary>Nothing reported and nothing pinned is nothing known - the empty sequence of nodes, the pin of nothing,
@@ -401,13 +412,13 @@ public class ApplicationTextEdgeCaseTests
     [InlineData("\n")]
     public void WithoutAReportAndWithoutAPinNothingIsKnown(string? pinned)
     {
-        IEnumerable<(string? Role, string? Version)> noNodes = [];
+        IEnumerable<NodeReport> noNodes = [];
 
         Assert.Null(ApplicationText.Version(noNodes, pinned));
-        Assert.Null(ApplicationText.Version([("primary", null)], pinned));
-        Assert.Null(ApplicationText.Version([("primary", " "), ("standby", "\t")], pinned));
-        Assert.Null(ApplicationText.Version([("primary", string.Empty)], pinned));
-        Assert.Null(ApplicationText.Version([("primary", "   ")], pinned));
+        Assert.Null(ApplicationText.Version([new("primary", null)], pinned));
+        Assert.Null(ApplicationText.Version([new("primary", " "), new("standby", "\t")], pinned));
+        Assert.Null(ApplicationText.Version([new("primary", string.Empty)], pinned));
+        Assert.Null(ApplicationText.Version([new("primary", "   ")], pinned));
     }
 
     /// <summary>Without nodes there is nothing to ask: the nothing of a sequence is refused by the name of the
@@ -416,7 +427,7 @@ public class ApplicationTextEdgeCaseTests
     [Fact]
     public void AVersionOfNoNodesAtAllIsRefused()
     {
-        IEnumerable<(string? Role, string? Version)>? none = null;
+        IEnumerable<NodeReport>? none = null;
 
         Assert.Equal("nodes", Assert.Throws<ArgumentNullException>(() => ApplicationText.Version(none!, "1.0.42")).ParamName);
     }
@@ -720,6 +731,47 @@ public class ApplicationTextEdgeCaseTests
     public void TheAlternativeTextSaysTheNamesItWasGiven(string deployable, string version, string alt) =>
         Assert.Equal(alt, ApplicationText.AltText(deployable, version, Architecture(1)));
 
+    /// <summary>A word of whitespace is still a word the file named, so the tail is said of it as of any other word -
+    /// the nothing alone is what is refused a tail. The process and the entry each keep their word for it, and the
+    /// blank word comes out as the empty place after it, character for character as before the lead and the tail were
+    /// split apart.</summary>
+    [Theory]
+    [InlineData(" ", "Architecture of ui 1.0.42: no assemblies, process  ")]
+    [InlineData("\t", "Architecture of ui 1.0.42: no assemblies, process \t")]
+    [InlineData("", "Architecture of ui 1.0.42: no assemblies, process ")]
+    [InlineData("   ", "Architecture of ui 1.0.42: no assemblies, process    ")]
+    public void ABlankProcessIsStillASaidProcess(string process, string alt) =>
+        Assert.Equal(alt, ApplicationText.AltText("ui", "1.0.42", Architecture(0, process: process)));
+
+    /// <summary>The entry is asked the same question as the process: the blank word is an entry the file named, and is
+    /// said as the empty place after its word for it, whatever whitespace about it.</summary>
+    [Theory]
+    [InlineData(" ", "Assemblies of ui 1.0.42: 3 assemblies, entry  ")]
+    [InlineData("\n", "Assemblies of ui 1.0.42: 3 assemblies, entry \n")]
+    [InlineData("", "Assemblies of ui 1.0.42: 3 assemblies, entry ")]
+    [InlineData("  ", "Assemblies of ui 1.0.42: 3 assemblies, entry   ")]
+    public void ABlankEntryIsStillASaidEntry(string entry, string alt) =>
+        Assert.Equal(alt, ApplicationText.AltText("ui", "1.0.42", Architecture(3, entry)));
+
+    /// <summary>One assembly is counted in the singular: the one assembly is the word one assembly is, and the entry
+    /// beside it is said after its word for it - the same decision the two-and-a-thousand cases make, at the count of
+    /// one.</summary>
+    [Fact]
+    public void OneAssemblyIsCountedInTheSingular() =>
+        Assert.Equal("Assemblies of ui 1.0.42: 1 assembly, entry Ui.Server", ApplicationText.AltText("ui", "1.0.42", Architecture(1, "Ui.Server")));
+
+    /// <summary>The deployable and the version are the page's own words, not a file's, and are interpolated as written:
+    /// a name or a version that carries the marks of an interpolation is said with them, and nothing is escaped, trimmed
+    /// or shortened to make it fit.</summary>
+    [Theory]
+    [InlineData("ui{0}", "1.0.42", "Assemblies of ui{0} 1.0.42: 1 assembly")]
+    [InlineData("ui", "1.0{1}", "Assemblies of ui 1.0{1}: 1 assembly")]
+    [InlineData("ui{0}", "1.0{1}", "Assemblies of ui{0} 1.0{1}: 1 assembly")]
+    [InlineData("{ui}", "{v}", "Assemblies of {ui} {v}: 1 assembly")]
+    [InlineData("{0}", "{0}", "Assemblies of {0} {0}: 1 assembly")]
+    public void NamesAndVersionsThatCarryInterpolationMarksComeOutAsWritten(string deployable, string version, string alt) =>
+        Assert.Equal(alt, ApplicationText.AltText(deployable, version, Architecture(1)));
+
     /// <summary>Without a diagram there is no alternative text: the count, the entry and the process are all of a file
     /// that has to be there, and the refusal says which argument was wanted.</summary>
     [Fact]
@@ -813,6 +865,30 @@ public class ApplicationTextEdgeCaseTests
         Assert.Equal(
             "No node of  in  reported a version, and the environment pins none: no diagram is asked for.",
             ApplicationText.VersionTitle(string.Empty, string.Empty, null));
+    }
+
+    // ---------------------------------------------------------------------------- the separator between the problems
+
+    /// <summary>Three problems of a file that could not be read are joined by the problem separator, not by the list
+    /// separator: the line says them whole, and no comma-space stands between them - which is the guard against the
+    /// separator of the lists of references and packages being mistaken for this one.</summary>
+    [Fact]
+    public void TheProblemsOfAFailedReadAreJoinedByTheProblemSeparatorAndNotTheListSeparator()
+    {
+        var line = ApplicationText.ProblemLine("ui", "1.0.42", ApplicationRead.Failed("a", "b", "c"));
+
+        Assert.Equal("The architecture diagram of ui 1.0.42 could not be read: a; b; c", line);
+        Assert.DoesNotContain(", ", line, StringComparison.Ordinal);
+    }
+
+    /// <summary>One problem says no separator at all: the line is the lead, the colon, a space and the one problem -
+    /// the separator is what stands between problems, and between one there is nothing.</summary>
+    [Fact]
+    public void OneProblemOfAFailedReadSaysNoSeparator()
+    {
+        Assert.Equal(
+            "The architecture diagram of ui 1.0.42 could not be read: a",
+            ApplicationText.ProblemLine("ui", "1.0.42", ApplicationRead.Failed("a")));
     }
 
     // ----------------------------------------------------------------------------------- the links of the heading row
@@ -993,31 +1069,33 @@ public class ApplicationTextEdgeCaseTests
     /// nothing else to call. A word added to the class has to be written here as well, which is the point: the page
     /// cannot be shown a word nobody decided what it means.</summary>
     [Fact]
-    public void TheSurfaceIsTheSixteenWordsAndGuardsOfTheView() =>
+    public void TheSurfaceIsTheEighteenWordsAndGuardsOfTheView() =>
         Assert.Equal(
             [
                 "AltText", "BoxLabel", "Boxes", "DiagramLink", "File", "IsName", "IsVersion", "KindLine",
-                "Links", "Package", "ProblemLine", "RefusedLine", "TruncatedLine", "Version", "VersionLine", "VersionTitle",
+                "Links", "Package", "Packages", "ProblemLine", "References", "RefusedLine", "TruncatedLine",
+                "Version", "VersionLine", "VersionTitle",
             ],
             PublicSurface());
 
-    /// <summary>The two members that are asked in two ways are asked in exactly those two ways: the boxes of a diagram
-    /// and of one deployable, the version of a sequence of nodes and of the boxes with their environment - and a third
-    /// way of either would be a decision nobody wrote down.</summary>
+    /// <summary>The three members that are asked in two ways are asked in exactly those two ways: the boxes of a diagram
+    /// and of one deployable, the version of a sequence of nodes and of the boxes with their environment, and the line
+    /// of a file by its read and by its state alone - and a third way of any would be a decision nobody wrote down.</summary>
     [Fact]
     public void TheTwoWordsAskedInTwoWaysAreAskedInExactlyTwo()
     {
         Assert.Equal(2, Overloads("Boxes"));
         Assert.Equal(2, Overloads("Version"));
+        Assert.Equal(2, Overloads("ProblemLine"));
         Assert.All(Single, name => Assert.Equal(1, Overloads(name)));
     }
 
-    /// <summary>The words the class says in exactly one way - everything but the two views of the boxes and the two
-    /// views of the version.</summary>
+    /// <summary>The words the class says in exactly one way - everything but the two views of the boxes, the two views
+    /// of the version and the two lines of a file.</summary>
     private static readonly string[] Single =
     [
         "AltText", "BoxLabel", "DiagramLink", "File", "IsName", "IsVersion", "KindLine",
-        "Links", "Package", "ProblemLine", "RefusedLine", "TruncatedLine", "VersionLine", "VersionTitle",
+        "Links", "Package", "Packages", "References", "RefusedLine", "TruncatedLine", "VersionLine", "VersionTitle",
     ];
 
     /// <summary>How many public methods of the class carry the given name.</summary>

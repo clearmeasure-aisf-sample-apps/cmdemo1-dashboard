@@ -64,104 +64,107 @@ public sealed record DatabaseListRow(string Name, int? Columns, long? Rows);
 public static class DatabaseParser
 {
     /// <summary>The most tables and the most columns of one table that are kept.</summary>
-    private const int MostTables = 2000;
+    internal const int MostTables = 2000;
     private const int MostColumns = 1000;
 
-    private static readonly JsonDocumentOptions Options = new()
-    {
-        AllowTrailingCommas = true,
-        CommentHandling = JsonCommentHandling.Skip,
-    };
+    /// <summary>The file word of the list of tables, in the manifest and in the live file.</summary>
+    internal const string TablesField = "tables";
 
+    /// <summary>
+    /// The file word of a table's name (and of a column's name), in the manifest and in the live file. The manifest
+    /// table and the live table are matched by schema and name (<see cref="DatabaseText"/>), so both readers must use
+    /// the same word.
+    /// </summary>
+    internal const string TableNameField = "name";
+
+    /// <summary>The file word of a table's schema, in the manifest and in the live file.</summary>
+    internal const string SchemaField = "schema";
+
+    /// <summary>The file word of a table's row count, in the manifest and in the live file.</summary>
+    internal const string RowsField = "rows";
+
+    /// <summary>The file word of a table's column list, in the manifest and in the live file.</summary>
+    internal const string ColumnsField = "columns";
+
+    /// <summary>The file word of the flag that the database has more tables than are listed.</summary>
+    private const string TruncatedField = "truncated";
+
+    /// <summary>The file word of the environment's name, required in the manifest.</summary>
+    private const string EnvironmentField = "environment";
+
+    /// <summary>The file word of the database's name, required in the manifest.</summary>
+    private const string DatabaseField = "database";
+
+    /// <summary>The file word of when the deployment read the schema.</summary>
+    private const string ReadAtField = "readAt";
+
+    /// <summary>The file word of how many tables the diagram draws.</summary>
+    private const string DrawnField = "drawn";
+
+    /// <summary>The file word of the live file's address.</summary>
+    private const string SourceField = "source";
+
+    /// <summary>The file word of when the live file was written.</summary>
+    private const string GeneratedField = "generated";
+
+    /// <summary>The manifest: its shape checked here, its names, its tables and the rest each read in their own step.</summary>
     public static RuntimeParseResult<DatabaseManifest> ParseManifest(string? json)
     {
-        if (string.IsNullOrWhiteSpace(json))
+        if (!RuntimeManifestParser.TryOpen(json, out var document, out var problem))
         {
-            return Failed("The file is empty.");
-        }
-
-        JsonDocument document;
-        try
-        {
-            document = JsonDocument.Parse(json, Options);
-        }
-        catch (JsonException exception)
-        {
-            return Failed($"The file is not valid JSON (line {exception.LineNumber + 1}, position {exception.BytePositionInLine + 1}).");
+            return RuntimeParseResult<DatabaseManifest>.Failed(problem);
         }
 
         using (document)
         {
             var root = document.RootElement;
-            if (root.ValueKind != JsonValueKind.Object)
-            {
-                return Failed("The file must contain a JSON object.");
-            }
-
             var errors = new List<string>();
-            var environment = JsonRead.Text(root, "environment");
-            var database = JsonRead.Text(root, "database");
-            if (environment is null)
+            var names = ReadManifestFields(root, errors);
+            if (root.TryGetProperty(TablesField, out var array) && array.ValueKind is not (JsonValueKind.Array or JsonValueKind.Null))
             {
-                errors.Add("environment: missing or empty.");
+                errors.Add($"{TablesField}: not an array.");
             }
 
-            if (database is null)
-            {
-                errors.Add("database: missing or empty.");
-            }
-
-            if (root.TryGetProperty("tables", out var array) && array.ValueKind is not (JsonValueKind.Array or JsonValueKind.Null))
-            {
-                errors.Add("tables: not an array.");
-            }
-
-            var tables = new List<DatabaseTable>();
-            var index = 0;
-            foreach (var element in JsonRead.Items(root, "tables").Take(MostTables))
-            {
-                var path = $"tables[{index++}]";
-                var alias = JsonRead.Text(element, "alias");
-                var qualifiedName = JsonRead.Text(element, "qualifiedName");
-                var name = JsonRead.Text(element, "name");
-                if (alias is null || qualifiedName is null || name is null)
-                {
-                    errors.Add($"{path}: alias, qualifiedName and name are required.");
-                    continue;
-                }
-
-                tables.Add(new DatabaseTable(alias, qualifiedName, JsonRead.Text(element, "schema") ?? string.Empty, name, JsonRead.Long(element, "rows"), JsonRead.Count(element, "columns")));
-            }
-
-            return errors.Count > 0 || environment is null || database is null
-                ? new RuntimeParseResult<DatabaseManifest>(null, errors)
-                : new RuntimeParseResult<DatabaseManifest>(
-                    new DatabaseManifest(
-                        environment,
-                        database,
-                        JsonRead.Time(root, "readAt"),
-                        Source(root),
-                        JsonRead.Flag(root, "truncated") ?? false,
-                        tables,
-                        JsonRead.Count(root, "drawn") ?? tables.Count),
-                    []);
+            var tables = DatabaseTableReader.ReadAll(root, errors);
+            return RuntimeParseResult<DatabaseManifest>.Collected(errors, () => names is { } read ? Build(root, read, tables) : null);
         }
     }
+
+    /// <summary>The manifest's two required names; null, with a problem for each one missing, when either is.</summary>
+    private static ManifestNames? ReadManifestFields(JsonElement root, List<string> errors)
+    {
+        var environment = JsonRead.Text(root, EnvironmentField);
+        var database = JsonRead.Text(root, DatabaseField);
+        if (environment is null)
+        {
+            errors.Add(FileProblems.MissingOrEmpty(EnvironmentField));
+        }
+
+        if (database is null)
+        {
+            errors.Add(FileProblems.MissingOrEmpty(DatabaseField));
+        }
+
+        return environment is null || database is null ? null : new ManifestNames(environment, database);
+    }
+
+    /// <summary>The manifest of the read names and tables, with the optional fields of the file.</summary>
+    private static DatabaseManifest Build(JsonElement root, ManifestNames names, IReadOnlyList<DatabaseTable> tables) =>
+        new(
+            names.Environment,
+            names.Database,
+            JsonRead.Time(root, ReadAtField),
+            Source(root),
+            JsonRead.Flag(root, TruncatedField) ?? false,
+            tables,
+            JsonRead.Count(root, DrawnField) ?? tables.Count);
+
+    private readonly record struct ManifestNames(string Environment, string Database);
 
     /// <summary>The live file; null for anything that is no JSON object with a list of tables.</summary>
     public static DatabaseLive? ParseLive(string? json)
     {
-        if (string.IsNullOrWhiteSpace(json))
-        {
-            return null;
-        }
-
-        JsonDocument document;
-        try
-        {
-            document = JsonDocument.Parse(json, Options);
-        }
-        catch (JsonException)
+        if (!RuntimeManifestParser.TryOpen(json, out var document, out _))
         {
             return null;
         }
@@ -169,47 +172,84 @@ public static class DatabaseParser
         using (document)
         {
             var root = document.RootElement;
-            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("tables", out var array) || array.ValueKind != JsonValueKind.Array)
+            if (!JsonRead.HasArray(root, TablesField))
             {
                 return null;
             }
 
             var tables = new List<DatabaseLiveTable>();
-            foreach (var element in JsonRead.Items(root, "tables").Take(MostTables))
+            foreach (var element in JsonRead.Items(root, TablesField).Take(MostTables))
             {
-                if (JsonRead.Text(element, "name") is not { } name)
+                if (JsonRead.Text(element, TableNameField) is not { } name)
                 {
                     continue;
                 }
 
-                var columns = JsonRead.Items(element, "columns")
+                var columns = JsonRead.Items(element, ColumnsField)
                     .Take(MostColumns)
-                    .Where(column => JsonRead.Text(column, "name") is not null)
-                    .Select(column => new DatabaseColumn(
-                        JsonRead.Text(column, "name")!,
-                        JsonRead.Text(column, "type") ?? string.Empty,
-                        JsonRead.Flag(column, "nullable"),
-                        JsonRead.Text(column, "key")?.ToLowerInvariant() ?? string.Empty))
+                    .Select(ReadColumn)
+                    .OfType<DatabaseColumn>()
                     .ToList();
-                tables.Add(new DatabaseLiveTable(JsonRead.Text(element, "schema") ?? string.Empty, name, JsonRead.Long(element, "rows"), columns));
+                tables.Add(new DatabaseLiveTable(JsonRead.Text(element, SchemaField) ?? string.Empty, name, JsonRead.Long(element, RowsField), columns));
             }
 
-            return new DatabaseLive(JsonRead.Time(root, "generated"), tables, JsonRead.Flag(root, "truncated") ?? false);
+            return new DatabaseLive(JsonRead.Time(root, GeneratedField), tables, JsonRead.Flag(root, TruncatedField) ?? false);
         }
     }
 
-    private static RuntimeParseResult<DatabaseManifest> Failed(string problem) => new(null, [problem]);
+    /// <summary>A column of the live file; null for one without a name, which is left out.</summary>
+    private static DatabaseColumn? ReadColumn(JsonElement column) =>
+        JsonRead.Text(column, TableNameField) is { } name
+            ? new DatabaseColumn(
+                name,
+                JsonRead.Text(column, "type") ?? string.Empty,
+                JsonRead.Flag(column, "nullable"),
+                JsonRead.Text(column, "key")?.ToLowerInvariant() ?? string.Empty)
+            : null;
 
     /// <summary>The live file is fetched by the page itself: only an absolute https address is kept.</summary>
     private static Uri? Source(JsonElement root) =>
-        JsonRead.Address(root, "source") is { } address && address.Scheme == Uri.UriSchemeHttps ? address : null;
+        JsonRead.Address(root, SourceField) is { } address && address.Scheme == Uri.UriSchemeHttps ? address : null;
 }
 
 /// <summary>The words of the database view, and what it decides: which count a table shows, whether the schema changed.</summary>
 public static class DatabaseText
 {
+    /// <summary>
+    /// The database list's word for a value the live file does not give: a nullable nobody stated, a count nobody
+    /// counted. U+2013 (EN DASH), not a hyphen.
+    /// </summary>
+    public const string NotSaid = "\u2013";
+
+    /// <summary>A count as the list writes it: <c>1,234</c>, thousands grouped, no decimals, invariant culture.</summary>
+    private const string CountFormat = "#,0";
+
     /// <summary>The line the view shows when the live file's tables are not the diagram's.</summary>
     public const string SchemaChanged = "The schema changed since this diagram was drawn: deploy the dashboard again.";
+
+    /// <summary>The file word of a column that is a primary key, in the live file's key list.</summary>
+    private const string PrimaryKeyWord = "pk";
+
+    /// <summary>The file word of a column that is a foreign key, in the live file's key list.</summary>
+    private const string ForeignKeyWord = "fk";
+
+    /// <summary>The page word of a column that is a primary key.</summary>
+    private const string PrimaryKeyWords = "primary key";
+
+    /// <summary>The page word of a column that is a foreign key.</summary>
+    private const string ForeignKeyWords = "foreign key";
+
+    /// <summary>The file mark between the words of a column's key list.</summary>
+    private const char KeyMark = ',';
+
+    /// <summary>The page separator between the words of a column's key list.</summary>
+    private const string KeySeparator = ", ";
+
+    /// <summary>The page word of a column that takes null.</summary>
+    private const string TakesNull = "yes";
+
+    /// <summary>The page word of a column that refuses null.</summary>
+    private const string RefusesNull = "no";
 
     /// <summary>
     /// A row count as the diagram writes it: <c>1,234 rows</c>, <c>1 row</c>. (In the SVG the space is a no-break
@@ -245,8 +285,8 @@ public static class DatabaseText
     }
 
     /// <summary>
-    /// The links of the view's heading row: where the name of the database's box led before the box zoomed, as "Open
-    /// in the Azure portal". That is the environment's link to its database in the topology, else the link the
+    /// The links of the view's heading row: where the name of the database's box led before the box zoomed, as
+    /// <see cref="Health.LinkText.OpenInPortal"/>. That is the environment's link to its database in the topology, else the link the
     /// deployment wrote for the node into the manifest; none without either.
     /// </summary>
     /// <param name="box">The database's node of the runtime diagram.</param>
@@ -261,7 +301,7 @@ public static class DatabaseText
         }
 
         var portal = link.Title.EndsWith(Health.LinkText.PortalSuffix, StringComparison.Ordinal);
-        return [new ViewLink(portal ? "Open in the Azure portal" : $"Open {box.Name}", link.Href, link.Title)];
+        return [new ViewLink(portal ? Health.LinkText.OpenInPortal : Health.LinkText.Open(box.Name), link.Href, link.Title)];
     }
 
     /// <summary>
@@ -321,6 +361,26 @@ public static class DatabaseText
             _ => null,
         };
 
+    /// <summary>
+    /// The tooltip of the line under the heading: the moments in full, in the viewer's zone, and what is how old.
+    /// Null when neither the manifest nor the live file names a moment.
+    /// </summary>
+    public static string? ReadTitle(DatabaseManifest manifest, DatabaseLive? live, TimeZoneInfo zone)
+    {
+        ArgumentNullException.ThrowIfNull(manifest);
+        ArgumentNullException.ThrowIfNull(zone);
+        var (at, fromLive) = ReadAt(manifest, live);
+        if (at is not { } moment)
+        {
+            return null;
+        }
+
+        var drawn = manifest.ReadAt is { } readAt ? $" The diagram was drawn at the environment's last deployment, {TimeText.DateAndTime(readAt, zone)}." : string.Empty;
+        return fromLive
+            ? $"The row counts and the list are of {TimeText.DateAndTime(moment, zone)}.{drawn}"
+            : $"The deployment read the schema {TimeText.DateAndTime(moment, zone)}: the diagram is as old as the environment's last deployment of the dashboard.";
+    }
+
     /// <summary>The line of a diagram that draws only the first tables; null for one that draws all.</summary>
     public static string? TruncatedLine(DatabaseManifest manifest)
     {
@@ -343,26 +403,26 @@ public static class DatabaseText
     public static string Key(string key)
     {
         ArgumentNullException.ThrowIfNull(key);
-        var parts = key.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        return string.Join(", ", parts.Select(part => part switch
+        var parts = key.Split(KeyMark, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return string.Join(KeySeparator, parts.Select(part => part switch
         {
-            "pk" => "primary key",
-            "fk" => "foreign key",
+            PrimaryKeyWord => PrimaryKeyWords,
+            ForeignKeyWord => ForeignKeyWords,
             _ => part,
         }));
     }
 
-    /// <summary>Whether a column takes null, in a word; a dash where the live file does not say.</summary>
+    /// <summary>Whether a column takes null, in a word; <see cref="NotSaid" /> where the live file does not say.</summary>
     public static string Nullable(bool? nullable) => nullable switch
     {
-        true => "yes",
-        false => "no",
-        null => "–",
+        true => TakesNull,
+        false => RefusesNull,
+        null => NotSaid,
     };
 
-    /// <summary>A count for the list: <c>1,234</c>; a dash for one nobody counted.</summary>
+    /// <summary>A count for the list: <c>1,234</c>; <see cref="NotSaid" /> for one nobody counted.</summary>
     public static string Number(long? number) =>
-        number is { } value ? value.ToString("#,0", CultureInfo.InvariantCulture) : "–";
+        number is { } value ? value.ToString(CountFormat, CultureInfo.InvariantCulture) : NotSaid;
 
     private static Dictionary<string, DatabaseLiveTable> LiveByAlias(DatabaseLive? live)
     {
@@ -384,8 +444,9 @@ public static class DatabaseRefresh
 {
     public static readonly TimeSpan Interval = TimeSpan.FromMinutes(1);
 
+    /// <summary>The page's own gate and the one interval rule (<see cref="Health.IntervalDue" />) with the view's <see cref="Interval"/>, on the stamp the read's home (<see cref="Health.IntervalRead{T}"/>) keeps.</summary>
     /// <param name="active">The page checks: it is neither paused nor hidden.</param>
     /// <param name="lastRead">When the live file was last asked for; null when it never was.</param>
     public static bool IsDue(bool active, DateTimeOffset? lastRead, DateTimeOffset now) =>
-        active && (lastRead is not { } last || now - last >= Interval);
+        active && IntervalDue.IsDue(lastRead, now, Interval);
 }

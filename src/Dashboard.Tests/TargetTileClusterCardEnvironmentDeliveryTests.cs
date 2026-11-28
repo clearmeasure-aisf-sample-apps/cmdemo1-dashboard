@@ -74,7 +74,7 @@ public class TargetTileClusterCardEnvironmentDeliveryTests
             StringComparison.Ordinal);
         Assert.Contains("""<StateBadge State="Target.State" />""", text, StringComparison.Ordinal);
         Assert.Contains("private string Title => IsFrontDoor ? \"Front Door\" : Target.Region ?? Target.Name;", text, StringComparison.Ordinal);
-        Assert.Contains("private string Subtitle => IsFrontDoor ? \"public address\" : Target.Role ?? \"node\";", text, StringComparison.Ordinal);
+        Assert.Contains("private string Subtitle => Target.Chip;", text, StringComparison.Ordinal);
         Assert.Contains("private Uri? StateLink => IsFrontDoor ? null : Target.Links[LinkSet.LiveMetrics];", text, StringComparison.Ordinal);
         Assert.Contains("private Uri? NameLink => Target.Links[IsFrontDoor ? LinkSet.FrontDoor : LinkSet.Portal];", text, StringComparison.Ordinal);
 
@@ -120,7 +120,7 @@ public class TargetTileClusterCardEnvironmentDeliveryTests
             """<a href="@Target.Url.AbsoluteUri" rel="noopener noreferrer">@Target.Url.Host</a>""",
             text,
             StringComparison.Ordinal);
-        Assert.Contains("private string ResourceName => IsFrontDoor ? Target.Url.Host.Split('.')[0] : Target.Name;", text, StringComparison.Ordinal);
+        Assert.Contains("private string ResourceName => Target.ResourceName;", text, StringComparison.Ordinal);
         Assert.Equal("app-westus3", Node().Name);
         Assert.Equal("https://app-westus3.example.net/", Node().Url.AbsoluteUri);
     }
@@ -131,10 +131,11 @@ public class TargetTileClusterCardEnvironmentDeliveryTests
         var text = File.ReadAllText(TargetTileComponent());
 
         // The tile is never empty: with no checks at all it is a pending tile whose numbers say "—", and no
-        // status region or empty-state paragraph is in it.
-        Assert.Contains("private const string None = \"—\";", text, StringComparison.Ordinal);
-        Assert.Contains("""<dd>@(Target.Last?.StatusCode?.ToString(CultureInfo.InvariantCulture) ?? None)</dd>""", text, StringComparison.Ordinal);
-        Assert.Contains("""<dd>@(Target.Last?.LatencyMs is { } latency ? $"{latency} ms" : None)</dd>""", text, StringComparison.Ordinal);
+        // status region or empty-state paragraph is in it. The dash is TargetStatus.NotGiven, owned in tested C#;
+        // the two last-check cells are TargetStatus.StatusCell and TargetStatus.LatencyCell, also in tested C#.
+        Assert.Contains("private const string None = TargetStatus.NotGiven;", text, StringComparison.Ordinal);
+        Assert.Contains("""<dd>@Target.StatusCell</dd>""", text, StringComparison.Ordinal);
+        Assert.Contains("""<dd>@Target.LatencyCell</dd>""", text, StringComparison.Ordinal);
         Assert.Contains("""<time datetime="@TimeText.Iso(last.CheckedAt)">@TimeText.Clock(last.CheckedAt, Zone)</time>""", text, StringComparison.Ordinal);
         Assert.DoesNotContain("role=\"status\"", text, StringComparison.Ordinal);
         Assert.DoesNotContain("class=\"empty\"", text, StringComparison.Ordinal);
@@ -180,7 +181,7 @@ public class TargetTileClusterCardEnvironmentDeliveryTests
             text,
             StringComparison.Ordinal);
         Assert.Contains("""<TrendLine Trend="Trends.Requests(Target)" />""", text, StringComparison.Ordinal);
-        Assert.Contains("""<dd>@(telemetry.P95Ms is { } p95 ? $"{p95} ms" : None)</dd>""", text, StringComparison.Ordinal);
+        Assert.Contains("""<dd>@(telemetry.P95Ms is { } p95 ? HistoryText.Milliseconds(p95) : None)</dd>""", text, StringComparison.Ordinal);
         Assert.Contains("""<div class="@(telemetry.Errors > 0 ? "metrics__warn" : null)">""", text, StringComparison.Ordinal);
         Assert.Contains("""<dt>Errors</dt>""", text, StringComparison.Ordinal);
         Assert.Contains("""<DeepLink Href="Target.Links[LinkSet.Failures]" Title="@LinkText.For(LinkSet.Failures, Target.Name)">@Count(telemetry.Errors)</DeepLink>""", text, StringComparison.Ordinal);

@@ -3,6 +3,12 @@ using Dashboard.Health;
 
 namespace Dashboard.Work;
 
+internal static class ReadParts
+{
+    /// <summary>True when at least one of the parts the caller names was given. A <c>Read</c> drops a record whose named parts are all unsaid.</summary>
+    internal static bool Said(params object?[] parts) => parts.Any(part => part is not null);
+}
+
 /// <summary>
 /// Which work items the system's bots are handling: the content of <c>workitems.json</c>, published next to the
 /// delivery facts (<see cref="FileName"/>). The page reads it and only reads it. Every part is optional, and a file
@@ -71,28 +77,22 @@ public sealed record WorkItemsReport(
 /// <param name="Rules">How a bot may take an item, in the file's own words; null when it does not say.</param>
 public sealed record WorkItemsScope(string? Repo, int? Project, string? Rules)
 {
+    /// <summary>The file's word for the rules of the board.</summary>
+    private const string RulesWord = "rules";
+
     internal static WorkItemsScope? Read(JsonElement? section)
     {
         var scope = new WorkItemsScope(JsonRead.Text(section, "repo"), JsonRead.Count(section, "project"), ReadRules(section));
-        return scope == new WorkItemsScope(null, null, null) ? null : scope;
+        return ReadParts.Said(scope.Repo, scope.Project, scope.Rules) ? scope : null;
     }
 
-    /// <summary>A string, or the sentences of an array joined. The feed publishes an array.</summary>
-    private static string? ReadRules(JsonElement? section)
-    {
-        if (JsonRead.Text(section, "rules") is { } text)
-        {
-            return text;
-        }
-
-        var lines = JsonRead.Items(section, "rules")
-            .Where(item => item.ValueKind == JsonValueKind.String)
-            .Select(item => item.GetString()?.Trim())
-            .Where(line => !string.IsNullOrEmpty(line))
-            .Cast<string>()
-            .ToList();
-        return lines.Count == 0 ? null : string.Join(" ", lines);
-    }
+    /// <summary>
+    /// A string, or the sentences of an array joined by the array rule of <see cref="JsonRead.Strings" />. The feed
+    /// publishes an array.
+    /// </summary>
+    private static string? ReadRules(JsonElement? section) =>
+        JsonRead.Text(section, RulesWord)
+        ?? (JsonRead.Strings(section, RulesWord) is { } lines ? string.Join(" ", lines) : null);
 }
 
 /// <summary>The counts the file gives for the whole board. Each part is null when the file does not give it.</summary>
@@ -180,7 +180,7 @@ public sealed record WorkItemsStats(
             CycleTimeHours: Duration(section, "cycleTimeHours"),
             LeadTimeHours: Duration(section, "leadTimeHours"),
             PerWeek: [.. JsonRead.Items(section, "perWeek").Select(WorkWeek.Read).OfType<WorkWeek>()],
-            Rework: WorkRework.Read(JsonRead.Section(section, "rework")),
+            Rework: WorkRework.Read(JsonRead.Section(section, WorkRework.SectionWord)),
             Cost: WorkCost.Read(JsonRead.Section(section, "cost")),
             TimePerColumnHours: ColumnTimes(section),
             Throughput: ReadThroughput(section),
@@ -190,76 +190,94 @@ public sealed record WorkItemsStats(
     /// <summary>The duration object of <paramref name="name"/> under <paramref name="section"/>; null when it says nothing.</summary>
     private static WorkDuration? Duration(JsonElement? section, string name) => WorkDuration.Read(JsonRead.Section(section, name));
 
+    /// <summary>
+    /// The done count per agent: <c>throughputByAgent</c> (agent to count), most done first and then by the agent's
+    /// name; the older <c>throughput</c> array when that object is absent or no agent in it has a count; null when
+    /// neither has a row. Agents whose names differ only in case stay separate rows.
+    /// </summary>
     private static List<WorkThroughput>? ReadThroughput(JsonElement? section)
     {
-        if (JsonRead.Section(section, "throughputByAgent") is { } agents)
+        var rows = Keyed(JsonRead.Section(section, "throughputByAgent"), CountOf)
+            .Select(entry => new WorkThroughput(entry.Key, null, null, entry.Value))
+            .ToList();
+        if (rows.Count > 0)
         {
-            var rows = new List<WorkThroughput>();
-            foreach (var property in agents.EnumerateObject())
-            {
-                if (JsonRead.Count(agents, property.Name) is { } done && !string.IsNullOrWhiteSpace(property.Name))
-                {
-                    rows.Add(new WorkThroughput(property.Name.Trim(), null, null, done));
-                }
-            }
-
-            if (rows.Count > 0)
-            {
-                return [.. rows.OrderByDescending(row => row.Done ?? 0).ThenBy(row => row.Agent, StringComparer.OrdinalIgnoreCase)];
-            }
+            return [.. rows.OrderByDescending(row => row.Done ?? 0).ThenBy(row => row.Agent, StringComparer.OrdinalIgnoreCase)];
         }
 
         var listed = JsonRead.Items(section, "throughput").Select(WorkThroughput.Read).OfType<WorkThroughput>().ToList();
         return listed.Count == 0 ? null : listed;
     }
 
-    /// <summary><c>hoursByColumn</c> is the median hours per column. <c>timePerColumnHours</c> is the older object of durations.</summary>
+    /// <summary>
+    /// The time spent in each column, looked up without regard to case; null when the file has no such object or no
+    /// column in it reads as a duration (see <see cref="DurationOf"/>).
+    /// </summary>
     private static Dictionary<string, WorkDuration>? ColumnTimes(JsonElement? parent)
     {
-        if ((JsonRead.Section(parent, "hoursByColumn") ?? JsonRead.Section(parent, "timePerColumnHours")) is not { } section)
-        {
-            return null;
-        }
-
         var times = new Dictionary<string, WorkDuration>(StringComparer.OrdinalIgnoreCase);
-        foreach (var property in section.EnumerateObject())
+        foreach (var (column, duration) in Keyed(ColumnTimesSection(parent), (_, member) => DurationOf(member.Value)))
         {
-            if (string.IsNullOrWhiteSpace(property.Name))
-            {
-                continue;
-            }
-
-            var duration = property.Value.ValueKind == JsonValueKind.Object
-                ? WorkDuration.Read(property.Value)
-                : property.Value.ValueKind == JsonValueKind.Number && property.Value.TryGetDouble(out var hours) && double.IsFinite(hours) && hours >= 0
-                    ? new WorkDuration(hours, null, null)
-                    : null;
-            if (duration is not null)
-            {
-                times[property.Name.Trim()] = duration;
-            }
+            times[column] = duration!;
         }
 
         return times.Count == 0 ? null : times;
     }
 
+    /// <summary>The two file shapes of the column times: <c>hoursByColumn</c>, else the older <c>timePerColumnHours</c>.</summary>
+    private static JsonElement? ColumnTimesSection(JsonElement? parent) =>
+        JsonRead.Section(parent, "hoursByColumn") ?? JsonRead.Section(parent, "timePerColumnHours");
+
+    /// <summary>
+    /// A column's duration, written either way: an object of durations (<c>median</c>, <c>p85</c>, <c>n</c>), or a plain
+    /// number of hours that is finite and not negative. A duration read from a number is the median alone: it carries
+    /// no p85 and no count. Anything else is null.
+    /// </summary>
+    private static WorkDuration? DurationOf(JsonElement value) => value.ValueKind switch
+    {
+        JsonValueKind.Object => WorkDuration.Read(value),
+        JsonValueKind.Number when value.TryGetDouble(out var hours) && double.IsFinite(hours) && hours >= 0 => new WorkDuration(hours, null, null),
+        _ => null,
+    };
+
+    /// <summary>
+    /// The count of each key of the object of <paramref name="name"/>, looked up without regard to case; an empty
+    /// table (never null) when there is no such object or no key in it holds a count.
+    /// </summary>
     private static Dictionary<string, int> Counts(JsonElement? parent, string name)
     {
         var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        if (JsonRead.Section(parent, name) is not { } section)
+        foreach (var (key, count) in Keyed(JsonRead.Section(parent, name), CountOf))
         {
-            return counts;
-        }
-
-        foreach (var property in section.EnumerateObject())
-        {
-            if (JsonRead.Count(section, property.Name) is { } count && !string.IsNullOrWhiteSpace(property.Name))
-            {
-                counts[property.Name.Trim()] = count;
-            }
+            counts[key] = count!.Value;
         }
 
         return counts;
+    }
+
+    /// <summary>A member's count as <see cref="JsonRead.Count"/> reads it, looked up by the member's own name in <paramref name="section"/>.</summary>
+    private static int? CountOf(JsonElement section, JsonProperty member) => JsonRead.Count(section, member.Name);
+
+    /// <summary>
+    /// The one walk of a JSON object used as a dictionary: each member in the order written, its name trimmed, its
+    /// value made by <paramref name="read"/> (the strategy that says what a value is). A member with a blank name, or
+    /// whose value reads as null, is left out. None when there is no object. The callers choose their own table and
+    /// their own answer for "nothing survived".
+    /// </summary>
+    private static IEnumerable<(string Key, T Value)> Keyed<T>(JsonElement? section, Func<JsonElement, JsonProperty, T> read)
+    {
+        if (section is not { } keyed)
+        {
+            yield break;
+        }
+
+        foreach (var member in keyed.EnumerateObject())
+        {
+            if (!string.IsNullOrWhiteSpace(member.Name) && read(keyed, member) is { } value)
+            {
+                yield return (member.Name.Trim(), value);
+            }
+        }
     }
 }
 
@@ -269,7 +287,7 @@ public sealed record WorkDuration(double? Median, double? P85, int? N)
     internal static WorkDuration? Read(JsonElement? section)
     {
         var duration = new WorkDuration(JsonRead.Number(section, "median"), JsonRead.Number(section, "p85"), JsonRead.Count(section, "n"));
-        return duration == new WorkDuration(null, null, null) ? null : duration;
+        return ReadParts.Said(duration.Median, duration.P85, duration.N) ? duration : null;
     }
 }
 
@@ -283,8 +301,8 @@ public sealed record WorkWeek(DateTimeOffset? WeekStart, int? Merged, int? Deplo
             return null;
         }
 
-        var week = new WorkWeek(JsonRead.Time(element, "weekStart"), JsonRead.Count(element, "merged"), JsonRead.Count(element, "deployedProd"));
-        return week == new WorkWeek(null, null, null) ? null : week;
+        var week = new WorkWeek(JsonRead.Time(element, "weekStart"), JsonRead.Count(element, WorkThroughput.MergedWord), JsonRead.Count(element, WorkThroughput.DeployedProdWord));
+        return ReadParts.Said(week.WeekStart, week.Merged, week.DeployedProd) ? week : null;
     }
 }
 
@@ -294,10 +312,22 @@ public sealed record WorkWeek(DateTimeOffset? WeekStart, int? Merged, int? Deplo
 /// <param name="Rate">The share of finished items that were either, as a fraction from 0 to 1. A number above 1 is kept as the file gave it.</param>
 public sealed record WorkRework(int? FtFailures, int? Reverts, double? Rate)
 {
+    /// <summary>The word the work-items file uses for the functional-test failure count.</summary>
+    internal const string FtFailuresWord = "ftFailures";
+
+    /// <summary>The word the work-items file uses for the revert count.</summary>
+    internal const string RevertsWord = "reverts";
+
+    /// <summary>The word the work-items file uses for the rework section.</summary>
+    internal const string SectionWord = "rework";
+
+    /// <summary>The word the work-items file uses for the rework rate.</summary>
+    private const string RateWord = "rate";
+
     internal static WorkRework? Read(JsonElement? section)
     {
-        var rework = new WorkRework(JsonRead.Count(section, "ftFailures"), JsonRead.Count(section, "reverts"), JsonRead.Number(section, "rate"));
-        return rework == new WorkRework(null, null, null) ? null : rework;
+        var rework = new WorkRework(JsonRead.Count(section, FtFailuresWord), JsonRead.Count(section, RevertsWord), JsonRead.Number(section, RateWord));
+        return ReadParts.Said(rework.FtFailures, rework.Reverts, rework.Rate) ? rework : null;
     }
 }
 
@@ -307,7 +337,7 @@ public sealed record WorkCost(double? TotalUsd, string? Note)
     internal static WorkCost? Read(JsonElement? section)
     {
         var cost = new WorkCost(JsonRead.Number(section, "totalUsd"), JsonRead.Text(section, "note"));
-        return cost == new WorkCost(null, null) ? null : cost;
+        return ReadParts.Said(cost.TotalUsd, cost.Note) ? cost : null;
     }
 }
 
@@ -344,12 +374,24 @@ public enum WorkAudience
 }
 
 /// <summary>How much one bot identity finished.</summary>
-/// <param name="Agent">The bot's name. <c>unnamed</c> when the file counts the work and does not name the bot.</param>
+/// <param name="Agent">The bot's name. <see cref="Unnamed"/> when the file counts the work and does not name the bot.</param>
 /// <param name="Merged">Pull requests that merged.</param>
 /// <param name="DeployedProd">Items that reached production.</param>
 /// <param name="Done">Items that reached Done, from <c>throughputByAgent</c>. Null for the older merged and deployed counts.</param>
 public sealed record WorkThroughput(string Agent, int? Merged, int? DeployedProd, int? Done = null)
 {
+    /// <summary>The agent name a row is shown under when nothing names the bot.</summary>
+    public const string Unnamed = "unnamed";
+
+    /// <summary>The word the work-items file uses for the merged count.</summary>
+    internal const string MergedWord = "merged";
+
+    /// <summary>The word the work-items file uses for the count of items that reached production.</summary>
+    internal const string DeployedProdWord = "deployedProd";
+
+    /// <summary>The file's word for a bot's name, both in a throughput row and on an item.</summary>
+    internal const string AgentWord = "agent";
+
     internal static WorkThroughput? Read(JsonElement element)
     {
         if (element.ValueKind != JsonValueKind.Object)
@@ -357,10 +399,10 @@ public sealed record WorkThroughput(string Agent, int? Merged, int? DeployedProd
             return null;
         }
 
-        var name = JsonRead.Text(element, "agent") ?? JsonRead.Text(element, "name") ?? JsonRead.Text(element, "identity");
-        var merged = JsonRead.Count(element, "merged");
-        var deployed = JsonRead.Count(element, "deployedProd");
-        return name is null && merged is null && deployed is null ? null : new WorkThroughput(name ?? "unnamed", merged, deployed);
+        var name = JsonRead.Text(element, AgentWord) ?? JsonRead.Text(element, "name") ?? JsonRead.Text(element, "identity");
+        var merged = JsonRead.Count(element, MergedWord);
+        var deployed = JsonRead.Count(element, DeployedProdWord);
+        return ReadParts.Said(name, merged, deployed) ? new WorkThroughput(name ?? Unnamed, merged, deployed) : null;
     }
 }
 
@@ -368,21 +410,77 @@ public sealed record WorkThroughput(string Agent, int? Merged, int? DeployedProd
 /// <param name="Kind"><c>status</c> or <c>blocker</c> when the feed says which. Null for an older note.</param>
 public sealed record WorkNote(string? Text, Uri? Url, DateTimeOffset? At, string? Kind = null)
 {
+    /// <summary>The feed's kind word for a note that says what blocked the item.</summary>
+    internal const string BlockerKind = "blocker";
+
+    /// <summary>The feed's kind word for a note that gives the bot's latest status.</summary>
+    internal const string StatusKind = "status";
+
+    /// <summary>The heading shown over a blocker note.</summary>
+    internal const string BlockerHeading = "Blocker";
+
+    /// <summary>The heading shown over a status note, and over a note of any other kind.</summary>
+    internal const string StatusHeading = "Status";
+
+    /// <summary>The feed's word for the note's words.</summary>
+    internal const string TextWord = "text";
+
+    /// <summary>The feed's word for the note's page. The note is not a board item, so it names its own page rather than <see cref="WorkItemIdentity.UrlWord" />.</summary>
+    internal const string UrlWord = "url";
+
+    /// <summary>The feed's word for when the note was written.</summary>
+    internal const string AtWord = "at";
+
+    /// <summary>The feed's word for whether the note is a status or a blocker.</summary>
+    internal const string KindWord = "kind";
+
+    /// <summary>The file's word both for a note's words (the older form) and for an item's comment section.</summary>
+    internal const string CommentWord = "comment";
+
     internal static WorkNote? Read(JsonElement? section)
     {
-        var text = JsonRead.Text(section, "text") ?? JsonRead.Text(section, "comment") ?? JsonRead.Text(section, "summary");
-        var url = JsonRead.Address(section, "url");
-        var at = JsonRead.Time(section, "at");
-        return text is null && url is null && at is null ? null : new WorkNote(text, url, at);
+        var text = JsonRead.Text(section, TextWord) ?? JsonRead.Text(section, CommentWord) ?? JsonRead.Text(section, "summary");
+        var url = JsonRead.Address(section, UrlWord);
+        var at = JsonRead.Time(section, AtWord);
+        return ReadParts.Said(text, url, at) ? new WorkNote(text, url, at) : null;
     }
 }
 
-/// <summary>One work item on the board.</summary>
+/// <summary>Which item on the board this is: its number, title, page, state word and column.</summary>
 /// <param name="Number">Its number on the board; null when the file does not give one.</param>
 /// <param name="Title">Its title.</param>
 /// <param name="Url">Its page.</param>
 /// <param name="State">The board's own state word, when it is not the column.</param>
 /// <param name="Column">The column it is in now.</param>
+public sealed record WorkItemIdentity(int? Number, string? Title, Uri? Url, string? State, string? Column)
+{
+    /// <summary>True when the file names no item: no number, title, page or column. A state word alone names none.</summary>
+    public bool IsUnsaid => Number is null && Title is null && Url is null && Column is null;
+
+    /// <summary>The file's word for an item's or pull request's number on the board.</summary>
+    internal const string NumberWord = "number";
+
+    /// <summary>The file's word for an item's or pull request's page, and for a checks page.</summary>
+    internal const string UrlWord = "url";
+
+    /// <summary>The file's word for an item's or pull request's state word, and a checks state.</summary>
+    internal const string StateWord = "state";
+
+    /// <summary>The file's word for an item's current column, and for the column a visit was in.</summary>
+    internal const string ColumnWord = "column";
+
+    internal static WorkItemIdentity Read(JsonElement element) =>
+        new(
+            JsonRead.Count(element, NumberWord),
+            JsonRead.Text(element, "title"),
+            JsonRead.Address(element, UrlWord),
+            JsonRead.Text(element, StateWord),
+            JsonRead.Text(element, ColumnWord));
+}
+
+/// <summary>One work item on the board.</summary>
+/// <remarks>An item's identity is <c>Number</c>, <c>Title</c>, <c>Url</c> and <c>Column</c>. An item that says none of them is left out, even when it carries a cost, pull requests or a release candidate. An item that says only a column is kept.</remarks>
+/// <param name="Identity">Which item it is: its number, title, page, state word and column.</param>
 /// <param name="ColumnHistory">When it entered each column, in the file's order.</param>
 /// <param name="Assignee">Who it is assigned to, a person or a bot.</param>
 /// <param name="Agent">The bot handling it, when one is.</param>
@@ -395,11 +493,7 @@ public sealed record WorkNote(string? Text, Uri? Url, DateTimeOffset? At, string
 /// <param name="Rework">Functional-test failures and reverts of this item; null when the file does not say.</param>
 /// <param name="Blocker">The bot's latest status, or the comment that says what blocked it; null when the file does not say.</param>
 public sealed record WorkItem(
-    int? Number,
-    string? Title,
-    Uri? Url,
-    string? State,
-    string? Column,
+    WorkItemIdentity Identity,
     IReadOnlyList<ColumnVisit> ColumnHistory,
     string? Assignee,
     string? Agent,
@@ -420,15 +514,11 @@ public sealed record WorkItem(
         }
 
         var item = new WorkItem(
-            JsonRead.Count(element, "number"),
-            JsonRead.Text(element, "title"),
-            JsonRead.Address(element, "url"),
-            JsonRead.Text(element, "state"),
-            JsonRead.Text(element, "column"),
+            WorkItemIdentity.Read(element),
             [.. JsonRead.Items(element, "columnHistory").Select(ColumnVisit.Read).OfType<ColumnVisit>()],
             JsonRead.Text(element, "assignee"),
-            JsonRead.Text(element, "agent"),
-            Addresses(element, "cursorSessions"),
+            JsonRead.Text(element, WorkThroughput.AgentWord),
+            JsonRead.Addresses(element, "cursorSessions"),
             [.. JsonRead.Items(element, "prs").Select(WorkPullRequest.Read).OfType<WorkPullRequest>()],
             ReleaseCandidate.Read(JsonRead.Section(element, "releaseCandidate")),
             WorkItemEnvironments.Read(JsonRead.Section(element, "environments")),
@@ -436,45 +526,26 @@ public sealed record WorkItem(
             ReadWorker(element),
             ItemRework(element),
             Note(element));
-        return item.Number is null && item.Title is null && item.Url is null && item.Column is null ? null : item;
+        return ReadParts.Said(item.Identity.Number, item.Identity.Title, item.Identity.Url, item.Identity.Column) ? item : null;
     }
 
-    private static List<Uri> Addresses(JsonElement parent, string name)
-    {
-        var addresses = new List<Uri>();
-        foreach (var item in JsonRead.Items(parent, name))
-        {
-            if (item.ValueKind == JsonValueKind.String && JsonRead.Address(item.GetString()) is { } address)
-            {
-                addresses.Add(address);
-            }
-        }
+    private static WorkWorker ReadWorker(JsonElement element) => WorkAudienceWords.WorkerOf(JsonRead.Text(element, "worker"));
 
-        return addresses;
-    }
-
-    private static WorkWorker ReadWorker(JsonElement element) => JsonRead.Text(element, "worker")?.ToLowerInvariant() switch
-    {
-        "bot" => WorkWorker.Bot,
-        "team" => WorkWorker.Team,
-        _ => WorkWorker.Unknown,
-    };
-
-    /// <summary><c>ftFailures</c> and <c>reverts</c> on the item. The older <c>rework</c> object is used when those are absent.</summary>
+    /// <summary><see cref="WorkRework.FtFailuresWord"/> and <see cref="WorkRework.RevertsWord"/> on the item. The older <see cref="WorkRework.SectionWord"/> object is used when those are absent.</summary>
     private static WorkRework? ItemRework(JsonElement element)
     {
-        var failures = JsonRead.Count(element, "ftFailures");
-        var reverts = JsonRead.Count(element, "reverts");
+        var failures = JsonRead.Count(element, WorkRework.FtFailuresWord);
+        var reverts = JsonRead.Count(element, WorkRework.RevertsWord);
         return failures is not null || reverts is not null
             ? new WorkRework(failures, reverts, null)
-            : WorkRework.Read(JsonRead.Section(element, "rework"));
+            : WorkRework.Read(JsonRead.Section(element, WorkRework.SectionWord));
     }
 
     /// <summary>The first note found, in order: <c>latestStatusComment</c>, <c>blocker</c>, <c>comment</c>, then <c>status</c> with <c>statusUrl</c> and <c>statusAt</c>.</summary>
     private static WorkNote? Note(JsonElement element) =>
         StatusComment(JsonRead.Section(element, "latestStatusComment"))
         ?? WorkNote.Read(JsonRead.Section(element, "blocker"))
-        ?? WorkNote.Read(JsonRead.Section(element, "comment"))
+        ?? WorkNote.Read(JsonRead.Section(element, WorkNote.CommentWord))
         ?? (JsonRead.Text(element, "status") is { } status
             ? new WorkNote(status, JsonRead.Address(element, "statusUrl"), JsonRead.Time(element, "statusAt"))
             : null);
@@ -482,19 +553,19 @@ public sealed record WorkItem(
     /// <summary><c>latestStatusComment</c>: a link, when it was written, and whether it is a status or a blocker.</summary>
     private static WorkNote? StatusComment(JsonElement? section)
     {
-        var kind = JsonRead.Text(section, "kind");
-        var url = JsonRead.Address(section, "url");
-        var at = JsonRead.Time(section, "at");
-        var text = JsonRead.Text(section, "text");
-        if (kind is null && url is null && at is null && text is null)
+        var kind = JsonRead.Text(section, WorkNote.KindWord);
+        var url = JsonRead.Address(section, WorkNote.UrlWord);
+        var at = JsonRead.Time(section, WorkNote.AtWord);
+        var text = JsonRead.Text(section, WorkNote.TextWord);
+        if (!ReadParts.Said(kind, url, at, text))
         {
             return null;
         }
 
         var label = kind?.ToLowerInvariant() switch
         {
-            "blocker" => "Blocker",
-            "status" => "Status",
+            WorkNote.BlockerKind => WorkNote.BlockerHeading,
+            WorkNote.StatusKind => WorkNote.StatusHeading,
             null => text,
             _ => kind,
         };
@@ -515,19 +586,28 @@ public sealed record ColumnVisit(string? Column, DateTimeOffset? EnteredAt, Date
         }
 
         var visit = new ColumnVisit(
-            JsonRead.Text(element, "column"),
+            JsonRead.Text(element, WorkItemIdentity.ColumnWord),
             JsonRead.Time(element, "enteredAt"),
             JsonRead.Time(element, "leftAt"),
             JsonRead.Number(element, "hours"));
-        return visit.Column is null && visit.EnteredAt is null && visit.LeftAt is null && visit.Hours is null ? null : visit;
+        return ReadParts.Said(visit.Column, visit.EnteredAt, visit.LeftAt, visit.Hours) ? visit : null;
     }
 }
 
 /// <summary>A pull request opened for a work item.</summary>
-/// <param name="Checks">What the pull request's checks concluded: <c>passed</c>, <c>failed</c>, <c>pending</c>, or the file's own word.</param>
+/// <remarks>A pull request is kept when it says any of <c>Number</c>, <c>Url</c>, <c>State</c>, <c>Checks</c> or <c>ChecksUrl</c>. One that says only <c>MergedAt</c> and/or <c>MergeSha</c> is left out.</remarks>
+/// <param name="Checks">What the pull request's checks concluded: <see cref="PassedChecks"/>, <see cref="FailedChecks"/>, <see cref="PendingChecks"/>, or the file's own word.</param>
 /// <param name="ChecksUrl">The checks page, when the file gives one.</param>
 public sealed record WorkPullRequest(int? Number, Uri? Url, string? State, DateTimeOffset? MergedAt, string? MergeSha, string? Checks = null, Uri? ChecksUrl = null)
 {
+    /// <summary>The word the page shows when the checks passed.</summary>
+    public const string PassedChecks = "passed";
+
+    /// <summary>The word the page shows when the checks failed.</summary>
+    public const string FailedChecks = "failed";
+
+    /// <summary>The word the page shows when the checks are still pending.</summary>
+    public const string PendingChecks = "pending";
     internal static WorkPullRequest? Read(JsonElement element)
     {
         if (element.ValueKind != JsonValueKind.Object)
@@ -537,33 +617,36 @@ public sealed record WorkPullRequest(int? Number, Uri? Url, string? State, DateT
 
         var (checks, checksUrl) = ChecksOf(element);
         var pull = new WorkPullRequest(
-            JsonRead.Count(element, "number"),
-            JsonRead.Address(element, "url"),
-            JsonRead.Text(element, "state"),
+            JsonRead.Count(element, WorkItemIdentity.NumberWord),
+            JsonRead.Address(element, WorkItemIdentity.UrlWord),
+            JsonRead.Text(element, WorkItemIdentity.StateWord),
             JsonRead.Time(element, "mergedAt"),
             JsonRead.Text(element, "mergeSha"),
             checks,
             checksUrl);
-        return pull.Number is null && pull.Url is null && pull.State is null && pull.Checks is null && pull.ChecksUrl is null ? null : pull;
+        return ReadParts.Said(pull.Number, pull.Url, pull.State, checks, checksUrl) ? pull : null;
     }
+
+    /// <summary>The field the file uses for the checks object or flat word.</summary>
+    private const string ChecksField = "checks";
 
     private static (string? Result, Uri? Url) ChecksOf(JsonElement element)
     {
-        if (JsonRead.Section(element, "checks") is { } section)
+        if (JsonRead.Section(element, ChecksField) is { } section)
         {
-            var word = JsonRead.Text(section, "result") ?? JsonRead.Text(section, "state") ?? JsonRead.Text(section, "conclusion");
-            return (CheckWord(word), JsonRead.Address(section, "url"));
+            var word = JsonRead.Text(section, "result") ?? JsonRead.Text(section, WorkItemIdentity.StateWord) ?? JsonRead.Text(section, "conclusion");
+            return (CheckWord(word), JsonRead.Address(section, WorkItemIdentity.UrlWord));
         }
 
-        return (CheckWord(JsonRead.Text(element, "checks") ?? JsonRead.Text(element, "checksResult")), JsonRead.Address(element, "checksUrl"));
+        return (CheckWord(JsonRead.Text(element, ChecksField) ?? JsonRead.Text(element, "checksResult")), JsonRead.Address(element, "checksUrl"));
     }
 
     private static string? CheckWord(string? word) => word?.ToLowerInvariant() switch
     {
         null => null,
-        "success" or "succeeded" or "pass" or "passed" => "passed",
-        "failure" or "failed" or "fail" => "failed",
-        "pending" or "queued" or "in_progress" or "in progress" => "pending",
+        "success" or "succeeded" or "pass" or "passed" => PassedChecks,
+        "failure" or "failed" or "fail" => FailedChecks,
+        "pending" or "queued" or "in_progress" or "in progress" => PendingChecks,
         _ => word!.Trim(),
     };
 }
@@ -573,8 +656,8 @@ public sealed record ReleaseCandidate(string? Version, DateTimeOffset? CreatedAt
 {
     internal static ReleaseCandidate? Read(JsonElement? section)
     {
-        var candidate = new ReleaseCandidate(VersionText.Display(JsonRead.Text(section, "version")), JsonRead.Time(section, "createdAt"));
-        return candidate == new ReleaseCandidate(null, null) ? null : candidate;
+        var candidate = new ReleaseCandidate(VersionText.Read(section), JsonRead.Time(section, "createdAt"));
+        return ReadParts.Said(candidate.Version, candidate.CreatedAt) ? candidate : null;
     }
 }
 
@@ -583,8 +666,17 @@ public sealed record WorkItemEnvironments(WorkDeployment? Tdd, WorkDeployment? U
 {
     public static WorkItemEnvironments None { get; } = new(null, null, null);
 
+    /// <summary>The word the work-items file uses for the tdd environment, and the place name the page shows for it.</summary>
+    public const string TddWord = "tdd";
+
+    /// <summary>The word the work-items file uses for the uat environment, and the place name the page shows for it.</summary>
+    public const string UatWord = "uat";
+
+    /// <summary>The word the work-items file uses for the prod environment, and the place name the page shows for it.</summary>
+    public const string ProdWord = "prod";
+
     internal static WorkItemEnvironments Read(JsonElement? section) =>
-        new(Deployment(section, "tdd"), Deployment(section, "uat"), Deployment(section, "prod"));
+        new(Deployment(section, TddWord), Deployment(section, UatWord), Deployment(section, ProdWord));
 
     private static WorkDeployment? Deployment(JsonElement? parent, string name)
     {
@@ -611,7 +703,7 @@ public sealed record WorkItemEnvironments(WorkDeployment? Tdd, WorkDeployment? U
 public sealed record WorkDeployment(string? Version, DateTimeOffset? DeployedAt)
 {
     internal static WorkDeployment Read(JsonElement element) =>
-        new(VersionText.Display(JsonRead.Text(element, "version")), JsonRead.Time(element, "deployedAt"));
+        new(VersionText.Read(element), JsonRead.Time(element, "deployedAt"));
 }
 
 /// <summary>One Octopus release and the work items it carries.</summary>
@@ -627,20 +719,37 @@ public sealed record WorkRelease(string? Version, string? Sha, IReadOnlyList<int
             return null;
         }
 
-        var items = new List<int>();
-        foreach (var item in JsonRead.Items(element, "items"))
+        IReadOnlyList<int> items = [.. JsonRead.Items(element, "items").Select(ItemNumber).OfType<int>()];
+        var release = new WorkRelease(VersionText.Read(element), JsonRead.Text(element, "sha"), items);
+        return release.Version is null && items.Count == 0 ? null : release;
+    }
+
+    /// <summary>
+    /// The work item number an array entry holds: a JSON number that fits <see cref="int"/> and is not negative, or a
+    /// finite, non-negative, in-range double rounded to the nearest whole number. Anything else (strings, negatives,
+    /// objects, out-of-range or non-finite numbers) is null.
+    /// <para>
+    /// A half is rounded to the even number, as <see cref="Math.Round(double)" /> does, unlike <see cref="JsonRead.Count" />
+    /// which rounds a half away from zero (2.5 → 3). This difference is intentional and pinned by tests.
+    /// </para>
+    /// </summary>
+    private static int? ItemNumber(JsonElement item)
+    {
+        if (item.ValueKind != JsonValueKind.Number)
         {
-            if (item.ValueKind == JsonValueKind.Number && item.TryGetInt32(out var number) && number >= 0)
-            {
-                items.Add(number);
-            }
-            else if (item.ValueKind == JsonValueKind.Number && item.TryGetDouble(out var real) && double.IsFinite(real) && real >= 0 && real <= int.MaxValue)
-            {
-                items.Add((int)Math.Round(real));
-            }
+            return null;
         }
 
-        var release = new WorkRelease(VersionText.Display(JsonRead.Text(element, "version")), JsonRead.Text(element, "sha"), items);
-        return release.Version is null && items.Count == 0 ? null : release;
+        if (item.TryGetInt32(out var number) && number >= 0)
+        {
+            return number;
+        }
+
+        if (item.TryGetDouble(out var real) && double.IsFinite(real) && real >= 0 && real <= int.MaxValue)
+        {
+            return (int)Math.Round(real);
+        }
+
+        return null;
     }
 }

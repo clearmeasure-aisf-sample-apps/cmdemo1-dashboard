@@ -1,14 +1,31 @@
-using System.Globalization;
 using System.Text.Json;
+using Dashboard.Runtime;
 
 namespace Dashboard.Health;
 
-/// <summary>The outcome of reading <c>topology.json</c>: a topology, or the reasons there is none.</summary>
+/// <summary>
+/// The outcome of reading <c>topology.json</c>: a topology, or the reasons there is none. The health page's name for
+/// the app's one value-or-problems record, <see cref="RuntimeParseResult{T}"/> of a <see cref="Health.Topology"/>
+/// (#1811): both ways of making one go through that record, so the rules of "no value, and here is why" are written
+/// once for every file reader.
+/// </summary>
 public sealed record TopologyParseResult(Topology? Topology, IReadOnlyList<string> Errors)
 {
     public bool IsValid => Topology is not null;
 
-    public static TopologyParseResult Failed(params string[] errors) => new(null, errors);
+    /// <summary>No topology, the problems as they were given: <see cref="RuntimeParseResult{T}.Failed"/>.</summary>
+    public static TopologyParseResult Failed(params string[] errors) => From(RuntimeParseResult<Topology>.Failed(errors));
+
+    /// <summary>
+    /// The one way the reader of <c>topology.json</c> hands over the problems it gathered while reading:
+    /// <see cref="RuntimeParseResult{T}.Collected"/>, the same way as for <c>runtime/</c>. Any problem means no
+    /// topology and the problems as they are, in their order; no problem means the topology, made only then.
+    /// </summary>
+    internal static TopologyParseResult Collected(IReadOnlyList<string> errors, Func<Topology> topology) =>
+        From(RuntimeParseResult<Topology>.Collected(errors, topology));
+
+    /// <summary>The shared record, under the name and the parts the health page reads.</summary>
+    internal static TopologyParseResult From(RuntimeParseResult<Topology> result) => new(result.Value, result.Errors);
 }
 
 /// <summary>
@@ -18,52 +35,29 @@ public sealed record TopologyParseResult(Topology? Topology, IReadOnlyList<strin
 /// </summary>
 public static class TopologyParser
 {
-    private static readonly JsonDocumentOptions Options = new()
-    {
-        AllowTrailingCommas = true,
-        CommentHandling = JsonCommentHandling.Skip,
-    };
-
     public static TopologyParseResult Parse(string? json)
     {
-        if (string.IsNullOrWhiteSpace(json))
+        // The app's one opener (#1784): the same three refusals, in the same words, and the same options as runtime/.
+        if (!RuntimeManifestParser.TryOpen(json, out var document, out var problem))
         {
-            return TopologyParseResult.Failed("The file is empty.");
-        }
-
-        JsonDocument document;
-        try
-        {
-            document = JsonDocument.Parse(json, Options);
-        }
-        catch (JsonException exception)
-        {
-            // Line and position, not the exception's message: the published app carries no framework message texts.
-            return TopologyParseResult.Failed(
-                $"The file is not valid JSON (line {exception.LineNumber + 1}, position {exception.BytePositionInLine + 1}).");
+            return TopologyParseResult.Failed(problem);
         }
 
         using (document)
         {
             var root = document.RootElement;
-            if (root.ValueKind != JsonValueKind.Object)
-            {
-                return TopologyParseResult.Failed("The file must contain a JSON object.");
-            }
-
             var errors = new List<string>();
             var system = ReadSystem(root, errors);
-            var generated = ReadTime(root, "generated");
+            var generated = JsonRead.Time(root, "generated");
             var environments = ReadEnvironments(root, errors);
             var cluster = ReadCluster(root, errors);
-            return errors.Count > 0
-                ? new TopologyParseResult(null, errors)
-                : new TopologyParseResult(new Topology(system, generated, environments, cluster), []);
+            return TopologyParseResult.Collected(errors, () => new Topology(system, generated, environments, cluster));
         }
     }
 
     private static SystemInfo ReadSystem(JsonElement root, List<string> errors)
     {
+        const string Path = "system";
         var slug = string.Empty;
         string? name = null;
         Uri? repository = null;
@@ -71,20 +65,20 @@ public static class TopologyParser
         Uri? cost = null;
         Uri? deployments = null;
         DashboardInfo? dashboard = null;
-        if (root.TryGetProperty("system", out var system) && system.ValueKind == JsonValueKind.Object)
+        if (root.TryGetProperty(Path, out var system) && system.ValueKind == JsonValueKind.Object)
         {
-            slug = ReadText(system, "slug") ?? string.Empty;
-            name = ReadText(system, "name");
-            repository = ReadOptionalAddress(system, "repository", "system", errors);
-            delivery = ReadOptionalAddress(system, "deliveryUrl", "system", errors);
-            cost = ReadOptionalAddress(system, "costUrl", "system", errors);
-            deployments = ReadOptionalAddress(system, "deploymentsUrl", "system", errors);
+            slug = JsonRead.Text(system, "slug") ?? string.Empty;
+            name = JsonRead.Text(system, NameField);
+            repository = ReadOptionalAddress(system, "repository", Path, errors);
+            delivery = ReadOptionalAddress(system, "deliveryUrl", Path, errors);
+            cost = ReadOptionalAddress(system, "costUrl", Path, errors);
+            deployments = ReadOptionalAddress(system, "deploymentsUrl", Path, errors);
             dashboard = ReadDashboard(system);
         }
 
         return new SystemInfo(
             Slug: slug,
-            Name: name ?? (slug.Length > 0 ? slug : "System"),
+            Name: name ?? (slug.Length > 0 ? slug : SystemInfo.DefaultName),
             Repository: repository,
             DeliveryUrl: delivery,
             CostUrl: cost,
@@ -105,22 +99,23 @@ public static class TopologyParser
         }
 
         return ReadOptionalPath(dashboard, "buildPath") is { } build
-            ? new DashboardInfo(ReadText(dashboard, "name") ?? DashboardInfo.DefaultName, build)
+            ? new DashboardInfo(JsonRead.Text(dashboard, NameField) ?? DashboardInfo.DefaultName, build)
             : null;
     }
 
     private static List<EnvironmentInfo> ReadEnvironments(JsonElement root, List<string> errors)
     {
+        const string Section = "environments";
         var environments = new List<EnvironmentInfo>();
-        if (!root.TryGetProperty("environments", out var array) || array.ValueKind != JsonValueKind.Array)
+        if (!root.TryGetProperty(Section, out var array) || array.ValueKind != JsonValueKind.Array)
         {
-            errors.Add("environments: missing or not an array.");
+            errors.Add($"{Section}: missing or not an array.");
             return environments;
         }
 
-        foreach (var (element, path, _) in Objects(array, "environments", errors))
+        foreach (var (element, path, _) in Objects(array, Section, errors))
         {
-            var name = ReadText(element, "name");
+            var name = JsonRead.Text(element, NameField);
             if (name is null)
             {
                 errors.Add($"{path}.name: missing or empty.");
@@ -132,12 +127,12 @@ public static class TopologyParser
             var deployables = ReadDeployables(element, path, errors);
             environments.Add(new EnvironmentInfo(
                 name,
-                ReadText(element, "tier"),
+                JsonRead.Text(element, "tier"),
                 deployables,
                 versions,
                 history,
                 ReadLinks(element),
-                ReadText(element, "namespace"),
+                JsonRead.Text(element, "namespace"),
                 ReadPages(element)));
         }
 
@@ -151,20 +146,20 @@ public static class TopologyParser
     /// </summary>
     private static List<PageLink>? ReadPages(JsonElement parent)
     {
-        if (!parent.TryGetProperty("pages", out var pages) || pages.ValueKind != JsonValueKind.Array)
+        const string Pages = "pages";
+        if (!JsonRead.HasArray(parent, Pages))
         {
             return null;
         }
 
         var found = new List<PageLink>();
-        foreach (var page in pages.EnumerateArray())
+        foreach (var page in JsonRead.Items(parent, Pages))
         {
             if (page.ValueKind == JsonValueKind.Object
-                && ReadText(page, "name") is { } name
-                && page.TryGetProperty("url", out var url)
-                && ReadAddress(url) is { } address)
+                && JsonRead.Text(page, NameField) is { } name
+                && JsonRead.Address(page, UrlField) is { } address)
             {
-                found.Add(new PageLink(name, address, ReadText(page, "deployable")));
+                found.Add(new PageLink(name, address, JsonRead.Text(page, "deployable")));
             }
         }
 
@@ -193,7 +188,7 @@ public static class TopologyParser
         var status = ReadOptionalAddress(cluster, "statusUrl", Path, errors);
         var service = ReadOptionalAddress(cluster, "serviceUrl", Path, errors);
         var found = new Dictionary<string, Uri>(StringComparer.Ordinal);
-        if (cluster.TryGetProperty("links", out var links) && links.ValueKind == JsonValueKind.Object)
+        if (JsonRead.Section(cluster, Links) is { } links)
         {
             foreach (var key in new[] { LinkSet.Portal, LinkSet.Workloads })
             {
@@ -204,18 +199,19 @@ public static class TopologyParser
             }
         }
 
-        return new ClusterInfo(ReadText(cluster, "name"), status, service, found.Count == 0 ? null : new LinkSet(found));
+        return new ClusterInfo(JsonRead.Text(cluster, NameField), status, service, found.Count == 0 ? null : new LinkSet(found));
     }
 
     private static List<DeployableInfo> ReadDeployables(JsonElement environment, string environmentPath, List<string> errors)
     {
+        const string Section = "deployables";
         var deployables = new List<DeployableInfo>();
-        if (!TryReadOptionalArray(environment, "deployables", environmentPath, errors, out var array))
+        if (!TryReadOptionalArray(environment, Section, environmentPath, errors, out var array))
         {
             return deployables;
         }
 
-        foreach (var (element, path, _) in Objects(array, $"{environmentPath}.deployables", errors))
+        foreach (var (element, path, _) in Objects(array, $"{environmentPath}.{Section}", errors))
         {
             var project = ReadOptionalAddress(element, "projectUrl", path, errors);
             var frontDoor = ReadOptionalAddress(element, "frontDoor", path, errors);
@@ -223,9 +219,9 @@ public static class TopologyParser
             var pinHistory = ReadOptionalAddress(element, "pinHistoryUrl", path, errors);
             var nodes = ReadNodes(element, path, errors);
             deployables.Add(new DeployableInfo(
-                Name: ReadText(element, "name") ?? "app",
+                Name: JsonRead.Text(element, NameField) ?? "app",
                 FrontDoor: frontDoor,
-                HealthPath: ReadPath(element, "healthPath", DeployableInfo.DefaultHealthPath),
+                HealthPath: ReadPath(element, "healthPath", HealthPaths.DefaultHealthPath),
                 AlivePath: ReadPath(element, "alivePath", DeployableInfo.DefaultAlivePath),
                 VersionPath: ReadPath(element, "versionPath", DeployableInfo.DefaultVersionPath),
                 Nodes: nodes,
@@ -250,7 +246,7 @@ public static class TopologyParser
             return null;
         }
 
-        var address = ReadAddress(value);
+        var address = JsonRead.Address(value);
         if (address is null)
         {
             errors.Add(Messages.Address(parentPath, property, required: false));
@@ -261,24 +257,25 @@ public static class TopologyParser
 
     private static List<NodeInfo> ReadNodes(JsonElement deployable, string deployablePath, List<string> errors)
     {
+        const string Section = "nodes";
         var nodes = new List<NodeInfo>();
-        if (!TryReadOptionalArray(deployable, "nodes", deployablePath, errors, out var array))
+        if (!TryReadOptionalArray(deployable, Section, deployablePath, errors, out var array))
         {
             return nodes;
         }
 
-        foreach (var (element, path, _) in Objects(array, $"{deployablePath}.nodes", errors))
+        foreach (var (element, path, _) in Objects(array, $"{deployablePath}.{Section}", errors))
         {
-            var url = element.TryGetProperty("url", out var value) ? ReadAddress(value) : null;
+            var url = element.TryGetProperty(UrlField, out var value) ? JsonRead.Address(value) : null;
             if (url is null)
             {
-                errors.Add(Messages.Address(path, "url", required: true));
+                errors.Add(Messages.Address(path, UrlField, required: true));
                 continue;
             }
 
             // Without a role, the order of the nodes read decides: the first node read is the primary.
-            var role = ReadText(element, "role")?.ToLowerInvariant() ?? NodeRole.Default(nodes.Count);
-            nodes.Add(new NodeInfo(ReadText(element, "name") ?? url.Host, ReadText(element, "region"), role, url, ReadLinks(element)));
+            var role = NodeRole.Read(element) ?? NodeRole.Default(nodes.Count);
+            nodes.Add(new NodeInfo(JsonRead.Text(element, NameField) ?? url.Host, JsonRead.Text(element, NodeRole.RegionWord), role, url, ReadLinks(element)));
         }
 
         return nodes;
@@ -291,7 +288,7 @@ public static class TopologyParser
     /// </summary>
     private static LinkSet? ReadLinks(JsonElement parent)
     {
-        if (!parent.TryGetProperty("links", out var links) || links.ValueKind != JsonValueKind.Object)
+        if (JsonRead.Section(parent, Links) is not { } links)
         {
             return null;
         }
@@ -299,7 +296,7 @@ public static class TopologyParser
         var found = new Dictionary<string, Uri>(StringComparer.Ordinal);
         foreach (var property in links.EnumerateObject())
         {
-            if (ReadAddress(property.Value) is { } address)
+            if (JsonRead.Address(property.Value) is { } address)
             {
                 found[property.Name] = address;
             }
@@ -331,6 +328,15 @@ public static class TopologyParser
             yield return (element, path, position);
         }
     }
+
+    /// <summary>The element word the links of a cluster, an environment, a deployable or a node live under.</summary>
+    private const string Links = "links";
+
+    /// <summary>The element word that names a system, an environment, a page, a cluster, a deployable or a node.</summary>
+    private const string NameField = "name";
+
+    /// <summary>The element word of the address a node or a page is called at.</summary>
+    private const string UrlField = "url";
 
     /// <summary>The sentences the page says a refused part of the file in; the tests pin them letter for letter.</summary>
     private static class Messages
@@ -365,23 +371,12 @@ public static class TopologyParser
         return true;
     }
 
-    private static string? ReadText(JsonElement parent, string property)
-    {
-        if (!parent.TryGetProperty(property, out var value) || value.ValueKind != JsonValueKind.String)
-        {
-            return null;
-        }
-
-        var text = value.GetString()?.Trim();
-        return string.IsNullOrEmpty(text) ? null : text;
-    }
-
     private static string ReadPath(JsonElement parent, string property, string fallback) =>
         ReadOptionalPath(parent, property) ?? fallback;
 
-    /// <summary>An optional path, or none: <see cref="ReadText"/> answers null for anything but a word.</summary>
+    /// <summary>An optional path, or none: <see cref="JsonRead.Text"/> answers null for anything but a word.</summary>
     private static string? ReadOptionalPath(JsonElement parent, string property) =>
-        SitePath.Parse(ReadText(parent, property));
+        SitePath.Parse(JsonRead.Text(parent, property));
 
     /// <summary>An optional array of paths; null when absent, an error for anything but strings.</summary>
     private static List<string>? ReadPaths(JsonElement parent, string property, string parentPath, List<string> errors)
@@ -405,26 +400,5 @@ public static class TopologyParser
         }
 
         return paths;
-    }
-
-    private static DateTimeOffset? ReadTime(JsonElement parent, string property)
-    {
-        var text = ReadText(parent, property);
-        return DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var time)
-            ? time
-            : null;
-    }
-
-    private static Uri? ReadAddress(JsonElement value)
-    {
-        if (value.ValueKind != JsonValueKind.String)
-        {
-            return null;
-        }
-
-        return Uri.TryCreate(value.GetString()?.Trim(), UriKind.Absolute, out var address)
-            && (address.Scheme == Uri.UriSchemeHttp || address.Scheme == Uri.UriSchemeHttps)
-            ? address
-            : null;
     }
 }

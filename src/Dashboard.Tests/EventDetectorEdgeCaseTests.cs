@@ -1,3 +1,5 @@
+using static Dashboard.Tests.NodeObservations;
+
 namespace Dashboard.Tests;
 
 /// <summary>
@@ -33,45 +35,17 @@ public class EventDetectorEdgeCaseTests
     private static readonly DateTimeOffset Started = Now.AddHours(-1);
     private static readonly string[] Regions = ["westus3", "eastus2", "centralus"];
 
-    /// <summary>One endpoint at one check: the state, and where the check answers, its words.</summary>
-    private static NodeObservation Seen(HealthState state, string? version = "2.4.14", long? uptime = null, int? status = null, string? detail = null)
-    {
-        var telemetry = uptime is null
-            ? null
-            : new TelemetrySnapshot(0, 0, 0, 0, null, 0, 0, 0, null, 0, Now)
-            {
-                Process = new ProcessVitals(null, null, null, null, null, null, uptime),
-            };
-        return new NodeObservation(state, version, telemetry, state == HealthState.Pending ? null : new ProbeResult(state, status, status is null ? null : 40, Now, version, detail));
-    }
 
-    private static IReadOnlyList<DashboardEvent> Node(NodeObservation before, NodeObservation after, bool isNode = true) =>
-        EventDetector.Node(before, after, "uat", "ui", isNode ? "westus3" : "Front Door", isNode, Now);
-
-    /// <summary>One telemetry reading: the uptime, the moment the process started, or neither.</summary>
-    private static TelemetrySnapshot Reading(long? uptime = null, DateTimeOffset? startedAt = null) =>
-        new(0, 0, 0, 0, null, 0, 0, 0, null, 0, Now)
-        {
-            Process = uptime is null ? null : new ProcessVitals(null, null, null, null, null, null, uptime),
-            StartedAt = startedAt,
-        };
-
-    /// <summary>The serving decision of two nodes: a primary in westus3 and a standby in eastus2.</summary>
+    /// <summary>The serving decision of two nodes: the primary standing in westus3, the standby in eastus2.</summary>
     private static ServingAssessment Serving(HealthState primary, HealthState standby) =>
-        ServingAssessment.Assess([new NodeHealth("west", "westus3", true, primary), new NodeHealth("east", "eastus2", false, standby)], null);
+        ServingAssessment.Assess([NodeHealths.Primary(primary), NodeHealths.Standby(standby)], null);
 
-    private static NodeHealth Primary(HealthState state, string region) => new($"app-{region}", region, true, state);
-
-    private static NodeHealth Standby(HealthState state, string region = "japaneast") => new($"app-{region}", region, false, state);
-
-    /// <summary>One primary per state, in the regions of <see cref="Regions"/>.</summary>
-    private static NodeHealth[] Primaries(params HealthState[] states) => [.. states.Select((state, index) => Primary(state, Regions[index]))];
-
+    /// <summary>The rotation of the primaries in the regions of <see cref="Regions"/>, the standby of the state named standing in japaneast, behind a healthy Front Door.</summary>
     private static ServingAssessment Rotation(HealthState[] primaries, HealthState? standby = null) =>
-        ServingAssessment.Assess(standby is { } state ? [.. Primaries(primaries), Standby(state)] : Primaries(primaries), HealthState.Healthy);
+        ServingAssessment.Assess(standby is { } state ? [.. NodeHealths.Primaries(Regions, primaries), NodeHealths.Standby(state, region: "japaneast")] : NodeHealths.Primaries(Regions, primaries), HealthState.Healthy);
 
     private static string[] ServingEvents(ServingAssessment? before, ServingAssessment after) =>
-        [.. EventDetector.ServingChanges(before, after, "uat", "ui", Now).Select(entry => $"{entry.Level}: {entry.Text}")];
+        ServingEventReaders.Events(before, after, "uat", Now);
 
     // ----- Node -----
 
@@ -97,8 +71,8 @@ public class EventDetectorEdgeCaseTests
     [Fact]
     public void AStateThatTurnsPendingAgainIsNoEvent()
     {
-        Assert.Empty(Node(Seen(HealthState.Healthy, uptime: 100), Seen(HealthState.Pending)));
-        Assert.Empty(Node(Seen(HealthState.Pending), Seen(HealthState.Pending)));
+        Assert.Empty(EventCalls.Node(Seen(HealthState.Healthy, uptime: 100), Seen(HealthState.Pending), at: Now));
+        Assert.Empty(EventCalls.Node(Seen(HealthState.Pending), Seen(HealthState.Pending), at: Now));
     }
 
     /// <summary>
@@ -108,7 +82,7 @@ public class EventDetectorEdgeCaseTests
     [Fact]
     public void AStateChangeWithNoAnswerIsSaidWithoutTheAnswer()
     {
-        var event_ = Assert.Single(Node(Seen(HealthState.Healthy), Seen(HealthState.Unreachable)));
+        var event_ = Assert.Single(EventCalls.Node(Seen(HealthState.Healthy), Seen(HealthState.Unreachable), at: Now));
 
         Assert.Equal(new DashboardEvent(Now, EventKind.Health, EventLevel.Problem, "uat", "westus3", "ui: Healthy → Unreachable"), event_);
     }
@@ -120,8 +94,8 @@ public class EventDetectorEdgeCaseTests
     [Fact]
     public void TheSameVersionInOtherLettersAndAVersionThatIsGoneAreNoEvent()
     {
-        Assert.Empty(Node(Seen(HealthState.Healthy, "1.0.0-rc1"), Seen(HealthState.Healthy, "1.0.0-RC1")));
-        Assert.Empty(Node(Seen(HealthState.Healthy, "2.4.14"), Seen(HealthState.Healthy, null)));
+        Assert.Empty(EventCalls.Node(Seen(HealthState.Healthy, "1.0.0-rc1"), Seen(HealthState.Healthy, "1.0.0-RC1"), at: Now));
+        Assert.Empty(EventCalls.Node(Seen(HealthState.Healthy, "2.4.14"), Seen(HealthState.Healthy, null), at: Now));
     }
 
     /// <summary>
@@ -131,7 +105,7 @@ public class EventDetectorEdgeCaseTests
     [Fact]
     public void AnUptimeThatGoesToZeroIsARestartOfAProcessThatJustStarted()
     {
-        var restart = Assert.Single(Node(Seen(HealthState.Healthy, uptime: 100), Seen(HealthState.Healthy, uptime: 0)));
+        var restart = Assert.Single(EventCalls.Node(Seen(HealthState.Healthy, uptime: 100), Seen(HealthState.Healthy, uptime: 0), at: Now));
 
         Assert.Equal(new DashboardEvent(Now, EventKind.Restart, EventLevel.Warning, "uat", "westus3", "ui restarted, up 0 s"), restart);
     }
@@ -193,16 +167,68 @@ public class EventDetectorEdgeCaseTests
 
     /// <summary>
     /// The entry whose description is the empty word is said without words: the mark the state stands on stays,
-    /// and the words the entry gives are the blank it gives.
+    /// and neither the colon the words were joined with nor a blank behind it is said for the absence.
     /// </summary>
     [Fact]
-    public void AnEmptyDescriptionIsSaidAsTheBlankItIs()
+    public void AnEmptyDescriptionIsSaidWithNoWords()
     {
         var before = new HealthDetail([new HealthCheckEntry("Queue", CheckState.Healthy)], Now);
         var after = new HealthDetail([new HealthCheckEntry("Queue", CheckState.Unknown, string.Empty)], Now);
 
         var event_ = Assert.Single(EventDetector.HealthChecks(before, after, "uat", "ui", "westus3", Now));
-        Assert.Equal((EventLevel.Info, "ui: Queue Healthy → Not known: "), (event_.Level, event_.Text));
+        Assert.Equal((EventLevel.Info, "ui: Queue Healthy → Not known"), (event_.Level, event_.Text));
+    }
+
+    /// <summary>
+    /// The entry's own words are joined by the one trimming the cluster settled (#1167): the spaces around them
+    /// and the full stops they end in are not said, and a description that is nothing but spaces or stops says
+    /// nothing at all - not even the colon - so the event ends on the state.
+    /// </summary>
+    [Theory]
+    [InlineData("  ")]
+    [InlineData(".")]
+    [InlineData(". .")]
+    [InlineData("...")]
+    public void ADescriptionOfNothingButSpacesOrStopsIsSaidWithoutWords(string description)
+    {
+        var before = new HealthDetail([new HealthCheckEntry("Queue", CheckState.Healthy)], Now);
+        var after = new HealthDetail([new HealthCheckEntry("Queue", CheckState.Unhealthy, description)], Now);
+
+        var event_ = Assert.Single(EventDetector.HealthChecks(before, after, "uat", "ui", "westus3", Now));
+        Assert.Equal((EventLevel.Problem, "ui: Queue Healthy → Unhealthy"), (event_.Level, event_.Text));
+    }
+
+    /// <summary>
+    /// The trimming the words of a health check entry take on the way into the event: the full stops a
+    /// description ends in, a space standing behind the last of them, and the spaces that stand before the words,
+    /// are not said - the words stand as the one rule trims them.
+    /// </summary>
+    [Theory]
+    [InlineData("Login failed. ", "ui: Queue Healthy → Unhealthy: Login failed")]
+    [InlineData("  Login failed", "ui: Queue Healthy → Unhealthy: Login failed")]
+    [InlineData("Login failed..", "ui: Queue Healthy → Unhealthy: Login failed")]
+    public void ADescriptionIsJoinedByTheOneTrimming(string description, string expected)
+    {
+        var before = new HealthDetail([new HealthCheckEntry("Queue", CheckState.Healthy)], Now);
+        var after = new HealthDetail([new HealthCheckEntry("Queue", CheckState.Unhealthy, description)], Now);
+
+        var event_ = Assert.Single(EventDetector.HealthChecks(before, after, "uat", "ui", "westus3", Now));
+        Assert.Equal(expected, event_.Text);
+    }
+
+    /// <summary>
+    /// The word for why the endpoint answered the way it did is joined by the same trimming: a detail that ends
+    /// in a full stop a space stands behind is said without both, and a detail that is nothing but a stop says
+    /// nothing at all - the event ends on the state, with no colon of its own.
+    /// </summary>
+    [Theory]
+    [InlineData("No answer within 10 s. ", "ui: Healthy → Unreachable: No answer within 10 s")]
+    [InlineData(".", "ui: Healthy → Unreachable")]
+    [InlineData("  ", "ui: Healthy → Unreachable")]
+    public void AProbeDetailIsJoinedByTheSameTrimming(string detail, string expected)
+    {
+        var event_ = Assert.Single(EventCalls.Node(Seen(HealthState.Healthy), Seen(HealthState.Unreachable, detail: detail), at: Now));
+        Assert.Equal((EventLevel.Problem, expected), (event_.Level, event_.Text));
     }
 
     // ----- Restarted -----
@@ -346,8 +372,8 @@ public class EventDetectorEdgeCaseTests
     [Fact]
     public void AStandbyThatTakesOverAnotherStandbyIsAFailover()
     {
-        var japanDown = ServingAssessment.Assess([Primary(HealthState.Unreachable, "westus3"), Primary(HealthState.Unreachable, "eastus2"), Standby(HealthState.Healthy, "japaneast")], HealthState.Healthy);
-        var koreaDown = ServingAssessment.Assess([Primary(HealthState.Unreachable, "westus3"), Primary(HealthState.Unreachable, "eastus2"), Standby(HealthState.Unhealthy, "japaneast"), Standby(HealthState.Healthy, "koreacentral")], HealthState.Healthy);
+        var japanDown = ServingAssessment.Assess([NodeHealths.Primary(HealthState.Unreachable, "westus3"), NodeHealths.Primary(HealthState.Unreachable, "eastus2"), NodeHealths.Standby(HealthState.Healthy, "japaneast")], HealthState.Healthy);
+        var koreaDown = ServingAssessment.Assess([NodeHealths.Primary(HealthState.Unreachable, "westus3"), NodeHealths.Primary(HealthState.Unreachable, "eastus2"), NodeHealths.Standby(HealthState.Unhealthy, "japaneast"), NodeHealths.Standby(HealthState.Healthy, "koreacentral")], HealthState.Healthy);
 
         Assert.Equal(
             ["Warning: Failover: japaneast → koreacentral. No primary node is healthy; koreacentral is expected to serve traffic."],

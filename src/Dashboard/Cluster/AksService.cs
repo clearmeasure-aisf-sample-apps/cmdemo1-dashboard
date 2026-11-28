@@ -31,6 +31,12 @@ public sealed record AksService(
     public const string Stopped = "Stopped";
     public const string Succeeded = "Succeeded";
 
+    /// <summary>
+    /// The file's section word for the Resource Health verdict. The lookup is ordinal and case-sensitive, so the
+    /// casing must stay exact: <c>availability</c>, not <c>Availability</c>.
+    /// </summary>
+    private const string AvailabilityField = "availability";
+
     /// <summary>The facts are old from this age on: the workflow that publishes them may not be running.</summary>
     public static readonly TimeSpan OldAfter = TimeSpan.FromMinutes(90);
 
@@ -53,43 +59,27 @@ public sealed record AksService(
     /// Reads the file. It must be a JSON object that says something about the service: its availability, its power
     /// state or its provisioning state. Unknown fields are ignored.
     /// </summary>
-    public static Parsed<AksService> Parse(string? json)
-    {
-        if (string.IsNullOrWhiteSpace(json))
-        {
-            return new Parsed<AksService>(null, FileProblems.Empty);
-        }
-
-        try
-        {
-            using var document = JsonDocument.Parse(json);
-            var root = document.RootElement;
-            if (root.ValueKind != JsonValueKind.Object)
+    public static Parsed<AksService> Parse(string? json) =>
+        JsonRead.Root(json,
+            root =>
             {
-                return new Parsed<AksService>(null, FileProblems.NotAnObject);
-            }
-
-            var service = new AksService(
-                JsonRead.Time(root, "generated"),
-                JsonRead.Text(root, "name"),
-                JsonRead.Text(root, "resourceGroup"),
-                JsonRead.Text(root, "location"),
-                AksAvailability.Read(JsonRead.Section(root, "availability")),
-                JsonRead.Text(root, "powerState"),
-                JsonRead.Text(root, "provisioningState"),
-                JsonRead.Text(root, "kubernetesVersion"),
-                JsonRead.Text(root, "tier"),
-                [.. JsonRead.Items(root, "pools").Select(AksPool.Read).OfType<AksPool>()],
-                AksMetrics.Read(JsonRead.Section(root, "metrics")));
-            return service is { Availability: null, PowerState: null, ProvisioningState: null }
-                ? new Parsed<AksService>(null, "the file says nothing about the service: no availability, no powerState and no provisioningState")
-                : new Parsed<AksService>(service);
-        }
-        catch (JsonException)
-        {
-            return new Parsed<AksService>(null, FileProblems.Broken);
-        }
-    }
+                var service = new AksService(
+                    Generated: JsonRead.Generated(root),
+                    Name: JsonRead.Text(root, "name"),
+                    ResourceGroup: JsonRead.Text(root, "resourceGroup"),
+                    Location: JsonRead.Text(root, "location"),
+                    Availability: AksAvailability.Read(JsonRead.Section(root, AvailabilityField)),
+                    PowerState: JsonRead.Text(root, AksFields.PowerState),
+                    ProvisioningState: JsonRead.Text(root, AksFields.ProvisioningState),
+                    KubernetesVersion: JsonRead.Text(root, AksFields.KubernetesVersion),
+                    Tier: JsonRead.Text(root, "tier"),
+                    Pools: JsonRead.Named(root, "pools", AksPool.Read),
+                    Metrics: AksMetrics.Read(JsonRead.Section(root, "metrics")));
+                return service is { Availability: null, PowerState: null, ProvisioningState: null }
+                    ? new Parsed<AksService>(null, $"the file says nothing about the service: no {AvailabilityField}, no {AksFields.PowerState} and no {AksFields.ProvisioningState}")
+                    : new Parsed<AksService>(service);
+            },
+            problem => new Parsed<AksService>(null, problem));
 }
 
 /// <summary>The verdict of Azure Resource Health on the service.</summary>
@@ -123,16 +113,27 @@ public sealed record AksPool(
     string? ProvisioningState,
     string? KubernetesVersion)
 {
-    internal static AksPool? Read(JsonElement element) =>
-        JsonRead.Identified(element, "name", static (name, parts) => new AksPool(
+    internal static AksPool Read(string name, JsonElement parts) =>
+        new(
             name,
             JsonRead.Text(parts, "mode"),
             JsonRead.Count(parts, "count"),
             JsonRead.Text(parts, "size"),
             JsonRead.Count(parts, "osDiskGb"),
-            JsonRead.Text(parts, "powerState"),
-            JsonRead.Text(parts, "provisioningState"),
-            JsonRead.Text(parts, "kubernetesVersion")));
+            JsonRead.Text(parts, AksFields.PowerState),
+            JsonRead.Text(parts, AksFields.ProvisioningState),
+            JsonRead.Text(parts, AksFields.KubernetesVersion));
+}
+
+/// <summary>
+/// The field words the service and its pools share in the file: they describe the same Azure fields at both levels.
+/// File-scoped, so the public surface is unchanged; the casing must stay exact, the lookup is ordinal and case-sensitive.
+/// </summary>
+file static class AksFields
+{
+    public const string PowerState = "powerState";
+    public const string ProvisioningState = "provisioningState";
+    public const string KubernetesVersion = "kubernetesVersion";
 }
 
 /// <summary>

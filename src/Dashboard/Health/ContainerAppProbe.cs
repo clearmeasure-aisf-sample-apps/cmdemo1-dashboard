@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 
 namespace Dashboard.Health;
@@ -10,7 +9,8 @@ namespace Dashboard.Health;
 /// </summary>
 public sealed record ContainerAppTarget(Uri Url, string? HealthPath = null)
 {
-    public const string DefaultHealthPath = "/_healthcheck";
+    /// <summary>The default the page asks when no deployable names one: <see cref="HealthPaths.DefaultHealthPath" />.</summary>
+    public const string DefaultHealthPath = HealthPaths.DefaultHealthPath;
 
     /// <summary>The path a probe asks: the app's health path, or <see cref="DefaultHealthPath"/>. Never the root.</summary>
     public string PathFor(ProbeKind _) => EffectiveHealthPath;
@@ -90,7 +90,13 @@ public sealed record ContainerAppAnswer(
     string? Detail = null,
     bool HealthyPayload = false)
 {
+    private const string PartSeparator = " · ";
+
+    private const string AnsweredWord = "answered";
+
     public bool Answered => StatusCode is not null || Opaque;
+
+    private string Lead(string when) => $"Last probe {when}: {Path}";
 
     /// <summary>
     /// What the answer heard, next to the badge: <c>HTTP 200 · 85 ms</c>, <c>answered · 85 ms</c>, or for silence
@@ -98,10 +104,10 @@ public sealed record ContainerAppAnswer(
     /// </summary>
     public string SaidShort(bool waking) => this switch
     {
-        { StatusCode: { } code, LatencyMs: { } ms } => string.Create(CultureInfo.InvariantCulture, $"HTTP {code} · {ms} ms"),
-        { StatusCode: { } code } => string.Create(CultureInfo.InvariantCulture, $"HTTP {code}"),
-        { Opaque: true, LatencyMs: { } ms } => string.Create(CultureInfo.InvariantCulture, $"answered · {ms} ms"),
-        { Opaque: true } => "answered",
+        { StatusCode: { } code, LatencyMs: { } ms } => $"{HistoryText.Status(code)}{PartSeparator}{HistoryText.Milliseconds(ms)}",
+        { StatusCode: { } code } => HistoryText.Status(code),
+        { Opaque: true, LatencyMs: { } ms } => $"{AnsweredWord}{PartSeparator}{HistoryText.Milliseconds(ms)}",
+        { Opaque: true } => AnsweredWord,
         _ when waking => "no answer yet",
         _ => "no answer",
     };
@@ -109,9 +115,9 @@ public sealed record ContainerAppAnswer(
     /// <summary>What the answer heard, as the tooltip's sentence about the probe made at <paramref name="when"/>.</summary>
     public string SaidIn(string when) => this switch
     {
-        { StatusCode: { } code } => string.Create(CultureInfo.InvariantCulture, $"Last probe {when}: {Path} answered HTTP {code}."),
-        { Opaque: true } => $"Last probe {when}: {Path} answered. The app does not allow this page's origin (CORS), so the page cannot read its answer or its health; it asks without reading the answer.",
-        _ => $"Last probe {when}: {Path}, no answer. {Detail}".TrimEnd(),
+        { StatusCode: { } code } => $"{Lead(when)} {AnsweredWord} {HistoryText.Status(code)}.",
+        { Opaque: true } => $"{Lead(when)} {AnsweredWord}. The app does not allow this page's origin (CORS), so the page cannot read its answer or its health; it asks without reading the answer.",
+        _ => $"{Lead(when)}, no answer. {Detail}".TrimEnd(),
     };
 
     /// <summary>
@@ -120,7 +126,7 @@ public sealed record ContainerAppAnswer(
     /// </summary>
     public string? CannotTell() =>
         Answered && !ReadsHealth ? "The page could not classify the answer as a health check."
-        : StatusCode is 404 ? "HTTP 404 at the health path (including Azure's \"Container App - Unavailable\" page for a deleted app) means the app is down, not that it is responding."
+        : StatusCode is ContainerAppProbe.NotFound ? "HTTP 404 at the health path (including Azure's \"Container App - Unavailable\" page for a deleted app) means the app is down, not that it is responding."
         : null;
 }
 
@@ -147,6 +153,27 @@ public sealed class ContainerAppProbe(ContainerAppTarget target)
     /// <summary>The default time a container app waits without a request before it scales to zero.</summary>
     public static readonly TimeSpan Asleep = TimeSpan.FromMinutes(5);
 
+    /// <summary>The first status the probe reads as a success: the 2xx window starts here.</summary>
+    private const int FirstSuccess = 200;
+
+    /// <summary>The first status the probe reads as no success: the 2xx window ends just before here.</summary>
+    private const int PastSuccess = 300;
+
+    /// <summary>
+    /// The status that says the app is gone: a 404 at the health path (Azure's deleted-app page included). Internal,
+    /// so the answer's words in <see cref="ContainerAppAnswer.CannotTell" /> read the same rule as
+    /// <see cref="GoneAtHealthPath" />.
+    /// </summary>
+    internal const int NotFound = 404;
+
+    /// <summary>
+    /// The word a healthy health-check body says, in plain text or in its JSON <c>status</c>. Internal, so the
+    /// badge's word for a healthy app in <see cref="ContainerAppText.Label" /> reads the same word: the app is
+    /// healthy exactly when the body says it, so the badge says the word the body said, and the two spell one
+    /// word by construction rather than by agreement.
+    /// </summary>
+    internal const string HealthyWord = "Healthy";
+
     private DateTimeOffset? _runStartedAt;
     private DateTimeOffset? _lastProbeAt;
     private bool _answeredInRun;
@@ -158,12 +185,20 @@ public sealed class ContainerAppProbe(ContainerAppTarget target)
     /// <summary>True before the first probe.</summary>
     public bool IsNew => _lastProbeAt is null;
 
-    public bool IsDue(DateTimeOffset now) => _lastProbeAt is not { } last || now - last >= Interval;
+    /// <summary>When the probe asks again: the one interval rule (<see cref="IntervalDue" />) with the probe's <see cref="Interval"/>.</summary>
+    public bool IsDue(DateTimeOffset now) => IntervalDue.IsDue(_lastProbeAt, now, Interval);
+
+    /// <summary>
+    /// True when a probe started at <paramref name="now"/> starts a new run: nothing was probed yet, or the app has
+    /// been without a probe for <see cref="Asleep"/>. The one interval rule (<see cref="IntervalDue" />) with the
+    /// probe's <see cref="Asleep"/>.
+    /// </summary>
+    private bool StartsNewRun(DateTimeOffset now) => IntervalDue.IsDue(_lastProbeAt, now, Asleep);
 
     /// <summary>Marks a probe as started, so the next round does not ask again before the interval.</summary>
     public void Start(DateTimeOffset now)
     {
-        if (_lastProbeAt is not { } last || now - last >= Asleep)
+        if (StartsNewRun(now))
         {
             _runStartedAt = now;
             _answeredInRun = false;
@@ -191,13 +226,20 @@ public sealed class ContainerAppProbe(ContainerAppTarget target)
         : StillWaking(answer) ? ContainerAppState.Waking
         : ContainerAppState.NotResponding;
 
+    /// <summary>
+    /// The 2xx window, the one the probe reads as a success: from <see cref="FirstSuccess" /> up to, not including,
+    /// <see cref="PastSuccess" />. Wider than <see cref="HealthClassifier.FromStatusCode(int)" />'s one status: a
+    /// node is healthy on 200 alone, a container app on any 2xx with a healthy payload.
+    /// </summary>
+    private static bool IsSuccess(int statusCode) => statusCode is >= FirstSuccess and < PastSuccess;
+
     /// <summary>The health path answered 2xx with a healthy payload.</summary>
     private static bool HealthyAtHealthPath(ContainerAppAnswer answer) =>
-        answer is { ReadsHealth: true, StatusCode: >= 200 and < 300, HealthyPayload: true };
+        answer is { ReadsHealth: true, HealthyPayload: true, StatusCode: { } code } && IsSuccess(code);
 
     /// <summary>The health path answered 404: the app is gone or unavailable (Azure's deleted-app page included).</summary>
     private static bool GoneAtHealthPath(ContainerAppAnswer answer) =>
-        answer is { ReadsHealth: true, StatusCode: 404 };
+        answer is { ReadsHealth: true, StatusCode: NotFound };
 
     /// <summary>The health path answered any other status (a 5xx, or a 2xx without a healthy payload).</summary>
     private static bool UnhealthyAtHealthPath(ContainerAppAnswer answer) =>
@@ -213,13 +255,13 @@ public sealed class ContainerAppProbe(ContainerAppTarget target)
     /// </summary>
     public static bool IsHealthyPayload(int statusCode, string? body)
     {
-        if (statusCode is < 200 or >= 300 || string.IsNullOrWhiteSpace(body))
+        if (!IsSuccess(statusCode) || string.IsNullOrWhiteSpace(body))
         {
             return false;
         }
 
         var text = body.Trim();
-        if (text.Equals("Healthy", StringComparison.OrdinalIgnoreCase))
+        if (text.Equals(HealthyWord, StringComparison.OrdinalIgnoreCase))
         {
             return true;
         }
@@ -236,7 +278,7 @@ public sealed class ContainerAppProbe(ContainerAppTarget target)
                 && document.RootElement.TryGetProperty("status", out var status)
                 && status.ValueKind == JsonValueKind.String
                 && status.GetString() is { } value
-                && value.Equals("Healthy", StringComparison.OrdinalIgnoreCase);
+                && value.Equals(HealthyWord, StringComparison.OrdinalIgnoreCase);
         }
         catch (JsonException)
         {
@@ -248,21 +290,43 @@ public sealed class ContainerAppProbe(ContainerAppTarget target)
 /// <summary>A container app's probe in words: the badge, the facts next to it and the tooltip.</summary>
 public static class ContainerAppText
 {
+    /// <summary>The badge's word for the state the app has not answered yet, and the page has asked it.</summary>
+    private const string ProbingWord = "Probing";
+
+    /// <summary>The badge's word for the app that has not answered yet, within the grace of its first probe.</summary>
+    private const string WakingWord = "Waking";
+
+    /// <summary>The badge's word for the app that answered without letting the page read the answer.</summary>
+    private const string RespondingWord = "Responding";
+
+    /// <summary>The badge's word for the app that is gone or unavailable, or that never answered after the grace.</summary>
+    private const string NotRespondingWord = "Not responding";
+
+    /// <summary>The word for a status with no probe at all: nothing has asked the app yet.</summary>
+    private const string NotProbedYet = "not probed yet";
+
+    /// <summary>
+    /// The badge's word for each state. The healthy arm reads <see cref="ContainerAppProbe.HealthyWord" />: the
+    /// app is healthy exactly when the health-check body says the word, so the badge says the word the body said,
+    /// and the two stand or fall together; a change to the server's word changes the badge with it. The other
+    /// words are the consts beside this switch, so the badge and the sentence about the badge
+    /// (<see cref="WakeCost" />) read one word by construction rather than by agreement.
+    /// </summary>
     public static string Label(ContainerAppState state) => state switch
     {
-        ContainerAppState.Waking => "Waking",
-        ContainerAppState.Responding => "Responding",
-        ContainerAppState.Healthy => "Healthy",
-        ContainerAppState.Unhealthy => "Unhealthy",
-        ContainerAppState.NotResponding => "Not responding",
-        _ => "Probing",
+        ContainerAppState.Waking => WakingWord,
+        ContainerAppState.Responding => RespondingWord,
+        ContainerAppState.Healthy => ContainerAppProbe.HealthyWord,
+        ContainerAppState.Unhealthy => HealthClassifier.UnhealthyWord,
+        ContainerAppState.NotResponding => NotRespondingWord,
+        _ => ProbingWord,
     };
 
     /// <summary>Next to the badge: <c>HTTP 200 · 85 ms</c>, <c>answered · 85 ms</c>, or why there is no answer.</summary>
     public static string Facts(ContainerAppStatus status)
     {
         ArgumentNullException.ThrowIfNull(status);
-        return status.Last?.SaidShort(status.State == ContainerAppState.Waking) ?? "not probed yet";
+        return status.Last?.SaidShort(status.State == ContainerAppState.Waking) ?? NotProbedYet;
     }
 
     /// <summary>
@@ -285,12 +349,16 @@ public static class ContainerAppText
         return string.Join(' ', words.OfType<string>());
     }
 
+    /// <summary>
+    /// The sentence about the asking: how often the page asks, and that nothing asks from here while no page is
+    /// open, so the app can scale to zero.
+    /// </summary>
     private const string AskedSentence =
         "This page asks it once a minute while it shows this diagram, and not while it is paused or hidden; nothing asks it from here while no page is open, so it can scale to zero.";
 
     /// <summary>The grace an app that scaled to zero gets, while it has not answered yet; null once it has.</summary>
     private static string? WakeCost(ContainerAppState state) =>
         state is ContainerAppState.Probing or ContainerAppState.Waking
-            ? $"An app that scaled to zero starts on the first request: the page waits up to {ContainerAppProbe.Grace.TotalSeconds:0} seconds for its first answer before it says Not responding."
+            ? $"An app that scaled to zero starts on the first request: the page waits up to {ContainerAppProbe.Grace.TotalSeconds:0} seconds for its first answer before it says {NotRespondingWord}."
             : null;
 }

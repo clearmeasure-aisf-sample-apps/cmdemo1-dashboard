@@ -9,10 +9,92 @@ public static class ClusterText
     /// <summary>From this share of its limit on, a meter is marked as high.</summary>
     public const double HighPercent = 90;
 
-    private const double MillicoresPerCore = 1000;
+    /// <summary>The low end of the meter's scale, in percent: nothing is said of a share below it.</summary>
+    public const int MeterEmpty = 0;
+
+    /// <summary>The high end of the meter's scale, in percent: a share past it fills the bar.</summary>
+    public const int MeterFull = 100;
+
+    /// <summary>
+    /// Where the bar stands, as the whole number of its scale: the share clamped to the scale, rounded to a whole
+    /// number, in the invariant culture. A share past either end stands on that end.
+    /// </summary>
+    public static string MeterValue(double percent) =>
+        Math.Round(Math.Clamp(percent, MeterEmpty, MeterFull)).ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// What a screen reader hears for the meter's value: the number in words, then its share of the whole when it
+    /// has one - <c>0.81 of 3.86 cores, 21 %</c> - the words of <see cref="Percent"/> behind the list separator;
+    /// the value alone without a share, and the empty string when there is neither (never null).
+    /// </summary>
+    public static string MeterValueText(string? value, double? percent) =>
+        percent is { } share ? $"{value}{ListSeparator}{Percent(share)}" : value ?? string.Empty;
+
+    /// <summary>The millicores in one core: the cluster reads CPU in millicores and says it in cores.</summary>
+    internal const double MillicoresPerCore = 1000;
+
+    /// <summary>The format of a whole number: a count of millicores, of MiB or of KiB.</summary>
+    private const string WholeFormat = "0";
+
+    /// <summary>The format of a pod's CPU below one core: a whole number of millicores.</summary>
+    private const string MillicoreFormat = WholeFormat;
+
+    /// <summary>The unit a number of millicores is said with: <c>14 m</c>.</summary>
+    private const string MillicoreUnit = "m";
+
+    /// <summary>The format of a number of cores: at most two digits after the point.</summary>
+    private const string CoresFormat = "0.##";
+
+    /// <summary>The word a quantity of CPU is said in: <c>0.81 cores</c>, <c>1.5 cores</c>.</summary>
+    internal const string CoresUnit = "cores";
+
+    /// <summary>The word the quantity of exactly one core is said in: <c>1 core</c>.</summary>
+    private const string CoreUnit = "core";
+
+    /// <summary>The format of a number of GiB: at most one digit after the point.</summary>
+    private const string GibibyteFormat = "0.#";
+
+    /// <summary>The unit a number of GiB is said with: <c>9.2 GiB</c>.</summary>
+    private const string GibibyteUnit = "GiB";
+
+    /// <summary>
+    /// The unit a memory trend's title says after its numbers, with its leading space: <c> GiB</c>, the word the
+    /// memory meter says.
+    /// </summary>
+    internal const string GibibyteTrendUnit = " " + GibibyteUnit;
+
+    /// <summary>The unit a number of MiB is said with: <c>258 MiB</c>.</summary>
+    private const string MebibyteUnit = "MiB";
+
+    /// <summary>The unit a number of KiB is said with: <c>512 KiB</c>.</summary>
+    private const string KibibyteUnit = "KiB";
+
+    /// <summary>The tail of a node's meter label: <c>, used of what it offers</c>.</summary>
+    private const string UsedOfWhatItOffers = ", used of what it offers";
+
+    /// <summary>The tail of a pod's meter label: <c> against its limit</c>.</summary>
+    private const string AgainstItsLimit = " against its limit";
+
+    /// <summary>The word a node's or pod's CPU meter says: <c>CPU</c>.</summary>
+    private const string CpuWord = "CPU";
+
+    /// <summary>The word a node's or pod's memory meter says: <c>Memory</c>.</summary>
+    private const string MemoryWord = "Memory";
+
+    /// <summary>The separator between the parts of one cluster line: <c>3 of 3 ready · 1 restart</c>.</summary>
+    private const string PartSeparator = " · ";
+
+    /// <summary>The separator between the words of a list: <c>Running, Succeeded</c>.</summary>
+    private const string ListSeparator = ", ";
+
+    /// <summary>The cell a cluster table shows when the cluster file does not give that fact.</summary>
+    public const string NotGiven = "—";
+
     private const double Kibibyte = 1024;
     private const double Mebibyte = Kibibyte * 1024;
-    private const double Gibibyte = Mebibyte * 1024;
+
+    /// <summary>The bytes in one GiB (1024³): the cluster reads memory in bytes and says it, from a GiB on, in GiB.</summary>
+    internal const double Gibibyte = Mebibyte * 1024;
 
     /// <summary>
     /// The binary units memory is said in, largest first: a number of bytes is said in the first unit it is at least
@@ -20,29 +102,29 @@ public static class ClusterText
     /// </summary>
     private static readonly MemoryUnit[] MemoryUnits =
     [
-        new(Gibibyte, "0.#", "GiB"),
-        new(Mebibyte, "0", "MiB"),
-        new(Kibibyte, "0", "KiB"),
+        new(Gibibyte, GibibyteFormat, GibibyteUnit),
+        new(Mebibyte, WholeFormat, MebibyteUnit),
+        new(Kibibyte, WholeFormat, KibibyteUnit),
     ];
 
     /// <summary>Millicores as cores, without the unit: <c>0.81</c>, <c>3.86</c>, <c>12.5</c>.</summary>
-    public static string Cores(double millicores) => (millicores / MillicoresPerCore).ToString("0.##", CultureInfo.InvariantCulture);
+    public static string Cores(double millicores) => (millicores / MillicoresPerCore).ToString(CoresFormat, CultureInfo.InvariantCulture);
 
     /// <summary>The CPU of a node or of the cluster, in cores: <c>0.81 of 3.86 cores</c>.</summary>
     public static string CoresOf(double usedMillicores, double ofMillicores) =>
-        $"{Cores(usedMillicores)} of {Cores(ofMillicores)} {CoreUnit(ofMillicores)}";
+        $"{Cores(usedMillicores)} of {Cores(ofMillicores)} {CoresUnitOf(ofMillicores)}";
 
     /// <summary>The CPU of a pod: <c>14 m</c> (millicores, a thousandth of a core) below one core, then <c>1.25 cores</c>.</summary>
     public static string Cpu(double millicores) =>
         millicores < MillicoresPerCore
-            ? string.Create(CultureInfo.InvariantCulture, $"{millicores:0} m")
-            : $"{Cores(millicores)} {CoreUnit(millicores)}";
+            ? $"{Millicores(millicores)} {MillicoreUnit}"
+            : $"{Cores(millicores)} {CoresUnitOf(millicores)}";
 
     /// <summary>A pod's CPU against its limit: <c>14 of 500 m</c>, <c>38 m of 1 core</c>, <c>1.2 of 2 cores</c>.</summary>
     public static string CpuOf(double usedMillicores, double limitMillicores) =>
         (usedMillicores < MillicoresPerCore, limitMillicores < MillicoresPerCore) switch
         {
-            (true, true) => string.Create(CultureInfo.InvariantCulture, $"{usedMillicores:0} of {limitMillicores:0} m"),
+            (true, true) => $"{Millicores(usedMillicores)} of {Millicores(limitMillicores)} {MillicoreUnit}",
             (false, false) => CoresOf(usedMillicores, limitMillicores),
             _ => $"{Cpu(usedMillicores)} of {Cpu(limitMillicores)}",
         };
@@ -54,6 +136,13 @@ public static class ClusterText
         return UseAgainst(cpu.Usage, cpu.Limits, CpuOf, Cpu);
     }
 
+    /// <summary>The accessible name of a pod's CPU meter: <c>CPU of ui-6d5f7c9b8-x2k4q against its limit</c>.</summary>
+    public static string PodCpuLabel(ClusterPod pod)
+    {
+        ArgumentNullException.ThrowIfNull(pod);
+        return $"{CpuWord} of {pod.Name}{AgainstItsLimit}";
+    }
+
     /// <summary>A pod's memory for its row, by the same rule.</summary>
     public static string? MemoryUse(ResourceUse memory)
     {
@@ -61,11 +150,25 @@ public static class ClusterText
         return UseAgainst(memory.Usage, memory.Limits, MemoryOf, Memory);
     }
 
+    /// <summary>The accessible name of a pod's memory meter: <c>Memory of ui-6d5f7c9b8-x2k4q against its limit</c>.</summary>
+    public static string PodMemoryLabel(ClusterPod pod)
+    {
+        ArgumentNullException.ThrowIfNull(pod);
+        return $"{MemoryWord} of {pod.Name}{AgainstItsLimit}";
+    }
+
     /// <summary>The CPU of a node or of all nodes against what they offer, in cores; null without a usage.</summary>
     public static string? NodeCpu(ResourceUse cpu)
     {
         ArgumentNullException.ThrowIfNull(cpu);
-        return UseAgainst(cpu.Usage, cpu.Allocatable, CoresOf, used => $"{Cores(used)} cores");
+        return UseAgainst(cpu.Usage, cpu.Allocatable, CoresOf, used => $"{Cores(used)} {CoresUnit}");
+    }
+
+    /// <summary>The accessible name of a node's CPU meter: <c>CPU of aks-…000000, used of what it offers</c>.</summary>
+    public static string NodeCpuLabel(ClusterNode node)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        return $"{CpuWord} of {node.Name}{UsedOfWhatItOffers}";
     }
 
     /// <summary>The memory of a node or of all nodes against what they offer; null without a usage.</summary>
@@ -73,6 +176,43 @@ public static class ClusterText
     {
         ArgumentNullException.ThrowIfNull(memory);
         return UseAgainst(memory.Usage, memory.Allocatable, MemoryOf, Memory);
+    }
+
+    /// <summary>The accessible name of a node's memory meter: <c>Memory of aks-…000000, used of what it offers</c>.</summary>
+    public static string NodeMemoryLabel(ClusterNode node)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        return $"{MemoryWord} of {node.Name}{UsedOfWhatItOffers}";
+    }
+
+    /// <summary><c>12 of 110</c>; <c>12</c> without a capacity; null without a count.</summary>
+    public static string? NodePods(ClusterNode node)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        return (node.Pods, node.PodCapacity) switch
+        {
+            ({ } count, { } capacity) => Of(count, capacity),
+            ({ } count, null) => BuildText.Count(count),
+            _ => null,
+        };
+    }
+
+    /// <summary>The accessible name of a node's pods meter: <c>Pods on aks-…000000, of how many it can take</c>.</summary>
+    public static string NodePodsLabel(ClusterNode node)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        return $"Pods on {node.Name}, of how many it can take";
+    }
+
+    /// <summary><c>Phase Running; 2 of 2 containers ready</c>; <c>Phase Running</c> without container counts.</summary>
+    public static string PodContainers(ClusterPod pod)
+    {
+        ArgumentNullException.ThrowIfNull(pod);
+        return (pod.ContainersReady, pod.Containers) switch
+        {
+            ({ } ready, { } all) => $"Phase {pod.Phase}; {Of(ready, all)} containers ready",
+            _ => $"Phase {pod.Phase}",
+        };
     }
 
     /// <summary>What the pods ask for of what the nodes offer: <c>63 % requested</c>; null without both numbers.</summary>
@@ -97,15 +237,19 @@ public static class ClusterText
         return usedUnit == ofUnit ? $"{used} of {of} {ofUnit}" : $"{used} {usedUnit} of {of} {ofUnit}";
     }
 
-    /// <summary>The share of a whole in percent; null without both numbers or for a whole of zero.</summary>
+    /// <summary>
+    /// The share of a whole in percent, by the <see cref="Shares" /> rule - the part over the whole, then the
+    /// scale; null without both numbers or for a whole of zero.
+    /// </summary>
     public static double? Share(double? part, double? whole) =>
-        part is { } value && whole is { } of && of > 0 ? value / of * 100 : null;
+        part is { } value && whole is { } of && of > 0 ? Shares.Of(value, of) : null;
 
-    /// <summary>A whole percentage: <c>63 %</c>.</summary>
-    public static string Percent(double percent) => string.Create(CultureInfo.InvariantCulture, $"{Math.Round(percent):0} %");
+    /// <summary>A whole percentage, by <see cref="Shares.WholePercent" />: <c>63 %</c>.</summary>
+    public static string Percent(double percent) => Shares.WholePercent(percent);
 
     /// <summary>True from <see cref="HighPercent"/> on: the meter and its number are marked.</summary>
     public static bool IsHigh(double? percent) => percent >= HighPercent;
+
 
     /// <summary><c>1 restart</c>, <c>7 restarts</c>.</summary>
     public static string Restarts(int restarts) => Plural.Of(restarts, "restart");
@@ -125,8 +269,12 @@ public static class ClusterText
         ArgumentNullException.ThrowIfNull(name);
         const int Tail = 6;
         var dash = name.IndexOf('-', StringComparison.Ordinal);
-        return dash > 0 && name.Length > dash + 1 + Tail + 1 ? $"{name[..(dash + 1)]}…{name[^Tail..]}" : name;
+        var head = dash + 1;
+        return dash > 0 && name.Length > head + Ellipsis.Mark.Length + Tail ? $"{name[..head]}{Ellipsis.Mark}{name[^Tail..]}" : name;
     }
+
+    /// <summary>A node as a sentence names it: <c>Node aks-…000000</c>.</summary>
+    public static string NodeIn(string name) => $"Node {ShortNode(name)}";
 
     /// <summary>A node condition in words: <c>memory pressure</c> for MemoryPressure.</summary>
     public static string Pressure(string condition) => condition switch
@@ -137,6 +285,13 @@ public static class ClusterText
         "NetworkUnavailable" => "network unavailable",
         _ => condition,
     };
+
+    /// <summary>A node's conditions in words, joined in the order given: <c>memory pressure, disk pressure</c>.</summary>
+    public static string Pressures(IEnumerable<string> conditions)
+    {
+        ArgumentNullException.ThrowIfNull(conditions);
+        return string.Join(ListSeparator, conditions.Select(Pressure));
+    }
 
     /// <summary><c>as of 15:10:04 (5 min ago)</c>.</summary>
     public static string AsOf(DateTimeOffset generated, DateTimeOffset now, TimeZoneInfo zone) =>
@@ -158,6 +313,12 @@ public static class ClusterText
         return $"{pod.Label} in {space}";
     }
 
+    /// <summary>The word the badge says when a pod is ready and the word a ready node's badge says.</summary>
+    private const string ReadyWord = "Ready";
+
+    /// <summary>The Kubernetes condition word the badge says when a node is not ready.</summary>
+    private const string NotReadyWord = "NotReady";
+
     /// <summary>
     /// A pod's state in the words of its row: <c>Ready</c>, <c>Finished</c>, <c>Starting</c>, and for an unhealthy one
     /// its reason, or what its phase says (<c>CrashLoopBackOff</c>, <c>Pending for 12 min</c>, <c>Not ready</c>).
@@ -168,15 +329,41 @@ public static class ClusterText
         var phase = new PodPhase(pod.Phase);
         return state switch
         {
-            PodState.Ready => "Ready",
+            PodState.Ready => ReadyWord,
             PodState.Finished => "Finished",
             PodState.Starting => $"Starting{Reason(pod.Reason)}",
             _ when phase.Is(PodPhaseKind.Pending) => Age(pod.StartedAt, asOf) is { } age
                 ? $"Pending for {age}{Reason(pod.Reason)}"
-                : Said(pod.Reason) ?? ClusterPod.Pending,
-            _ when phase.Is(PodPhaseKind.Running) => Said(pod.Reason) ?? "Not ready",
-            _ => Said(pod.Reason) ?? pod.Phase,
+                : TextReason.Said(pod.Reason) ?? ClusterPod.Pending,
+            _ when phase.Is(PodPhaseKind.Running) => TextReason.Said(pod.Reason) ?? "Not ready",
+            _ => TextReason.Said(pod.Reason) ?? pod.Phase,
         };
+    }
+
+    /// <summary>
+    /// The state of a pod's badge: healthy when ready, checking while starting, unhealthy otherwise - and neutral
+    /// for a finished job, which is no problem.
+    /// </summary>
+    public static ClusterState PodBadge(PodState state) => state switch
+    {
+        PodState.Ready => ClusterState.Healthy,
+        PodState.Starting => ClusterState.Checking,
+        PodState.Unhealthy => ClusterState.Unhealthy,
+        _ => ClusterState.Neutral,
+    };
+
+    /// <summary>The state of a node's badge: healthy when the node is ready, unreachable when it is not.</summary>
+    public static ClusterState NodeBadge(ClusterNode node)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        return node.Ready ? ClusterState.Healthy : ClusterState.Unreachable;
+    }
+
+    /// <summary>The word of a node's badge: <c>Ready</c> or the Kubernetes condition word <c>NotReady</c>.</summary>
+    public static string NodeWords(ClusterNode node)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        return node.Ready ? ReadyWord : NotReadyWord;
     }
 
     /// <summary>
@@ -186,24 +373,25 @@ public static class ClusterText
     public static string Summary(NamespaceGroup group)
     {
         ArgumentNullException.ThrowIfNull(group);
-        var parts = new List<string> { $"{Of(group.Ready, group.Total)} ready" };
-        if (group.Finished > 0)
+        var tally = new PodTally(group.Pods);
+        var parts = new List<string> { $"{Of(tally.Ready, tally.Total)} ready" };
+        if (tally.Finished > 0)
         {
-            parts.Add(string.Create(CultureInfo.InvariantCulture, $"{group.Finished} finished"));
+            parts.Add(string.Create(CultureInfo.InvariantCulture, $"{tally.Finished} finished"));
         }
 
-        parts.Add(Restarts(group.Restarts));
-        if (group.CpuUsage is { } cpu)
+        parts.Add(Restarts(tally.Restarts));
+        if (tally.CpuUsage is { } cpu)
         {
             parts.Add($"CPU {Cpu(cpu)}");
         }
 
-        if (group.MemoryUsage is { } memory)
+        if (tally.MemoryUsage is { } memory)
         {
             parts.Add($"memory {Memory(memory)}");
         }
 
-        return string.Join(" · ", parts);
+        return string.Join(PartSeparator, parts);
     }
 
     /// <summary>The line of the group of every namespace that belongs to no environment: <c>Platform: 9 namespaces, 54 of 54 pods ready</c>.</summary>
@@ -212,7 +400,8 @@ public static class ClusterText
         ArgumentNullException.ThrowIfNull(groups);
         var count = groups.Platform.Count;
         var spaces = Plural.Of(count, "namespace");
-        return $"Platform: {spaces}, {Of(groups.Platform.Sum(space => space.Ready), groups.Platform.Sum(space => space.Total))} pods ready";
+        var tallies = groups.Platform.Select(space => new PodTally(space.Pods)).ToList();
+        return $"Platform: {spaces}, {Of(tallies.Sum(tally => tally.Ready), tallies.Sum(tally => tally.Total))} pods ready";
     }
 
     /// <summary>A volume claim: <c>data-db-0 8 GiB, Bound</c>.</summary>
@@ -221,6 +410,27 @@ public static class ClusterText
         ArgumentNullException.ThrowIfNull(volume);
         var size = volume.Capacity is { } capacity ? $"{volume.Name} {Memory(capacity)}" : volume.Name;
         return volume.Phase is { } phase ? $"{size}, {phase}" : size;
+    }
+
+    /// <summary>The line of a namespace's volume claims, joined in the order given: <c>data-db-0 8 GiB, Bound · logs 1 GiB</c>.</summary>
+    public static string Volumes(IEnumerable<ClusterVolume> volumes)
+    {
+        ArgumentNullException.ThrowIfNull(volumes);
+        return string.Join(PartSeparator, volumes.Select(Volume));
+    }
+
+    /// <summary>
+    /// Azure's power and provisioning states of a node pool, power first: <c>Running, Succeeded</c>; null when Azure
+    /// names neither.
+    /// </summary>
+    public static string? PoolState(AksPool pool)
+    {
+        ArgumentNullException.ThrowIfNull(pool);
+        if (pool.PowerState is null && pool.ProvisioningState is null)
+        {
+            return null;
+        }
+        return string.Join(ListSeparator, new[] { pool.PowerState, pool.ProvisioningState }.OfType<string>());
     }
 
     /// <summary>A node pool as Azure describes it: <c>1 × Standard_D4as_v6</c>; null when Azure names neither.</summary>
@@ -250,7 +460,7 @@ public static class ClusterText
 
     /// <summary>The tooltip of the link to the AKS cluster in the Azure portal.</summary>
     public static string PortalTitle(string? cluster) =>
-        LinkText.Portal(cluster is null ? "The AKS cluster in the Azure portal" : $"The AKS cluster {cluster} in the Azure portal");
+        LinkText.Portal(LinkText.InPortal(cluster is null ? "The AKS cluster" : $"The AKS cluster {cluster}"));
 
     /// <summary>The tooltip of the link to the cluster's workloads in the Azure portal.</summary>
     public static string WorkloadsTitle(string? cluster) =>
@@ -258,29 +468,25 @@ public static class ClusterText
 
     /// <summary>
     /// A reason as the end of what comes before it: <c>: CrashLoopBackOff</c>, trimmed by <see cref="Words"/>; empty
-    /// when there is nothing to say.
+    /// when there is nothing to say. See <see cref="TextReason.Reason"/>.
     /// </summary>
-    internal static string Reason(string? detail) => Said(detail) is { } words ? $": {words}" : string.Empty;
+    internal static string Reason(string? detail) => TextReason.Reason(detail);
 
     /// <summary>
-    /// The words of a reason without the spaces around them and without the full stops they end in - a stop followed
-    /// by a space is still a stop - so the one that closes the sentence is the only one said.
+    /// The words of a reason without the spaces around them and without the full stops they end in. See
+    /// <see cref="TextReason.Words"/>.
     /// </summary>
-    internal static string Words(string? detail)
-    {
-        var words = (detail ?? string.Empty).Trim();
-        while (words.EndsWith('.'))
-        {
-            words = words.TrimEnd('.').TrimEnd();
-        }
+    internal static string Words(string? detail) => TextReason.Words(detail);
 
-        return words;
-    }
+    /// <summary>
+    /// The unit a quantity of CPU is said in: <c>core</c> for a quantity of exactly one core (1000 millicores),
+    /// <c>cores</c> for every other - 0, 0.5, 1.5, NaN. The word agrees with a quantity, not with a count, so it is
+    /// deliberately not <see cref="Plural"/>: there is no "count of one" in half a core.
+    /// </summary>
+    private static string CoresUnitOf(double millicores) => millicores == MillicoresPerCore ? CoreUnit : CoresUnit;
 
-    /// <summary>The <see cref="Words"/> of a reason; null when nothing is left of it.</summary>
-    private static string? Said(string? detail) => Words(detail) is { Length: > 0 } words ? words : null;
-
-    private static string CoreUnit(double millicores) => millicores == MillicoresPerCore ? "core" : "cores";
+    /// <summary>A number of millicores in its format, without the unit: <c>14</c>, <c>1000</c>.</summary>
+    private static string Millicores(double millicores) => millicores.ToString(MillicoreFormat, CultureInfo.InvariantCulture);
 
     /// <summary>
     /// A use against a whole: null without a usage, said against the whole when it is more than zero, plain otherwise.

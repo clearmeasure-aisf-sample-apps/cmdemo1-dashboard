@@ -15,7 +15,7 @@ public class NamespaceGroupTests
         var status = ClusterFixture.Status(
             null,
             ClusterFixture.Space("cmdemo3-prod", ClusterFixture.Pod("ui"), ClusterFixture.Pod("db")),
-            new ClusterNamespace("kube-system", [ClusterFixture.Pod("coredns")], [new ClusterVolume("data", 8589934592d, "Bound")]),
+            new ClusterNamespace("kube-system", [ClusterFixture.Pod("coredns")], [ClusterFixture.Volume()]),
             ClusterFixture.Space("argocd", ClusterFixture.Pod("server")));
 
         var groups = ClusterGroups.Of(status, [ClusterFixture.Environment("prod", "cmdemo3-prod", "prod")], Generated);
@@ -37,7 +37,7 @@ public class NamespaceGroupTests
         Assert.Empty(argocd.Volumes);
         Assert.Equal("kube-system", kubeSystem.Name);
         Assert.Equal(["coredns-0"], kubeSystem.Pods.Select(row => row.Pod.Name));
-        Assert.Equal(new ClusterVolume("data", 8589934592d, "Bound"), Assert.Single(kubeSystem.Volumes));
+        Assert.Equal(ClusterFixture.Volume(), Assert.Single(kubeSystem.Volumes));
     }
 
     [Fact]
@@ -98,8 +98,8 @@ public class NamespaceGroupTests
             null,
             true,
             [
-                new PodRow(ClusterFixture.Pod("web"), PodState.Ready),
-                new PodRow(ClusterFixture.Pod("api", restarts: 2) with { Cpu = new ResourceUse(25, 100, 500) }, PodState.Ready),
+                ClusterFixture.Row("web", PodState.Ready),
+                ClusterFixture.Row("api", PodState.Ready, restarts: 2, cpu: ResourceUses.Pod(usage: 25, requests: 100, limit: 500)),
                 new PodRow(ClusterFixture.Pod("new", ready: false, age: TimeSpan.FromSeconds(30), restarts: 1) with { Cpu = new ResourceUse(5, 100, 500) }, PodState.Starting),
                 new PodRow(ClusterFixture.Pod("broken", ready: false, restarts: 4) with { Cpu = ResourceUse.None }, PodState.Unhealthy),
                 new PodRow(ClusterFixture.Pod("backup", ClusterPod.Succeeded, false) with { Cpu = new ResourceUse(0.5, 0, null) }, PodState.Finished),

@@ -36,19 +36,16 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
         {
             using var request = NewRequest(ProbeUrl.Combine(baseAddress, probePath));
             using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, linked.Token);
-            var latency = (int)Math.Round(time.GetElapsedTime(started).TotalMilliseconds);
             var status = (int)response.StatusCode;
-            result = new ProbeResult(HealthClassifier.FromStatusCode(status), status, latency, checkedAt);
+            result = new ProbeResult(HealthClassifier.FromStatusCode(status), status, Elapsed(started), checkedAt);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            result = Unreachable(checkedAt, $"No answer within {Timeout.TotalSeconds:0} s.");
+            result = Unreachable(checkedAt, NoAnswer);
         }
         catch (HttpRequestException)
         {
-            result = Unreachable(
-                checkedAt,
-                "The browser could not read an answer: the network failed, or the node does not allow this origin (CORS).");
+            result = Unreachable(checkedAt, NodeNotReadable);
         }
 
         var reported = await version;
@@ -56,8 +53,43 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
         return result with { Version = reported };
     }
 
+    /// <summary>
+    /// The sentence a node's probe says when the browser could not read an answer at all: a network failure, or
+    /// an origin the node refuses.
+    /// </summary>
+    private const string NodeNotReadable =
+        "The browser could not read an answer: the network failed, or the node does not allow this origin (CORS).";
+
+    /// <summary>
+    /// The sentence a container app's probe says when the browser got no answer at all: a network failure, or
+    /// nothing that answers at the address.
+    /// </summary>
+    private const string NothingAnswers =
+        "The browser got no answer: the network failed, or nothing answers at the address.";
+
+    /// <summary>The shared timeout clause (<see cref="ProbeDefaults.NoAnswerWithin" />) as a sentence of its own,
+    /// capitalised and full-stopped: <c>No answer within 10 s.</c></summary>
+    private string NoAnswer
+    {
+        get
+        {
+            var clause = ProbeDefaults.NoAnswerWithin(Timeout);
+            return $"{char.ToUpperInvariant(clause[0])}{clause[1..]}.";
+        }
+    }
+
+    /// <summary>Whole milliseconds since <paramref name="started" />, rounded the way <see cref="Math.Round(double)" /> rounds.</summary>
+    private int Elapsed(long started) => (int)Math.Round(time.GetElapsedTime(started).TotalMilliseconds);
+
     private static ProbeResult Unreachable(DateTimeOffset checkedAt, string detail) =>
         new(HealthState.Unreachable, StatusCode: null, LatencyMs: null, checkedAt, Detail: detail);
+
+    /// <summary>
+    /// The container-app answer with no status, not opaque, no latency, and a sentence of why: the no-answer shape
+    /// the two failure arms of <see cref="ProbeContainerAppAsync" /> share.
+    /// </summary>
+    private static ContainerAppAnswer NoAnswerFrom(string path, bool readsHealth, DateTimeOffset checkedAt, string detail) =>
+        new(path, readsHealth, StatusCode: null, Opaque: false, LatencyMs: null, checkedAt, Detail: detail);
 
     /// <summary>
     /// Asks a container app (<see cref="ContainerAppProbe"/>) at its health path (<c>/_healthcheck</c> by default),
@@ -109,15 +141,13 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return new ContainerAppAnswer(path, readsHealth, null, false, null, checkedAt, $"No answer within {Timeout.TotalSeconds:0} s.");
+            return NoAnswerFrom(path, readsHealth, checkedAt, NoAnswer);
         }
         catch (HttpRequestException)
         {
-            return new ContainerAppAnswer(path, readsHealth, null, false, null, checkedAt, "The browser got no answer: the network failed, or nothing answers at the address.");
+            return NoAnswerFrom(path, readsHealth, checkedAt, NothingAnswers);
         }
     }
-
-    private int Elapsed(long started) => (int)Math.Round(time.GetElapsedTime(started).TotalMilliseconds);
 
     /// <summary>The version is a courtesy: when it cannot be read, the node has no version, not a failure.</summary>
     private async Task<string?> ReadVersionAsync(Uri address, CancellationToken cancellationToken)
@@ -199,15 +229,18 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
         ReadAsync(ProbeUrl.Combine(baseAddress, buildPath), BuildInfo.Parse, cancellationToken);
 
     /// <summary>
-    /// The build of the dashboard itself (<see cref="BuildInfo"/>): a file of its own site, read from the page's own
-    /// address through <see cref="ProbeUrl.ResolveRelative"/> (the path is taken from the site's root, as
-    /// <c>topology.json</c> is, whatever it starts with; a path that names another site is no address, and nothing
-    /// is read). A courtesy like a node's build: no file, or anything but the expected JSON, is no build facts.
+    /// The build of the dashboard itself (<see cref="BuildInfo"/>): a file of the site the page is served from,
+    /// resolved from <paramref name="pageAddress"/> through <see cref="ProbeUrl.ResolveRelative"/> (the path is
+    /// taken from the site's root, as <c>topology.json</c> is, whatever it starts with; a path that names another
+    /// site is no address, and nothing is read). The page's address is written here, not read from the client, so
+    /// the client answers the resolved address like any other. A courtesy like a node's build: no file, or anything
+    /// but the expected JSON, is no build facts.
     /// </summary>
-    public Task<BuildInfo?> ReadOwnBuildAsync(string buildPath, CancellationToken cancellationToken)
+    public Task<BuildInfo?> ReadOwnBuildAsync(Uri pageAddress, string buildPath, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(pageAddress);
         ArgumentNullException.ThrowIfNull(buildPath);
-        var own = ProbeUrl.ResolveRelative(http.BaseAddress, buildPath);
+        var own = ProbeUrl.ResolveRelative(pageAddress, buildPath);
         return own is null ? Task.FromResult<BuildInfo?>(null) : ReadAsync(own, BuildInfo.Parse, cancellationToken);
     }
 

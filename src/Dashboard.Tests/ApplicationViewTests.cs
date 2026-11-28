@@ -178,24 +178,24 @@ public partial class ApplicationViewTests
     [Fact]
     public void TheVersionIsTheOneThatRunsBeforeThePinnedOne()
     {
-        Assert.Equal(new ApplicationVersion("1.0.42", Runs: true), ApplicationText.Version([("primary", "1.0.42")], "1.0.41"));
-        Assert.Equal(new ApplicationVersion("1.0.41", Runs: false), ApplicationText.Version([("primary", null)], "1.0.41"));
+        Assert.Equal(new ApplicationVersion("1.0.42", Runs: true), ApplicationText.Version([new("primary", "1.0.42")], "1.0.41"));
+        Assert.Equal(new ApplicationVersion("1.0.41", Runs: false), ApplicationText.Version([new("primary", null)], "1.0.41"));
         Assert.Equal(new ApplicationVersion("1.0.41", Runs: false), ApplicationText.Version([], " 1.0.41 "));
     }
 
     [Fact]
     public void WithoutARunningAndWithoutAPinnedVersionNoneIsKnown()
     {
-        Assert.Null(ApplicationText.Version([("primary", null), ("standby", " ")], null));
+        Assert.Null(ApplicationText.Version([new NodeReport("primary", null), new("standby", " ")], null));
         Assert.Null(ApplicationText.Version([], ""));
     }
 
     [Fact]
     public void NodesThatRunDifferentVersionsShowThePrimarysElseTheFirstKnown()
     {
-        Assert.Equal("1.0.42", ApplicationText.Version([("standby", "1.0.41"), ("Primary", "1.0.42")], null)!.Text);
-        Assert.Equal("1.0.41", ApplicationText.Version([("standby", "1.0.41"), ("primary", null)], "1.0.40")!.Text);
-        Assert.Equal("1.0.7", ApplicationText.Version([(null, null), (null, "1.0.7"), (null, "1.0.8")], null)!.Text);
+        Assert.Equal("1.0.42", ApplicationText.Version([new NodeReport("standby", "1.0.41"), new("Primary", "1.0.42")], null)!.Text);
+        Assert.Equal("1.0.41", ApplicationText.Version([new("standby", "1.0.41"), new("primary", null)], "1.0.40")!.Text);
+        Assert.Equal("1.0.7", ApplicationText.Version([new NodeReport(null, null), new(null, "1.0.7"), new(null, "1.0.8")], null)!.Text);
     }
 
     [Fact]
@@ -456,6 +456,55 @@ public partial class ApplicationViewTests
         Assert.Null(ApplicationText.ProblemLine("ui", "1.0.42", ApplicationReadState.Read));
     }
 
+    /// <summary>
+    /// The line the view says for the read it holds: a failure that carries its reasons says them in the line, and a
+    /// failure with none keeps its old words; the named outcome and the read keep their own.
+    /// </summary>
+    [Fact]
+    public void TheLineOfAReadSaysWhatItCouldNotRead()
+    {
+        Assert.Equal(
+            "The architecture diagram of ui 1.0.42 could not be read: https://repo.example.net/ui/1.0.42.json is no JSON object.",
+            ApplicationText.ProblemLine("ui", "1.0.42", ApplicationRead.Failed("https://repo.example.net/ui/1.0.42.json is no JSON object.")));
+        Assert.Equal(
+            "The architecture diagram of ui 1.0.42 could not be read: first; second",
+            ApplicationText.ProblemLine("ui", "1.0.42", ApplicationRead.Failed("first", "second")));
+        Assert.Equal("The architecture diagram of ui 1.0.42 could not be read.", ApplicationText.ProblemLine("ui", "1.0.42", new ApplicationRead(ApplicationReadState.Failed, null, [])));
+        Assert.Equal(
+            "No architecture diagram of ui 1.0.42 yet: its repository publishes one with each release.",
+            ApplicationText.ProblemLine("ui", "1.0.42", ApplicationRead.Missing));
+        Assert.Null(ApplicationText.ProblemLine("ui", "1.0.42", ApplicationRead.Read(ApplicationParser.Parse("{ }")!)));
+    }
+
+    [Theory]
+    [InlineData(ApplicationReadState.Read)]
+    [InlineData(ApplicationReadState.Missing)]
+    [InlineData(ApplicationReadState.Failed)]
+    public void TheReadOverloadAndTheStateOverloadSayTheSameForEveryState(ApplicationReadState state)
+    {
+        Assert.Equal(
+            ApplicationText.ProblemLine("ui", "1.0.42", state),
+            ApplicationText.ProblemLine("ui", "1.0.42", new ApplicationRead(state, null, [])));
+    }
+
+    [Fact]
+    public void AMissingReadThatCarriesProblemsStillSaysTheMissingSentence()
+    {
+        var read = new ApplicationRead(ApplicationReadState.Missing, null, ["a", "b"]);
+        Assert.Equal(
+            "No architecture diagram of ui 1.0.42 yet: its repository publishes one with each release.",
+            ApplicationText.ProblemLine("ui", "1.0.42", read));
+    }
+
+    [Fact]
+    public void AFailedReadWithProblemsStartsWithTheFailedLeadAndJoinsWithSemicolon()
+    {
+        var read = ApplicationRead.Failed("first problem", "second problem");
+        var line = ApplicationText.ProblemLine("ui", "1.0.42", read);
+        Assert.StartsWith("The architecture diagram of ui 1.0.42 could not be read: ", line);
+        Assert.EndsWith("first problem; second problem", line);
+    }
+
     [Fact]
     public void TheFileOfAVersionIsAskedForOnceAndAgainOnlyForAnotherVersion()
     {
@@ -492,8 +541,24 @@ public partial class ApplicationViewTests
         var file = ApplicationText.File(new Uri(Base), "1.0.42", "json")!;
 
         Assert.Same(ApplicationRead.Missing, await Loader(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.NotFound, "404: Not Found"))).ReadArchitectureAsync(file, CancellationToken.None));
-        Assert.Same(ApplicationRead.Failed, await Loader(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.InternalServerError))).ReadArchitectureAsync(file, CancellationToken.None));
-        Assert.Same(ApplicationRead.Failed, await Loader(new StubHandler(_ => throw new HttpRequestException("CORS"))).ReadArchitectureAsync(file, CancellationToken.None));
-        Assert.Same(ApplicationRead.Failed, await Loader(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.OK, "<html>"))).ReadArchitectureAsync(file, CancellationToken.None));
+        Assert.Equal(ApplicationRead.Missing, await Loader(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.NotFound, "404: Not Found"))).ReadArchitectureAsync(file, CancellationToken.None));
+
+        // A status that is not a success says the status it was given.
+        var refused = await Loader(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.InternalServerError))).ReadArchitectureAsync(file, CancellationToken.None);
+        Assert.Equal(ApplicationReadState.Failed, refused.State);
+        Assert.Null(refused.Architecture);
+        Assert.Equal([@$"The server answered HTTP 500 for {file}."], refused.Problems);
+
+        // A request that failed says where it failed.
+        var unreachable = await Loader(new StubHandler(_ => throw new HttpRequestException("CORS"))).ReadArchitectureAsync(file, CancellationToken.None);
+        Assert.Equal(ApplicationReadState.Failed, unreachable.State);
+        Assert.Null(unreachable.Architecture);
+        Assert.Equal([@$"{file} could not be loaded: CORS"], unreachable.Problems);
+
+        // A success that is no JSON object says it is no JSON object.
+        var noJson = await Loader(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.OK, "<html>"))).ReadArchitectureAsync(file, CancellationToken.None);
+        Assert.Equal(ApplicationReadState.Failed, noJson.State);
+        Assert.Null(noJson.Architecture);
+        Assert.Equal([@$"{file} is no JSON object."], noJson.Problems);
     }
 }

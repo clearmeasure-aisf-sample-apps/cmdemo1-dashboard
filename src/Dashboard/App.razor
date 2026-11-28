@@ -3,9 +3,12 @@
 @inject NodeProber Prober
 @inject PinnedVersionsReader Versions
 @inject ClusterReader ClusterFiles
-@inject TimeProvider Time
+@inject TimeProvider Clock
 @inject IJSRuntime JS
 @inject NavigationManager Navigation
+
+@* One reading of the clock per render: every tile below asks Time, and all of them get this one instant. *@
+@{ Time.Pin(); }
 
 <PageTitle>@PageTitleText</PageTitle>
 
@@ -73,8 +76,10 @@
         <label class="field">
             <span>Probe</span>
             <select value="@_probe" title="@ProbeHelp" aria-describedby="probe-help" @onchange="OnProbeChanged">
-                <option value="@ProbeKind.Health">Health check</option>
-                <option value="@ProbeKind.Liveness">Liveness</option>
+                @foreach (var probe in ProbeChoices)
+                {
+                    <option value="@probe.Value">@probe.Label</option>
+                }
             </select>
         </label>
         <span id="probe-help" class="visually-hidden">@ProbeHelp</span>
@@ -200,7 +205,7 @@
 @if (_monitor is { } trafficMonitor)
 {
     <EventsStrip Events="_events" Monitor="trafficMonitor" Opened="_opened" Zone="Zone" Now="Time.GetUtcNow()" />
-    <TrafficPanel Monitor="trafficMonitor" Environment="@(_address.Environment ?? _runtimeEnvironment)" CheckNow="CheckNow" Time="Time" Events="_events"
+    <TrafficPanel Monitor="trafficMonitor" Environment="@(_address.Environment ?? _runtimeEnvironment)" CheckNow="CheckNow" Time="Clock" Events="_events"
                   RunningChanged="OnTrafficRunningChanged" />
 }
 
@@ -248,8 +253,23 @@
     private const string ReloadTopologyHelp =
         "Reads the system's environments, resources and links again and redraws the views; Check now only re-checks health";
 
-    private static readonly int[] IntervalChoices = [10, 30, 60];
-    private static readonly TimeSpan DefaultInterval = TimeSpan.FromSeconds(30);
+    /// <summary>
+    /// The seconds the page opens on: one of <see cref="IntervalChoices"/>, and the one home of the default, which
+    /// the choices and <see cref="DefaultInterval"/> are both built from, so the default is a named choice of the
+    /// list and never a second copy of its seconds that has to keep agreeing with it.
+    /// </summary>
+    private const int DefaultIntervalSeconds = 30;
+    private static readonly int[] IntervalChoices = [10, DefaultIntervalSeconds, 60];
+    private static readonly TimeSpan DefaultInterval = TimeSpan.FromSeconds(DefaultIntervalSeconds);
+
+    /// <summary>
+    /// The probe the page opens on: one of <see cref="ProbeChoices"/>, and the one home of the default, which the
+    /// choices are built from, so the default is a named member of the list and never a second copy of the kind that
+    /// has to keep agreeing with it (#1815) - the shape the interval's <see cref="DefaultIntervalSeconds"/> keeps
+    /// (#1796) and <see cref="TrafficRun.Default"/> gives the traffic button's numbers (#1742).
+    /// </summary>
+    private const ProbeKind DefaultProbe = ProbeKind.Health;
+    private static readonly ProbeChoice[] ProbeChoices = [new(DefaultProbe, "Health check"), new(ProbeKind.Liveness, "Liveness")];
     private static readonly string DashboardVersion = VersionText.OfAssembly(typeof(App).Assembly);
 
     private readonly CancellationTokenSource _stopping = new();
@@ -262,7 +282,7 @@
     private DashboardMonitor? _monitor;
     private IReadOnlyList<string>? _errors;
     private bool _loading;
-    private ProbeKind _probe = ProbeKind.Health;
+    private ProbeKind _probe = DefaultProbe;
     private IJSObjectReference? _visibility;
     private IJSObjectReference? _location;
     private DotNetObjectReference<App>? _self;
@@ -271,7 +291,10 @@
     private WorkAudience _workAudience = WorkAudience.All;
     private bool _trafficRunning;
 
-    private TimeZoneInfo Zone => Time.LocalTimeZone;
+    /// <summary>The moment of this rendering, pinned at the top of the markup; the running clock is <c>Clock</c>.</summary>
+    private RenderClock Time { get; set; } = default!;
+
+    private TimeZoneInfo Zone => Clock.LocalTimeZone;
 
     /// <summary>The view that is shown: the address's, but the health view where it names a cluster the topology does not have.</summary>
     private DashboardView View => _address.View == DashboardView.Cluster && _monitor?.Cluster is null ? DashboardView.Health : _address.View;
@@ -280,7 +303,7 @@
 
     private int IntervalSeconds => (int)_poller.Interval.TotalSeconds;
 
-    private HealthSummary Summary => _monitor?.Summary ?? new HealthSummary(0, 0, 0);
+    private HealthSummary Summary => _monitor?.Summary ?? HealthSummary.Empty;
 
     private string SummaryText => _monitor is not null ? Summary.Text : _errors is not null ? "No topology" : LoadingText;
 
@@ -343,8 +366,9 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _opened = Time.GetUtcNow();
-        _poller = new Poller(CheckAsync, Time, DefaultInterval);
+        Time = new RenderClock(Clock);
+        _opened = Clock.GetUtcNow();
+        _poller = new Poller(CheckAsync, Clock, DefaultInterval);
         await LoadTopologyAsync();
         _polling = RunPollerAsync();
     }
@@ -444,7 +468,7 @@
                 previous.Changed -= OnMonitorChanged;
             }
 
-            _monitor = result.Topology is { } topology ? new DashboardMonitor(topology, Prober, Versions, Time, _events, ClusterFiles) : null;
+            _monitor = result.Topology is { } topology ? new DashboardMonitor(topology, Prober, Versions, Clock, PageAddress, _events, ClusterFiles) : null;
             _errors = result.Topology is null ? result.Errors : null;
 
             // Without a topology the page has no traffic panel, and what it sent has stopped with it.
@@ -487,8 +511,7 @@
 
     private void OnIntervalChanged(ChangeEventArgs change)
     {
-        if (int.TryParse(change.Value?.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var seconds)
-            && IntervalChoices.Contains(seconds))
+        if (SelectChange.TryRead<int>(change, SelectChange.Whole, IntervalChoices.Contains, out var seconds))
         {
             _poller.SetInterval(TimeSpan.FromSeconds(seconds));
         }
@@ -496,7 +519,7 @@
 
     private void OnProbeChanged(ChangeEventArgs change)
     {
-        if (Enum.TryParse<ProbeKind>(change.Value?.ToString(), out var probe) && probe != _probe)
+        if (SelectChange.TryRead<ProbeKind>(change, Enum.TryParse, Enum.IsDefined, out var probe) && probe != _probe)
         {
             _probe = probe;
             _poller.CheckNow();

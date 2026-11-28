@@ -13,7 +13,8 @@ namespace Dashboard.Tests;
 /// holding no Front Door tile, and the tile <see cref="DeployableStatus.Assess" /> expects to serve when the primary
 /// is down and when nothing is; <see cref="RotationTests" /> pins <see cref="DeployableStatus.AssessServing" /> over a
 /// rotation of four nodes and the runtime view drawn from it; <see cref="TargetStatusEdgeCaseTests" />,
-/// <see cref="TargetKindEdgeCaseTests" /> and <see cref="HistoryBufferTests" /> pin the tile every part of a
+/// <see cref="TargetKindEdgeCaseTests" />, <see cref="TargetKindBoundaryEdgeCaseTests" /> and
+/// <see cref="HistoryBufferTests" /> pin the tile every part of a
 /// deployable is made of; <see cref="ServingAssessmentEdgeCaseTests" /> and <see cref="ServingStateEdgeCaseTests" />
 /// pin the decision worked out of the nodes, the words it says and the instances it keeps;
 /// <see cref="ServingAssessmentTests" /> and <see cref="RotationTests" /> pin the states that decide it.
@@ -30,15 +31,17 @@ namespace Dashboard.Tests;
 /// once from the row as it stood, so that neither a node added to the file's list afterwards nor a copy of the record
 /// moves one; the four parts each node tile takes from its own row, the absent region and the empty one included, and
 /// the deployable's links going to the Front Door tile alone; a deployable of no nodes at all - no tiles, no targets,
-/// no build source, and a decision of nothing serving; <see cref="DeployableStatus.Targets" /> being the node list
-/// itself without a Front Door endpoint and a fresh sequence over the very same tiles with one, read after a check as
-/// before it; the three answers of <see cref="DeployableStatus.BuildSource" /> where the file names a build path -
+/// no build source, and a decision of nothing serving; <see cref="DeployableStatus.Targets" /> being one stored list
+/// on every read - the Front Door tile first where there is one, the nodes after it - standing beside
+/// <see cref="DeployableStatus.Nodes" /> and answering with the very same tiles, read after a check as before it;
+/// the three answers of <see cref="DeployableStatus.BuildSource" /> where the file names a build path -
 /// the first primary, the first node when none is, and nobody when there is none;
 /// <see cref="DeployableStatus.BuildIsDue" /> before anything has been asked, and the sixteen pairs of version it is
 /// asked about afterwards, compared without regard to case and with everything else kept; a build read being kept
 /// until another read replaces it, the absence of an answer among them; the pin of <c>pinUrl</c> standing where the
-/// last reading left it, good or failed, the reading that is not there refused by name, and
-/// <see cref="DeployableStatus.RememberPin" /> refusing even nothing - the one asymmetry of the two; the serving
+/// last reading left it, good or failed, the reading that is not there refused by name by
+/// <see cref="DeployableStatus.RecordPin" /> and not by <see cref="DeployableStatus.RecordGoodPin" /> - the one
+/// asymmetry of the two; the serving
 /// decision remembered only when it is recorded and never by the deciding; and the surface the class declares, so
 /// that the day a member is added the list below says so.
 /// </para>
@@ -207,7 +210,8 @@ public class DeployableStatusEdgeCaseTests
         Assert.Empty(deployable.Targets);
         Assert.Empty(deployable.Targets);
 
-        // Without a Front Door endpoint there is nothing to prepend: the read is the node list it always was.
+        // One stored list on every read, the very same tiles the deployable answers by name for.
+        Assert.Same(deployable.Targets, deployable.Targets);
         Assert.Same(deployable.Nodes, deployable.Targets);
 
         var assessment = deployable.Assess(out var expected);
@@ -234,12 +238,13 @@ public class DeployableStatusEdgeCaseTests
         Assert.Equal(FrontDoorAgreement.Pending, alone.Assess().FrontDoor);
     }
 
-    /// <summary>The targets of a deployable are its tiles and not pictures of them: with a Front Door endpoint the
-    /// read is a sequence made again on every call - which is why reading it twice is not reading the same object -
-    /// and every element of it is the tile the deployable also answers by name for, state and all. A check recorded on
-    /// a tile is seen through the read, and a read the page walks twice says the same thing twice.</summary>
+    /// <summary>The targets of a deployable are its tiles and not pictures of them: one stored list on every read,
+    /// the Front Door tile first where there is one and the nodes after it in the order of the topology, standing
+    /// beside the node list and never it - which is why the two are different instances that hold the very same
+    /// tiles, state and all. A check recorded on a tile is seen through the read, and a read the page walks twice
+    /// says the same thing twice.</summary>
     [Fact]
-    public void TheTargetsAreTheSameTilesOnEveryReadAndASequenceOfTheirOwnWithAPublicAddress()
+    public void TheTargetsAreTheSameStoredListAndTheSameTilesOnEveryReadWithAPublicAddress()
     {
         var deployable = Deployable(
             frontDoor: Door,
@@ -247,8 +252,11 @@ public class DeployableStatusEdgeCaseTests
             links: DeployableLinks);
         var frontDoor = deployable.FrontDoor!;
 
-        Assert.NotSame(deployable.Targets, deployable.Targets);
-        Assert.Equal(deployable.Nodes.Count + 1, deployable.Targets.Count());
+        // One stored list: the very same instance on every read, the tiles standing beside it in the node list
+        // included - but a list of its own, not the node list the tiles are also answered from by name.
+        Assert.Same(deployable.Targets, deployable.Targets);
+        Assert.NotSame(deployable.Nodes, deployable.Targets);
+        Assert.Equal(deployable.Nodes.Count + 1, deployable.Targets.Count);
         Assert.Equal([frontDoor, deployable.Nodes[0], deployable.Nodes[1]], deployable.Targets);
         Assert.Equal([frontDoor, deployable.Nodes[0], deployable.Nodes[1]], deployable.Targets);
 
@@ -260,16 +268,18 @@ public class DeployableStatusEdgeCaseTests
         frontDoor.Record(Answer(HealthState.Unreachable, 30));
 
         Assert.Equal([HealthState.Unreachable, HealthState.Healthy, HealthState.Pending], deployable.Targets.Select(target => target.State));
-        Assert.Same(deployable.Nodes[0], deployable.Targets.Skip(1).First());
+        Assert.Same(deployable.Nodes[0], deployable.Targets[1]);
         Assert.Single(frontDoor.History);
         Assert.Equal(HealthState.Unreachable, frontDoor.History[0].State);
         Assert.Empty(deployable.Nodes[1].History);
 
-        // Without the public address the read is the node list, and its count is the deployable's own.
+        // Without the public address the stored list is the node list itself - one list, read again as itself - and
+        // its count is the deployable's own.
         var bare = Deployable(nodes: [Node("app-west"), Node("app-east", "eastus2", NodeInfo.StandbyRole)]);
 
+        Assert.Same(bare.Targets, bare.Targets);
         Assert.Same(bare.Nodes, bare.Targets);
-        Assert.Equal(2, bare.Targets.Count());
+        Assert.Equal(2, bare.Targets.Count);
     }
 
     // ----- the node the build facts come from
@@ -431,7 +441,7 @@ public class DeployableStatusEdgeCaseTests
         Assert.Equal(PinnedVersionsState.Read, deployable.Pinned!.State);
         Assert.Equal("2.4.14", deployable.Pinned.Of("ui"));
 
-        // The last good reading is not remembered by a recording: only RememberPin remembers it.
+        // The last good reading is not remembered by a recording: only RecordGoodPin remembers it.
         Assert.Null(deployable.LastReadPinned);
 
         // A reading that failed is a reading, and it replaces the good one whole.
@@ -458,7 +468,7 @@ public class DeployableStatusEdgeCaseTests
     }
 
     /// <summary>The memory of the last reading that succeeded is written by
-    /// <see cref="DeployableStatus.RememberPin" /> and by nothing else: it stands through the failed recordings
+    /// <see cref="DeployableStatus.RecordGoodPin" /> and by nothing else: it stands through the failed recordings
     /// <see cref="DeployableStatus.RecordPin" /> goes on making, is replaced only by another remembering, and is the
     /// one part of a deployable that refuses nothing - not a second reading, and not the absence of one, which clears
     /// it. The two members are two memories, and neither touches the other.</summary>
@@ -470,7 +480,7 @@ public class DeployableStatusEdgeCaseTests
 
         Assert.Null(deployable.LastReadPinned);
 
-        deployable.RememberPin(good);
+        deployable.RecordGoodPin(good);
         deployable.RecordPin(good);
 
         Assert.Same(good, deployable.LastReadPinned);
@@ -484,16 +494,16 @@ public class DeployableStatusEdgeCaseTests
         Assert.Equal(PinnedVersionsState.Missing, deployable.Pinned!.State);
         Assert.Same(good, deployable.LastReadPinned);
 
-        // Remembering writes one thing and reads nothing: another reading replaces it, and no reading clears it.
+        // RecordGoodPin writes one thing and reads nothing: another reading replaces it, and no reading clears it.
         var newer = Pin("2.4.15");
-        deployable.RememberPin(newer);
+        deployable.RecordGoodPin(newer);
 
         Assert.Same(newer, deployable.LastReadPinned);
         Assert.Equal(PinnedVersionsState.Missing, deployable.Pinned!.State);
 
         // The member guards nothing, unlike the recording next to it - which is why the monitor remembers only ever
         // a reading that came back, and why the memory of the last good pin can be moved back to nothing.
-        deployable.RememberPin(null!);
+        deployable.RecordGoodPin(null!);
 
         Assert.Null(deployable.LastReadPinned);
         Assert.Equal(PinnedVersionsState.Missing, deployable.Pinned!.State);
@@ -506,7 +516,7 @@ public class DeployableStatusEdgeCaseTests
     /// with every tile of a rotation - writes <see cref="DeployableStatus.LastServing" />, which is what lets the next
     /// round compare itself with the last one's decision rather than with its own. What is recorded is kept as the
     /// instance it was handed, replaced by the next recording and by nothing else - and, like
-    /// <see cref="DeployableStatus.RememberPin" />, refused by no argument at all.</summary>
+    /// <see cref="DeployableStatus.RecordGoodPin" />, refused by no argument at all.</summary>
     [Fact]
     public void TheServingDecisionIsRememberedOnlyWhenTheRoundRecordsIt()
     {
@@ -679,6 +689,60 @@ public class DeployableStatusEdgeCaseTests
         Assert.Null(nobody);
     }
 
+    /// <summary>The match back from a decision's healths to the deployable's tiles is by the health a tile reads,
+    /// not by which instance the decision holds: a decision that answers with a restated copy of a node's health -
+    /// another object, the same four parts - still finds the tile the node is, alone and in a rotation, and a copy
+    /// of a health nobody's tile reads names no tile.</summary>
+    [Fact]
+    public void AWithCopyOfANodesHealthStillFindsTheTileItIs()
+    {
+        var deployable = Deployable(
+            frontDoor: Door,
+            nodes: [Node("app-west"), Node("app-east", "eastus2"), Node("app-south", "us-southeast", NodeInfo.StandbyRole)]);
+        deployable.Nodes[0].Record(Answer(HealthState.Healthy));
+        deployable.Nodes[1].Record(Answer(HealthState.Healthy));
+        deployable.Nodes[2].Record(Answer(HealthState.Unhealthy));
+
+        var assessment = deployable.AssessServing(out var serving);
+
+        Assert.Equal(ServingState.Primary, assessment.State);
+        Assert.Equal([deployable.Nodes[0], deployable.Nodes[1]], serving);
+
+        // The decision restates every node it names, as a failover would: another instance of every health, the same
+        // four parts. The tiles it finds are the very tiles the deployable holds.
+        var restated = assessment with
+        {
+            Expected = assessment.Expected! with { },
+            Rotation = [.. assessment.Rotation!.Select(node => node with { })],
+        };
+
+        // Every health the restated decision holds is another instance that says the same four parts.
+        Assert.NotSame(assessment.Expected, restated.Expected);
+        Assert.Equal(assessment.Expected, restated.Expected);
+        Assert.All(restated.Rotation!.Select((copy, index) => (copy, original: assessment.Rotation![index])), pair =>
+        {
+            Assert.NotSame(pair.original, pair.copy);
+            Assert.Equal(pair.original, pair.copy);
+        });
+
+        var tiles = deployable.ServingTiles(restated.Serving);
+
+        Assert.Same(deployable.Nodes[0], tiles[0]);
+        Assert.Same(deployable.Nodes[1], tiles[1]);
+        Assert.Equal(2, tiles.Count);
+        Assert.DoesNotContain(deployable.Nodes[2], tiles);
+
+        // A copy of a health no tile reads is no tile: the standby's health restated with another state names nothing.
+        Assert.Empty(deployable.ServingTiles([deployable.Nodes[2].ToNodeHealth() with { State = HealthState.Healthy }]));
+
+        // And the one-node deployable the decision names by a copy of its only health: that tile, and only it.
+        var alone = Deployable(nodes: [Node("app-west")]);
+        alone.Nodes[0].Record(Answer(HealthState.Healthy));
+        var lone = alone.AssessServing(out var loneServing);
+        Assert.Same(alone.Nodes[0], Assert.Single(loneServing));
+        Assert.Same(alone.Nodes[0], Assert.Single(alone.ServingTiles([lone.OnlyNode! with { }])));
+    }
+
     // ----- the four recordings, each in its own part
 
     /// <summary>The deployable keeps four memories and writes them separately: a pin read records no build and decides
@@ -704,7 +768,7 @@ public class DeployableStatusEdgeCaseTests
         Assert.Null(deployable.LastServing);
         Assert.Empty(deployable.Nodes[0].History);
 
-        deployable.RememberPin(Pin("2.4.14"));
+        deployable.RecordGoodPin(Pin("2.4.14"));
         deployable.RecordServing(deployable.Assess());
 
         Assert.NotNull(deployable.LastServing);
@@ -725,7 +789,7 @@ public class DeployableStatusEdgeCaseTests
     // ----- the surface
 
     /// <summary>The whole public surface the class declares for itself: its twelve parts named in the order they
-    /// stand, the seven members that decide or record something, the one argument of its constructor, no field, no
+    /// stand, the eight members that decide or record something, the one argument of its constructor, no field, no
     /// event, no nested type and no interface - and the six parts a round writes kept to the class alone. A member
     /// added here has to be written down here too, which is the point: a part of a deployable nobody decided the
     /// meaning of cannot be shown on a page.</summary>
@@ -744,7 +808,7 @@ public class DeployableStatusEdgeCaseTests
             [.. properties.Keys]);
 
         Assert.Equal(
-            ["Assess", "AssessServing", "BuildIsDue", "RecordBuild", "RecordPin", "RecordServing", "RememberPin"],
+            ["Assess", "AssessServing", "BuildIsDue", "RecordBuild", "RecordGoodPin", "RecordPin", "RecordServing", "ServingTiles"],
             PublicMembers());
 
         // The twelve parts, each of the type the class says it is.
@@ -759,12 +823,14 @@ public class DeployableStatusEdgeCaseTests
         Assert.Equal(typeof(TargetStatus), properties["FrontDoor"].PropertyType);
         Assert.Equal(typeof(bool), properties["HasFrontDoor"].PropertyType);
         Assert.Equal(typeof(IReadOnlyList<TargetStatus>), properties["Nodes"].PropertyType);
-        Assert.Equal(typeof(IEnumerable<TargetStatus>), properties["Targets"].PropertyType);
+        Assert.Equal(typeof(IReadOnlyList<TargetStatus>), properties["Targets"].PropertyType);
 
-        // Everything is readable from outside and six of the twelve are writable from nowhere else.
+        // Everything is readable from outside. Four of the twelve are still writable from nowhere else; the pin
+        // pair (Pinned, LastReadPinned) is no longer written by a set method - the two memories are owned by one
+        // Reading<PinnedVersions> field and moved by RecordPin and RecordGoodPin, which is why they are read-only here.
         Assert.All(properties.Values, property => Assert.NotNull(property.GetMethod));
         Assert.Equal(
-            ["Build", "BuildReadForVersion", "BuildWasRead", "LastReadPinned", "LastServing", "Pinned"],
+            ["Build", "BuildReadForVersion", "BuildWasRead", "LastServing"],
             [.. properties.Values.Where(property => property.SetMethod is not null).Select(property => property.Name).Order(StringComparer.Ordinal)]);
         Assert.All(properties.Values, property => Assert.True(property.SetMethod is null || property.SetMethod.IsPrivate));
 

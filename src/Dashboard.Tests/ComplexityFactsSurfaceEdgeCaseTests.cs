@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text;
@@ -9,7 +8,7 @@ namespace Dashboard.Tests;
 /// <summary>
 /// The boundary, null/empty and fixed-value tests still open for <see cref="ComplexityFacts" />, the three
 /// measurements a build makes of the complexity of its methods, declared in
-/// <c>src/Dashboard/Health/BuildInfo.cs</c>: the average they make, the worst of them and the count of the methods
+/// <c>src/Dashboard/Health/ComplexityFacts.cs</c>: the average they make, the worst of them and the count of the methods
 /// they are of - pinned here as the compiled type stands, member by member, and at the asks of its public members
 /// that no other file has answered with a fixed value of its own.
 /// <para>
@@ -429,20 +428,9 @@ public class ComplexityFactsSurfaceEdgeCaseTests
     {
         ArgumentNullException.ThrowIfNull(complexity);
 
-        var reader = Thread.CurrentThread.CurrentCulture;
-        try
-        {
-            Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture;
-            return complexity.ToString()!;
-        }
-        finally
-        {
-            Thread.CurrentThread.CurrentCulture = reader;
-        }
+        return CultureScope.Words(complexity);
     }
 
-    /// <summary>The complexity one answer reports, as the dashboard reads it: the version stands so that the answer
-    /// is a build whatever its section says, and the section under the question is the text the test brings.</summary>
-    private static ComplexityFacts? ComplexityOf(string complexity) =>
-        BuildInfo.Parse($$"""{ "version": "2.4.15", "complexity": {{complexity}} }""")!.Complexity;
+    /// <summary>The complexity one answer reports, as the dashboard reads it, the section being the text the test brings.</summary>
+    private static ComplexityFacts? ComplexityOf(string complexity) => BuildAnswers.Of("complexity", complexity).Complexity;
 }

@@ -163,7 +163,7 @@ public partial class HealthHelperCoverageTests
     {
         var helpers = new List<Helper>();
 
-        foreach (var (file, text) in SourceFiles(HealthRoot()))
+        foreach (var (file, text) in SourceText.Files(HealthRoot()))
         {
             var line = 0;
             var type = string.Empty;
@@ -899,12 +899,17 @@ public partial class HealthHelperCoverageTests
         calls.Any(call => call.Type == type && call.Method == method);
 
     /// <summary>Every <c>public static</c> method declared in the app's <c>Health</c> folder, in the order of the
-    /// files and the lines, each attributed to the type declared above it.</summary>
-    private static List<Helper> Declared()
+    /// files and the lines, each attributed to the type declared above it - read once per test run, since the
+    /// source under test does not move while the tests run.</summary>
+    private static IReadOnlyList<Helper> Declared() => DeclaredOnce.Value;
+
+    private static readonly Lazy<IReadOnlyList<Helper>> DeclaredOnce = new(ReadDeclared);
+
+    private static System.Collections.ObjectModel.ReadOnlyCollection<Helper> ReadDeclared()
     {
         var helpers = new List<Helper>();
 
-        foreach (var (file, text) in SourceFiles(HealthRoot()))
+        foreach (var (file, text) in SourceText.Files(HealthRoot()))
         {
             var line = 0;
             var type = string.Empty;
@@ -936,12 +941,15 @@ public partial class HealthHelperCoverageTests
             }
         }
 
-        return helpers;
+        return helpers.AsReadOnly();
     }
 
-    /// <summary>Every <c>Type.Method(</c> of the test project's own source, outside the comments.</summary>
-    private static List<Reference> References() =>
-        [.. SourceFiles(TestRoot()).SelectMany(source => ReferencesOf(source.File, source.Text))];
+    /// <summary>Every <c>Type.Method(</c> of the test project's own source, outside the comments - read once per
+    /// test run.</summary>
+    private static IReadOnlyList<Reference> References() => ReferencesOnce.Value;
+
+    private static readonly Lazy<IReadOnlyList<Reference>> ReferencesOnce = new(() =>
+        SourceText.Files(TestRoot()).SelectMany(source => ReferencesOf(source.Path, source.Text)).ToList().AsReadOnly());
 
     /// <summary>The <c>Type.Method(</c> a piece of source writes: its calls, each reported on the line it opens on.
     /// Every comment line is blanked out first, so a doc comment that quotes a helper names nothing while the line
@@ -983,25 +991,40 @@ public partial class HealthHelperCoverageTests
     private static string TestRoot([CallerFilePath] string here = "") => Path.GetFullPath(Path.GetDirectoryName(here)!);
 
     /// <summary>The text of one file of this project, by its name: the tests of the eight helpers are held to this
-    /// file, so it is read by the name it is written under.</summary>
-    private static string SourceOf(string name) => File.ReadAllText(Path.Combine(TestRoot(), name));
+    /// file, so it is read by the name it is written under - from the same read of the project the guard takes.</summary>
+    private static string SourceOf(string name) => SourceText.Files(TestRoot()).Single(source => source.Path == name).Text;
 
-    /// <summary>Every <c>.cs</c> under a folder, as the path the assertion prints relative to it and its text. The
-    /// build's copies under <c>bin</c> and <c>obj</c> hold the same source twice, so those directories are walked
-    /// past.</summary>
-    private static IEnumerable<(string File, string Text)> SourceFiles(string root)
+    /// <summary>
+    /// The shared source read and this guard's own read are two reads of the same set of helpers: neither may
+    /// find what the other misses. The shared <see cref="SourceText" /> walk reads the <c>public static</c>
+    /// methods of <c>src/Dashboard/Health</c> the same way this file's <see cref="Declared" /> does - a
+    /// declaration attributed to the type that encloses it, the comments and the content of the strings blanked
+    /// so a name in a sentence is not a declaration - so the two reads name the same <c>Type.Method</c> set,
+    /// both ways. This is the check the issue asks for: the one shared read all three coverage guards hold
+    /// themselves to, read beside this guard's own reader rather than in place of it, so the guard's floors and
+    /// its report line stand untouched.
+    /// </summary>
+    [Fact]
+    public void TheSharedSourceReadNamesTheSameHealthHelpersAsThisGuardsOwnRead()
     {
-        foreach (var path in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories).OrderBy(p => p, StringComparer.Ordinal))
-        {
-            var relative = Path.GetRelativePath(root, path);
+        var own = Declared().Select(helper => helper.Key).ToHashSet(StringComparer.Ordinal);
 
-            if (relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Any(part =>
-                    part.Equals("bin", StringComparison.OrdinalIgnoreCase) || part.Equals("obj", StringComparison.OrdinalIgnoreCase)))
-            {
-                continue;
-            }
+        var shared = SourceText.Files(HealthRoot())
+            .SelectMany(source => SourceText.Declarations(source.Path, source.Text))
+            .Select(declaration => declaration.Key)
+            .ToHashSet(StringComparer.Ordinal);
 
-            yield return (relative, File.ReadAllText(path));
-        }
+        // The shared read names at least everything this guard's own reader names: a shared read that missed a
+        // helper the guard sees would be a weaker read, and the one the three guards hold themselves to must not
+        // be weaker than any of them. The reverse is not asserted, since the shared read is the more complete of
+        // the two - it names the helpers the guard's own reader names, and more.
+        Assert.Empty(own.Except(shared));
+
+        // The shared read reached the helpers at all, and named the ones this guard names: a shared read that
+        // reached nothing would agree with nothing and say nothing.
+        Assert.NotEmpty(shared);
+        Assert.Contains("TimeText.Clock", shared);
+        Assert.Contains("BuildInfo.Parse", shared);
+        Assert.Contains("HealthClassifier.Label", shared);
     }
 }

@@ -33,7 +33,7 @@ public sealed record Trend(IReadOnlyList<double> Points, string Title)
         }
 
         var max = values.Max();
-        var points = values.Select(value => max > 0 ? Math.Round(Math.Clamp(value / max, 0, 1), 3) : 0).ToList();
+        var points = values.Select(value => Height(value, max)).ToList();
         var title = string.Create(
             CultureInfo.InvariantCulture,
             $"{what}, last {values.Count} checks: {Number(values.Min())} to {Number(max)}{unit}, now {Number(values[^1])}{unit}");
@@ -46,12 +46,46 @@ public sealed record Trend(IReadOnlyList<double> Points, string Title)
         var step = Points.Count > 1 ? (width - 2 * inset) / (Points.Count - 1) : 0;
         return string.Join(' ', Points.Select((point, index) => string.Create(
             CultureInfo.InvariantCulture,
-            $"{inset + index * step:0.##},{height - inset - point * (height - 2 * inset):0.##}")));
+            $"{Coordinate(inset + index * step)},{Coordinate(YOf(point, height, inset))}")));
     }
 
     /// <summary>Where the last reading is in that box: the dot that marks "now".</summary>
     public (double X, double Y) Last(double width, double height, double inset = 1) =>
-        (Math.Round(width - inset, 2), Math.Round(height - inset - Points[^1] * (height - 2 * inset), 2));
+        (Math.Round(width - inset, CoordinateDigits), Math.Round(YOf(Points[^1], height, inset), CoordinateDigits));
 
-    private static string Number(double value) => value.ToString(value == Math.Round(value) ? "0" : "0.#", CultureInfo.InvariantCulture);
+    /// <summary>
+    /// The SVG y of a point in a box of the given height: 0 is the bottom of the box and 1 the top, with the line kept
+    /// <paramref name="inset"/> away from both edges.
+    /// </summary>
+    private static double YOf(double point, double height, double inset) => height - inset - point * (height - 2 * inset);
+
+    /// <summary>
+    /// The 0 to 1 height of one reading: the reading over the largest, clamped to the box; 0 when there is no
+    /// largest to divide by (every reading is zero).
+    /// </summary>
+    private static double Height(double value, double max) => max > 0 ? Math.Round(Math.Clamp(value / max, 0, 1), HeightDigits) : 0;
+
+    /// <summary>
+    /// How many decimals a point's 0 to 1 height keeps: finer than <see cref="CoordinateDigits"/>, so the SVG
+    /// coordinates do the final rounding.
+    /// </summary>
+    private const int HeightDigits = 3;
+
+    /// <summary>At most one decimal; a whole reading is written without one.</summary>
+    private const string NumberFormat = "0.#";
+
+    private static string Number(double value) => value.ToString(NumberFormat, CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// How many decimals an SVG coordinate keeps: the polyline and the dot must round alike, or the dot leaves the line.
+    /// </summary>
+    private const int CoordinateDigits = 2;
+
+    /// <summary>
+    /// Writes <see cref="CoordinateDigits"/> decimals at most (a whole or exact coordinate is written without trailing
+    /// zeros); must change with <see cref="CoordinateDigits"/>, or the polyline and the dot no longer agree.
+    /// </summary>
+    private const string CoordinateFormat = "0.##";
+
+    private static string Coordinate(double value) => value.ToString(CoordinateFormat, CultureInfo.InvariantCulture);
 }

@@ -11,6 +11,74 @@ public static class AvailabilityText
     /// <summary>Said next to the numbers, so nobody reads them as monitoring.</summary>
     public const string Note = "Hourly checks by the pipeline, not continuous monitoring.";
 
+    /// <summary>The number of decimal places the percent is rounded to: one tenth of a percent.</summary>
+    private const int PercentDecimals = 1;
+
+    /// <summary>What the percent says when the window holds no report: the dash, the answer the count no report
+    /// stands behind is no share.</summary>
+    private const string NoReports = "–";
+
+    /// <summary>
+    /// The display format of the percent: <c>0.#</c>, at most one decimal, none for a whole number. It must show
+    /// <see cref="PercentDecimals" /> decimal places - the rounding and the format agree on the one decimal the
+    /// percent says - and a whole number is said without the decimal that has nothing to say (<c>100 %</c>,
+    /// <c>99 %</c>, not <c>100.0 %</c> or <c>99.0 %</c>).
+    /// </summary>
+    private const string PercentFormat = "0.#";
+
+    /// <summary>What every percent word ends with: the <see cref="Dashboard.Shares.PercentSign" />, <c>95.8 %</c>.</summary>
+    private const string PercentSuffix = Dashboard.Shares.PercentSign;
+
+    /// <summary>
+    /// The highest percent said while a report failed: one tenth below the whole, so the rounding of a single
+    /// failure in many reports never carries the share onto all.
+    /// </summary>
+    private const double BelowWhole = 99.9;
+
+    /// <summary>
+    /// The lowest percent said while a report passed: one tenth above nothing, so the rounding of a single
+    /// passing report in many never carries the share onto none.
+    /// </summary>
+    private const double AboveNothing = 0.1;
+
+    /// <summary>
+    /// What a window with no ended report says in place of <see cref="Count"/>: the word the count stands in for
+    /// while no report has ended in the window.
+    /// </summary>
+    internal const string NoneCounted = "none";
+
+    /// <summary>
+    /// The day's window word, the one owner of the sentence "24 hours": <c>ContainerAppReports</c>'s
+    /// <c>HourlyCheckText.Day</c> reads this constant, so the availability line and the box tooltip say the same
+    /// words.
+    /// </summary>
+    internal const string DayWindow = "24 hours";
+
+    /// <summary>
+    /// The week's window word, the one owner of the sentence "7 days": <c>ContainerAppReports</c>'s
+    /// <c>HourlyCheckText.Week</c> reads this constant, so the availability line and the box tooltip say the same
+    /// words.
+    /// </summary>
+    internal const string WeekWindow = "7 days";
+
+    /// <summary>The words between the parts of the line, the dot the parts hang on: <c>·</c>.</summary>
+    private const string PartSeparator = " · ";
+
+    /// <summary>The lead word of the last failure's part, the words the age of the failure hangs after.</summary>
+    private const string LastFailureLead = "last failure ";
+
+    /// <summary>The lead word of the healthy week's part: a week that held reports and no failure.</summary>
+    private const string NoFailureLead = "no failure in ";
+
+    /// <summary>The lead word of a window's counted part, the words the healthy count hangs after.</summary>
+    private const string HealthyLead = "Healthy in ";
+
+    /// <summary>The lead word of a window that held no ended report at all.</summary>
+    private const string NoCheckEndedLead = "No hourly check ended in ";
+
+    /// <summary>The tail of a part that says its number in a window, the words the window word hangs after.</summary>
+    private static string InWindow(string window) => $" in {window}";
+
     /// <summary>The tooltip: who counts, what a check is, and what the count misses.</summary>
     public static string Help(DateTimeOffset? changed, TimeZoneInfo zone)
     {
@@ -29,7 +97,7 @@ public static class AvailabilityText
         var parts = new List<AvailabilityPart>();
         if (reports.Last24Hours is { } day)
         {
-            parts.Add(day.Reports == 0 ? NoCheckEnded("24 hours") : Hourly(day, "24 hours"));
+            parts.Add(day.Reports == 0 ? NoCheckEnded(DayWindow) : Hourly(day, DayWindow));
         }
 
         if (reports.Last7Days is { } week)
@@ -39,11 +107,11 @@ public static class AvailabilityText
 
         if (reports.LastFailure is { } failed)
         {
-            parts.Add(new AvailabilityPart("last failure ", TimeText.Ago(failed, now), string.Empty, When: failed));
+            parts.Add(new AvailabilityPart(LastFailureLead, TimeText.Ago(failed, now), string.Empty, When: failed));
         }
         else if (reports.Last7Days is { Reports: > 0, AllHealthy: true })
         {
-            parts.Add(new AvailabilityPart("no failure in ", "7 days", string.Empty));
+            parts.Add(new AvailabilityPart(NoFailureLead, WeekWindow, string.Empty));
         }
 
         return parts;
@@ -59,23 +127,27 @@ public static class AvailabilityText
         if (afterTheDay)
         {
             return noneEnded
-                ? new AvailabilityPart(string.Empty, "none", " in 7 days")
-                : new AvailabilityPart(string.Empty, Count(week), " in 7 days", $"{Percent(week)} of the hourly checks of the last 7 days");
+                ? new AvailabilityPart(string.Empty, NoneCounted, InWindow(WeekWindow))
+                : new AvailabilityPart(string.Empty, Count(week), InWindow(WeekWindow), $"{Percent(week)} of the hourly checks of the last {WeekWindow}");
         }
 
-        return noneEnded ? NoCheckEnded("7 days") : Hourly(week, "7 days");
+        return noneEnded ? NoCheckEnded(WeekWindow) : Hourly(week, WeekWindow);
     }
 
-    /// <summary><c>Healthy in 23 of 24 hourly checks (95.8 %) in 24 hours</c>.</summary>
+    /// <summary>
+    /// <c>Healthy in 23 of 24 hourly checks (95.8 %) in 24 hours</c>; the one report of a window is said
+    /// <c>Healthy in 1 of 1 hourly check (100 %) in 24 hours</c>. The word after <c>hourly</c> is
+    /// <see cref="Plural.Noun(int, string, string?)" />'s, so the line carries no second copy of the agreement.
+    /// </summary>
     private static AvailabilityPart Hourly(HealthWindow window, string inWhat) =>
-        new("Healthy in ", Count(window), $" hourly {(window.Reports == 1 ? "check" : "checks")} ({Percent(window)}) in {inWhat}");
+        new(HealthyLead, Count(window), $" hourly {Plural.Noun(window.Reports, "check")} ({Percent(window)}) in {inWhat}");
 
     /// <summary><c>No hourly check ended in 7 days</c>.</summary>
-    private static AvailabilityPart NoCheckEnded(string inWhat) => new("No hourly check ended in ", inWhat, string.Empty);
+    private static AvailabilityPart NoCheckEnded(string inWhat) => new(NoCheckEndedLead, inWhat, string.Empty);
 
     /// <summary>The whole line in one text, its parts joined with a dot.</summary>
     public static string Line(HealthReports reports, DateTimeOffset now) =>
-        string.Join(" · ", Parts(reports, now).Select(part => $"{part.Before}{part.Strong}{part.After}"));
+        string.Join(PartSeparator, Parts(reports, now).Select(part => $"{part.Before}{part.Strong}{part.After}"));
 
     /// <summary><c>23 of 24</c>.</summary>
     public static string Count(HealthWindow window)
@@ -86,24 +158,35 @@ public static class AvailabilityText
 
     /// <summary>
     /// <c>95.8 %</c>, <c>100 %</c>: one decimal, and never 100 while a report failed (<c>99.9 %</c>) nor 0 while one
-    /// passed (<c>0.1 %</c>).
+    /// passed (<c>0.1 %</c>). The share is cut by the <see cref="Dashboard.Shares" /> rule - the healthy over the
+    /// reports, then the scale - in the one order the dashboard's percents of a part of a whole are cut.
     /// </summary>
     public static string Percent(HealthWindow window)
     {
         ArgumentNullException.ThrowIfNull(window);
         if (window.Reports == 0)
         {
-            return "–";
+            return NoReports;
         }
 
-        var percent = Math.Round(100.0 * window.Healthy / window.Reports, 1);
-        percent = window.Healthy < window.Reports ? Math.Min(percent, 99.9) : percent;
-        percent = window.Healthy > 0 ? Math.Max(percent, 0.1) : percent;
-        return string.Create(CultureInfo.InvariantCulture, $"{percent:0.#} %");
+        var percent = Math.Round(Shares.Of(window.Healthy, window.Reports), PercentDecimals);
+        percent = window.Healthy < window.Reports ? Math.Min(percent, BelowWhole) : percent;
+        percent = window.Healthy > 0 ? Math.Max(percent, AboveNothing) : percent;
+        return string.Create(CultureInfo.InvariantCulture, $"{percent.ToString(PercentFormat, CultureInfo.InvariantCulture)}{PercentSuffix}");
     }
 }
 
 /// <summary>One part of the availability line: words, the number in the middle that carries it, words.</summary>
+/// <remarks>
+/// The words are the caller's: a part is a value object the line builds out of literals, and
+/// <see cref="AvailabilityText.Parts" /> is its one producer. <see cref="Before" />, <see cref="Strong" /> and
+/// <see cref="After" /> are never null by contract - the empty string is the word that is not there - and the record
+/// does not refuse a null on purpose: a null is a caller's mistake, not a file's silence, and the page would print it
+/// as nothing. <see cref="CostPart" /> holds its words the same way.
+/// </remarks>
+/// <param name="Before">The words before the number; the empty string for none. Never null.</param>
+/// <param name="Strong">The number that carries the part. Never null.</param>
+/// <param name="After">The words after the number; the empty string for none. Never null.</param>
 /// <param name="Title">The part's own tooltip; null without one.</param>
 /// <param name="When">The moment the part names, for a <c>time</c> element; null when it names none.</param>
 public sealed record AvailabilityPart(string Before, string Strong, string After, string? Title = null, DateTimeOffset? When = null);
@@ -111,13 +194,41 @@ public sealed record AvailabilityPart(string Before, string Strong, string After
 /// <summary>The delivery facts in the words of the "Delivery" card.</summary>
 public static class DeliveryText
 {
-    /// <summary><c>5.2 h</c>; under an hour <c>40 min</c>; from two days on <c>3.5 d</c>.</summary>
+    /// <summary>A lead time is said in minutes below this many hours.</summary>
+    private const double OneHour = 1.0;
+
+    /// <summary>A lead time is said in hours below this many hours (two days), then in days.</summary>
+    private const double HoursBeforeDays = 48.0;
+
+    /// <summary>Minutes per hour, for converting lead times under one hour.</summary>
+    private const double MinutesPerHour = 60.0;
+
+    /// <summary>Hours per day, for converting lead times of two days or more.</summary>
+    private const double HoursPerDay = 24.0;
+
+    /// <summary>
+    /// The tenth format: at most one decimal, and a whole number is written without it (<c>5.2 h</c>, <c>2 h</c>).
+    /// Both lead-time units (hours and days) and the failover seconds use it.
+    /// </summary>
+    private const string TenthFormat = "0.#";
+
+    /// <summary>The whole-minute format: the already-rounded minutes of a lead time, written without decimals.</summary>
+    private const string WholeFormat = "0";
+
+    /// <summary>
+    /// <c>5.2 h</c>; under an hour <c>40 min</c>; from two days on <c>3.5 d</c>. Unlike
+    /// <see cref="DeploymentText.Age" />, a lead time keeps its tenth (<see cref="TenthFormat" />) rather than
+    /// rounding to whole units.
+    /// </summary>
     public static string LeadTime(double hours) => hours switch
     {
-        < 1 => string.Create(CultureInfo.InvariantCulture, $"{Math.Round(hours * 60):0} min"),
-        < 48 => string.Create(CultureInfo.InvariantCulture, $"{hours:0.#} h"),
-        _ => string.Create(CultureInfo.InvariantCulture, $"{hours / 24:0.#} d"),
+        < OneHour => $"{Math.Round(hours * MinutesPerHour).ToString(WholeFormat, CultureInfo.InvariantCulture)} {TimeText.MinutesUnit}",
+        < HoursBeforeDays => $"{Tenth(hours)} {TimeText.HoursUnit}",
+        _ => $"{Tenth(hours / HoursPerDay)} {TimeText.DaysUnit}",
     };
+
+    /// <summary>A number in <see cref="TenthFormat" />, in the invariant culture: <c>5.2</c>, <c>44</c>.</summary>
+    private static string Tenth(double value) => value.ToString(TenthFormat, CultureInfo.InvariantCulture);
 
     /// <summary>Whose delivery a card shows: <c>ui in uat</c>; the system project by what it is.</summary>
     public static string Context(string name, string environment) =>
@@ -144,23 +255,41 @@ public static class DeliveryText
 
         if (behind.Versions == 0)
         {
-            return $"same as {first}";
+            return SameAs(first);
         }
 
-        var parts = new List<string>();
-        if (behind.Versions is { } versions && versions > 0)
+        var parts = new CardParts().Add(VersionsPart(behind.Versions)).Add(DaysPart(behind.Days));
+        if (parts.Count > 0)
         {
-            parts.Add(Plural.Of(versions, "version"));
+            return $"{parts.Join()} behind {first}";
         }
 
-        if (behind.Days is { } days && Math.Round(days) >= 1)
-        {
-            var whole = (int)Math.Round(days);
-            parts.Add(Plural.Of(whole, "day"));
-        }
-
-        return parts.Count > 0 ? $"{string.Join(", ", parts)} behind {first}" : behind.Days is not null ? $"same as {first}" : null;
+        return behind.Days is not null ? SameAs(first) : null;
     }
+
+    /// <summary>
+    /// The versions part of the behind line: <c>1 version</c>, <c>2 versions</c>; null when nothing is said - no
+    /// versions, or a distance of zero the earlier arm already answered.
+    /// </summary>
+    private static string? VersionsPart(int? versions) => versions is > 0 ? Plural.Of(versions.Value, "version") : null;
+
+    /// <summary>
+    /// The days part of the behind line: <c>3 days</c>; null when the days are not said - absent, or rounding to
+    /// under one day - the rounding and the cast keeping NaN, negative and fractional days out, as before.
+    /// </summary>
+    private static string? DaysPart(double? days)
+    {
+        if (days is not { } value)
+        {
+            return null;
+        }
+
+        var whole = (int)Math.Round(value);
+        return whole >= 1 ? Plural.Of(whole, "day") : null;
+    }
+
+    /// <summary>The one home of the answer "this environment is level with the first": <c>same as tdd</c>.</summary>
+    private static string SameAs(string first) => $"same as {first}";
 
     /// <summary><c>4 deployments, none failed</c>; null when the file does not count them.</summary>
     public static string? Frequency(DeliveryEntry entry)
@@ -184,21 +313,13 @@ public static class DeliveryText
     public static string Failover(FailoverTest test, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(test);
-        var parts = new List<string>();
-        if (test.Environment is { } environment)
-        {
-            parts.Add(environment);
-        }
-
-        if (test.At is { } at)
-        {
-            parts.Add(TimeText.Ago(at, now));
-        }
-
-        var text = string.Join(", ", parts);
+        var parts = new CardParts()
+            .Add(test.Environment)
+            .Add(test.At is { } at ? TimeText.Ago(at, now) : null);
+        var text = parts.Join();
         if (test.Seconds is { } seconds)
         {
-            var took = string.Create(CultureInfo.InvariantCulture, $"the standby answered after {seconds:0.#} s");
+            var took = $"the standby answered after {Tenth(seconds)} {TimeText.SecondsUnit}";
             text = text.Length > 0 ? $"{text}: {took}" : took;
         }
 

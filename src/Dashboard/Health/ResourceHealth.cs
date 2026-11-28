@@ -95,7 +95,7 @@ public sealed record ResourceHealthReading(string Status, string Source, DateTim
             _ => None,
         };
         var summary = JsonRead.Text(section, "summary");
-        return new ResourceHealthReading(status, source, checkedAt, summary is { Length: > LongestSummary } ? summary[..LongestSummary] : summary);
+        return new ResourceHealthReading(status, source, checkedAt, summary is null ? null : Clip.At(summary, LongestSummary));
     }
 }
 
@@ -167,10 +167,29 @@ public static class ResourceHealthText
 
     private const string Unavailable = "Unavailable";
     private const string Degraded = "Degraded";
-    private const string NotKnown = "Not known";
+    private const string NotKnown = HealthDetailText.NotKnown;
     private const string Provisioned = "Provisioned";
     private const string Available = "Available";
+
+    // The words containers.json says, matched exactly: the reading of the file lowers them, so a match on these
+    // letters is a match on what the file wrote.
+    private const string SaidAvailable = "available";
+    private const string SaidDegraded = "degraded";
+    private const string SaidUnavailable = "unavailable";
+    private const string SaidSucceeded = "succeeded";
     private const int MostNamed = 8;
+
+    private const string PartSeparator = " · ";
+    private const string FromResourceHealthWords = "Resource Health";
+    private const string FromProvisioningWords = "provisioning state";
+    private const string NoResourceHealthWords = "no Resource Health";
+    private const string NotInReadingWords = "not in the hourly reading";
+    private const string NotReadYetWords = "no Resource Health read yet";
+    private const string AgeLead = ", ";
+
+    private const string ByResourceHealthClause = "by Resource Health";
+    private const string ProvisioningFallbackClause = "Resource Health has no answer for it; its provisioning state";
+    private const string NeitherAnsweredClause = "neither Resource Health nor a provisioning state answered";
 
     /// <summary>The words of a box of these resources; null for a box without ids (a manifest from before them).</summary>
     public static ResourceHealthWords? Of(IReadOnlyList<string>? ids, ResourceHealthReport? report, DateTimeOffset? now, TimeZoneInfo zone)
@@ -185,7 +204,7 @@ public static class ResourceHealthText
         {
             return new ResourceHealthWords(
                 NotKnown,
-                "no Resource Health read yet",
+                NotReadYetWords,
                 HealthTone.Muted,
                 $"{Source} The page has not read it: {SystemInfo.ContainersFileName} on branch status, next to delivery.json, is not there or not read yet.");
         }
@@ -199,8 +218,10 @@ public static class ResourceHealthText
     /// <summary>The badge's word for one reading: <c>Available</c>, <c>Provisioned</c>, <c>Failed</c>, <c>Not known</c>.</summary>
     public static string Label(ResourceHealthReading? reading) => reading switch
     {
-        { Source: ResourceHealthReading.FromResourceHealth, Status: "available" or "degraded" or "unavailable" } => Capitalized(reading.Status),
-        { Source: ResourceHealthReading.FromProvisioningState, Status: "succeeded" } => Provisioned,
+        { Source: ResourceHealthReading.FromResourceHealth, Status: SaidAvailable } => Available,
+        { Source: ResourceHealthReading.FromResourceHealth, Status: SaidDegraded } => Degraded,
+        { Source: ResourceHealthReading.FromResourceHealth, Status: SaidUnavailable } => Unavailable,
+        { Source: ResourceHealthReading.FromProvisioningState, Status: SaidSucceeded } => Provisioned,
         { Source: ResourceHealthReading.FromProvisioningState } => Capitalized(reading.Status),
         _ => NotKnown,
     };
@@ -214,7 +235,7 @@ public static class ResourceHealthText
     /// </summary>
     private static string Line(List<(string Id, ResourceHealthReading? Reading)> readings, List<string> labels, DateTimeOffset? oldest, DateTimeOffset? now)
     {
-        var age = oldest is { } at && now is { } moment ? $", {TimeText.Ago(at, moment)}" : string.Empty;
+        var age = oldest is { } at && now is { } moment ? $"{AgeLead}{TimeText.Ago(at, moment)}" : string.Empty;
         var words = readings.Count == 1 ? Origin(readings[0].Reading) : Counted(labels);
         return words + age;
     }
@@ -222,15 +243,15 @@ public static class ResourceHealthText
     /// <summary>Where the words of a box of one come from.</summary>
     private static string Origin(ResourceHealthReading? reading) => reading?.Source switch
     {
-        ResourceHealthReading.FromResourceHealth => "Resource Health",
-        ResourceHealthReading.FromProvisioningState => "provisioning state",
-        ResourceHealthReading.None => "no Resource Health",
-        _ => "not in the hourly reading",
+        ResourceHealthReading.FromResourceHealth => FromResourceHealthWords,
+        ResourceHealthReading.FromProvisioningState => FromProvisioningWords,
+        ResourceHealthReading.None => NoResourceHealthWords,
+        _ => NotInReadingWords,
     };
 
     /// <summary>The count of each badge of a box of several, most urgent first: <c>1 degraded · 2 available</c>.</summary>
     private static string Counted(IEnumerable<string> labels) => string.Join(
-        " · ",
+        PartSeparator,
         labels.GroupBy(word => word)
             .OrderBy(group => Rank(group.Key))
             .Select(group => string.Create(CultureInfo.InvariantCulture, $"{group.Count()} {group.Key.ToLowerInvariant()}")));
@@ -274,19 +295,22 @@ public static class ResourceHealthText
         _ => HealthBadge.OtherProvisioningState,
     };
 
+    /// <summary>The resource's name: the last segment of its Azure resource id, a trailing <c>/</c> cut first.</summary>
+    private static string ResourceName(string id) => id.TrimEnd('/').Split('/')[^1];
+
     private static string Describe(string id, ResourceHealthReading? reading, DateTimeOffset? now, TimeZoneInfo zone)
     {
-        var name = id.TrimEnd('/').Split('/')[^1];
+        var name = ResourceName(id);
         if (reading is null)
         {
-            return $"{name}: not in the hourly reading.";
+            return $"{name}: {NotInReadingWords}.";
         }
 
         var source = reading.Source switch
         {
-            ResourceHealthReading.FromResourceHealth => "by Resource Health",
-            ResourceHealthReading.FromProvisioningState => "Resource Health has no answer for it; its provisioning state",
-            _ => "neither Resource Health nor a provisioning state answered",
+            ResourceHealthReading.FromResourceHealth => ByResourceHealthClause,
+            ResourceHealthReading.FromProvisioningState => ProvisioningFallbackClause,
+            _ => NeitherAnsweredClause,
         };
         var when = now is { } moment ? $"{TimeText.DateAndTime(reading.CheckedAt, zone)} ({TimeText.Ago(reading.CheckedAt, moment)})" : TimeText.DateAndTime(reading.CheckedAt, zone);
         var summary = reading.Summary is { } said ? $" {said}" : string.Empty;

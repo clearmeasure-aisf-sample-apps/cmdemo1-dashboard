@@ -35,14 +35,92 @@ public static class RuntimePayloadBuilder
     public const string NoNumber = "–";
     public const string CallsUnit = "calls/min";
 
+    /// <summary>What the background SQL commands are (<see cref="TelemetrySnapshot.SqlBackground" />), said after their count.</summary>
+    public const string BackgroundSql = "in the background (mostly the message bus polling the database)";
+
+    /// <summary>The label of a neutral tile this page does not check.</summary>
+    private const string NotProbed = "Not probed";
+
+    /// <summary>The label of a neutral tile whose address is not known.</summary>
+    private const string NoAddress = "No address";
+
+    // The rest of this page's tile-label vocabulary, one name per word (#1672): a word is one word here, so a typo
+    // at a call site cannot silently split the page's vocabulary. "Not known" (the checks say nothing about it) and
+    // "Not confirmed" (an entry speaks well of it, but nothing vouches for the speaker) are different words and keep
+    // separate names. Three labels the vocabulary might have needed are not literals of this file at all: "Degraded"
+    // comes from the detailed health check's own words (HealthDetailText.Label), "Not known" is owned by
+    // HealthDetailText (#2055) just like "Degraded", and "Available" from Resource Health (ResourceHealthText.Label),
+    // each named in its own file. The lowercase words of a region mark (Region) and the state words at the JSON
+    // boundary (RuntimeStateWords) are other vocabularies still, deliberately kept apart. The check-mark words a
+// detailed health check's entry carries (MarkOf) now live on RuntimeStateWords too, beside the tile, edge and region
+// words.
+
+    /// <summary>The label of a neutral tile whose state the detailed health checks of the apps that use it do not tell: no entry of that name, no answer, or an entry that knows nothing. Owned by <see cref="Dashboard.Health.HealthDetailText.NotKnown" /> so this page and the health-check words cannot drift (#2055).</summary>
+    private const string NotKnown = HealthDetailText.NotKnown;
+
+    /// <summary>The label of a neutral tile that no passing health check confirms: the entry may be healthy while every app that reports it fails its own check, so neither side is called the cause.</summary>
+    private const string NotConfirmed = "Not confirmed";
+
+    /// <summary>The label of a neutral tile for an address the topology this page loaded does not name, so no check runs against it.</summary>
+    private const string NotChecked = "Not checked";
+
+    /// <summary>The label of the static site that serves this very dashboard.</summary>
+    private const string ThisPage = "This page";
+
+    /// <summary>The label of a tile waiting for the health checks that tell its state; the state word it rides with is the lowercase <see cref="Checking"/> at the JSON boundary, which is why this name carries the suffix.</summary>
+    private const string CheckingLabel = "Checking";
+
+    /// <summary>The label of a tile a passing health check reached; the browser itself calls neither the database nor a dependency.</summary>
+    private const string Reachable = "Reachable";
+
+    /// <summary>The line of a checked node the deployable's serving decision sends traffic through; <see cref="RoleLine"/> says it with the node's role, <see cref="SingleNodeLine"/> bare.</summary>
+    private const string ServesTraffic = "serves traffic";
+
+    /// <summary>The line of a checked node the serving decision does not send traffic through, in its failed or unreachable state; the healthy-but-unrouted node says "ready, no traffic" instead.</summary>
+    private const string NotServing = "not serving";
+
+    // The nouns naming which apps a tile waits for or was reached through (#1708): WaitingTile and PassedLine say the
+    // same pair in two sentences, so each noun has one name here and a typo cannot split them. The database's
+    // unconfirmed sentence names the same two sources in singular (#1790); its words keep their names here with the
+    // sources too, and its call sites pass the names, never the words.
+
+    /// <summary>The apps a web app's health check speaks for, as a tile's words name them.</summary>
+    private const string WebApps = "web apps";
+
+    /// <summary>The apps a container app's probe speaks for, as a tile's words name them.</summary>
+    private const string ContainerApps = "container apps";
+
+    /// <summary>The app a web app's health check speaks for, singular: the unconfirmed sentence's word, both for the app that uses the database and for the other possible cause of its failed check.</summary>
+    private const string WebApp = "web app";
+
+    /// <summary>The app a container app's probe speaks for, singular: the unconfirmed sentence's word for the app that uses the database.</summary>
+    private const string ContainerApp = "container app";
+
+    /// <summary>The app itself: the unconfirmed sentence's word for the other possible cause of a container app's failed check.</summary>
+    private const string App = "app";
+
     /// <summary>How many marks of a detailed health check a tile's line holds; the entries that are not healthy come first.</summary>
     public const int MostMarks = 8;
 
     /// <summary>How many characters of a health check's own words fit the line of a dependency's tile.</summary>
     public const int DescriptionLength = 36;
 
+    /// <summary>How many characters of a health check entry's name fit the line of a dependency's tile, where no description stands in for it.</summary>
+    private const int CheckNameLength = 14;
+
+    /// <summary>The mark between the parts of one tile line: `120 req/min · p95 40 ms`.</summary>
+    internal const string PartSeparator = " · ";
+
+    /// <summary>The mark between the app names a reachable title speaks: `app1, app2`.</summary>
+    private const string NameSeparator = ", ";
+
+    /// <summary>
+    /// A monitor target as the payload reads it: its deployable, the target, the serving decision of the deployable,
+    /// and whether that decision sends traffic through it. Internal so the edge marks (<see cref="RuntimeEdgeMarks"/>)
+    /// share it with the tiles and the regions (#1829).
+    /// </summary>
     /// <param name="Serves">True for a node the serving decision expects to serve: one node, or every healthy primary of a rotation.</param>
-    private sealed record Entry(DeployableStatus Deployable, TargetStatus Target, ServingAssessment Assessment, bool Serves);
+    internal sealed record Entry(DeployableStatus Deployable, TargetStatus Target, ServingAssessment Assessment, bool Serves);
 
     /// <param name="manifest">The environment's manifest.</param>
     /// <param name="environment">The monitor's environment of the same name; null when the topology has none.</param>
@@ -80,14 +158,7 @@ public static class RuntimePayloadBuilder
         var health = new HealthSource(resources, now, zone);
         var probed = Probes(manifest, containerApps);
         var entries = Index(environment);
-        var byAlias = new Dictionary<string, Entry>(StringComparer.Ordinal);
-        foreach (var node in manifest.Nodes)
-        {
-            if (Find(entries, node) is { } entry)
-            {
-                byAlias[node.Alias] = entry;
-            }
-        }
+        var index = new RuntimeDiagramIndex<Entry>(manifest, node => Find(entries, node));
 
         var tiles = manifest.Nodes
             .Where(node => node.Kind != RuntimeNodeKind.Person)
@@ -95,11 +166,11 @@ public static class RuntimePayloadBuilder
                 Deploying(
                     node.Kind switch
                     {
-                        RuntimeNodeKind.Sql => DatabaseTile(node, Clients(manifest, node, RuntimeEdgeKind.Sql, byAlias), ContainerSqlApps(manifest, node, probed), zone, environment?.Info.Links, health),
-                        RuntimeNodeKind.Dependency => DependencyTile(node, Clients(manifest, node, RuntimeEdgeKind.Dependency, byAlias), zone),
+                        RuntimeNodeKind.Sql => DatabaseTile(node, Clients(index, node, RuntimeEdgeKind.Sql), ContainerSqlApps(index, node, probed), zone, environment?.Info.Links, health),
+                        RuntimeNodeKind.Dependency => DependencyTile(node, Clients(index, node, RuntimeEdgeKind.Dependency), zone),
                         RuntimeNodeKind.ContainerApp => ContainerAppTile(node, containerApps, hourly, now, zone, health),
-                        RuntimeNodeKind.Resource => health.Tile(node, string.Empty) ?? NeutralTile(node, "Not probed", string.Empty, node.Name),
-                        _ => Tile(node, byAlias.GetValueOrDefault(node.Alias), environment, page, zone, health),
+                        RuntimeNodeKind.Resource => UnprobedNodeTile(node, health),
+                        _ => Tile(node, index.Entry(node.Alias), environment, page, zone, health),
                     },
                     node,
                     deployments,
@@ -111,9 +182,9 @@ public static class RuntimePayloadBuilder
             .Select(node => node.RegionAlias)
             .ToHashSet(StringComparer.Ordinal);
         var regions = manifest.Regions
-            .Select(region => Region(region, manifest, byAlias, reachable.Contains(region.Alias)) with { NameLink = RuntimeBoxLink.Of(region) })
+            .Select(region => RuntimeRegionMarks.Region(region, index, reachable.Contains(region.Alias)) with { NameLink = RuntimeBoxLink.Of(region) })
             .ToList();
-        var edges = manifest.Edges.Select(edge => Edge(edge, manifest, byAlias, probed)).ToList();
+        var edges = manifest.Edges.Select(edge => RuntimeEdgeMarks.Edge(edge, index, probed)).ToList();
         return new RuntimePayload(tiles, regions, edges, Names(manifest));
     }
 
@@ -191,7 +262,7 @@ public static class RuntimePayloadBuilder
         var marks = deployments?.Where(mark => string.Equals(mark.Deployable, node.Deployable, StringComparison.OrdinalIgnoreCase)).ToList() ?? [];
         if (marks.Count > 0)
         {
-            var title = string.Join('\n', marks.Select(DeploymentText.Title));
+            var title = DeploymentText.Titles(marks)!;
             tile = tile with
             {
                 Title = $"{tile.Title}\n{title}",
@@ -209,15 +280,13 @@ public static class RuntimePayloadBuilder
         }
 
         // What is in flight is in the title already, with the marks; a freeze and the last deployment are not.
-        var more = lines.Where(line => !InFlightKinds.Contains(line.Kind) || marks.Count == 0).Select(line => line.Title).ToList();
+        var more = lines.Where(line => !ActivityKind.IsInFlight(line.Kind) || marks.Count == 0).Select(line => line.Title).ToList();
         return tile with
         {
             Title = more.Count == 0 ? tile.Title : $"{tile.Title}\n{string.Join('\n', more)}",
             Lines = [.. tile.Lines, .. lines.Select(ActivityLineOf)],
         };
     }
-
-    private static readonly string[] InFlightKinds = [ActivityKind.Waiting, ActivityKind.Deploying, ActivityKind.Queued];
 
     /// <summary>
     /// An activity line as a line of the tile: its tone is its kind, and its words are a link to the task in Octopus
@@ -283,11 +352,11 @@ public static class RuntimePayloadBuilder
     {
         // The site that serves this page says so, also where the topology lists it as a node: it answers, or nobody
         // would be reading this.
-        if (node.Kind == RuntimeNodeKind.StaticSite && node.Url is not null && page is not null && SameSite(node.Url, page))
+        if (node.Kind == RuntimeNodeKind.StaticSite && node.Url is not null && page is not null && RuntimeEdgeMarks.SameSite(node.Url, page))
         {
             return NeutralTile(
                 node,
-                "This page",
+                ThisPage,
                 "serves this dashboard",
                 $"{node.Name} ({node.Url.Host}) serves the page you are looking at.");
         }
@@ -299,26 +368,44 @@ public static class RuntimePayloadBuilder
 
         return node.Kind switch
         {
-            RuntimeNodeKind.StaticSite => health.Tile(node, $"the dashboard of this environment{(node.Url is null ? string.Empty : $" ({node.Url.Host})")}. This page does not check it.") ?? NeutralTile(
-                node,
-                "Not probed",
-                node.Url is null ? "its address is not in this deployment" : node.Url.Host,
-                $"{node.Name}: the dashboard of this environment. It does not check itself."),
-            RuntimeNodeKind.FrontDoor when node.Url is null => NeutralTile(
-                node,
-                "No address",
-                "endpoint not deployed yet",
-                $"{node.Name}: the deployment found no such endpoint in the Front Door profile. Deploy the dashboard again once the environment has it."),
-            RuntimeNodeKind.WebApp or RuntimeNodeKind.FrontDoor => NeutralTile(
-                node,
-                "Not checked",
-                "not in topology.json",
-                $"{node.Name}: the topology this page loaded has no such address, so it is not checked. Reload the topology, or deploy the dashboard again."),
-            // A kind this page does not know, with an address: drawn with it, never probed.
-            RuntimeNodeKind.Other when node.Url is not null => NeutralTile(node, "Not probed", node.Url.Host, $"{node.Name} ({node.Url.Host}): the dashboard does not check it."),
-            _ => health.Tile(node, string.Empty) ?? NeutralTile(node, "Not probed", string.Empty, node.Name),
+            RuntimeNodeKind.StaticSite => UncheckedStaticSiteTile(node, health),
+            RuntimeNodeKind.FrontDoor when node.Url is null => UndeployedFrontDoorTile(node),
+            RuntimeNodeKind.WebApp or RuntimeNodeKind.FrontDoor => NotInTopologyTile(node),
+            RuntimeNodeKind.Other when node.Url is { } url => OtherNodeTile(node, url),
+            _ => UnprobedNodeTile(node, health),
         };
     }
+
+    /// <summary>
+    /// The static site of the environment that is not this page: what Resource Health said of it, or not probed with
+    /// its host (or why it has none). One reason, said in the same words on both sides, with the host in brackets
+    /// where the node has one.
+    /// </summary>
+    private static RuntimeTile UncheckedStaticSiteTile(RuntimeNode node, HealthSource health)
+    {
+        var why = $"the dashboard of this environment{(node.Url is null ? string.Empty : $" ({node.Url.Host})")}. This page does not check it.";
+        return UnprobedUnder(node, health, why, node.Url is null ? "its address is not in this deployment" : node.Url.Host);
+    }
+
+    /// <summary>A Front Door endpoint the deployment found no address for: not deployed yet.</summary>
+    private static RuntimeTile UndeployedFrontDoorTile(RuntimeNode node) =>
+        NeutralTile(
+            node,
+            NoAddress,
+            "endpoint not deployed yet",
+            $"{node.Name}: the deployment found no such endpoint in the Front Door profile. Deploy the dashboard again once the environment has it.");
+
+    /// <summary>A web app or Front Door endpoint whose address the loaded topology does not have: not checked.</summary>
+    private static RuntimeTile NotInTopologyTile(RuntimeNode node) =>
+        NeutralTile(
+            node,
+            NotChecked,
+            "not in topology.json",
+            $"{node.Name}: the topology this page loaded has no such address, so it is not checked. Reload the topology, or deploy the dashboard again.");
+
+    /// <summary>A kind this page does not know, with an address: drawn with it, never probed.</summary>
+    private static RuntimeTile OtherNodeTile(RuntimeNode node, Uri url) =>
+        NotProbedTile(node, url.Host, $"{node.Name} ({url.Host}): the dashboard does not check it.");
 
     /// <summary>The container app a node is, as the page probes it; null for another node, and for one without an address.</summary>
     public static ContainerAppTarget? ContainerTarget(RuntimeNode node)
@@ -375,19 +462,19 @@ public static class RuntimePayloadBuilder
         if (ContainerTarget(node) is not { } target)
         {
             const string Why = "a container app without a public address this page knows: the browser cannot ask it.";
-            return health.Tile(node, Why) ?? NeutralTile(node, "No address", "no public address known", $"{node.Name}: {Why}");
+            return HealthOrNeutral(node, health, Why, NoAddress, "no public address known");
         }
 
         var status = probes?.Invoke(target) ?? ContainerAppStatus.NotYet;
-        var lines = new List<RuntimeTileLine> { new(target.Url.Host, "muted") };
+        var lines = new List<RuntimeTileLine> { new(target.Url.Host, RuntimeLineTone.Muted) };
         var title = ContainerAppText.Title(node.Name, target, status, zone);
         if (node.Deployable is not null && hourly is not null && now is { } moment)
         {
             var reports = hourly.FirstOrDefault(entry => string.Equals(entry.Name, node.Deployable, StringComparison.OrdinalIgnoreCase));
-            lines.Add(new RuntimeTileLine(HourlyCheckText.Result(reports, moment), HourlyCheckText.RecentResult(reports, moment) is null ? "muted" : "plain"));
+            lines.Add(new RuntimeTileLine(HourlyCheckText.Result(reports, moment), HourlyCheckText.RecentResult(reports, moment) is null ? RuntimeLineTone.Muted : RuntimeLineTone.Plain));
             if (HourlyCheckText.Counts(reports) is { } counts)
             {
-                lines.Add(new RuntimeTileLine(counts, "muted"));
+                lines.Add(new RuntimeTileLine(counts, RuntimeLineTone.Muted));
             }
 
             title = $"{title}\n{HourlyCheckText.Title(reports, moment, zone)}";
@@ -420,19 +507,18 @@ public static class RuntimePayloadBuilder
     private readonly record struct ContainerSqlApp(RuntimeNode App, ContainerAppStatus? Status);
 
     /// <summary>The container apps with a SQL relationship to the database. A web app's relationship is not one of these.</summary>
-    private static List<ContainerSqlApp> ContainerSqlApps(RuntimeManifest manifest, RuntimeNode database, Dictionary<string, ContainerAppStatus> probed) =>
-        [.. manifest.Edges
-            .Where(edge => edge.Kind == RuntimeEdgeKind.Sql && edge.To == database.Alias)
-            .Select(edge => manifest.Nodes.FirstOrDefault(node => node.Alias == edge.From && node.Kind == RuntimeNodeKind.ContainerApp))
-            .OfType<RuntimeNode>()
+    private static List<ContainerSqlApp> ContainerSqlApps(RuntimeDiagramIndex<Entry> index, RuntimeNode database, Dictionary<string, ContainerAppStatus> probed) =>
+        [.. new RuntimeClients(index.Manifest, database, RuntimeEdgeKind.Sql)
+            .Of(index.ContainerApp)
             .Select(app => new ContainerSqlApp(app, probed.GetValueOrDefault(app.Alias)))];
 
     /// <summary>The checked web apps with a relationship of that kind to the node (the database, a dependency).</summary>
-    private static List<Entry> Clients(RuntimeManifest manifest, RuntimeNode node, RuntimeEdgeKind kind, Dictionary<string, Entry> byAlias) =>
-        [.. manifest.Edges
-            .Where(edge => edge.Kind == kind && edge.To == node.Alias)
-            .Select(edge => byAlias.GetValueOrDefault(edge.From))
-            .OfType<Entry>()];
+    private static List<Entry> Clients(RuntimeDiagramIndex<Entry> index, RuntimeNode node, RuntimeEdgeKind kind) =>
+        [.. new RuntimeClients(index.Manifest, node, kind).Of(index.Entry)];
+
+    /// <summary>True when every client that reports was probed for liveness only, so none of them read what the node answers.</summary>
+    private static bool OnlyProbesLiveness(List<Entry> clients) =>
+        clients.All(entry => entry.Target.Last is { Probe: ProbeKind.Liveness });
 
     /// <summary>
     /// A dependency from the detailed health checks of the web apps that use it: the entry the manifest names says its
@@ -444,23 +530,21 @@ public static class RuntimePayloadBuilder
     {
         if (clients.Count == 0)
         {
-            return NeutralTile(node, "Not probed", "no web app that uses it is checked", $"{node.Name}: this page checks no web app that uses it.");
+            return NotProbedTile(node, "no web app that uses it is checked", $"{node.Name}: this page checks no web app that uses it.");
         }
 
         if (node.HealthCheck is not { } check)
         {
-            return NeutralTile(
+            return NotProbedTile(
                 node,
-                "Not probed",
                 "no health check names it",
                 $"{node.Name}: the system names no entry of the web apps' detailed health check for it (dependencies[].healthCheck in system.json), so this page cannot tell its state.");
         }
 
-        if (clients.All(entry => entry.Target.Last is { Probe: ProbeKind.Liveness }))
+        if (OnlyProbesLiveness(clients))
         {
-            return NeutralTile(
+            return NotProbedTile(
                 node,
-                "Not probed",
                 "probe Liveness leaves it alone",
                 $"{node.Name}: the probe is Liveness, which does not read what the web apps' health checks found. Choose Health check to see its state.");
         }
@@ -474,18 +558,18 @@ public static class RuntimePayloadBuilder
         {
             if (clients.Any(entry => entry.Target.State == HealthState.Pending))
             {
-                return new RuntimeTile(node.Alias, TileState.Checking.Word(), "Checking", null, [new RuntimeTileLine("waiting for the health checks", "muted")], null, $"{node.Name}: waiting for the health checks of the web apps that use it.");
+                return WaitingTile(node, WebApps);
             }
 
             return clients.Any(entry => entry.Target.HealthDetail is not null)
                 ? NeutralTile(
                     node,
-                    "Not known",
-                    $"no health check entry {HealthDetailText.Brief(check, 14)}",
+                    NotKnown,
+                    $"no health check entry {HealthDetailText.Brief(check, CheckNameLength)}",
                     $"{node.Name}: the detailed health check of the web apps that use it has no entry named {check}, so this page cannot tell its state.")
                 : NeutralTile(
                     node,
-                    "Not known",
+                    NotKnown,
                     "no detailed health check answers",
                     $"{node.Name}: no web app that uses it answers its detailed health check, where the entry {check} would tell its state.");
         }
@@ -495,42 +579,68 @@ public static class RuntimePayloadBuilder
         if (passed.Count > 0)
         {
             var (target, entry) = passed[0];
-            var names = string.Join(", ", passed.Select(reading => reading.Target.Name));
-            var reachable = $"{node.Name}: reachable, by the health check of {names} (last {TimeText.Clock(target.Last!.CheckedAt, zone)}). The browser does not call it. {HealthDetailText.Title(entry)}";
+            var names = Names(passed.Select(reading => reading.Target.Name));
+            var reachable = DependencyReadTitle(node, "reachable, ", names, target.Last!.CheckedAt, zone, entry);
 
             // One web app reaches it and another says otherwise: reachable, and the line names the one that differs.
             if (!worst.Check.IsHealthy)
             {
-                return new RuntimeTile(
-                    node.Alias,
-                    TileState.Healthy.Word(),
-                    "Reachable",
-                    null,
-                    [new RuntimeTileLine($"{worst.Target.Label} reports it {HealthDetailText.Label(worst.Check.State).ToLowerInvariant()}", "warn")],
+                return ReachableTile(
+                    node,
+                    new RuntimeTileLine($"{worst.Target.Label} reports it {HealthDetailText.Label(worst.Check.State).ToLowerInvariant()}", RuntimeLineTone.Warn),
                     null,
                     $"{reachable} Not so for {worst.Target.Name}: {HealthDetailText.Title(worst.Check)}");
             }
 
             var line = entry.Description is { } description
                 ? HealthDetailText.Brief(description, DescriptionLength)
-                : $"health check {HealthDetailText.Brief(check, 14)} passed";
-            return new RuntimeTile(node.Alias, TileState.Healthy.Word(), "Reachable", null, [new RuntimeTileLine(line, "ok")], null, reachable);
+                : $"health check {HealthDetailText.Brief(check, CheckNameLength)} passed";
+            return ReachableTile(node, new RuntimeTileLine(line, RuntimeLineTone.Ok), null, reachable);
         }
 
+        // The label is the health check's own word ("Degraded", "Unhealthy", ...), owned by HealthDetailText.Label.
         var label = HealthDetailText.Label(worst.Check.State);
-        var words = worst.Check.Description is { } said ? HealthDetailText.Brief(said, DescriptionLength) : $"health check {HealthDetailText.Brief(check, 14)}: {label.ToLowerInvariant()}";
-        var title = $"{node.Name}: by the health check of {worst.Target.Name} (last {TimeText.Clock(worst.Target.Last?.CheckedAt ?? worst.Target.HealthDetail!.ReadAt, zone)}). The browser does not call it. {HealthDetailText.Title(worst.Check)}";
+        var words = worst.Check.Description is { } said ? HealthDetailText.Brief(said, DescriptionLength) : $"health check {HealthDetailText.Brief(check, CheckNameLength)}: {label.ToLowerInvariant()}";
+        var title = DependencyReadTitle(node, string.Empty, worst.Target.Name, worst.Target.Last?.CheckedAt ?? worst.Target.HealthDetail!.ReadAt, zone, worst.Check);
         return worst.Check.State switch
         {
-            CheckState.Unhealthy or CheckState.Degraded => new RuntimeTile(node.Alias, TileState.Unhealthy.Word(), label, null, [new RuntimeTileLine(words, "warn")], null, title),
-            CheckState.Unknown => NeutralTile(node, "Not known", words, title),
+            CheckState.Unhealthy or CheckState.Degraded => new RuntimeTile(node.Alias, TileState.Unhealthy.Word(), label, null, [new RuntimeTileLine(words, RuntimeLineTone.Warn)], null, title),
+            CheckState.Unknown => NeutralTile(node, NotKnown, words, title),
             _ => NeutralTile(
                 node,
-                "Not confirmed",
+                NotConfirmed,
                 "no web app that reports it passes",
                 $"{node.Name}: the entry {check} is healthy, but no web app that reports it passes its own health check, so this page does not call it reachable."),
         };
     }
+
+    /// <summary>
+    /// The title of a dependency read from the detailed health check of the web apps that use it, written once for its
+    /// reachable exit (<paramref name="verdict"/> "reachable, ") and its other readings (no verdict): who read it, when,
+    /// that the browser does not call it, and the entry's own words (#1753).
+    /// <para>
+    /// Its words differ from the database's (<see cref="DatabaseReachedTitle"/>) on purpose, so do not merge the two:
+    /// the database's says its health checks <em>connected to it</em> and names its kind ("The database takes no call
+    /// from a browser"), because a passing check is the database answering a connection; a dependency's is only what
+    /// one entry of a web app's detailed health check reports, so it says whose check told it and quotes that entry.
+    /// </para>
+    /// </summary>
+    private static string DependencyReadTitle(RuntimeNode node, string verdict, string names, DateTimeOffset at, TimeZoneInfo zone, HealthCheckEntry entry) =>
+        $"{node.Name}: {verdict}by the health check of {names} (last {TimeText.Clock(at, zone)}). The browser does not call it. {HealthDetailText.Title(entry)}";
+
+    /// <summary>
+    /// A node reached through the health checks of the apps that use it: healthy, labelled <see cref="Reachable"/>,
+    /// with one line. The database's exits and the dependency's reachable exits all build it (#1749, #1753).
+    /// </summary>
+    private static RuntimeTile ReachableTile(RuntimeNode node, RuntimeTileLine line, string? facts, string title) =>
+        new(node.Alias, TileState.Healthy.Word(), Reachable, facts, [line], null, title);
+
+    /// <summary>
+    /// One reading of an app that uses the database, as either client source projects it (#1752): what the title
+    /// names it, what the tile's line calls it (a web app's label - its region or its name - and a container app's
+    /// name), and when its health check last found the database healthy.
+    /// </summary>
+    private readonly record struct Reached(string Name, string Label, DateTimeOffset CheckedAt);
 
     /// <summary>
     /// The database from the health checks of the apps that connect to it: one that passes says the database answered.
@@ -551,57 +661,121 @@ public static class RuntimePayloadBuilder
                 : DatabaseFromContainerApps(node, containerApps, zone, health);
         }
 
-        var passed = clients.Where(entry => entry.Target.Last is { State: HealthState.Healthy, Probe: ProbeKind.Health }).ToList();
-        if (passed.Count > 0)
+        var reached = clients
+            .Where(entry => entry.Target.Last is { State: HealthState.Healthy, Probe: ProbeKind.Health })
+            .Select(entry => new Reached(entry.Target.Name, entry.Target.Label, entry.Target.Last!.CheckedAt))
+            .ToList();
+        if (reached.Count > 0)
         {
-            var names = string.Join(", ", passed.Select(entry => entry.Target.Name));
-            var latest = passed.Max(entry => entry.Target.Last!.CheckedAt);
-            var line = passed.Count == 1
-                ? $"health check of {passed[0].Target.Label} passed"
-                : $"health checks of {passed.Count} web apps passed";
             var queries = clients.Select(entry => entry.Target.Telemetry).OfType<TelemetrySnapshot>().ToList();
-
-            // The queries the traffic causes; what the apps run in the background (the message bus polling) is said in
-            // the tooltip, where an app tells the two apart.
-            var background = queries.Any(telemetry => telemetry.SplitsSql)
-                ? string.Create(CultureInfo.InvariantCulture, $" Queries per minute, counted by the web apps: {queries.Sum(telemetry => telemetry.SqlOfTraffic)} while handling requests, {queries.Sum(telemetry => telemetry.SqlBackground ?? 0)} in the background (mostly the message bus polling the database).")
-                : string.Empty;
-            return new RuntimeTile(
-                node.Alias,
-                TileState.Healthy.Word(),
-                "Reachable",
+            return DatabaseReachedTile(
+                node,
+                reached,
+                PassedLine(reached.Count, reached[0].Label, WebApps),
                 queries.Count == 0 ? null : string.Create(CultureInfo.InvariantCulture, $"{queries.Sum(telemetry => telemetry.SqlOfTraffic)} queries/min"),
-                [new RuntimeTileLine(line, "ok")],
-                null,
-                $"{node.Name}: reachable. The database takes no call from a browser; the health check of {names} connected to it (last {TimeText.Clock(latest, zone)}).{background}");
+                queries,
+                zone);
         }
 
-        if (clients.All(entry => entry.Target.Last is { Probe: ProbeKind.Liveness }))
+        if (OnlyProbesLiveness(clients))
         {
             const string Why = "the probe is Liveness, which does not connect to the database. Choose Health check to see whether it answers.";
-            return health.Tile(node, Why) ?? NeutralTile(node, "Not probed", "probe Liveness leaves it alone", $"{node.Name}: {Why}");
+            return UnprobedUnder(node, health, Why, "probe Liveness leaves it alone");
         }
 
         if (clients.Any(entry => entry.Target.State == HealthState.Pending))
         {
-            return new RuntimeTile(node.Alias, TileState.Checking.Word(), "Checking", null, [new RuntimeTileLine("waiting for the health checks", "muted")], null, $"{node.Name}: waiting for the health checks of the web apps that use it.");
+            return WaitingTile(node, WebApps);
         }
 
-        return NeutralTile(
-            node,
-            "Not confirmed",
-            "no health check of its apps passes",
-            $"{node.Name}: no web app that uses it passes its health check, so this page cannot tell whether it answers: the database or the web app may be the cause.");
+        return DatabaseUnconfirmed(node, WebApp, WebApp);
     }
 
     private static RuntimeTile NeutralTile(RuntimeNode node, string label, string line, string title) =>
-        new(node.Alias, TileState.Neutral.Word(), label, null, line.Length > 0 ? [new RuntimeTileLine(line, "muted")] : [], null, title);
+        new(node.Alias, TileState.Neutral.Word(), label, null, line.Length > 0 ? [new RuntimeTileLine(line, RuntimeLineTone.Muted)] : [], null, title);
+
+    /// <summary>A node this page does not check: neutral, labelled <see cref="NotProbed"/>.</summary>
+    private static RuntimeTile NotProbedTile(RuntimeNode node, string line, string title) =>
+        NeutralTile(node, NotProbed, line, title);
+
+    /// <summary>
+    /// What Resource Health said of a node, or else a neutral tile under <paramref name="label"/> with
+    /// <paramref name="line"/>, titled with the node's name and <paramref name="why"/> - the reason this page has just
+    /// worked out for not checking it (#1709).
+    /// </summary>
+    private static RuntimeTile HealthOrNeutral(RuntimeNode node, HealthSource health, string why, string label, string line) =>
+        health.Tile(node, why) ?? NeutralTile(node, label, line, $"{node.Name}: {why}");
+
+    /// <summary>What Resource Health said of a node, or else not probed under <paramref name="why"/> (#1709).</summary>
+    private static RuntimeTile UnprobedUnder(RuntimeNode node, HealthSource health, string why, string line) =>
+        HealthOrNeutral(node, health, why, NotProbed, line);
+
+    /// <summary>
+    /// A node with nothing of its own to say: what Resource Health said of it, or not probed under its name. The
+    /// reason-free case of <see cref="UnprobedUnder"/>, kept apart because its title is the bare name, with no reason.
+    /// </summary>
+    private static RuntimeTile UnprobedNodeTile(RuntimeNode node, HealthSource health) =>
+        health.Tile(node, string.Empty) ?? NotProbedTile(node, string.Empty, node.Name);
+
+    /// <summary>A tile still waiting for the health checks of the apps that use the node; <paramref name="users"/> names those apps (<see cref="WebApps"/>, <see cref="ContainerApps"/>).</summary>
+    private static RuntimeTile WaitingTile(RuntimeNode node, string users) =>
+        new(node.Alias, TileState.Checking.Word(), CheckingLabel, null, [new RuntimeTileLine("waiting for the health checks", RuntimeLineTone.Muted)], null, $"{node.Name}: waiting for the health checks of the {users} that use it.");
 
     /// <summary>No app this page checks uses the database.</summary>
     private static RuntimeTile DatabaseUnprobed(RuntimeNode node, HealthSource health)
     {
         const string Why = "the database takes no call from a browser, and this page checks no web app that uses it.";
-        return health.Tile(node, Why) ?? NeutralTile(node, "Not probed", "not probed from the browser", $"{node.Name}: {Why}");
+        return UnprobedUnder(node, health, Why, "not probed from the browser");
+    }
+
+    /// <summary>
+    /// The database no passing health check confirms: a failed check may be the app, not the database, so it is not
+    /// called down. <paramref name="user"/> names the apps that use it (<see cref="WebApp"/>, <see cref="ContainerApp"/>);
+    /// <paramref name="cause"/> names the other possible cause of a failed check (<see cref="WebApp"/>, <see cref="App"/>).
+    /// </summary>
+    private static RuntimeTile DatabaseUnconfirmed(RuntimeNode node, string user, string cause) =>
+        NeutralTile(
+            node,
+            NotConfirmed,
+            "no health check of its apps passes",
+            $"{node.Name}: no {user} that uses it passes its health check, so this page cannot tell whether it answers: the database or the {cause} may be the cause.");
+
+    /// <summary>
+    /// The title of a reachable database, naming the apps whose health checks connected to it. Both the web apps'
+    /// exit and the container apps' exit say it (<see cref="DatabaseTile"/>, <see cref="DatabaseFromContainerApps"/>),
+    /// so it is written once here. <paramref name="queries"/> holds the web apps' telemetry snapshots (none on the
+    /// container apps' exit); when an app tells its requests' queries from its background ones, the optional
+    /// sentence of the web apps' queries per minute is appended after the first sentence's period (#1733).
+    /// Its words differ from a dependency's (<see cref="DependencyReadTitle"/>) on purpose, so do not merge the two:
+    /// a passing check here is the database answering a connection, so it says "connected to it" (#1753).
+    /// </summary>
+    private static string DatabaseReachedTitle(RuntimeNode node, string names, DateTimeOffset latest, TimeZoneInfo zone, IReadOnlyList<TelemetrySnapshot> queries) =>
+        $"{node.Name}: reachable. The database takes no call from a browser; the health check of {names} connected to it (last {TimeText.Clock(latest, zone)})."
+        + QueriesSentence(queries);
+
+    /// <summary>
+    /// The reachable database title's optional sentence of the web apps' queries per minute, said when a web app
+    /// tells its requests' queries from its background ones: it stands after the first sentence's period and owns
+    /// its own leading space and full stop, so no caller can run it into that period (#1754).
+    /// </summary>
+    private static string QueriesSentence(IReadOnlyList<TelemetrySnapshot> queries) =>
+        queries.Any(telemetry => telemetry.SplitsSql)
+            ? string.Create(CultureInfo.InvariantCulture, $" Queries per minute, counted by the web apps: {queries.Sum(telemetry => telemetry.SqlOfTraffic)} while handling requests, {queries.Sum(telemetry => telemetry.SqlBackground ?? 0)} {BackgroundSql}.")
+            : string.Empty;
+
+    /// <summary>
+    /// The tile of a database a health check of its apps reached: healthy under the <see cref="Reachable"/> label, one
+    /// ok line, and the title naming the apps (<see cref="DatabaseReachedTitle"/>). Written once over the readings of
+    /// the apps that use it (#1752): the names the title speaks and the latest of their health checks are read off
+    /// <paramref name="reached"/>, and the words each client source contributes stay with it - <paramref name="line"/>
+    /// is the source's <see cref="PassedLine"/>, and only the web apps have <paramref name="facts"/> (their queries
+    /// per minute, <paramref name="queries"/>).
+    /// </summary>
+    private static RuntimeTile DatabaseReachedTile(RuntimeNode node, IReadOnlyList<Reached> reached, string line, string? facts, IReadOnlyList<TelemetrySnapshot> queries, TimeZoneInfo zone)
+    {
+        var names = Names(reached.Select(app => app.Name));
+        var latest = reached.Max(app => app.CheckedAt);
+        return ReachableTile(node, new RuntimeTileLine(line, RuntimeLineTone.Ok), facts, DatabaseReachedTitle(node, names, latest, zone, queries));
     }
 
     /// <summary>
@@ -612,49 +786,41 @@ public static class RuntimePayloadBuilder
     /// </summary>
     private static RuntimeTile DatabaseFromContainerApps(RuntimeNode node, List<ContainerSqlApp> apps, TimeZoneInfo zone, HealthSource health)
     {
-        var passed = apps.Where(app => app.Status is { State: ContainerAppState.Healthy, Last: not null }).ToList();
-        if (passed.Count > 0)
+        var reached = apps
+            .Where(app => app.Status is { State: ContainerAppState.Healthy, Last: not null })
+            .Select(app => new Reached(app.App.Name, app.App.Name, app.Status!.Last!.CheckedAt))
+            .ToList();
+        if (reached.Count > 0)
         {
-            var names = string.Join(", ", passed.Select(app => app.App.Name));
-            var latest = passed.Max(app => app.Status!.Last!.CheckedAt);
-            var line = passed.Count == 1
-                ? $"health check of {passed[0].App.Name} passed"
-                : string.Create(CultureInfo.InvariantCulture, $"health checks of {passed.Count} container apps passed");
-            return new RuntimeTile(
-                node.Alias,
-                TileState.Healthy.Word(),
-                "Reachable",
-                null,
-                [new RuntimeTileLine(line, "ok")],
-                null,
-                $"{node.Name}: reachable. The database takes no call from a browser; the health check of {names} connected to it (last {TimeText.Clock(latest, zone)}).");
+            return DatabaseReachedTile(node, reached, PassedLine(reached.Count, reached[0].Label, ContainerApps), null, [], zone);
         }
 
         if (apps.Any(app => app.Status is null or { State: ContainerAppState.Probing or ContainerAppState.Waking }))
         {
-            return new RuntimeTile(
-                node.Alias,
-                TileState.Checking.Word(),
-                "Checking",
-                null,
-                [new RuntimeTileLine("waiting for the health checks", "muted")],
-                null,
-                $"{node.Name}: waiting for the health checks of the container apps that use it.");
+            return WaitingTile(node, ContainerApps);
         }
 
         if (apps.All(app => app.Status!.State == ContainerAppState.Responding))
         {
-            var who = apps.Count == 1 ? "the container app that uses it" : "the container apps that use it";
+            var who = Plural.Noun(apps.Count, "the container app that uses it", "the container apps that use it");
             var why = $"{who} answered without a health check (the probe was Liveness, or the app does not allow this page's origin), so this page cannot tell whether the database answers.";
-            return health.Tile(node, why) ?? NeutralTile(node, "Not probed", "health check not read", $"{node.Name}: {why}");
+            return UnprobedUnder(node, health, why, "health check not read");
         }
 
-        return NeutralTile(
-            node,
-            "Not confirmed",
-            "no health check of its apps passes",
-            $"{node.Name}: no container app that uses it passes its health check, so this page cannot tell whether it answers: the database or the app may be the cause.");
+        return DatabaseUnconfirmed(node, ContainerApp, App);
     }
+
+    /// <summary>
+    /// The line of a database a health check of its apps reached: one app is named, more than one are counted.
+    /// </summary>
+    private static string PassedLine(int count, string name, string apps) =>
+        Plural.Noun(count, $"health check of {name} passed", string.Create(CultureInfo.InvariantCulture, $"health checks of {count} {apps} passed"));
+
+    /// <summary>
+    /// The list of app names that the reachable titles (<see cref="DependencyReadTitle"/>, <see cref="DatabaseReachedTitle"/>) speak,
+    /// joined with <see cref="NameSeparator"/>.
+    /// </summary>
+    private static string Names(IEnumerable<string> names) => string.Join(NameSeparator, names);
 
     private static RuntimeTile WebAppTile(RuntimeNode node, Entry entry, EnvironmentStatus environment, TimeZoneInfo zone)
     {
@@ -680,8 +846,8 @@ public static class RuntimePayloadBuilder
 
         return Checked(node, target, lines, zone, HealthDetailText.Failed(target.HealthDetail)) with
         {
-            Link = Link(target, LinkSet.LiveMetrics, node.Name),
-            NameLink = Link(target, LinkSet.Portal, node.Name),
+            Link = RuntimeTargetLink.To(target, LinkSet.LiveMetrics, node.Name),
+            NameLink = RuntimeTargetLink.To(target, LinkSet.Portal, node.Name),
         };
     }
 
@@ -697,30 +863,33 @@ public static class RuntimePayloadBuilder
             : [.. failing.Concat(detail.Entries.Where(entry => entry.IsHealthy)).Take(MostMarks)];
         return new RuntimeTileLine(
             HealthDetailText.Summary(detail),
-            failing.Count > 0 ? "warn" : "plain",
+            failing.Count > 0 ? RuntimeLineTone.Warn : RuntimeLineTone.Plain,
             Marks: [.. shown.Select(entry => new RuntimeCheckMark(MarkOf(entry.State), HealthDetailText.Title(entry)))]);
     }
 
-    /// <summary>The state word of a mark, as the payload carries it.</summary>
+    /// <summary>The state word of a mark, as the payload carries it: <see cref="Healthy"/> and the check-mark words of <see cref="RuntimeStateWords"/> (<see cref="RuntimeStateWords.Degraded"/>, <see cref="RuntimeStateWords.Failed"/>, <see cref="RuntimeStateWords.Unknown"/>).</summary>
     public static string MarkOf(CheckState state) => state switch
     {
-        CheckState.Healthy => "healthy",
-        CheckState.Degraded => "degraded",
-        CheckState.Unhealthy => "failed",
-        _ => "unknown",
+        CheckState.Healthy => Healthy,
+        CheckState.Degraded => RuntimeStateWords.Degraded,
+        CheckState.Unhealthy => RuntimeStateWords.Failed,
+        _ => RuntimeStateWords.Unknown,
     };
 
-    /// <summary>A node's role and whether the deployable's traffic goes through it.</summary>
+    /// <summary>
+    /// A node's role and whether the deployable's traffic goes through it. A node that names no role is not primary
+    /// (<see cref="NodeRole.IsPrimary"/> of null is false), so it is said as the <see cref="NodeInfo.StandbyRole"/>.
+    /// </summary>
     private static RuntimeTileLine RoleLine(TargetStatus target, bool serves)
     {
-        var role = target.Role ?? (target.IsPrimary ? NodeInfo.PrimaryRole : NodeInfo.StandbyRole);
+        var role = target.Role ?? NodeInfo.StandbyRole;
         return serves
-            ? new RuntimeTileLine($"{role}: serves traffic", "serving")
+            ? new RuntimeTileLine($"{role}: {ServesTraffic}", RuntimeLineTone.Serving)
             : target.State switch
             {
-                HealthState.Healthy => new RuntimeTileLine($"{role}: ready, no traffic", "muted"),
-                HealthState.Pending => new RuntimeTileLine(role, "muted"),
-                _ => new RuntimeTileLine($"{role}: not serving", "plain"),
+                HealthState.Healthy => new RuntimeTileLine($"{role}: ready, no traffic", RuntimeLineTone.Muted),
+                HealthState.Pending => new RuntimeTileLine(role, RuntimeLineTone.Muted),
+                _ => new RuntimeTileLine($"{role}: {NotServing}", RuntimeLineTone.Plain),
             };
     }
 
@@ -728,12 +897,9 @@ public static class RuntimePayloadBuilder
     /// The same line for the only node of a deployable without a Front Door endpoint: no role, since nothing stands by.
     /// </summary>
     private static RuntimeTileLine SingleNodeLine(TargetStatus target, bool serves) =>
-        serves ? new RuntimeTileLine("serves traffic", "serving")
-        : target.State == HealthState.Pending ? new RuntimeTileLine("checking", "muted")
-        : new RuntimeTileLine("not serving", "plain");
-
-    private static RuntimeLink? Link(TargetStatus target, string key, string subject) =>
-        RuntimeLink.To(target.Links[key], LinkText.For(key, subject));
+        serves ? new RuntimeTileLine(ServesTraffic, RuntimeLineTone.Serving)
+        : target.State == HealthState.Pending ? new RuntimeTileLine(Checking, RuntimeLineTone.Muted)
+        : new RuntimeTileLine(NotServing, RuntimeLineTone.Plain);
 
     /// <summary>
     /// A web app's own numbers: its traffic of the last minute with the trend of the requests, what failed, and its
@@ -742,22 +908,22 @@ public static class RuntimePayloadBuilder
     private static IEnumerable<RuntimeTileLine> TelemetryLines(RuntimeNode node, TargetStatus target, TelemetrySnapshot telemetry)
     {
         var requests = string.Create(CultureInfo.InvariantCulture, $"{telemetry.Requests} req/min");
-        var traffic = new List<RuntimeTextPart> { new(requests, Link(target, LinkSet.Performance, node.Name)) };
+        var traffic = new List<RuntimeTextPart> { new(requests, RuntimeTargetLink.To(target, LinkSet.Performance, node.Name)) };
         if (telemetry.P95Ms is { } p95)
         {
-            traffic.Add(new RuntimeTextPart(string.Create(CultureInfo.InvariantCulture, $" · p95 {p95} ms")));
+            traffic.Add(new RuntimeTextPart(string.Create(CultureInfo.InvariantCulture, $"{PartSeparator}p95 {p95} ms")));
         }
 
-        yield return RuntimeTileLine.Of("plain", traffic, RuntimeTrend.Of(Trends.Requests(target)));
+        yield return RuntimeTileLine.Of(RuntimeLineTone.Plain, traffic, RuntimeTrend.Of(Trends.Requests(target)));
 
         var vitals = telemetry.Process;
-        var failed = new List<RuntimeTextPart> { new(Errors(telemetry.Errors), Link(target, LinkSet.Failures, node.Name)) };
+        var failed = new List<RuntimeTextPart> { new(Errors(telemetry.Errors), RuntimeTargetLink.To(target, LinkSet.Failures, node.Name)) };
         if (vitals?.ExceptionsPerMinute is { } exceptions)
         {
-            failed.Add(new RuntimeTextPart(string.Create(CultureInfo.InvariantCulture, $" · {exceptions} exceptions/min")));
+            failed.Add(new RuntimeTextPart(string.Create(CultureInfo.InvariantCulture, $"{PartSeparator}{exceptions} exceptions/min")));
         }
 
-        yield return RuntimeTileLine.Of(telemetry.Errors > 0 || vitals?.ExceptionsPerMinute > 0 ? "warn" : "plain", failed);
+        yield return RuntimeTileLine.Of(telemetry.Errors > 0 || vitals?.ExceptionsPerMinute > 0 ? RuntimeLineTone.Warn : RuntimeLineTone.Plain, failed);
 
         if (vitals is null)
         {
@@ -782,13 +948,13 @@ public static class RuntimePayloadBuilder
 
         if (process.Count > 0)
         {
-            yield return new RuntimeTileLine(string.Join(" · ", process), "plain", null, RuntimeTrend.Of(Trends.Cpu(target)));
+            yield return new RuntimeTileLine(string.Join(PartSeparator, process), RuntimeLineTone.Plain, null, RuntimeTrend.Of(Trends.Cpu(target)));
         }
 
         if (vitals.UptimeSeconds is { } uptime)
         {
             // A process that started within the last minutes is worth a second look: a deployment, a crash, a scale-in.
-            yield return new RuntimeTileLine(VitalsText.Uptime(uptime), vitals.RestartedRecently ? "warn" : "muted");
+            yield return new RuntimeTileLine(VitalsText.Uptime(uptime), vitals.RestartedRecently ? RuntimeLineTone.Warn : RuntimeLineTone.Muted);
         }
     }
 
@@ -804,22 +970,22 @@ public static class RuntimePayloadBuilder
                 assessment.Serving.Count == rotation.Count
                     ? string.Create(CultureInfo.InvariantCulture, $"rotates over {rotation.Count} regions")
                     : string.Create(CultureInfo.InvariantCulture, $"rotates over {assessment.Serving.Count} of {rotation.Count} regions"),
-                "plain"),
-            ServingState.Primary => new RuntimeTileLine($"routes to {assessment.Expected!.Label} (priority 1)", "plain"),
-            ServingState.FailedOver => new RuntimeTileLine($"routes to {assessment.Expected!.Label} (failed over)", "serving"),
-            ServingState.Down => new RuntimeTileLine("no healthy origin", "plain"),
-            ServingState.NoNodes => new RuntimeTileLine("no origins in the topology", "muted"),
-            _ => new RuntimeTileLine("origins being checked", "muted"),
+                RuntimeLineTone.Plain),
+            ServingState.Primary => new RuntimeTileLine($"routes to {assessment.Expected!.Label} (priority 1)", RuntimeLineTone.Plain),
+            ServingState.FailedOver => new RuntimeTileLine($"routes to {assessment.Expected!.Label} (failed over)", RuntimeLineTone.Serving),
+            ServingState.Down => new RuntimeTileLine("no healthy origin", RuntimeLineTone.Plain),
+            ServingState.NoNodes => new RuntimeTileLine("no origins in the topology", RuntimeLineTone.Muted),
+            _ => new RuntimeTileLine("origins being checked", RuntimeLineTone.Muted),
         });
         lines.Add(assessment.FrontDoor switch
         {
-            FrontDoorAgreement.Agrees => new RuntimeTileLine("agrees with the web apps", "ok"),
-            FrontDoorAgreement.Disagrees => new RuntimeTileLine("disagrees with the web apps", "warn"),
-            _ => new RuntimeTileLine("being compared with the web apps", "muted"),
+            FrontDoorAgreement.Agrees => new RuntimeTileLine("agrees with the web apps", RuntimeLineTone.Ok),
+            FrontDoorAgreement.Disagrees => new RuntimeTileLine("disagrees with the web apps", RuntimeLineTone.Warn),
+            _ => new RuntimeTileLine("being compared with the web apps", RuntimeLineTone.Muted),
         });
         return Checked(node, entry.Target, lines, zone, assessment.FrontDoorText) with
         {
-            NameLink = Link(entry.Target, LinkSet.FrontDoor, entry.Deployable.Info.Name),
+            NameLink = RuntimeTargetLink.To(entry.Target, LinkSet.FrontDoor, entry.Deployable.Info.Name),
         };
     }
 
@@ -830,7 +996,7 @@ public static class RuntimePayloadBuilder
         {
             null => "not checked yet",
             { StatusCode: null } => "no answer",
-            _ => HistoryText.ResultFacts(last, " · "),
+            _ => HistoryText.ResultFacts(last, PartSeparator),
         };
         var title = new List<string> { $"{node.Name}: {HealthClassifier.Label(target.State)}", target.Url.AbsoluteUri };
         if (last is not null)
@@ -854,8 +1020,6 @@ public static class RuntimePayloadBuilder
             string.Join('\n', title));
     }
 
-    private static string Number(int? value) => value?.ToString(CultureInfo.InvariantCulture) ?? NoNumber;
-
     /// <summary>
     /// The version a node runs. A web app's version leads to its release in Octopus Deploy, or else to the commit its
     /// build names for that version; a Front Door endpoint (no deployable given) answers with the version of whichever
@@ -865,10 +1029,10 @@ public static class RuntimePayloadBuilder
     {
         if (target.Version is not { } version)
         {
-            return new RuntimeTileLine("version not known", "muted");
+            return new RuntimeTileLine("version not known", RuntimeLineTone.Muted);
         }
 
-        return RuntimeTileLine.Of("strong", [new RuntimeTextPart("version "), new RuntimeTextPart(version, deployable is null ? null : VersionLink(deployable, version))]);
+        return RuntimeTileLine.Of(RuntimeLineTone.Strong, [new RuntimeTextPart("version "), new RuntimeTextPart(version, deployable is null ? null : VersionLink(deployable, version))]);
     }
 
     /// <summary>Where a version leads: the release in Octopus Deploy, or else the commit of the build with that version.</summary>
@@ -897,268 +1061,13 @@ public static class RuntimePayloadBuilder
         bool Has(IReadOnlyList<NodeVersion> nodes) => nodes.Any(node => node.Label == label);
         return versions.State switch
         {
-            VersionState.Pending => new RuntimeTileLine("reading the pinned version", "unknown"),
-            VersionState.NotDeployed => new RuntimeTileLine("no pinned version", "unknown"),
-            VersionState.PinnedUnknown => new RuntimeTileLine("pinned version not known", "unknown"),
-            _ when Has(versions.Differing) => new RuntimeTileLine($"differs from pinned {versions.Pinned}", "differs"),
-            _ when Has(versions.Matching) => new RuntimeTileLine($"pinned {versions.Pinned}: in sync", "insync"),
-            _ => new RuntimeTileLine($"pinned {versions.Pinned}: not compared", "unknown"),
+            VersionState.Pending => new RuntimeTileLine("reading the pinned version", RuntimeLineTone.Unknown),
+            VersionState.NotDeployed => new RuntimeTileLine("no pinned version", RuntimeLineTone.Unknown),
+            VersionState.PinnedUnknown => new RuntimeTileLine("pinned version not known", RuntimeLineTone.Unknown),
+            _ when Has(versions.Differing) => new RuntimeTileLine($"differs from pinned {versions.Pinned}", RuntimeLineTone.Differs),
+            _ when Has(versions.Matching) => new RuntimeTileLine($"pinned {versions.Pinned}: in sync", RuntimeLineTone.InSync),
+            _ => new RuntimeTileLine($"pinned {versions.Pinned}: not compared", RuntimeLineTone.Unknown),
         };
     }
 
-    private static RuntimeRegionMark Region(RuntimeRegion region, RuntimeManifest manifest, Dictionary<string, Entry> byAlias, bool databaseReachable)
-    {
-        var apps = manifest.Nodes
-            .Where(node => node.Kind == RuntimeNodeKind.WebApp && node.RegionAlias == region.Alias)
-            .Select(node => byAlias.GetValueOrDefault(node.Alias))
-            .ToList();
-        if (apps.Count == 0)
-        {
-            var others = region.Roles
-                .Where(role => !(databaseReachable && role == RuntimeRegionRole.Data))
-                .Select(RuntimeRegionRole.Words)
-                .ToList();
-            var parts = new List<string>();
-            if (databaseReachable)
-            {
-                parts.Add("database: reachable");
-            }
-
-            if (others.Count > 0)
-            {
-                parts.Add($"{string.Join(", ", others)}: not probed");
-            }
-
-            return new RuntimeRegionMark(region.Alias, Neutral, string.Join("; ", parts));
-        }
-
-        // A web app the topology does not have is left out; a region with none the topology has is not checked.
-        var known = apps.OfType<Entry>().ToList();
-        return known.Count == 0 ? new RuntimeRegionMark(region.Alias, Neutral, "not checked") : Region(region.Alias, known);
-    }
-
-    private static RuntimeRegionMark Region(string alias, List<Entry> apps)
-    {
-        if (apps.Any(entry => entry.Serves))
-        {
-            return new RuntimeRegionMark(alias, "serving", "serving traffic");
-        }
-
-        if (apps.All(entry => entry.Target.State == HealthState.Healthy))
-        {
-            return new RuntimeRegionMark(alias, "standby", "standby: ready");
-        }
-
-        return apps.Any(entry => entry.Target.State == HealthState.Pending)
-            ? new RuntimeRegionMark(alias, Checking, "checking")
-            : new RuntimeRegionMark(alias, "down", "not serving");
-    }
-
-    private static RuntimeEdgeMark Edge(RuntimeEdge edge, RuntimeManifest manifest, Dictionary<string, Entry> byAlias, Dictionary<string, ContainerAppStatus> probed)
-    {
-        var from = byAlias.GetValueOrDefault(edge.From);
-        var to = byAlias.GetValueOrDefault(edge.To);
-        switch (edge.Kind)
-        {
-            case RuntimeEdgeKind.Origin:
-            {
-                // In a rotation the origins of the primary nodes share the traffic: none of them is the first.
-                var role = to is { Assessment.IsRotation: true, Target.IsPrimary: true } ? "in the rotation, while healthy"
-                    : edge.Priority == 1 ? "first, while healthy"
-                    : "when priority 1 is down";
-                var state = to is null ? EdgeState.Neutral : Carries(to);
-                var telemetry = to?.Target.Telemetry;
-                var text = telemetry is { FrontDoorProbes: > 0 } ? string.Create(CultureInfo.InvariantCulture, $"{role} · {telemetry.FrontDoorProbes} probes") : role;
-                var counted = telemetry is null
-                    ? "Calls per minute: the web app reports none."
-                    : string.Create(CultureInfo.InvariantCulture, $"Last minute, counted by the web app: {telemetry.FromFrontDoor} requests forwarded by Front Door, {telemetry.FrontDoorProbes} Front Door health probes.");
-                return new RuntimeEdgeMark(
-                    Id: edge.Id,
-                    State: state.Word(),
-                    Number: Number(telemetry?.FromFrontDoor),
-                    Unit: CallsUnit,
-                    Text: text,
-                    Title: $"Front Door to {edge.To}, origin priority {edge.Priority?.ToString(CultureInfo.InvariantCulture) ?? "not known"}: {role}. {state.Sentence()} {counted}",
-                    Link: to is null || telemetry is null ? null : Link(to.Target, LinkSet.Performance, to.Target.Name),
-                    Trend: to is null ? null : RuntimeTrend.Of(Trends.FromFrontDoor(to.Target)));
-            }
-
-            case RuntimeEdgeKind.Sql:
-            {
-                if (from is null && manifest.Nodes.FirstOrDefault(node => node.Alias == edge.From) is { Kind: RuntimeNodeKind.ContainerApp } app)
-                {
-                    return ContainerSqlEdge(edge, probed.GetValueOrDefault(app.Alias));
-                }
-
-                // A web app that is down sends no queries: the database is not the reason, so the line is idle.
-                var carries = from is null ? EdgeState.Neutral : Carries(from);
-                var state = carries == EdgeState.Down ? EdgeState.Idle : carries;
-                var telemetry = from?.Target.Telemetry;
-                var latency = telemetry?.SqlP95Ms is { } p95 ? string.Create(CultureInfo.InvariantCulture, $", p95 {p95} ms") : string.Empty;
-                var counted = telemetry switch
-                {
-                    null => "Queries per minute: the web app reports none.",
-                    { SplitsSql: true } => string.Create(CultureInfo.InvariantCulture, $"Last minute, counted by the web app: {telemetry.SqlRequests} SQL commands while handling requests (the number shown: what traffic causes) and {telemetry.SqlBackground} in the background (mostly the message bus polling the database), {telemetry.Sql} in all{latency}; its health checks query the database too."),
-                    _ => string.Create(CultureInfo.InvariantCulture, $"Last minute, counted by the web app: {telemetry.Sql} SQL commands{latency}; its health checks query the database too."),
-                };
-                // Short words: they stand under the number, in the narrow column between two frames of the diagram.
-                const string Queries = "app queries";
-                return new RuntimeEdgeMark(
-                    Id: edge.Id,
-                    State: state.Word(),
-                    Number: Number(telemetry?.SqlOfTraffic),
-                    Unit: CallsUnit,
-                    Text: telemetry is { SplitsSql: true } ? string.Create(CultureInfo.InvariantCulture, $"{Queries} · {telemetry.SqlBackground} background") : Queries,
-                    Title: $"{edge.From} to the database. {state.Sentence()} {counted}",
-                    Link: from is null || telemetry is null ? null : Link(from.Target, LinkSet.Dependencies, from.Target.Name),
-                    Trend: from is null ? null : RuntimeTrend.Of(Trends.Sql(from.Target)));
-            }
-
-            case RuntimeEdgeKind.Dependency:
-            {
-                // As to the database: a web app that is down calls nothing, and the dependency is not the reason.
-                var carries = from is null ? EdgeState.Neutral : Carries(from);
-                var state = carries == EdgeState.Down ? EdgeState.Idle : carries;
-                var telemetry = from?.Target.Telemetry;
-
-                // The app counts its outgoing HTTP calls as one number: it is this dependency's only when the web app
-                // has no other one.
-                var only = manifest.Edges.Count(other => other.Kind == RuntimeEdgeKind.Dependency && other.From == edge.From) == 1;
-                var counted = (only, telemetry) switch
-                {
-                    (false, _) => "Calls per minute: the web app counts its outgoing HTTP calls as one number, and it has more than one dependency.",
-                    (_, null) => "Calls per minute: the web app reports none.",
-                    _ => string.Create(CultureInfo.InvariantCulture, $"Last minute, counted by the web app: {telemetry.Http} outgoing HTTP calls, all of them (it has this one dependency)."),
-                };
-                return new RuntimeEdgeMark(
-                    Id: edge.Id,
-                    State: state.Word(),
-                    Number: only ? Number(telemetry?.Http) : NoNumber,
-                    Unit: CallsUnit,
-                    Text: only ? "outgoing HTTP calls" : "not counted apart",
-                    Title: $"{edge.From} to {manifest.Nodes.FirstOrDefault(node => node.Alias == edge.To)?.Name ?? edge.To}. {state.Sentence()} {counted}",
-                    Link: null,
-                    Trend: only && from is not null ? RuntimeTrend.Of(Trends.Http(from.Target)) : null);
-            }
-
-            case RuntimeEdgeKind.Public:
-            {
-                var target = to ?? from;
-                var state = target is null ? EdgeState.Neutral : target.Target.State switch
-                {
-                    HealthState.Healthy => EdgeState.Active,
-                    HealthState.Pending => EdgeState.Checking,
-                    _ => EdgeState.Down,
-                };
-                var (number, counted, trend) = PublicCalls(edge, manifest, byAlias);
-                var requests = number == NoNumber || target is null
-                    ? null
-                    : RuntimeLink.To(target.Deployable.Info.Links?[LinkSet.Logs], LinkText.For(LinkSet.Logs, target.Deployable.Info.Name));
-                return new RuntimeEdgeMark(
-                    Id: edge.Id,
-                    State: state.Word(),
-                    Number: number,
-                    Unit: CallsUnit,
-                    Text: null,
-                    Title: $"The browser to {edge.To}: {state.Sentence()} {counted}",
-                    Link: requests,
-                    Trend: RuntimeTrend.Of(trend));
-            }
-
-            case RuntimeEdgeKind.Dashboard when to is not null:
-            {
-                // A dashboard the topology lists as a node (another home of this page): the arrow says whether it answers.
-                var state = to.Target.State switch
-                {
-                    HealthState.Healthy => EdgeState.Active,
-                    HealthState.Pending => EdgeState.Checking,
-                    _ => EdgeState.Down,
-                };
-                var words = state switch
-                {
-                    EdgeState.Active => "It answers.",
-                    EdgeState.Checking => "Being checked.",
-                    _ => "Down: it does not answer.",
-                };
-                return new RuntimeEdgeMark(
-                    Id: edge.Id,
-                    State: state.Word(),
-                    Number: null,
-                    Unit: null,
-                    Text: null,
-                    Title: $"The browser to {to.Target.Name}: {words}");
-            }
-
-            default:
-                return new RuntimeEdgeMark(
-                    Id: edge.Id,
-                    State: EdgeState.Neutral.Word(),
-                    Number: null,
-                    Unit: null,
-                    Text: null,
-                    Title: $"{edge.From} to {edge.To}");
-        }
-    }
-
-    /// <summary>
-    /// The calls to a public address: for a Front Door endpoint, the sum of what its origins counted as forwarded by
-    /// Front Door (no caching rule is set, so every call reaches an origin); for a web app's own address, its direct calls.
-    /// </summary>
-    private static (string Number, string Words, Trend? Trend) PublicCalls(RuntimeEdge edge, RuntimeManifest manifest, Dictionary<string, Entry> byAlias)
-    {
-        var origins = manifest.Edges
-            .Where(other => other.Kind == RuntimeEdgeKind.Origin && other.From == edge.To)
-            .Select(other => byAlias.GetValueOrDefault(other.To)?.Target)
-            .ToList();
-        if (origins.Count > 0)
-        {
-            var counted = origins.Select(origin => origin?.Telemetry).OfType<TelemetrySnapshot>().ToList();
-            return counted.Count == 0
-                ? (NoNumber, "Calls per minute: no origin reports them.", null)
-                : (Number(counted.Sum(telemetry => telemetry.FromFrontDoor)), "Calls per minute: the sum of what its origins counted from Front Door.", Trends.Sum(origins.OfType<TargetStatus>()));
-        }
-
-        var direct = byAlias.GetValueOrDefault(edge.To)?.Target;
-        return direct?.Telemetry is not { } own
-            ? (NoNumber, "Calls per minute: the web app reports none.", null)
-            : (Number(own.Direct), "Calls per minute: counted by the web app.", Trends.Direct(direct));
-    }
-
-    /// <summary>
-    /// A container app's arrow to the database. The page does not ask the app for its call counts, so the number is a
-    /// dash. A healthy health check carries the arrow; an app that is down sends nothing, and the database is not why.
-    /// </summary>
-    private static RuntimeEdgeMark ContainerSqlEdge(RuntimeEdge edge, ContainerAppStatus? status)
-    {
-        var state = status is null ? EdgeState.Checking : SqlState(status.State);
-        return new RuntimeEdgeMark(
-            Id: edge.Id,
-            State: state.Word(),
-            Number: NoNumber,
-            Unit: CallsUnit,
-            Text: null,
-            Title: $"{edge.From} to the database. {state.Sentence()} Queries per minute: this page does not count a container app's SQL commands.");
-    }
-
-    /// <summary>The state of a container app's SQL arrow, one arm per state so a new state fails the build.</summary>
-    private static EdgeState SqlState(ContainerAppState state) => state switch
-    {
-        ContainerAppState.Healthy => EdgeState.Active,
-        ContainerAppState.Unhealthy => EdgeState.Idle,
-        ContainerAppState.NotResponding => EdgeState.Idle,
-        ContainerAppState.Probing => EdgeState.Checking,
-        ContainerAppState.Waking => EdgeState.Checking,
-        ContainerAppState.Responding => EdgeState.Neutral,
-        _ => throw new ArgumentOutOfRangeException(nameof(state), state, null),
-    };
-
-    /// <summary>Whether the traffic of a node's deployable goes through this node, by the serving decision.</summary>
-    private static EdgeState Carries(Entry entry) =>
-        entry.Serves ? EdgeState.Active
-        : entry.Target.State == HealthState.Healthy ? EdgeState.Idle
-        : entry.Target.State == HealthState.Pending ? EdgeState.Checking
-        : EdgeState.Down;
-
-    private static bool SameSite(Uri site, Uri page) =>
-        string.Equals(site.Host, page.Host, StringComparison.OrdinalIgnoreCase) && site.Port == page.Port;
 }

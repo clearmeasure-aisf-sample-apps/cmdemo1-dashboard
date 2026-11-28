@@ -6,6 +6,13 @@ public sealed class TargetStatus(TargetKind kind, string name, Uri url, string? 
     public const int HistoryLength = 30;
 
     /// <summary>
+    /// The tile's word for a cell with no value: the same em-dash the tile has always rendered in markup, owned here
+    /// once so the rule for "what the tile shows for its last answer, or the dash when there is none" lives in tested
+    /// C# rather than in untested markup.
+    /// </summary>
+    public const string NotGiven = "—";
+
+    /// <summary>
     /// How many readings of the node's telemetry <see cref="Samples"/> keeps: half an hour at the default interval.
     /// It is the length of a drawn <see cref="Trend"/> today, named here so the readings kept and the line drawn are
     /// two facts even while their value is one.
@@ -38,6 +45,9 @@ public sealed class TargetStatus(TargetKind kind, string name, Uri url, string? 
 
     public TargetKind Kind { get; } = kind;
 
+    /// <summary>What the tile's kind means for a check: what it reads, whether it is a node, what it is called.</summary>
+    public TargetKindBehavior Behavior { get; } = TargetKindBehavior.For(kind);
+
     public string Name { get; } = name;
 
     public Uri Url { get; } = url;
@@ -48,8 +58,32 @@ public sealed class TargetStatus(TargetKind kind, string name, Uri url, string? 
 
     public bool IsPrimary => NodeRole.IsPrimary(Role);
 
+    private const string PublicAddressWord = "public address";
+    private const string NodeWord = "node";
+
     /// <summary>What the tile and its events call it: <see cref="FrontDoorName"/> for the endpoint, a node's region or else its name.</summary>
-    public string Label => Kind == TargetKind.FrontDoor ? FrontDoorName : NodeLabel(Name, Region);
+    public string Label => Behavior.LabelFor(Name, Region);
+
+    /// <summary>The web app's name; for the Front Door endpoint, the first label of its host.</summary>
+    public string ResourceName => Kind is TargetKind.FrontDoor ? Url.Host.Split('.')[0] : Name;
+
+    /// <summary>
+    /// The word in the tile's chip: <c>public address</c> for the Front Door endpoint, the node's role or else
+    /// <c>node</c>. A role that is the empty word is the empty word: <c>??</c> replaces only null.
+    /// </summary>
+    public string Chip => Kind is TargetKind.FrontDoor ? PublicAddressWord : Role ?? NodeWord;
+
+    /// <summary>
+    /// The tile's HTTP status cell: the last check's status code in invariant culture, or <see cref="NotGiven" />
+    /// when there is no check or the check got no answer.
+    /// </summary>
+    public string StatusCell => Last?.StatusCode?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? NotGiven;
+
+    /// <summary>
+    /// The tile's latency cell: <see cref="HistoryText.Milliseconds(int)" /> of the last check's latency, or
+    /// <see cref="NotGiven" /> when there is no check or the check got no answer.
+    /// </summary>
+    public string LatencyCell => Last?.LatencyMs is { } latency ? HistoryText.Milliseconds(latency) : NotGiven;
 
     /// <summary>The word a node answers to: the region the topology wrote, or the node's own name when it wrote none.</summary>
     public static string NodeLabel(string name, string? region) => region ?? name;
@@ -70,27 +104,35 @@ public sealed class TargetStatus(TargetKind kind, string name, Uri url, string? 
     /// <summary>The version the endpoint last reported: a node that stops answering keeps its last known version.</summary>
     public string? Version { get; private set; }
 
-    /// <summary>The node's own count of its calls at the last check; null when it reported none.</summary>
-    public TelemetrySnapshot? Telemetry { get; private set; }
+    /// <summary>
+    /// The last reading of the node's telemetry, kept once in <see cref="Samples" /> and read from its other end:
+    /// the node's own count of its calls at the last check, null while the node has not reported or has gone quiet.
+    /// The tile holds one fact - the run of readings - and this is the newest entry of it, so the two cannot drift.
+    /// </summary>
+    public TelemetrySnapshot? Telemetry => Samples.Last;
 
     /// <summary>
-    /// The entries of the node's detailed health check at the last check; null when it was not read (the deployable
-    /// has no <c>healthDetailPath</c>, the probe is Liveness) or gave no entries. Never the answer of an earlier check.
+    /// The reading of the node's detailed health check: what the page shows of it, and the last reading that
+    /// succeeded, owned by one <see cref="Reading{T}" /> so that the rule a new reading is kept by is written once.
     /// </summary>
-    public HealthDetail? HealthDetail { get; private set; }
+    private readonly Reading<HealthDetail> _healthDetail = new();
 
     /// <summary>
-    /// The last answer of the detailed health check that had entries: what a new answer is compared with to find an
-    /// entry that changed its state. Null until the node answered one.
+    /// The entries of the node's detailed health check at the last check: this round's reading, null when it was not
+    /// read (the deployable has no <c>healthDetailPath</c>, the probe is Liveness) or gave no entries. A reading that
+    /// failed replaces what the page shows but not what the next reading is compared with - never the answer of an
+    /// earlier check.
     /// </summary>
-    public HealthDetail? LastReadHealthDetail { get; private set; }
+    public HealthDetail? HealthDetail => _healthDetail.Current;
+
+    /// <summary>
+    /// The last reading of the detailed health check that succeeded: what a new reading is compared with to find an
+    /// entry that changed its state. Null until a reading that succeeded comes.
+    /// </summary>
+    public HealthDetail? LastReadHealthDetail => _healthDetail.LastGood;
 
     /// <summary>Records the detailed health check of one check; null replaces what an earlier check read.</summary>
-    public void RecordHealthDetail(HealthDetail? detail)
-    {
-        HealthDetail = detail;
-        LastReadHealthDetail = detail ?? LastReadHealthDetail;
-    }
+    public void RecordHealthDetail(HealthDetail? detail) => _healthDetail.Record(detail);
 
     /// <summary>
     /// The last <see cref="SampleLength"/> readings of the node's telemetry, oldest first, for the sparklines: one per
@@ -99,14 +141,7 @@ public sealed class TargetStatus(TargetKind kind, string name, Uri url, string? 
     public HistoryBuffer<TelemetrySnapshot?> Samples { get; } = new(SampleLength);
 
     /// <summary>Records the telemetry of one check. A node that never reported any keeps no readings.</summary>
-    public void RecordTelemetry(TelemetrySnapshot? telemetry)
-    {
-        Telemetry = telemetry;
-        if (telemetry is not null || Samples.Count > 0)
-        {
-            Samples.Add(telemetry);
-        }
-    }
+    public void RecordTelemetry(TelemetrySnapshot? telemetry) => Samples.Record(telemetry);
 
     /// <summary>The trend of one number of the telemetry over the readings kept; null with fewer than two.</summary>
     public Trend? TrendOf(Func<TelemetrySnapshot, double?> number, string what, string unit = "")

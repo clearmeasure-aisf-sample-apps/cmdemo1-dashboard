@@ -23,6 +23,9 @@ public static class RuntimeBoxLink
 
     public const string NewTabSuffix = " (opens in a new tab)";
 
+    /// <summary>The title of a link to an address a browser opens: <c>ca-web: ca-web.example.io, as a browser opens it (opens in a new tab)</c>.</summary>
+    public static string SiteTitle(string name, Uri address) => $"{name}: {address.Host}, as a browser opens it{NewTabSuffix}";
+
     /// <summary>The keys, the most specific place first: a box with several links leads to the first it has.</summary>
     private static readonly string[] Order = [LinkSet.Portal, Resources, Namespaces, LinkSet.Workloads, Project, Site];
 
@@ -31,11 +34,11 @@ public static class RuntimeBoxLink
         ArgumentNullException.ThrowIfNull(frame);
         return Of(frame.Links, frame.Name, frame.Kind switch
         {
-            "subscription" => "The Azure subscription",
-            "resourceGroup" => $"The resource group {frame.Name}",
-            "frontDoorProfile" => $"The Front Door profile {frame.Name}",
-            "plan" => $"The App Service plan {frame.Name}",
-            "cluster" => $"The AKS cluster {frame.Name}",
+            RuntimeFrameKinds.Subscription => "The Azure subscription",
+            RuntimeFrameKinds.ResourceGroup => $"The resource group {frame.Name}",
+            RuntimeFrameKinds.FrontDoorProfile => $"The Front Door profile {frame.Name}",
+            RuntimeFrameKinds.Plan => $"The App Service plan {frame.Name}",
+            RuntimeFrameKinds.Cluster => $"The AKS cluster {frame.Name}",
             _ => frame.Name,
         });
     }
@@ -73,12 +76,12 @@ public static class RuntimeBoxLink
             {
                 return RuntimeLink.To(address, key switch
                 {
-                    LinkSet.Portal => LinkText.Portal($"{resource} in the Azure portal"),
+                    LinkSet.Portal => LinkText.Portal(LinkText.InPortal(resource)),
                     Resources => LinkText.Portal($"The resources in {name}, a query in Azure Resource Graph Explorer"),
                     Namespaces => LinkText.Portal($"The namespaces of the cluster in the Azure portal: {name} is one of them"),
                     LinkSet.Workloads => LinkText.Portal($"The workloads of the cluster in the Azure portal: {name} is one of them"),
                     Project => $"The project that deploys {name} in Octopus Deploy{LinkText.OctopusSuffix}",
-                    _ => $"{name}: {address.Host}, as a browser opens it{NewTabSuffix}",
+                    _ => SiteTitle(name, address),
                 });
             }
         }

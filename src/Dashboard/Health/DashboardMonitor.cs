@@ -13,6 +13,18 @@ public sealed class DashboardMonitor
     public static readonly TimeSpan CostInterval = DeliveryInterval;
 
     /// <summary>
+    /// How often the work items are read: they sit in <c>workitems.json</c> beside the delivery facts, so they are
+    /// re-read on the delivery facts' cadence.
+    /// </summary>
+    public static readonly TimeSpan WorkItemsInterval = DeliveryInterval;
+
+    /// <summary>
+    /// How often Resource Health is read: it is read beside the delivery facts while a box of the runtime view
+    /// shows it, so it re-reads on the delivery facts' cadence.
+    /// </summary>
+    public static readonly TimeSpan ResourceHealthInterval = DeliveryInterval;
+
+    /// <summary>
     /// How often the deployments in flight are read: the file is small, and GitHub may serve it a few minutes old, so
     /// more often gains nothing.
     /// </summary>
@@ -24,16 +36,18 @@ public sealed class DashboardMonitor
     private readonly NodeProber _prober;
     private readonly PinnedVersionsReader _versions;
     private readonly TimeProvider _time;
+    private readonly Uri _pageAddress;
     private readonly List<(EnvironmentStatus Environment, DeployableStatus Deployable, TargetStatus Target)> _targets;
     private readonly Dictionary<ContainerAppTarget, ContainerAppProbe> _containerApps = [];
+    private readonly IntervalRead<DeliveryReport> _delivery = new(DeliveryInterval);
+    private readonly IntervalRead<WorkItemsReport> _workItems = new(WorkItemsInterval);
+    private readonly IntervalRead<CostReport> _cost = new(CostInterval);
+    private readonly IntervalRead<DeploymentsReport> _deployments = new(DeploymentsInterval);
+    private readonly IntervalRead<BuildInfo> _dashboardBuild = new(DashboardBuildRetry);
+    private readonly IntervalRead<ResourceHealthReport> _resourceHealth = new(ResourceHealthInterval);
     private IReadOnlyList<ContainerAppProbe> _watched = [];
     private bool _resourceHealthWanted;
-    private DateTimeOffset? _deliveryReadAt;
-    private DateTimeOffset? _workItemsReadAt;
-    private DateTimeOffset? _costReadAt;
-    private DateTimeOffset? _deploymentsReadAt;
-    private DateTimeOffset? _dashboardBuildAskedAt;
-    private DateTimeOffset? _resourceHealthReadAt;
+    private HealthSummary? _summaryCache;
 
     /// <param name="events">
     /// Where the monitor writes what it observes; the page keeps one log across reloads of the topology. A log of its
@@ -43,19 +57,26 @@ public sealed class DashboardMonitor
     /// What reads the cluster's files, for a topology with <c>cluster</c>; without it, or without a cluster in the
     /// topology, the monitor has no cluster and reads nothing for one.
     /// </param>
+    /// <param name="pageAddress">
+    /// The address the page is served from: the dashboard's own build file is read from its site
+    /// (<see cref="NodeProber.ReadOwnBuildAsync"/>), whatever the prober's client is set up to.
+    /// </param>
     public DashboardMonitor(
         Topology topology,
         NodeProber prober,
         PinnedVersionsReader versions,
         TimeProvider time,
+        Uri pageAddress,
         EventLog? events = null,
         ClusterReader? cluster = null)
     {
         ArgumentNullException.ThrowIfNull(topology);
+        ArgumentNullException.ThrowIfNull(pageAddress);
         Topology = topology;
         _prober = prober;
         _versions = versions;
         _time = time;
+        _pageAddress = pageAddress;
         Events = events ?? new EventLog();
         Environments = [.. topology.Environments.Select(environment => new EnvironmentStatus(environment))];
         _targets =
@@ -68,7 +89,7 @@ public sealed class DashboardMonitor
         if (topology.Cluster is { } info && cluster is not null)
         {
             Cluster = new ClusterMonitor(info, topology.Environments, cluster, time, Events);
-            Cluster.Changed += () => Changed?.Invoke();
+            Cluster.Changed += RaiseChanged;
         }
     }
 
@@ -81,7 +102,14 @@ public sealed class DashboardMonitor
 
     public IEnumerable<TargetStatus> Targets => _targets.Select(entry => entry.Target);
 
-    public HealthSummary Summary => HealthSummary.Of(Targets.Select(target => target.State));
+    public HealthSummary Summary => _summaryCache ??= HealthSummary.Of(Targets.Select(target => target.State));
+
+    /// <summary>Invalidates the cached summary and raises <see cref="Changed" />.</summary>
+    private void RaiseChanged()
+    {
+        _summaryCache = null;
+        Changed?.Invoke();
+    }
 
     /// <summary>In how many environments a node runs another version than the one pinned in Git.</summary>
     public VersionSummary VersionSummary => new(Environments.Count(environment => environment.VersionsDiffer));
@@ -96,23 +124,26 @@ public sealed class DashboardMonitor
     /// The system's delivery facts, as last read; null when the topology names no <c>deliveryUrl</c> or the file was
     /// never read. A reading that fails keeps the last good one: the file says when it was generated.
     /// </summary>
-    public DeliveryReport? Delivery { get; private set; }
+    public DeliveryReport? Delivery => _delivery.Last;
 
     /// <summary>
     /// The work items the system's bots are handling, as last read; null when the topology names no delivery file
     /// (there is then no <c>workitems.json</c> next to it), the file was never read, or it is not there yet. A reading
     /// that fails keeps the last good one.
     /// </summary>
-    public WorkItemsReport? WorkItems { get; private set; }
+    public WorkItemsReport? WorkItems => _workItems.Last;
 
     /// <summary>True after a read of the work items was attempted, so the view can tell "loading" from "not published".</summary>
-    public bool WorkItemsAsked { get; private set; }
+    public bool WorkItemsAsked => _workItems.Asked;
+
+    /// <summary>The three facts of the work items read, by name: the address the topology names, the ask, the report.</summary>
+    public WorkItemsRead WorkItemsRead => new(HasAddress: Topology.System.WorkItemsUrl is not null, Asked: WorkItemsAsked, Report: WorkItems);
 
     /// <summary>
     /// What the system cost in Azure, as last read; null when the topology names no <c>costUrl</c> or the file was
     /// never read. A reading that fails keeps the last good one: the file names the day its numbers are of.
     /// </summary>
-    public CostReport? Cost { get; private set; }
+    public CostReport? Cost => _cost.Last;
 
     /// <summary>
     /// The system's deployments in flight, as last read; null when the topology names no <c>deploymentsUrl</c>, the
@@ -148,7 +179,7 @@ public sealed class DashboardMonitor
     /// no <c>system.dashboard</c> or the file was not read. It belongs to the release that serves the page, so it is
     /// read once: until it answers, every <see cref="DashboardBuildRetry"/>.
     /// </summary>
-    public BuildInfo? DashboardBuild { get; private set; }
+    public BuildInfo? DashboardBuild => _dashboardBuild.Last;
 
     /// <summary>
     /// The cluster the system runs in, read with every round of checks; null when the topology names none, and the
@@ -163,7 +194,7 @@ public sealed class DashboardMonitor
     /// What Resource Health said of the system's resources, as last read; null while no box of the runtime view asks
     /// for it, without <c>system.deliveryUrl</c>, or before the file was read. A reading that fails keeps the last good one.
     /// </summary>
-    public ResourceHealthReport? ResourceHealth { get; private set; }
+    public ResourceHealthReport? ResourceHealth => _resourceHealth.Last;
 
     /// <summary>
     /// The container apps and resources the runtime view shows: from the next round on, the page probes those apps
@@ -190,7 +221,7 @@ public sealed class DashboardMonitor
         }
 
         var newApps = !watched.SequenceEqual(_watched) && watched.Any(probe => probe.IsNew);
-        var newHealth = watch.ResourceHealth && !_resourceHealthWanted && Topology.System.ContainersUrl is not null && _resourceHealthReadAt is null;
+        var newHealth = watch.ResourceHealth && !_resourceHealthWanted && Topology.System.ContainersUrl is not null && _resourceHealth.LastAsked is null;
         _watched = watched;
         _resourceHealthWanted = watch.ResourceHealth;
         return newApps || newHealth;
@@ -208,12 +239,12 @@ public sealed class DashboardMonitor
     /// timeout delays neither the others nor their display. The pinned versions are read at the same time, once per
     /// environment, and once per deployable that has a pin of its own (<c>pinUrl</c>); with the probe Health check, a
     /// node whose deployable names a <c>healthDetailPath</c> is also asked for the entries of its health check. A file that cannot be read is a
-    /// result like any other and fails no check. So are the delivery facts and the work items, every
-    /// <see cref="DeliveryInterval"/>, the cost, every <see cref="CostInterval"/>, the deployments in flight, every
+    /// result like any other and fails no check. So are the delivery facts, every <see cref="DeliveryInterval"/>, the
+    /// work items, every <see cref="WorkItemsInterval"/>, the cost, every <see cref="CostInterval"/>, the deployments in flight, every
     /// <see cref="DeploymentsInterval"/>, the
     /// dashboard's own build facts, once, and the two files of the cluster view, every round, where the topology names
     /// a cluster. The container apps the runtime view shows are probed when their interval is due, and Resource Health
-    /// is read every <see cref="DeliveryInterval"/> while a box shows it (<see cref="Watch"/>).
+    /// is read every <see cref="ResourceHealthInterval"/> while a box shows it (<see cref="Watch"/>).
     /// </summary>
     public async Task CheckAllAsync(ProbeKind probe, CancellationToken cancellationToken)
     {
@@ -235,21 +266,31 @@ public sealed class DashboardMonitor
             .Append(ReadResourceHealthAsync(cancellationToken))
             .Append(Cluster?.CheckAsync(cancellationToken) ?? Task.CompletedTask));
         var now = _time.GetUtcNow();
+        AssessServingRound(now);
+
+        LastRefresh = now;
+        RaiseChanged();
+    }
+
+    /// <summary>
+    /// Assesses and records the serving decision of every deployable. It runs once per round, when every node has
+    /// its result: in the middle of a round it would mix this round's answers with the last one's, so each
+    /// deployable's decision is compared with <see cref="DeployableStatus.LastServing"/> exactly here and nowhere
+    /// else.
+    /// </summary>
+    /// <param name="now">When the round ended: the time every serving decision is stamped and compared at.</param>
+    private void AssessServingRound(DateTimeOffset now)
+    {
         foreach (var environment in Environments)
         {
             foreach (var deployable in environment.Deployables)
             {
-                // The serving decision is compared once per round, when every node has its result: in the middle of a
-                // round it would mix this round's answers with the last one's.
                 var assessment = deployable.Assess();
                 Events.AddRange(EventDetector.ServingChanges(deployable.LastServing, assessment, environment.Name, deployable.Info.Name, now));
 
                 deployable.RecordServing(assessment);
             }
         }
-
-        LastRefresh = now;
-        Changed?.Invoke();
     }
 
     private async Task ReadPinnedVersionsAsync(EnvironmentStatus environment, CancellationToken cancellationToken)
@@ -272,10 +313,10 @@ public sealed class DashboardMonitor
                 .Where(deployable => deployable.Info.PinUrl is null)
                 .Select(deployable => EventDetector.Pinned(known, after, environment.Name, deployable.Info.Name, now))
                 .OfType<DashboardEvent>());
-            environment.RememberPinned(after);
+            environment.RecordGoodPinned(after);
         }
 
-        Changed?.Invoke();
+        RaiseChanged();
     }
 
     /// <summary>Reads the pin of a deployable that has one of its own: its Kustomize file, by the rules of <c>versions.json</c>.</summary>
@@ -298,25 +339,22 @@ public sealed class DashboardMonitor
                 Events.Add(change);
             }
 
-            deployable.RememberPin(after);
+            deployable.RecordGoodPin(after);
         }
 
-        Changed?.Invoke();
+        RaiseChanged();
     }
 
     private async Task ReadDeliveryAsync(CancellationToken cancellationToken)
     {
-        var now = _time.GetUtcNow();
-        if (Topology.System.DeliveryUrl is not { } address || (_deliveryReadAt is { } last && now - last < DeliveryInterval))
+        if (Topology.System.DeliveryUrl is not { } address)
         {
             return;
         }
 
-        _deliveryReadAt = now;
-        if (await _prober.ReadDeliveryAsync(address, cancellationToken) is { } report)
+        if (await _delivery.ReadIfDueAsync(_time.GetUtcNow(), token => _prober.ReadDeliveryAsync(address, token), cancellationToken) is not null)
         {
-            Delivery = report;
-            Changed?.Invoke();
+            RaiseChanged();
         }
     }
 
@@ -326,35 +364,27 @@ public sealed class DashboardMonitor
     /// </summary>
     private async Task ReadWorkItemsAsync(CancellationToken cancellationToken)
     {
-        var now = _time.GetUtcNow();
-        if (Topology.System.WorkItemsUrl is not { } address || (_workItemsReadAt is { } last && now - last < DeliveryInterval))
+        if (Topology.System.WorkItemsUrl is not { } address)
         {
             return;
         }
 
-        _workItemsReadAt = now;
-        var report = await _prober.ReadWorkItemsAsync(address, cancellationToken);
-        WorkItemsAsked = true;
-        if (report is not null)
+        if (await _workItems.ReadIfDueAsync(_time.GetUtcNow(), token => _prober.ReadWorkItemsAsync(address, token), cancellationToken) is not null)
         {
-            WorkItems = report;
-            Changed?.Invoke();
+            RaiseChanged();
         }
     }
 
     private async Task ReadCostAsync(CancellationToken cancellationToken)
     {
-        var now = _time.GetUtcNow();
-        if (Topology.System.CostUrl is not { } address || (_costReadAt is { } last && now - last < CostInterval))
+        if (Topology.System.CostUrl is not { } address)
         {
             return;
         }
 
-        _costReadAt = now;
-        if (await _prober.ReadCostAsync(address, cancellationToken) is { } report)
+        if (await _cost.ReadIfDueAsync(_time.GetUtcNow(), token => _prober.ReadCostAsync(address, token), cancellationToken) is not null)
         {
-            Cost = report;
-            Changed?.Invoke();
+            RaiseChanged();
         }
     }
 
@@ -365,17 +395,16 @@ public sealed class DashboardMonitor
     private async Task ReadDeploymentsAsync(CancellationToken cancellationToken)
     {
         var now = _time.GetUtcNow();
-        if (Topology.System.DeploymentsUrl is not { } address || (_deploymentsReadAt is { } last && now - last < DeploymentsInterval))
+        if (Topology.System.DeploymentsUrl is not { } address || !_deployments.IsDue(now))
         {
             return;
         }
 
-        _deploymentsReadAt = now;
         var before = Deployments;
-        Deployments = await _prober.ReadDeploymentsAsync(address, cancellationToken);
+        Deployments = await _deployments.AskIfDueAsync(now, token => _prober.ReadDeploymentsAsync(address, token), cancellationToken);
         if (before is not null || Deployments is not null)
         {
-            Changed?.Invoke();
+            RaiseChanged();
         }
     }
 
@@ -384,55 +413,48 @@ public sealed class DashboardMonitor
     {
         app.Start(now);
         app.Record(await _prober.ProbeContainerAppAsync(app.Target, probe, app.Status.CorsRefused, cancellationToken));
-        Changed?.Invoke();
+        RaiseChanged();
     }
 
     private async Task ReadResourceHealthAsync(CancellationToken cancellationToken)
     {
-        var now = _time.GetUtcNow();
-        if (!_resourceHealthWanted || Topology.System.ContainersUrl is not { } address
-            || (_resourceHealthReadAt is { } last && now - last < DeliveryInterval))
+        if (!_resourceHealthWanted || Topology.System.ContainersUrl is not { } address)
         {
             return;
         }
 
-        _resourceHealthReadAt = now;
-        if (await _prober.ReadResourceHealthAsync(address, cancellationToken) is { } report)
+        if (await _resourceHealth.ReadIfDueAsync(_time.GetUtcNow(), token => _prober.ReadResourceHealthAsync(address, token), cancellationToken) is not null)
         {
-            ResourceHealth = report;
-            Changed?.Invoke();
+            RaiseChanged();
         }
     }
 
     private async Task ReadDashboardBuildAsync(CancellationToken cancellationToken)
     {
-        var now = _time.GetUtcNow();
-        if (Topology.System.Dashboard is not { } dashboard || DashboardBuild is not null
-            || (_dashboardBuildAskedAt is { } last && now - last < DashboardBuildRetry))
+        if (Topology.System.Dashboard is not { } dashboard || DashboardBuild is not null)
         {
             return;
         }
 
-        _dashboardBuildAskedAt = now;
-        if (await _prober.ReadOwnBuildAsync(dashboard.BuildPath, cancellationToken) is { } build)
+        if (await _dashboardBuild.ReadIfDueAsync(_time.GetUtcNow(), token => _prober.ReadOwnBuildAsync(_pageAddress, dashboard.BuildPath, token), cancellationToken) is not null)
         {
-            DashboardBuild = build;
-            Changed?.Invoke();
+            RaiseChanged();
         }
     }
 
     private async Task CheckAsync(EnvironmentStatus environment, DeployableStatus status, TargetStatus target, ProbeKind probe, CancellationToken cancellationToken)
     {
         var deployable = status.Info;
+        var kind = target.Behavior;
 
         // A regional node also reports its calls; a Front Door address would only answer for the node behind it.
-        var telemetry = target.Kind == TargetKind.Node && deployable.TelemetryPath is { } path
+        var telemetry = kind.ReadsTelemetry && deployable.TelemetryPath is { } path
             ? _prober.ReadTelemetryAsync(target.Url, path, cancellationToken)
             : Task.FromResult<TelemetrySnapshot?>(null);
 
         // And what its health check found, entry by entry: only with the probe Health check, because the detailed
         // check connects to the database like the health check itself, and Liveness is there to leave it alone.
-        var detail = target.Kind == TargetKind.Node && probe == ProbeKind.Health && deployable.HealthDetailPath is { } detailPath
+        var detail = kind.ReadsHealthDetail && probe == ProbeKind.Health && deployable.HealthDetailPath is { } detailPath
             ? _prober.ReadHealthDetailAsync(target.Url, detailPath, cancellationToken)
             : Task.FromResult<HealthDetail?>(null);
         var result = await _prober.ProbeAsync(target.Url, deployable.PathFor(probe), deployable.VersionPath, cancellationToken);
@@ -448,17 +470,17 @@ public sealed class DashboardMonitor
             environment.Name,
             deployable.Name,
             target.Label,
-            target.Kind == TargetKind.Node,
+            kind.IsNode,
             _time.GetUtcNow()));
-        Changed?.Invoke();
+        RaiseChanged();
 
         // The build facts change only with a deployment: asked once, and again when the node reports another version.
-        if (ReferenceEquals(target, status.BuildSource) && deployable.BuildPath is { } buildPath
+        if (target == status.BuildSource && deployable.BuildPath is { } buildPath
             && result.State != HealthState.Unreachable && status.BuildIsDue(target.Version))
         {
             var version = target.Version;
             status.RecordBuild(await _prober.ReadBuildAsync(target.Url, buildPath, cancellationToken), version);
-            Changed?.Invoke();
+            RaiseChanged();
         }
     }
 }

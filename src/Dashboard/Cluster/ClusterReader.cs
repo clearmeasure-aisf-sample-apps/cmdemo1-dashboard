@@ -74,11 +74,11 @@ public sealed class ClusterReader(HttpClient http, TimeProvider time)
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return new SourceReading<T>(SourceState.Unavailable, Detail: $"no answer within {Timeout.TotalSeconds:0} s");
+            return new SourceReading<T>(SourceState.Unavailable, Detail: ProbeDefaults.NoAnswerWithin(Timeout));
         }
         catch (HttpRequestException)
         {
-            return new SourceReading<T>(SourceState.Unavailable, Detail: "the browser could not read an answer (network or CORS)");
+            return new SourceReading<T>(SourceState.Unavailable, Detail: ProbeDefaults.NotReadable);
         }
     }
 }

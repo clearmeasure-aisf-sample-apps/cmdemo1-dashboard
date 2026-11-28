@@ -24,13 +24,13 @@ public class DependencyTests
     /// <summary>The sample manifest of uat with the dependencies of ui: a node each, and a relationship from each web app.</summary>
     private static RuntimeManifest Manifest(params (string Alias, string Name, string? HealthCheck)[] dependencies) => Sample with
     {
-        Nodes = [.. Sample.Nodes, .. dependencies.Select(dependency => new RuntimeNode(dependency.Alias, RuntimeNodeKind.Dependency, dependency.Name, Deployable: "ui", HealthCheck: dependency.HealthCheck, DependencyKind: "external"))],
+        Nodes = [.. Sample.Nodes, .. dependencies.Select(dependency => ManifestNodes.ExternalDependency(dependency.Alias, dependency.Name, "ui", dependency.HealthCheck))],
         Edges =
         [
             .. Sample.Edges,
             .. from dependency in dependencies
                from app in WebApps
-               select new RuntimeEdge($"{dependency.Alias}-to-{app}", app, dependency.Alias, RuntimeEdgeKind.Dependency),
+               select ManifestEdges.ToDependency(app, dependency.Alias),
         ],
     };
 
@@ -350,6 +350,18 @@ public class DependencyTests
         Assert.Equal("idle", Edge(payload, $"{Gateway}-to-app_ui_primary").State);
         Assert.Equal("active", Edge(payload, $"{Gateway}-to-app_ui_standby").State);
         Assert.Equal("Reachable", Tile(payload, Gateway).Label);
+    }
+
+    [Theory]
+    [InlineData("Healthy", "Healthy", "LLM gateway: reachable, by the health check of app-cmdemo2-uat-ui, app-cmdemo2-uat-ui-eastus2 (last 22:00:00). The browser does not call it. LlmGateway: ")]
+    [InlineData("Degraded", "Healthy", "LLM gateway: reachable, by the health check of app-cmdemo2-uat-ui-eastus2 (last 22:00:00). The browser does not call it. LlmGateway: ")]
+    [InlineData("Unhealthy", "Unhealthy", "LLM gateway: by the health check of app-cmdemo2-uat-ui (last 22:00:00). The browser does not call it. LlmGateway: ")]
+    public void EveryReadingOfADependencySaysTheBrowserDoesNotCallItInOneSentenceTheDatabaseDoesNotShare(string primary, string standby, string lead)
+    {
+        var payload = Build(Uat(primary: primary, standby: standby));
+
+        Assert.StartsWith(lead, Tile(payload, Gateway).Title, StringComparison.Ordinal);
+        Assert.DoesNotContain("The browser does not call it.", Tile(payload, "sqldb").Title, StringComparison.Ordinal);
     }
 
     [Fact]

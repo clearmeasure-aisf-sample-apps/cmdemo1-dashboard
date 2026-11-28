@@ -675,7 +675,7 @@ public class RuntimePayloadEdgeCaseTests
 
     /// <summary>A line carries its words, the tone they are drawn in, the pieces they may be split into, the sparkline
     /// that may follow them and the marks that may stand before them - each part coming back as the part it went in
-    /// as, and none of the five worked out of the others.</summary>
+    /// as; only the words give way to the pieces when there are pieces, which here spell the same words.</summary>
     [Fact]
     public void TheConstructorHandsEachPartOfALineToThePropertyOfItsName()
     {
@@ -721,7 +721,7 @@ public class RuntimePayloadEdgeCaseTests
         Assert.Equal("waiting", RuntimeTileLine.Of("waiting", plain).Tone);
     }
 
-    /// <summary>The smallest lines <see cref="RuntimeTileLine.Of" /> is given, and the one thing it refuses: no piece
+    /// <summary>The smallest lines <see cref="RuntimeTileLine.Of" /> is given, and what it refuses: no piece
     /// at all is a line of no words, which the page draws as an empty row, and no line is what no caller ever meant -
     /// the only argument of the payload's that is asked for by name.</summary>
     [Fact]
@@ -1234,7 +1234,8 @@ public class RuntimePayloadEdgeCaseTests
 
     // ---------------------------------------------------------------------- the surface of every record
 
-    /// <summary>One record of the payload, with the parts it is named by in the order it declares them, the words
+    /// <summary>The declared shape of one record of the payload - a row of the table below, not the surface
+    /// <see cref="RecordSurface" /> reads - with the parts it is named by in the order it declares them, the words
     /// that say which of them a caller may leave out and which of them may be nothing, and the methods it has besides
     /// the four every record is asked.</summary>
     /// <param name="Type">The record type itself.</param>
@@ -1242,7 +1243,7 @@ public class RuntimePayloadEdgeCaseTests
     /// <param name="NamedByNobody">The parts a caller may leave out, which the constructor gives a default.</param>
     /// <param name="MayBeNothing">The parts that may be nothing at all, as the record declares them.</param>
     /// <param name="Methods">The methods written beside the parts, and not the members every record is asked.</param>
-    public sealed record Surface(
+    public sealed record DeclaredShape(
         Type Type,
         string[] Parts,
         string[] NamedByNobody,
@@ -1252,7 +1253,7 @@ public class RuntimePayloadEdgeCaseTests
     /// <summary>The records <c>RuntimePayload.cs</c> declares, bar <see cref="RuntimeTrend" /> and
     /// <see cref="RuntimeName" />, whose whole surface - parts, copy and all - <see cref="RuntimeTrendEdgeCaseTests" />
     /// and <see cref="RuntimeTrendAndNameTests" /> already pin.</summary>
-    private static readonly Surface[] Records =
+    private static readonly DeclaredShape[] Records =
     [
         new(
             typeof(RuntimeTile),
@@ -1291,7 +1292,7 @@ public class RuntimePayloadEdgeCaseTests
     /// every other default is the nothing a caller leaves out of the update.</summary>
     [Theory]
     [MemberData(nameof(TheRecordsOfOneUpdate))]
-    public void EveryRecordOfThePayloadCarriesJustThePartsItIsNamedBy(Surface record)
+    public void EveryRecordOfThePayloadCarriesJustThePartsItIsNamedBy(DeclaredShape record)
     {
         var nullability = new NullabilityInfoContext();
         var properties = record.Type.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);

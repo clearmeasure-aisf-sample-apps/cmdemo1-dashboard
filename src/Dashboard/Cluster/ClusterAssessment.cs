@@ -1,4 +1,3 @@
-using System.Globalization;
 using Dashboard.Health;
 
 namespace Dashboard.Cluster;
@@ -60,7 +59,7 @@ public enum ClusterLiveness
     Unreadable,
 }
 
-/// <summary>The rules that turn a pod's phase, readiness and age into its state.</summary>
+/// <summary>The rules that turn a pod's phase, readiness and age into its state, and the one its container counts must keep.</summary>
 public static class PodRules
 {
     /// <summary>A pod may be Pending this long before it counts as unhealthy.</summary>
@@ -91,6 +90,18 @@ public static class PodRules
             _ => PodState.Unhealthy,
         };
     }
+
+    /// <summary>
+    /// True when the file says something impossible of the pod's containers: more of them ready
+    /// (<see cref="ClusterPod.ContainersReady"/>) than the pod has (<see cref="ClusterPod.Containers"/>). A pod that
+    /// does not say either number says nothing impossible. The pod still holds the numbers as the file gave them;
+    /// this is the one place that names the rule they break.
+    /// </summary>
+    public static bool ReadyOutnumbersContainers(ClusterPod pod)
+    {
+        ArgumentNullException.ThrowIfNull(pod);
+        return pod.ContainersReady is { } ready && pod.Containers is { } all && ready > all;
+    }
 }
 
 /// <summary>A state of the cluster view with its words: the badge's label, the headline and what stands under it.</summary>
@@ -101,6 +112,42 @@ public sealed record ClusterAssessment(ClusterState State, string Label, string 
 {
     /// <summary>How many problems a headline names before it counts the rest.</summary>
     public const int NamedProblems = 3;
+
+    /// <summary>The separator between the named problems of a list, and before its <c>and N more</c> tail: <c>; </c>.</summary>
+    private const string ProblemSeparator = "; ";
+
+    // The headline words this file says twice, named once each (#2048): a word is one word here, so a typo at a call
+    // site cannot silently split the page's vocabulary. The cluster card and the AKS service card sit side by side
+    // on the cluster view, and both say these words; the const name carries the suffix because the private methods
+    // that build the other copy of each word keep the plain name (Unreadable, Stopped).
+
+    /// <summary>The headline the cluster card and the AKS service card both say while their reading is still pending.</summary>
+    private const string CheckingHeadline = "Checking";
+
+    /// <summary>The headline the cluster card says when the status file is unreadable and the AKS service card says when its facts are malformed.</summary>
+    private const string UnreadableHeadline = "Unreadable";
+
+    /// <summary>The headline the cluster card says when the file is silent and Azure says stopped, and the AKS service card says when Azure reports the service stopped.</summary>
+    private const string StoppedHeadline = "Stopped";
+
+    // The AKS-service sentences the cluster card and the AKS service card both say, named once each (#2163): the same
+    // words as the headlines above, so a rewording here cannot silently split the page's vocabulary.
+
+    /// <summary>The words both cards say when Azure's facts are not published yet.</summary>
+    private const string NotPublished = "Azure's facts about the AKS service are not published yet";
+
+    /// <summary>The words both cards say when Azure's facts could not be read.</summary>
+    private const string NotRead = "Azure's facts about the AKS service could not be read";
+
+    /// <summary>The lead of the sentence both cards say when Azure reports a verdict, with the space the verdict follows.</summary>
+    private const string ReportsLead = "Azure reports the AKS service ";
+
+    /// <summary>
+    /// The label of the AKS service card when its facts are not known: the reading that could not be read, or the
+    /// reading that is read and holds nothing. Read from <see cref="HealthDetailText.NotKnown" /> (#2055) so the word
+    /// the Resource Health box and the runtime tiles say cannot drift from the word this card says.
+    /// </summary>
+    private const string NotKnownLabel = HealthDetailText.NotKnown;
 
     /// <summary>Whether the cluster's own status reaches the page, at the page's clock.</summary>
     public static ClusterLiveness LivenessOf(SourceReading<ClusterStatus> reading, DateTimeOffset now)
@@ -129,39 +176,69 @@ public sealed record ClusterAssessment(ClusterState State, string Label, string 
         switch (LivenessOf(reading, now))
         {
             case ClusterLiveness.Pending:
-                return new ClusterAssessment(ClusterState.Checking, "Checking", "Reading the cluster's status file");
+                return new ClusterAssessment(ClusterState.Checking, CheckingHeadline, "Reading the cluster's status file");
             case ClusterLiveness.Unreadable:
-                return new ClusterAssessment(
-                    ClusterState.Unhealthy,
-                    "Unreadable",
-                    "The cluster's status file could not be read",
-                    Join(Sentence(reading.Detail), AzureReports(service, now, zone)));
+                return Unreadable(reading, service, now, zone);
             case ClusterLiveness.Silent when service is { State: SourceState.Read, Value: { IsStopped: true } stopped }:
-                return new ClusterAssessment(
-                    ClusterState.Neutral,
-                    "Stopped",
-                    "The cluster is stopped",
-                    Join(
-                        "The pods and the pages served from inside the cluster do not run while it is stopped.",
-                        stopped.Generated is { } read ? $"Azure reports the power state Stopped, {ClusterText.AsOf(read, now, zone)}." : null));
+                return Stopped(stopped, now, zone);
             case ClusterLiveness.Silent:
-                return new ClusterAssessment(
-                    ClusterState.Unreachable,
-                    "Unreachable",
-                    "The cluster's status file does not answer",
-                    Join(Sentence(reading.Detail), AzureReports(service, now, zone)));
+                return Unreachable(reading, service, now, zone);
         }
 
         var status = reading.Value!;
         if (status.IsStale(now) && status.Generated is { } generated)
         {
-            return new ClusterAssessment(
-                ClusterState.Unreachable,
-                "Stale",
-                $"The collector in the cluster last wrote {TimeText.Clock(generated, zone)} ({TimeText.Ago(generated, now)})",
-                Join("What is shown below is as of then.", AzureReports(service, now, zone)));
+            return Stale(generated, service, now, zone);
         }
 
+        return FromStatus(status, now, zone);
+    }
+
+    /// <summary>The file answers but not with the status: what is wrong, next to what Azure says.</summary>
+    private static ClusterAssessment Unreadable(SourceReading<ClusterStatus> reading, SourceReading<AksService>? service, DateTimeOffset now, TimeZoneInfo zone)
+    {
+        return new ClusterAssessment(
+            ClusterState.Unhealthy,
+            UnreadableHeadline,
+            "The cluster's status file could not be read",
+            AzureAndUs(Sentence(reading.Detail), service, now, zone));
+    }
+
+    /// <summary>The file does not answer and Azure says the cluster is stopped: the cluster is stopped.</summary>
+    private static ClusterAssessment Stopped(AksService stopped, DateTimeOffset now, TimeZoneInfo zone)
+    {
+        return new ClusterAssessment(
+            ClusterState.Neutral,
+            StoppedHeadline,
+            "The cluster is stopped",
+            Join(
+                "The pods and the pages served from inside the cluster do not run while it is stopped.",
+                stopped.Generated is { } read ? $"Azure reports the power state Stopped, {ClusterText.AsOf(read, now, zone)}." : null));
+    }
+
+    /// <summary>The file does not answer and Azure does not say stopped: the cluster is unreachable.</summary>
+    private static ClusterAssessment Unreachable(SourceReading<ClusterStatus> reading, SourceReading<AksService>? service, DateTimeOffset now, TimeZoneInfo zone)
+    {
+        return new ClusterAssessment(
+            ClusterState.Unreachable,
+            "Unreachable",
+            "The cluster's status file does not answer",
+            AzureAndUs(Sentence(reading.Detail), service, now, zone));
+    }
+
+    /// <summary>The file answers but the collector wrote it too long ago: stale, with what Azure says.</summary>
+    private static ClusterAssessment Stale(DateTimeOffset generated, SourceReading<AksService>? service, DateTimeOffset now, TimeZoneInfo zone)
+    {
+        return new ClusterAssessment(
+            ClusterState.Unreachable,
+            "Stale",
+            $"The collector in the cluster last wrote {TimeText.Clock(generated, zone)} ({TimeText.Ago(generated, now)})",
+            AzureAndUs("What is shown below is as of then.", service, now, zone));
+    }
+
+    /// <summary>What the status itself reports: problems, starting pods, or healthy.</summary>
+    private static ClusterAssessment FromStatus(ClusterStatus status, DateTimeOffset now, TimeZoneInfo zone)
+    {
         var asOf = status.AsOf(now);
         var problems = Problems(status, asOf);
         if (problems.Count > 0)
@@ -176,12 +253,17 @@ public sealed record ClusterAssessment(ClusterState State, string Label, string 
         return starting.Count switch
         {
             0 => new ClusterAssessment(ClusterState.Healthy, "Healthy", "Every node is ready and under no pressure, and every pod is ready"),
-            1 => new ClusterAssessment(ClusterState.Checking, "Starting", $"1 pod is starting: {starting[0]}"),
             var count => new ClusterAssessment(
                 ClusterState.Checking,
                 "Starting",
-                string.Create(CultureInfo.InvariantCulture, $"{count} pods are starting: {Named(starting)}")),
+                $"{Plural.Of(count, "pod")} {Plural.Be(count)} starting: {Named(starting)}"),
         };
+    }
+
+    /// <summary>What the file says, then what Azure says: the join every silent branch needs.</summary>
+    private static string? AzureAndUs(string? us, SourceReading<AksService>? service, DateTimeOffset now, TimeZoneInfo zone)
+    {
+        return Join(us, AzureReports(service, now, zone));
     }
 
     /// <summary>
@@ -193,19 +275,18 @@ public sealed record ClusterAssessment(ClusterState State, string Label, string 
     public static ClusterAssessment Service(SourceReading<AksService> reading)
     {
         ArgumentNullException.ThrowIfNull(reading);
-        const string NotRead = "Azure's facts about the AKS service could not be read";
         const string Again = "The page reads them again with every check.";
         return reading.State switch
         {
-            SourceState.Pending => new ClusterAssessment(ClusterState.Checking, "Checking", "Reading Azure's facts about the AKS service"),
+            SourceState.Pending => new ClusterAssessment(ClusterState.Checking, CheckingHeadline, "Reading Azure's facts about the AKS service"),
             SourceState.Missing => new ClusterAssessment(
                 ClusterState.Neutral,
                 "Not published",
-                "Azure's facts about the AKS service are not published yet",
+                NotPublished,
                 $"A scheduled workflow publishes them several times an hour; until its first run the address answers HTTP 404. {Again}"),
-            SourceState.Malformed => new ClusterAssessment(ClusterState.Warning, "Unreadable", NotRead, Sentence(reading.Detail)),
+            SourceState.Malformed => new ClusterAssessment(ClusterState.Warning, UnreadableHeadline, NotRead, Sentence(reading.Detail)),
             SourceState.Read when reading.Value is { } service => Reported(service),
-            _ => new ClusterAssessment(ClusterState.Neutral, "Not known", NotRead, Join(Sentence(reading.Detail), Again)),
+            _ => new ClusterAssessment(ClusterState.Neutral, NotKnownLabel, NotRead, Join(Sentence(reading.Detail), Again)),
         };
     }
 
@@ -216,17 +297,17 @@ public sealed record ClusterAssessment(ClusterState State, string Label, string 
         var summary = service.Availability?.Summary;
         if (service.IsStopped)
         {
-            return new ClusterAssessment(ClusterState.Neutral, "Stopped", "The AKS service is stopped", summary);
+            return new ClusterAssessment(ClusterState.Neutral, StoppedHeadline, "The AKS service is stopped", summary);
         }
 
         if (verdict.Is(AksAvailability.Unavailable))
         {
-            return new ClusterAssessment(ClusterState.Unhealthy, "Unavailable", "Azure reports the AKS service unavailable", summary);
+            return new ClusterAssessment(ClusterState.Unhealthy, AksAvailability.Unavailable, $"{ReportsLead}unavailable", summary);
         }
 
         if (verdict.Is(AksAvailability.Degraded))
         {
-            return new ClusterAssessment(ClusterState.Warning, "Degraded", "Azure reports the AKS service degraded", summary);
+            return new ClusterAssessment(ClusterState.Warning, AksAvailability.Degraded, $"{ReportsLead}degraded", summary);
         }
 
         if (service.ProvisioningState is { } provisioning && !service.IsProvisioned)
@@ -240,12 +321,12 @@ public sealed record ClusterAssessment(ClusterState State, string Label, string 
 
         if (verdict.IsMissing || verdict.Is(AksAvailability.Unknown))
         {
-            return new ClusterAssessment(ClusterState.Neutral, "Unknown", "Azure Resource Health has no verdict on the AKS service at the moment", summary);
+            return new ClusterAssessment(ClusterState.Neutral, AksAvailability.Unknown, "Azure Resource Health has no verdict on the AKS service at the moment", summary);
         }
 
         return verdict.Is(AksAvailability.Available)
-            ? new ClusterAssessment(ClusterState.Healthy, "Available", "Azure reports the AKS service available and running", summary)
-            : new ClusterAssessment(ClusterState.Neutral, verdict.ToString(), $"Azure reports the AKS service {verdict}", summary);
+            ? new ClusterAssessment(ClusterState.Healthy, AksAvailability.Available, $"{ReportsLead}available and running", summary)
+            : new ClusterAssessment(ClusterState.Neutral, verdict.ToString(), $"{ReportsLead}{verdict}", summary);
     }
 
     /// <summary>
@@ -261,10 +342,10 @@ public sealed record ClusterAssessment(ClusterState State, string Label, string 
             problems.Add("The status file lists no node");
         }
 
-        problems.AddRange(status.Nodes.Where(node => !node.Ready).Select(node => $"Node {ClusterText.ShortNode(node.Name)} is not ready"));
+        problems.AddRange(status.Nodes.Where(node => !node.Ready).Select(node => $"{ClusterText.NodeIn(node.Name)} is not ready"));
         problems.AddRange(status.Nodes
             .Where(node => node.Ready && node.Pressures.Count > 0)
-            .Select(node => $"Node {ClusterText.ShortNode(node.Name)}: {string.Join(", ", node.Pressures.Select(ClusterText.Pressure))}"));
+            .Select(node => $"{ClusterText.NodeIn(node.Name)}: {ClusterText.Pressures(node.Pressures)}"));
         problems.AddRange(status.Pods
             .Where(entry => PodRules.StateOf(entry.Pod, asOf) == PodState.Unhealthy)
             .OrderBy(entry => Severity(entry.Pod))
@@ -286,9 +367,9 @@ public sealed record ClusterAssessment(ClusterState State, string Label, string 
     public static string Named(IReadOnlyList<string> items)
     {
         ArgumentNullException.ThrowIfNull(items);
-        var named = string.Join("; ", items.Take(NamedProblems));
-        return items.Count > NamedProblems
-            ? string.Create(CultureInfo.InvariantCulture, $"{named}; and {items.Count - NamedProblems} more")
+        var named = string.Join(ProblemSeparator, NamedList.Named(items, NamedProblems));
+        return NamedList.More(items.Count, NamedProblems) is { } more
+            ? $"{named}{ProblemSeparator}and {more}"
             : named;
     }
 
@@ -304,14 +385,14 @@ public sealed record ClusterAssessment(ClusterState State, string Label, string 
             case null or SourceState.Pending:
                 return null;
             case SourceState.Missing:
-                return "Azure's facts about the AKS service are not published yet.";
+                return $"{NotPublished}.";
             case SourceState.Read when service.Value is { } facts:
                 var states = new[] { facts.Availability?.State, facts.PowerState }.OfType<string>().ToList();
-                var said = states.Count > 0 ? string.Join(" and ", states) : facts.ProvisioningState;
+                var said = states.Count > 0 ? NamedList.Join(states) : facts.ProvisioningState;
                 var asOf = facts.Generated is { } generated ? $", {ClusterText.AsOf(generated, now, zone)}" : string.Empty;
-                return said is null ? null : $"Azure reports the AKS service {said}{asOf}.";
+                return said is null ? null : $"{ReportsLead}{said}{asOf}.";
             default:
-                return "Azure's facts about the AKS service could not be read either.";
+                return $"{NotRead} either.";
         }
     }
 

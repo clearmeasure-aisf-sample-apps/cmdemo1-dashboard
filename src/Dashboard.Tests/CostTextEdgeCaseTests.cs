@@ -94,6 +94,18 @@ public class CostTextEdgeCaseTests
         Assert.Equal("NaN", CostText.Money(double.NaN, null));
     }
 
+    /// <summary>The rounding digits and the format string agree: an amount that rounds to nothing has no sign, and
+    /// the digits after the point are always exactly two, with thousands grouped. Changing one without the other
+    /// would let <c>-0.004</c> print as <c>-$0.004</c> or <c>$0.000</c>; these tests pin the agreement.</summary>
+    [Fact]
+    public void TheCentsDigitsAndTheMoneyFormatAgree()
+    {
+        Assert.Equal("1,204.00", CostText.Money(1204, null));
+        Assert.Equal("$0.01", CostText.Money(0.005, "USD"));
+        Assert.Equal("$0.00", CostText.Money(-0.004, "USD"));
+        Assert.Equal("1,234,567.89 EUR", CostText.Money(1234567.891, "EUR"));
+    }
+
     /// <summary>The currency is compared with <c>USD</c> by sense of case and by nothing else, and an empty code is
     /// a code that is not <c>USD</c>: the number stands with a trailing space and no symbol. Awkward, and the shape
     /// the page would print today - pinned so that a change of mind here is a change of the page's words.</summary>
@@ -273,6 +285,23 @@ public class CostTextEdgeCaseTests
         Assert.Equal(
             """Azure bills resources with the tag "environment" = "retired", which is no environment of this topology.""",
             CostText.OtherHelp("retired"));
+    }
+
+    /// <summary>The two sentences of the help, character for character, with and without the day the file names:
+    /// rewording them is a deliberate act, and the zone they name is <see cref="CostText.DayZone" />.</summary>
+    [Fact]
+    public void TheHelpIsPinnedCharacterForCharacter()
+    {
+        Assert.Equal(
+            "Not live: what Azure Cost Management reported for complete UTC days up to 2026-10-03, by the tag \"environment\" of the resources. "
+            + "Azure's cost arrives hours late and is amended for a day or two; a workflow of the system repository reads it hourly until the day is complete, then every six hours.",
+            CostText.Help(Report));
+        Assert.Equal(
+            "Not live: what Azure Cost Management reported for complete UTC days, by the tag \"environment\" of the resources. "
+            + "Azure's cost arrives hours late and is amended for a day or two; a workflow of the system repository reads it hourly until the day is complete, then every six hours.",
+            CostText.Help(Report with { AsOf = null }));
+        Assert.Contains($"complete {CostText.DayZone} days up to 2026-10-03,", CostText.Help(Report), StringComparison.Ordinal);
+        Assert.Contains($"complete {CostText.DayZone} days,", CostText.Help(Report with { AsOf = null }), StringComparison.Ordinal);
     }
 
     /// <summary>The methods that read a report refuse the one that is not there, by name, rather than answering a

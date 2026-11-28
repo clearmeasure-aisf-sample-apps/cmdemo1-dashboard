@@ -36,6 +36,30 @@ public sealed record HealthCheckEntry(string Name, CheckState State, string? Des
 /// <param name="ReadAt">When the dashboard read it.</param>
 public sealed record HealthDetail(IReadOnlyList<HealthCheckEntry> Entries, DateTimeOffset ReadAt)
 {
+    /// <summary>The answer's word of the list of checks.</summary>
+    private const string EntriesField = "entries";
+
+    /// <summary>The word of an entry's name; an entry without it is left out.</summary>
+    private const string NameField = "name";
+
+    /// <summary>The word of an entry's status, matched against the <c>Said*</c> words.</summary>
+    private const string StatusField = "status";
+
+    /// <summary>The word of the check's own words.</summary>
+    private const string DescriptionField = "description";
+
+    /// <summary>The word of how long the check took, in milliseconds.</summary>
+    private const string DurationField = "durationMs";
+
+    /// <summary>The status ASP.NET Core writes for <see cref="CheckState.Healthy" />, compared after <c>ToLowerInvariant()</c>.</summary>
+    private const string SaidHealthy = "healthy";
+
+    /// <summary>The status ASP.NET Core writes for <see cref="CheckState.Degraded" />, compared after <c>ToLowerInvariant()</c>.</summary>
+    private const string SaidDegraded = "degraded";
+
+    /// <summary>The status ASP.NET Core writes for <see cref="CheckState.Unhealthy" />, compared after <c>ToLowerInvariant()</c>.</summary>
+    private const string SaidUnhealthy = "unhealthy";
+
     /// <summary>The entries that are not healthy, the worst first (unhealthy, degraded, unknown), then in the answer's order.</summary>
     public IReadOnlyList<HealthCheckEntry> NotHealthy =>
         [.. Entries.Where(entry => !entry.IsHealthy).OrderBy(entry => HealthDetailText.Severity(entry.State))];
@@ -59,14 +83,14 @@ public sealed record HealthDetail(IReadOnlyList<HealthCheckEntry> Entries, DateT
         try
         {
             using var document = JsonDocument.Parse(json);
-            var entries = JsonRead.Items(document.RootElement, "entries")
-                .Select(entry => (Name: JsonRead.Text(entry, "name"), Element: entry))
+            var entries = JsonRead.Items(document.RootElement, EntriesField)
+                .Select(entry => (Name: JsonRead.Text(entry, NameField), Element: entry))
                 .Where(entry => entry.Name is not null)
                 .Select(entry => new HealthCheckEntry(
                     entry.Name!,
-                    StateOf(JsonRead.Text(entry.Element, "status")),
-                    JsonRead.Text(entry.Element, "description"),
-                    JsonRead.Number(entry.Element, "durationMs")))
+                    StateOf(JsonRead.Text(entry.Element, StatusField)),
+                    JsonRead.Text(entry.Element, DescriptionField),
+                    JsonRead.Number(entry.Element, DurationField)))
                 .ToList();
             return entries.Count == 0 ? null : new HealthDetail(entries, readAt);
         }
@@ -78,9 +102,9 @@ public sealed record HealthDetail(IReadOnlyList<HealthCheckEntry> Entries, DateT
 
     private static CheckState StateOf(string? status) => status?.ToLowerInvariant() switch
     {
-        "healthy" => CheckState.Healthy,
-        "degraded" => CheckState.Degraded,
-        "unhealthy" => CheckState.Unhealthy,
+        SaidHealthy => CheckState.Healthy,
+        SaidDegraded => CheckState.Degraded,
+        SaidUnhealthy => CheckState.Unhealthy,
         _ => CheckState.Unknown,
     };
 }
@@ -88,13 +112,74 @@ public sealed record HealthDetail(IReadOnlyList<HealthCheckEntry> Entries, DateT
 /// <summary>The entries of a detailed health check in the words of the tiles.</summary>
 public static class HealthDetailText
 {
+    /// <summary>The milliseconds in one second: the boundary and the divisor are the same fact.</summary>
+    private const double MillisecondsPerSecond = 1000;
+
+    /// <summary>
+    /// The smallest duration shown in digits: below this <see cref="OneDecimalFormat" /> rounds to 0.1, so these
+    /// durations are said as <see cref="UnderSmallestShown" /> instead - half of 0.1, the tie to the format and the
+    /// word in the text is explicit here.
+    /// </summary>
+    private const double SmallestShown = 0.05;
+
+    /// <summary>
+    /// The format <see cref="OneDecimal" /> says a duration in: at most one decimal, none for a whole number.
+    /// <see cref="SmallestShown" /> is half of its last digit, and <see cref="UnderSmallestShown" /> says the
+    /// durations below it.
+    /// </summary>
+    private const string OneDecimalFormat = "0.#";
+
+    /// <summary>The word a duration under a second is said with: <c>42.1 ms</c>.</summary>
+    private const string MillisecondsUnit = "ms";
+
+    /// <summary>The word a duration from a second on is said with: <c>1.2 s</c>.</summary>
+    private const string SecondsUnit = "s";
+
+    /// <summary>
+    /// What <see cref="Duration" /> says below <see cref="SmallestShown" />: the floor phrase is built from
+    /// <see cref="MillisecondsUnit" />, so the words move together with the unit.
+    /// </summary>
+    private const string UnderSmallestShown = "under 0.1 " + MillisecondsUnit;
+
+    /// <summary>How many characters of a failing entry's name the one-line summary holds.</summary>
+    private const int NameLength = 20;
+
+    /// <summary>
+    /// The word for a state the checks say nothing about: <c>CheckState.Unknown</c> and any status the dashboard
+    /// does not know. Owned by <see cref="HealthDetailText" /> so that <c>ResourceHealthText</c> and
+    /// <c>RuntimePayloadBuilder</c> read it from here instead of writing their own copy (#2055).
+    /// </summary>
+    internal const string NotKnown = "Not known";
+
+    /// <summary>The word for <see cref="CheckState.Degraded" />.</summary>
+    private const string DegradedWord = "Degraded";
+
+    /// <summary>The lead words of <see cref="Failed" />'s sentence, before the list of the entries that failed.</summary>
+    private const string NotHealthyLead = "Not healthy: ";
+
+    /// <summary>The separator between the entries in <see cref="Failed" />'s list.</summary>
+    private const string ListSeparator = ", ";
+
+    /// <summary>
+    /// The noun of the checks a detailed health check counts, asked of <see cref="Plural" /> by
+    /// <see cref="Summary" />: <c>check</c> for one, <c>checks</c> for every other count. Named once here, so the
+    /// three places the summary says it move together if the word moves.
+    /// </summary>
+    private const string CheckNoun = "check";
+
+    /// <summary>The tail word of <see cref="Summary" />'s every-entry-healthy sentence: <c>4 checks healthy</c>.</summary>
+    private const string HealthyTail = "healthy";
+
+    /// <summary>The tail words of <see cref="Summary" />'s some-failing sentence: <c>2 of 4 checks not healthy</c>.</summary>
+    private const string NotHealthyTail = "not healthy";
+
     /// <summary>The state's word: a mark is never colour alone.</summary>
     public static string Label(CheckState state) => state switch
     {
-        CheckState.Healthy => "Healthy",
-        CheckState.Degraded => "Degraded",
-        CheckState.Unhealthy => "Unhealthy",
-        _ => "Not known",
+        CheckState.Healthy => HealthClassifier.HealthyWord,
+        CheckState.Degraded => DegradedWord,
+        CheckState.Unhealthy => HealthClassifier.UnhealthyWord,
+        _ => NotKnown,
     };
 
     /// <summary>The order of the states, the worst first: unhealthy, degraded, not known, healthy.</summary>
@@ -135,9 +220,13 @@ public static class HealthDetailText
 
     /// <summary><c>42.1 ms</c>; under a tenth of a millisecond <c>under 0.1 ms</c>; from a second on <c>1.2 s</c>.</summary>
     public static string Duration(double milliseconds) =>
-        milliseconds < 0.05 ? "under 0.1 ms"
-        : milliseconds < 1000 ? string.Create(CultureInfo.InvariantCulture, $"{milliseconds:0.#} ms")
-        : string.Create(CultureInfo.InvariantCulture, $"{milliseconds / 1000:0.#} s");
+        milliseconds < SmallestShown ? UnderSmallestShown
+        : milliseconds < MillisecondsPerSecond ? OneDecimal(milliseconds, MillisecondsUnit)
+        : OneDecimal(milliseconds / MillisecondsPerSecond, SecondsUnit);
+
+    /// <summary>A number to one decimal place in the invariant culture, with its unit: <c>42.1 ms</c>, <c>1.5 s</c>.</summary>
+    private static string OneDecimal(double value, string unit) =>
+        value.ToString(OneDecimalFormat, CultureInfo.InvariantCulture) + " " + unit;
 
     /// <summary>
     /// One short line for all entries: <c>4 checks healthy</c>; the one that is not, by name, <c>DataAccess
@@ -150,9 +239,9 @@ public static class HealthDetailText
         var count = detail.Entries.Count;
         return failing.Count switch
         {
-            0 => Plural.Of(count, "check healthy", "checks healthy"),
-            1 => $"{Brief(failing[0].Name, 20)} {Label(failing[0].State).ToLowerInvariant()}",
-            _ => string.Create(CultureInfo.InvariantCulture, $"{failing.Count} of {count} checks not healthy"),
+            0 => $"{Plural.Of(count, CheckNoun)} {HealthyTail}",
+            1 => $"{Brief(failing[0].Name, NameLength)} {Label(failing[0].State).ToLowerInvariant()}",
+            _ => string.Create(CultureInfo.InvariantCulture, $"{failing.Count} of {count} {Plural.Noun(count, CheckNoun)} {NotHealthyTail}"),
         };
     }
 
@@ -164,7 +253,17 @@ public static class HealthDetailText
     {
         ArgumentNullException.ThrowIfNull(text);
         var sentence = text.IndexOf(". ", StringComparison.Ordinal) is var end and >= 0 ? text[..end] : text.TrimEnd('.');
-        return sentence.Length <= length ? sentence : $"{text[..(length - 1)].TrimEnd()}…";
+        return sentence.Length <= length ? sentence : Ellipsis.Cut(text, length);
+    }
+
+    /// <summary>
+    /// One entry's phrase in <see cref="Failed" />'s list: its name in brackets with its state and its own words:
+    /// <c>DataAccess (Unhealthy: Login failed)</c>.
+    /// </summary>
+    public static string Failing(HealthCheckEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        return $"{entry.Name} ({Label(entry.State)}{TextReason.Reason(entry.Description)})";
     }
 
     /// <summary>
@@ -178,6 +277,6 @@ public static class HealthDetailText
             return null;
         }
 
-        return $"Not healthy: {string.Join(", ", failing.Select(entry => entry.Description is { } description ? $"{entry.Name} ({Label(entry.State)}: {description.TrimEnd('.')})" : $"{entry.Name} ({Label(entry.State)})"))}";
+        return NotHealthyLead + string.Join(ListSeparator, failing.Select(Failing));
     }
 }

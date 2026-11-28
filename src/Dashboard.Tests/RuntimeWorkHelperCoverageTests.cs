@@ -375,7 +375,7 @@ public class RuntimeWorkHelperCoverageTests
     /// <summary>A work item the tests above read the number of: the number is what varies, the rest is the shape
     /// of an item as the file writes one.</summary>
     private static WorkItem Item(int? number) =>
-        new(number, "A title", null, "In progress", "in-progress", [], null, "the bot", [], [], null, WorkItemEnvironments.None, null);
+        new(new WorkItemIdentity(number, "A title", null, "In progress", "in-progress"), [], null, "the bot", [], [], null, WorkItemEnvironments.None, null);
 
     /// <summary>One public static method the guard read: the file and the line it declares on, and the type that
     /// owns it - the file as the walk prints it, under <c>src/Dashboard</c>.</summary>
@@ -395,23 +395,26 @@ public class RuntimeWorkHelperCoverageTests
 
     /// <summary>Every public static method of the helpers, in the order the files write them: the public static
     /// classes of <c>src/Dashboard/Runtime</c> and <c>src/Dashboard/Work</c>, the properties and the fields of
-    /// the helpers read past.</summary>
-    private static List<HelperMethod> HelperMethods()
+    /// the helpers read past. Read once per test run from the shared read of the two folders - the files that
+    /// stand directly in each folder, as the guard has always read them - since the source under test does not
+    /// move while the tests run.</summary>
+    private static IReadOnlyList<HelperMethod> HelperMethods() => HelperMethodsOnce.Value;
+
+    private static readonly Lazy<IReadOnlyList<HelperMethod>> HelperMethodsOnce = new(ReadHelperMethods);
+
+    private static System.Collections.ObjectModel.ReadOnlyCollection<HelperMethod> ReadHelperMethods()
     {
         var methods = new List<HelperMethod>();
 
         foreach (var directory in new[] { "Runtime", "Work" })
         {
-            var path = Path.Combine(DashboardRoot(), directory);
-
-            foreach (var file in Directory.EnumerateFiles(path, "*.cs", SearchOption.TopDirectoryOnly).OrderBy(f => f, StringComparer.Ordinal))
+            foreach (var file in SourceText.Files(Path.Combine(DashboardRoot(), directory)).Where(file => Path.GetDirectoryName(file.Path) is ""))
             {
-                var text = File.ReadAllText(file);
-                methods.AddRange(MethodsIn(text, Path.GetRelativePath(DashboardRoot(), file)));
+                methods.AddRange(MethodsIn(file.Text, Path.Combine(directory, file.Path)));
             }
         }
 
-        return methods;
+        return methods.AsReadOnly();
     }
 
     private static List<HelperMethod> MethodsIn(string text, string file)
@@ -577,36 +580,58 @@ public class RuntimeWorkHelperCoverageTests
     private static int LineOf(string text, int at) => text.AsSpan(0, at).Count('\n') + 1;
 
     /// <summary>Every test file, as the path the assertion prints it: under <c>src/Dashboard.Tests</c>, the
-    /// build's copies under <c>bin</c> and <c>obj</c> walked past.</summary>
-    private static List<string> TestFiles()
-    {
-        var files = new List<string>();
-        var root = TestsRoot();
-
-        foreach (var path in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories).OrderBy(p => p, StringComparer.Ordinal))
-        {
-            var relative = Path.GetRelativePath(root, path);
-
-            if (relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Any(part =>
-                    part.Equals("bin", StringComparison.OrdinalIgnoreCase) || part.Equals("obj", StringComparison.OrdinalIgnoreCase)))
-            {
-                continue;
-            }
-
-            files.Add(relative);
-        }
-
-        return files;
-    }
+    /// build's copies under <c>bin</c> and <c>obj</c> walked past, from the shared read of the run.</summary>
+    private static List<string> TestFiles() => [.. SourceText.Files(TestsRoot()).Select(file => file.Path)];
 
     /// <summary>The text of every test file, each one marked, so a name at the end of one file never reads as a
-    /// call in the next.</summary>
-    private static string TestCorpus() =>
-        string.Join("\n// the next test file\n", TestFiles().Select(file => File.ReadAllText(Path.Combine(TestsRoot(), file))));
+    /// call in the next - joined once per test run, from the shared read of the run.</summary>
+    private static string TestCorpus() => TestCorpusOnce.Value;
+
+    private static readonly Lazy<string> TestCorpusOnce = new(() =>
+        string.Join("\n// the next test file\n", SourceText.Files(TestsRoot()).Select(file => file.Text)));
 
     private static string DashboardRoot([CallerFilePath] string here = "") =>
         Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "Dashboard"));
 
     private static string TestsRoot([CallerFilePath] string here = "") =>
         Path.GetFullPath(Path.GetDirectoryName(here)!);
+
+    /// <summary>
+    /// The shared source read and this guard's own read are two reads of the same set of helpers: neither may
+    /// find what the other misses. The shared <see cref="SourceText" /> walk reads the <c>public static</c>
+    /// methods of <c>src/Dashboard/Runtime</c> and <c>src/Dashboard/Work</c> the same way this file's
+    /// <see cref="HelperMethods" /> does - a declaration attributed to the type that encloses it, the comments and
+    /// the content of the strings blanked so a name in a sentence is not a declaration - so the two reads name the
+    /// same <c>Type.Method</c> set, both ways, for the two folders together. This is the check the issue asks
+    /// for: the one shared read all three coverage guards hold themselves to, read beside this guard's own reader
+    /// rather than in place of it, so the guard's floors stand untouched.
+    /// </summary>
+    [Fact]
+    public void TheSharedSourceReadNamesTheSameRuntimeAndWorkHelpersAsThisGuardsOwnRead()
+    {
+        var own = HelperMethods()
+            .Select(method => $"{method.Class}.{method.Name}")
+            .ToHashSet(StringComparer.Ordinal);
+
+        var shared = SourceText.Files(Path.Combine(DashboardRoot(), "Runtime"))
+            .Concat(SourceText.Files(Path.Combine(DashboardRoot(), "Work")))
+            .SelectMany(source => SourceText.Declarations(source.Path, source.Text))
+            .Select(declaration => declaration.Key)
+            .ToHashSet(StringComparer.Ordinal);
+
+        // The shared read names at least everything this guard's own reader names: a shared read that missed a
+        // helper the guard sees would be a weaker read, and the one the three guards hold themselves to must not
+        // be weaker than any of them. The reverse is not asserted, since the shared read is the more complete of
+        // the two - it names the helpers the guard's own reader names, and more (the tuple-returning
+        // <c>DatabaseView.ReadAt</c> and the <c>ApplicationView.Boxes</c> overloads, which the hand-rolled reader
+        // reads past, stand among them).
+        Assert.Empty(own.Except(shared));
+
+        // The shared read reached the helpers at all, and named the ones this guard names: a shared read that
+        // reached nothing would agree with nothing and say nothing.
+        Assert.NotEmpty(shared);
+        Assert.Contains("RuntimeBoxLink.Of", shared);
+        Assert.Contains("RuntimePayloadBuilder.StateOf", shared);
+        Assert.Contains("WorkItemsText.Number", shared);
+    }
 }

@@ -16,6 +16,14 @@ public sealed record WorkColumnGroup(string Column, IReadOnlyList<WorkItem> Item
 public sealed record WorkScopeLine(string? Label, Uri? Url, string? Project)
 {
     public string? Title => Url is null || Label is null ? null : Label + LinkText.GitHubSuffix;
+
+    /// <summary>
+    /// The line these three parts make - or nothing at all, when the line would say nothing: no label and no
+    /// project, whatever the address between them. The address alone is not a line, since the words of a line are
+    /// the label and the number, and an address gives no words of its own to either.
+    /// </summary>
+    internal static WorkScopeLine? Of(string? label, Uri? url, string? project) =>
+        label is null && project is null ? null : new WorkScopeLine(label, url, project);
 }
 
 /// <summary>One week of the chart: the two counts, and the sentence a reader of the bar hears.</summary>
@@ -46,7 +54,14 @@ public static class WorkItemsText
     public const string NoActive = "No work item is in progress.";
 
     /// <summary>The height of the weekly chart, in its own units. A bar of the largest count fills it.</summary>
-    public const double ChartHeight = 36;
+    public const double ChartHeight = WorkWeekCharts.Height;
+
+    /// <summary>
+    /// The format the week chart writes its bar coordinates with: at most <see cref="WorkWeekCharts.HeightDecimals" />
+    /// decimals, a whole number without a point. It keeps exactly that many places, so it must change with
+    /// <see cref="WorkWeekCharts.HeightDecimals" /> or a bar's number and its drawn height disagree.
+    /// </summary>
+    public const string PixelFormat = WorkWeekCharts.PixelFormat;
 
     public const string NotMetered = "n/a";
 
@@ -58,6 +73,13 @@ public static class WorkItemsText
         : !hasAddress ? WorkItemsAvailability.NoAddress
         : !asked ? WorkItemsAvailability.Loading
         : WorkItemsAvailability.NotPublished;
+
+    /// <summary>The state the three named facts of a read settle on: a report beats both, the address beats the ask.</summary>
+    public static WorkItemsAvailability Availability(WorkItemsRead read)
+    {
+        ArgumentNullException.ThrowIfNull(read);
+        return Availability(hasAddress: read.HasAddress, asked: read.Asked, report: read.Report);
+    }
 
     /// <summary>
     /// The sentence a state stands for. A value the enum does not name is refused by name first, so the switch
@@ -82,37 +104,12 @@ public static class WorkItemsText
 #pragma warning restore CS8524
     }
 
-    /// <summary>
-    /// The words of one audience: its name on the strip, its segment of the address, and the worker whose items it
-    /// holds. The segment is also that worker's word on a row. All holds no one worker, so it has none.
-    /// </summary>
-    private sealed record AudienceWords(WorkAudience Audience, string Label, string Segment, WorkWorker? Worker);
-
-    /// <summary>The one table of audience words. A new audience is one more row here.</summary>
-    private static readonly AudienceWords[] Audiences =
-    [
-        new(WorkAudience.All, "All", string.Empty, Worker: null),
-        new(WorkAudience.Bot, "Bot", "bot", WorkWorker.Bot),
-        new(WorkAudience.Team, "Team", "team", WorkWorker.Team),
-    ];
-
-    private static AudienceWords? WordsOf(WorkAudience audience) => Array.Find(Audiences, words => words.Audience == audience);
-
-    public static string AudienceLabel(WorkAudience audience) =>
-        WordsOf(audience)?.Label
-        ?? throw new ArgumentOutOfRangeException(nameof(audience), audience, "A work filter has no name.");
+    public static string AudienceLabel(WorkAudience audience) => WorkAudienceWords.Label(audience);
 
     /// <summary>The first segment after <c>work-items</c> in the address: <c>bot</c>, <c>team</c>, or anything else for all.</summary>
-    public static WorkAudience AudienceOf(string? segment)
-    {
-        var word = segment?.Trim();
-        return Array.Find(Audiences, words => string.Equals(words.Segment, word, StringComparison.OrdinalIgnoreCase))?.Audience
-            ?? WorkAudience.All;
-    }
+    public static WorkAudience AudienceOf(string? segment) => WorkAudienceWords.AudienceOf(segment);
 
-    public static string AudienceHash(WorkAudience audience) =>
-        WordsOf(audience)?.Segment
-        ?? throw new ArgumentOutOfRangeException(nameof(audience), audience, "A work filter has no address.");
+    public static string AudienceHash(WorkAudience audience) => WorkAudienceWords.Hash(audience);
 
     /// <summary>The items of one filter, in the file's order. An item with no worker is only in All.</summary>
     public static IReadOnlyList<WorkItem> Select(IReadOnlyList<WorkItem> items, WorkAudience audience)
@@ -136,11 +133,7 @@ public static class WorkItemsText
     };
 
     /// <summary>The worker's word on a row: its audience's address segment. Null when the file does not say who.</summary>
-    public static string? WorkerLabel(WorkWorker worker) =>
-        worker == WorkWorker.Unknown
-            ? null
-            : Array.Find(Audiences, words => words.Worker == worker)?.Segment
-              ?? throw new ArgumentOutOfRangeException(nameof(worker), worker, "A worker has no name.");
+    public static string? WorkerLabel(WorkWorker worker) => WorkAudienceWords.WorkerLabel(worker);
 
     /// <summary>
     /// The stats strip for a filter. All is the file's board (<c>stats.all</c>, or the older top-level fields). Bot
@@ -191,153 +184,38 @@ public static class WorkItemsText
     /// counted. A name that is not one of those columns is not a board column: its items are counted under
     /// <see cref="WorkColumns.Unplaced"/>.
     /// </summary>
-    public static IReadOnlyList<WorkWip> Wip(WorkItemsStats stats, IReadOnlyList<WorkItem> items)
-    {
-        ArgumentNullException.ThrowIfNull(stats);
-        ArgumentNullException.ThrowIfNull(items);
-        var counts = stats.WipByColumn;
-        var fromFile = counts.Count > 0;
-        var rows = new List<WorkWip>();
-        foreach (var column in WorkColumns.Active)
-        {
-            rows.Add(new WorkWip(column, fromFile ? CountOf(counts, column) : items.Count(item => WorkColumns.Same(item.Column, column))));
-        }
-
-        var unplaced = fromFile
-            ? counts.Where(pair => !WorkColumns.IsKnown(pair.Key)).Sum(pair => pair.Value)
-            : items.Count(item => !WorkColumns.IsKnown(item.Column) && !WorkColumns.IsDone(item.Column));
-        if (unplaced > 0)
-        {
-            rows.Add(new WorkWip(WorkColumns.Unplaced, unplaced));
-        }
-
-        return rows;
-    }
+    public static IReadOnlyList<WorkWip> Wip(WorkItemsStats stats, IReadOnlyList<WorkItem> items) => WorkBoard.Wip(stats, items);
 
     /// <summary>
     /// The board's columns that hold work now, in order, then <see cref="WorkColumns.Unplaced"/> for any item whose
     /// column is blank or not one of those. Done is not among them.
     /// </summary>
-    public static IReadOnlyList<WorkColumnGroup> Active(IReadOnlyList<WorkItem> items)
-    {
-        ArgumentNullException.ThrowIfNull(items);
-        var groups = new List<WorkColumnGroup>();
-        foreach (var column in WorkColumns.Active)
-        {
-            var found = items.Where(item => WorkColumns.Same(item.Column, column)).ToList();
-            if (found.Count > 0)
-            {
-                groups.Add(new WorkColumnGroup(column, found));
-            }
-        }
-
-        var unplaced = items.Where(item => !WorkColumns.IsKnown(item.Column) && !WorkColumns.IsDone(item.Column)).ToList();
-        if (unplaced.Count > 0)
-        {
-            groups.Add(new WorkColumnGroup(WorkColumns.Unplaced, unplaced));
-        }
-
-        return groups;
-    }
+    public static IReadOnlyList<WorkColumnGroup> Active(IReadOnlyList<WorkItem> items) => WorkBoard.Active(items);
 
     /// <summary>The items in Done, the one that arrived there last first. An item with no arrival time is last.</summary>
-    public static IReadOnlyList<WorkItem> RecentlyDone(IReadOnlyList<WorkItem> items)
-    {
-        ArgumentNullException.ThrowIfNull(items);
-        return
-        [
-            .. items.Where(item => WorkColumns.IsDone(item.Column))
-                .OrderByDescending(item => Entered(item, WorkColumns.Done) ?? DateTimeOffset.MinValue)
-                .ThenByDescending(item => item.Number ?? int.MinValue),
-        ];
-    }
+    public static IReadOnlyList<WorkItem> RecentlyDone(IReadOnlyList<WorkItem> items) => WorkBoard.RecentlyDone(items);
 
     /// <summary>When the item entered <paramref name="column"/>, the latest time the history gives; null when it never says.</summary>
-    public static DateTimeOffset? Entered(WorkItem item, string column)
-    {
-        ArgumentNullException.ThrowIfNull(item);
-        DateTimeOffset? found = null;
-        foreach (var visit in item.ColumnHistory)
-        {
-            if (WorkColumns.Same(visit.Column, column) && visit.EnteredAt is { } at)
-            {
-                found = at;
-            }
-        }
-
-        return found;
-    }
+    public static DateTimeOffset? Entered(WorkItem item, string column) => WorkBoard.Entered(item, column);
 
     /// <summary><c>since 3 h ago</c>; null when the history does not say when the item entered its column.</summary>
     public static string? Since(WorkItem item, DateTimeOffset now) =>
-        item.Column is { } column && Entered(item, column) is { } at ? $"since {TimeText.Ago(at, now)}" : null;
+        item.Identity.Column is { } column && Entered(item, column) is { } at ? $"since {TimeText.Ago(at, now)}" : null;
 
     /// <summary><c>median 18.5 h · p85 3 d · 11 items</c>, or <see cref="NotMetered"/> when the file gives none of it.</summary>
-    public static string Duration(WorkDuration? duration)
-    {
-        if (duration is null)
-        {
-            return NotMetered;
-        }
-
-        var parts = new List<string>();
-        if (duration.Median is { } median)
-        {
-            parts.Add($"median {DeliveryText.LeadTime(median)}");
-        }
-
-        if (duration.P85 is { } p85)
-        {
-            parts.Add($"p85 {DeliveryText.LeadTime(p85)}");
-        }
-
-        if (duration.N is { } counted)
-        {
-            parts.Add(Plural.Of(counted, "item"));
-        }
-
-        return parts.Count == 0 ? NotMetered : string.Join(" · ", parts);
-    }
+    public static string Duration(WorkDuration? duration) => WorkMeasureText.Duration(duration);
 
     /// <summary>
     /// <c>2 functional-test failures · 1 revert · 12.5 %</c>. <see cref="WorkRework.Rate"/> at most 1 is a fraction and
     /// is shown as a percent; a larger number is shown as the file gave it. <see cref="NotMetered"/> when nothing is there.
     /// </summary>
-    public static string Rework(WorkRework? rework)
-    {
-        if (rework is null)
-        {
-            return NotMetered;
-        }
-
-        var parts = new List<string>();
-        if (rework.FtFailures is { } failures)
-        {
-            parts.Add(Plural.Of(failures, "functional-test failure"));
-        }
-
-        if (rework.Reverts is { } reverts)
-        {
-            parts.Add(Plural.Of(reverts, "revert"));
-        }
-
-        if (rework.Rate is { } rate)
-        {
-            parts.Add(Rate(rate));
-        }
-
-        return parts.Count == 0 ? NotMetered : string.Join(" · ", parts);
-    }
+    public static string Rework(WorkRework? rework) => WorkMeasureText.Rework(rework);
 
     /// <summary>
     /// True when at least one item carries a metered Cursor agent cost. The cost tile is shown only then: a note
     /// without a metered amount is not a cost source.
     /// </summary>
-    public static bool HasMeteredCost(IReadOnlyList<WorkItem> items)
-    {
-        ArgumentNullException.ThrowIfNull(items);
-        return items.Any(item => item.CostUsd is not null);
-    }
+    public static bool HasMeteredCost(IReadOnlyList<WorkItem> items) => WorkCostText.HasMeteredCost(items);
 
     /// <summary>
     /// <c>$2.00 per item · $18.00 total</c> when at least one of <paramref name="items"/> was metered. Null when none
@@ -345,60 +223,19 @@ public static class WorkItemsText
     /// many items the filter lists, Done included. The published total wins; without one the metered item amounts are
     /// summed. The file's note is kept only with a published total.
     /// </summary>
-    public static string? Cost(WorkCost? cost, IReadOnlyList<WorkItem> items)
-    {
-        ArgumentNullException.ThrowIfNull(items);
-        if (!HasMeteredCost(items))
-        {
-            return null;
-        }
-
-        var total = cost?.TotalUsd ?? items.Sum(item => item.CostUsd ?? 0);
-        var amount = CostText.Money(total, "USD");
-        var text = $"{CostText.Money(total / items.Count, "USD")} per item · {amount} total";
-        return cost?.TotalUsd is not null && cost.Note is { } why ? $"{text} · {why}" : text;
-    }
+    public static string? Cost(WorkCost? cost, IReadOnlyList<WorkItem> items) => WorkCostText.Cost(cost, items);
 
     /// <summary>What an item's own cost cell says: the amount, or <see cref="NotMetered"/>.</summary>
-    public static string ItemCost(double? costUsd) => costUsd is { } cost ? CostText.Money(cost, "USD") : NotMetered;
+    public static string ItemCost(double? costUsd) => WorkCostText.ItemCost(costUsd);
 
     /// <summary>The weekly chart; null when the file gives no week.</summary>
-    public static WorkWeekChart? Chart(IReadOnlyList<WorkWeek> weeks)
-    {
-        ArgumentNullException.ThrowIfNull(weeks);
-        if (weeks.Count == 0)
-        {
-            return null;
-        }
-
-        var bars = weeks.Select(week =>
-        {
-            var merged = week.Merged ?? 0;
-            var deployed = week.DeployedProd ?? 0;
-            var label = week.WeekStart is { } start
-                ? string.Create(CultureInfo.InvariantCulture, $"Week of {start.UtcDateTime:yyyy-MM-dd}")
-                : "Week";
-            return new WorkWeekBar(
-                label,
-                merged,
-                deployed,
-                string.Create(CultureInfo.InvariantCulture, $"{label}: {merged} merged, {deployed} deployed to prod"));
-        }).ToList();
-        var scale = Math.Max(1, bars.Max(bar => Math.Max(bar.Merged, bar.DeployedProd)));
-        return new WorkWeekChart(bars, scale, "Merged and deployed to prod per week. " + string.Join(" ", bars.Select(bar => bar.Title)));
-    }
+    public static WorkWeekChart? Chart(IReadOnlyList<WorkWeek> weeks) => WorkWeekCharts.Chart(weeks);
 
     /// <summary>How tall a bar is in the chart's units. Zero stays zero, so a week with nothing is a gap, not a sliver.</summary>
-    public static double BarHeight(int value, int scale) =>
-        scale <= 0 || value <= 0 ? 0 : Math.Round(ChartHeight * value / scale, 2);
+    public static double BarHeight(int value, int scale) => WorkWeekCharts.BarHeight(value, scale);
 
     /// <summary>The newest week, in words under the chart.</summary>
-    public static string LatestWeek(WorkWeekChart chart)
-    {
-        ArgumentNullException.ThrowIfNull(chart);
-        var last = chart.Bars[^1];
-        return $"{last.Label}: {last.Merged} merged, {last.DeployedProd} deployed to prod";
-    }
+    public static string LatestWeek(WorkWeekChart chart) => WorkWeekCharts.LatestWeek(chart);
 
     public static WorkScopeLine? Scope(WorkItemsScope? scope)
     {
@@ -410,7 +247,7 @@ public static class WorkItemsText
         var url = JsonRead.Address(scope.Repo);
         var label = url is null ? scope.Repo : RepoLabel(url);
         var project = scope.Project is { } number ? number.ToString(CultureInfo.InvariantCulture) : null;
-        return label is null && project is null ? null : new WorkScopeLine(label, url, project);
+        return WorkScopeLine.Of(label, url, project);
     }
 
     /// <summary>
@@ -432,7 +269,7 @@ public static class WorkItemsText
             .Distinct()
             .Order()
             .ToList();
-        return numbers.Count == 0 ? null : "carries " + string.Join(", ", numbers.Select(number => $"#{number.ToString(CultureInfo.InvariantCulture)}"));
+        return numbers.Count == 0 ? null : "carries " + string.Join(ListSeparator, numbers.Select(NumberMark));
     }
 
     /// <summary>An element id for a column heading: <c>work-col-in-progress</c>.</summary>
@@ -444,13 +281,13 @@ public static class WorkItemsText
     }
 
     public static string Number(WorkItem item) =>
-        item.Number is { } number ? "#" + number.ToString(CultureInfo.InvariantCulture) : "Item";
+        item.Identity.Number is { } number ? NumberMark(number) : "Item";
 
     public static string IssueTitle(WorkItem item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        var name = item.Number is { } number ? $"Work item #{number.ToString(CultureInfo.InvariantCulture)}" : "Work item";
-        return item.State is { } state ? $"{name}, {state}{LinkText.GitHubSuffix}" : name + LinkText.GitHubSuffix;
+        var name = Named(ItemWords, item.Identity.Number);
+        return item.Identity.State is { } state ? $"{name}, {state}{LinkText.GitHubSuffix}" : name + LinkText.GitHubSuffix;
     }
 
     /// <summary>The bot handling the item, or who it is assigned to when no bot is named.</summary>
@@ -461,14 +298,30 @@ public static class WorkItemsText
         item.Assignee is { } who && !string.Equals(who, item.Agent, StringComparison.Ordinal) ? who : null;
 
     public static string PullLabel(WorkPullRequest pull) =>
-        pull.Number is { } number ? "#" + number.ToString(CultureInfo.InvariantCulture) : "Pull request";
+        pull.Number is { } number ? NumberMark(number) : PullWords;
 
     public static string PullTitle(WorkPullRequest pull)
     {
         ArgumentNullException.ThrowIfNull(pull);
-        var name = pull.Number is { } number ? $"Pull request #{number.ToString(CultureInfo.InvariantCulture)}" : "Pull request";
+        var name = Named(PullWords, pull.Number);
         var when = pull.MergedAt is { } merged ? $", merged {TimeText.Iso(merged)}" : string.Empty;
         return name + when + LinkText.GitHubSuffix;
+    }
+
+    /// <summary>
+    /// <c>#181 merged, #182 open</c>; <see cref="Missing"/> without a pull request. Each pull is its
+    /// <see cref="PullLabel"/>, followed by its state when the file gives one, joined with ", ".
+    /// </summary>
+    public static string PullSummary(WorkItem item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        if (item.PullRequests.Count == 0)
+        {
+            return Missing;
+        }
+
+        return string.Join(ListSeparator, item.PullRequests.Select(pull =>
+            pull.State is { } state ? $"{PullLabel(pull)} {state}" : PullLabel(pull)));
     }
 
     public static bool IsMerged(string? state) => string.Equals(state, "merged", StringComparison.OrdinalIgnoreCase);
@@ -484,9 +337,9 @@ public static class WorkItemsText
     {
         ArgumentNullException.ThrowIfNull(item);
         var places = new List<WorkPlace>(3);
-        Add(places, "tdd", item.Environments.Tdd);
-        Add(places, "uat", item.Environments.Uat);
-        Add(places, "prod", item.Environments.Prod);
+        Add(places, WorkItemEnvironments.TddWord, item.Environments.Tdd);
+        Add(places, WorkItemEnvironments.UatWord, item.Environments.Uat);
+        Add(places, WorkItemEnvironments.ProdWord, item.Environments.Prod);
         return places;
     }
 
@@ -517,27 +370,19 @@ public static class WorkItemsText
         }
     }
 
-    private static int CountOf(IReadOnlyDictionary<string, int> counts, string column)
-    {
-        foreach (var (name, count) in counts)
-        {
-            if (WorkColumns.Same(name, column))
-            {
-                return count;
-            }
-        }
-
-        return 0;
-    }
-
     private static string RepoLabel(Uri url)
     {
         var path = url.AbsolutePath.Trim('/');
         return path.Length > 0 ? path : url.Host;
     }
 
-    private static string Rate(double rate) =>
-        rate <= 1
-            ? string.Create(CultureInfo.InvariantCulture, $"{Math.Round(rate * 100, 1):0.#} %")
-            : rate.ToString("0.##", CultureInfo.InvariantCulture);
+    /// <summary>A work item or pull request number the way the page shows it: <c>#</c> and the digits in the invariant culture.</summary>
+    private static string NumberMark(int number) => "#" + number.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>The words of a work item or pull request, with its number when the file gives one.</summary>
+    private static string Named(string words, int? number) => number is { } n ? $"{words} {NumberMark(n)}" : words;
+
+    private const string PullWords = "Pull request";
+    private const string ItemWords = "Work item";
+    private const string ListSeparator = ", ";
 }

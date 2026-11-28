@@ -16,7 +16,7 @@ public class WorkBotTextTests
         WorkRework? rework = null,
         IReadOnlyList<WorkPullRequest>? pulls = null,
         WorkItemEnvironments? environments = null) =>
-        new(number, $"Item {number}", null, null, column, history ?? [], null, null, [], pulls ?? [], null, environments ?? WorkItemEnvironments.None, cost, WorkWorker.Unknown, rework);
+        new(new WorkItemIdentity(number, $"Item {number}", null, null, column), history ?? [], null, null, [], pulls ?? [], null, environments ?? WorkItemEnvironments.None, cost, WorkWorker.Unknown, rework);
 
     private static WorkPullRequest Pull(int? number = null, string? state = null, DateTimeOffset? mergedAt = null) =>
         new(number, null, state, mergedAt, null);
@@ -270,6 +270,31 @@ public class WorkBotTextTests
     {
         Assert.Equal("Unplaced", WorkBotText.Stay(new ColumnStay(WorkColumns.Unplaced, null, null, false)));
         Assert.Throws<ArgumentNullException>(() => WorkBotText.Stay(null!));
+    }
+
+    [Fact]
+    public void AClosedStayWithTimeCarriesNoSoFarWord()
+    {
+        var line = WorkBotText.Stay(new ColumnStay("Review", At(1), TimeSpan.FromMinutes(45), Open: false));
+
+        Assert.Equal("Review · 45 min", line);
+        Assert.DoesNotContain("so far", line);
+    }
+
+    [Fact]
+    public void ANOpenStayEndsInSoFarExactlyOnce()
+    {
+        var line = WorkBotText.Stay(new ColumnStay("Merged", At(1), TimeSpan.FromDays(2), Open: true));
+
+        Assert.Equal("Merged · 2 d so far", line);
+        Assert.EndsWith(" so far", line);
+        Assert.DoesNotContain(" so far so far", line);
+    }
+
+    [Fact]
+    public void ANOpenStayWithNoTimeIsStillJustTheColumn()
+    {
+        Assert.Equal("Review", WorkBotText.Stay(new ColumnStay("Review", At(1), null, Open: true)));
     }
 
     /// <summary>An item that reached Done after <paramref name="hours"/> of work in Review.</summary>

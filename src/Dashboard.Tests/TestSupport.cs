@@ -1,10 +1,28 @@
 using System.Net;
 using System.Runtime.CompilerServices;
+using System.Text.Json;
 using System.Threading.Channels;
 using Dashboard.Health;
+using Dashboard.Runtime;
+using Dashboard.Work;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Dashboard.Tests;
+
+/// <summary>Build answers for the tests that read one section of a build file.</summary>
+internal static class BuildAnswers
+{
+    /// <summary>The version every answer carries, so that the answer is a build whatever its section says.</summary>
+    public const string Version = "2.4.15";
+
+    /// <summary>
+    /// The build the dashboard reads from an answer that holds the version and the one <paramref name="section" />,
+    /// whose <paramref name="body" /> is the JSON text the test brings: a section, a word, a list or the nothing.
+    /// The section name is written as a JSON string, so any name stays well-formed.
+    /// </summary>
+    public static BuildInfo Of(string section, string body) =>
+        BuildInfo.Parse($$"""{ "version": "{{Version}}", {{JsonSerializer.Serialize(section)}}: {{body}} }""")!;
+}
 
 /// <summary>An HTTP handler whose answers the test decides; it records the requests it saw.</summary>
 internal sealed class StubHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> respond)
@@ -132,6 +150,87 @@ public static class ProbeResults
 }
 
 /// <summary>
+/// The one way a test builds the regional nodes of a serving decision: a primary and a standby of the state, the
+/// region and the name named - each one call away from its default, the region the default of the role it plays
+/// and the name the app the region runs - and the read-out of a list of nodes: the labels they say. The serving
+/// tests used to declare their own copies of these builders, and the copies drifted: a standby that stood in
+/// japaneast in one file and eastus2 in another, a region one file named and another made required, and a node one
+/// file named app-westus3 while another named it west. The defaults the mother keeps are the ones the majority
+/// of the callers stood on, and a caller that stands elsewhere names the part it moves.
+/// </summary>
+public static class NodeHealths
+{
+    /// <summary>A primary node of the state, the region and the name named; the region defaults to westus3 and the name to app-{region}.</summary>
+    public static NodeHealth Primary(HealthState state, string? region = "westus3", string? name = null) =>
+        new(name ?? $"app-{region}", region, true, state);
+
+    /// <summary>A standby node of the state, the region and the name named; the region defaults to eastus2 and the name to app-{region}.</summary>
+    public static NodeHealth Standby(HealthState state, string? region = "eastus2", string? name = null) =>
+        new(name ?? $"app-{region}", region, false, state);
+
+    /// <summary>One primary per state, in the regions named, in the order the states stand.</summary>
+    public static NodeHealth[] Primaries(IReadOnlyList<string> regions, params HealthState[] states) =>
+        [.. states.Select((state, index) => Primary(state, regions[index]))];
+
+    /// <summary>The labels the nodes say: the region when the topology gives one, the name when it does not.</summary>
+    public static string[] Names(IEnumerable<NodeHealth> nodes) => [.. nodes.Select(node => node.Label)];
+}
+
+/// <summary>
+/// The one way a test builds what the event detector sees of one endpoint at one check: the state, the version, the
+/// telemetry reading (the uptime, the start, or neither) and the answer (the status and the word for why) - each
+/// one call away from its default. A Pending state has no answer yet, which is the part the detector reads. The
+/// event tests used to declare their own copies of this builder, and the copies drifted: one parsed the start
+/// from text, the other had no start at all and kept a reading builder of its own beside it.
+/// </summary>
+public static class NodeObservations
+{
+    private static readonly DateTimeOffset DefaultNow = new(2026, 10, 4, 22, 0, 0, TimeSpan.Zero);
+
+    /// <summary>One endpoint at one check: the state and version named; telemetry only when the uptime or the
+    /// start is named; and, unless the state is Pending, the answer with the status and the words named.</summary>
+    public static NodeObservation Seen(HealthState state, string? version = "2.4.14", long? uptime = null, DateTimeOffset? startedAt = null, int? status = null, string? detail = null, DateTimeOffset? at = null)
+    {
+        var moment = at ?? DefaultNow;
+        var telemetry = uptime is null && startedAt is null ? null : Reading(uptime, startedAt, moment);
+        return new NodeObservation(state, version, telemetry, state == HealthState.Pending ? null : ProbeResults.Detected(state, status, detail, version, moment));
+    }
+
+    /// <summary>One telemetry reading: the uptime, the moment the process started, or neither.</summary>
+    public static TelemetrySnapshot Reading(long? uptime = null, DateTimeOffset? startedAt = null, DateTimeOffset? at = null) =>
+        TelemetrySnapshots.Quiet(at ?? DefaultNow) with
+        {
+            Process = uptime is null ? null : new ProcessVitals(null, null, null, null, null, null, uptime),
+            StartedAt = startedAt,
+        };
+}
+
+/// <summary>
+/// The one way a test calls the node detector: the events of one endpoint between two observations,
+/// given the moment and whether the endpoint is a node or its Front Door. The environment and deployable
+/// default to the words the event tests have always used; a test that needs other words names them.
+/// The two event test files used to declare their own copies of this call, and the copies were letter
+/// for letter the same - so a third event test would write the copy again, and the day the audience
+/// or the region changed the two files would say different things about the same endpoint.
+/// </summary>
+public static class EventCalls
+{
+    /// <summary>
+    /// The events of one endpoint between <paramref name="before" /> and <paramref name="after" /> at
+    /// <paramref name="at" />, for the environment and deployable named. A Front Door endpoint reports
+    /// its state only: no restart, no version, no health check.
+    /// </summary>
+    public static IReadOnlyList<DashboardEvent> Node(
+        NodeObservation before,
+        NodeObservation after,
+        bool isNode = true,
+        DateTimeOffset at = default,
+        string environment = "uat",
+        string deployable = "ui") =>
+        EventDetector.Node(before, after, environment, deployable, isNode ? "westus3" : "Front Door", isNode, at);
+}
+
+/// <summary>
 /// The one way a test asks a question as a reader of another culture: the thread's culture is set for the
 /// lifetime of the scope and put back as it was found when the scope ends, whatever the question did.
 /// </summary>
@@ -237,6 +336,20 @@ public static class TelemetrySnapshots
 }
 
 /// <summary>
+/// The one way a test reads a rotation's serving events: the two assessments, the audience and the moment the
+/// round was asked in, and the events the detector names between them, each said as the level and the text the
+/// page says. A test says what changed - the node that left, the failover, the nothing that serves - and nothing
+/// about how the events are spelled.
+/// </summary>
+public static class ServingEventReaders
+{
+    /// <summary>The serving events between <paramref name="before" /> and <paramref name="after" /> for the
+    /// audience and the moment named, each said as its level and its text.</summary>
+    public static string[] Events(ServingAssessment? before, ServingAssessment after, string environment, DateTimeOffset at) =>
+        [.. EventDetector.ServingChanges(before, after, environment, "ui", at).Select(entry => $"{entry.Level}: {entry.Text}")];
+}
+
+/// <summary>
 /// The two questions every markup guard asks and every markup guard used to answer with a copy of its own: how many
 /// times a word is said in a file, and where the file a test reads stands. The walk of <see cref="CountOccurrences" />
 /// was copied verbatim into ten guard files and the <c>[CallerFilePath]</c> navigation of
@@ -313,4 +426,317 @@ internal static class MarkupGuards
 
         return count;
     }
+
+    /// <summary>
+    /// The one-based line <paramref name="at" /> stands on in <paramref name="text" />: the number of line
+    /// breaks before it, plus the first line, so the offender message that prints <c>file:line</c> points at the
+    /// line the offending letter is written on and not at the line above it.
+    /// </summary>
+    public static int LineOf(string text, int at) => text.AsSpan(0, at).Count('\n') + 1;
+}
+
+/// <summary>
+/// The one way a test builds and reads an <see cref="ActivityLine" />, and the moment and the zone its ages are
+/// counted from: the moment the page is asked (Friday noon, 2026, UTC) and the zone it says the moments in, the
+/// system the deployments file is read for, the line a test builds from its four words, the default line with all
+/// four of its parts and the line without its address, and the questions a test asks of a line - the kind it says,
+/// whether it carries the address of the task, whether its kind is one of the in flight, and what its title says.
+/// The sayers the lines come from (<see cref="DeploymentActivity.OfNode" /> and
+/// <see cref="DeploymentActivity.OfEnvironment" />) are reached with the file parsed the way the tests parse it and
+/// the names the file was read for, so a test names the file's words and nothing of where they are read from.
+/// </summary>
+public static class ActivityLines
+{
+    /// <summary>Friday noon, UTC: the moment the page is asked, and every age is counted from it.</summary>
+    public static readonly DateTimeOffset Now = new(2026, 10, 9, 12, 0, 0, TimeSpan.Zero);
+
+    /// <summary>The zone the moments are said in, as the page says them.</summary>
+    public static readonly TimeZoneInfo Utc = TimeZoneInfo.Utc;
+
+    /// <summary>The system the deployments file is read for.</summary>
+    public const string Slug = "demo";
+
+    /// <summary>The deployable the ui's node is drawn for.</summary>
+    public static readonly string[] Ui = ["ui"];
+
+    /// <summary>A line of the four words named, the address left out being the absence of one rather than a placeholder for one.</summary>
+    public static ActivityLine Line(string kind, string text, string title, Uri? url = null) =>
+        new(kind, text, title, url);
+
+    /// <summary>The default line: a deployment stopped for a person, on the task it waits for - the line with all four of its parts.</summary>
+    public static ActivityLine Full() =>
+        Line("waiting", "2.4.43 waits for demo approvers", "demo-ui 2.4.43 waits for a sign-off in prod", new Uri("https://octopus.example.invalid/app#/Spaces-5"));
+
+    /// <summary>A line without its address: the freeze's line, or the line of a file that names no task.</summary>
+    public static ActivityLine WithoutAddress() =>
+        Line("queued", "2.4.44 queued, 3 min", "demo-ui 2.4.44 is queued in uat");
+
+    /// <summary>The deployments file as a test writes it: the entries named in the three lists, and nothing the test did not name.</summary>
+    public static DeploymentsReport Parse(string deployments = "", string recent = "", string freezes = "") =>
+        DeploymentsReport.Parse($$"""{ "deployments": [ {{deployments}} ], "recent": [ {{recent}} ], "freezes": [ {{freezes}} ], "missing": [] }""")!;
+
+    /// <summary>The lines a node of the report says for the environment and the deployable named, at the moment named or at <see cref="Now" /> in <see cref="Utc" />.</summary>
+    public static IReadOnlyList<ActivityLine> Node(DeploymentsReport report, string environment, string deployable = "ui", DateTimeOffset? now = null) =>
+        DeploymentActivity.OfNode(report, environment, Slug, deployable, now ?? Now, Utc);
+
+    /// <summary>The lines under the environment's name, with the report's own marks of it, at the moment named or at <see cref="Now" /> in <see cref="Utc" />.</summary>
+    public static IReadOnlyList<ActivityLine> Environment(DeploymentsReport report, string environment, DateTimeOffset? now = null) =>
+        DeploymentActivity.OfEnvironment(report, environment, report.Marks(environment, Slug, Ui, now ?? Now), now ?? Now, Utc);
+
+    /// <summary>The kind the line says.</summary>
+    public static string KindOf(ActivityLine line) => line.Kind;
+
+    /// <summary>True when the line carries the address of the task, and leads a reader to it.</summary>
+    public static bool HasLink(ActivityLine line) => line.Url is not null;
+
+    /// <summary>
+    /// True for the kinds a deployment that is still in flight says - waiting, deploying, queued - and not for the
+    /// freezes, and not for what ended: the kinds in the order <see cref="ActivityKind.All" /> says them, with the
+    /// three that are in flight first.
+    /// </summary>
+    public static bool IsInFlight(ActivityLine line) =>
+        line.Kind is ActivityKind.Waiting or ActivityKind.Deploying or ActivityKind.Queued;
+
+    /// <summary>The sentence of the line's tooltip.</summary>
+    public static string TitleOf(ActivityLine line) => line.Title;
+
+    /// <summary>True when the line's title names the word, as the words compare themselves: in the case the word is written in, and ordinal.</summary>
+    public static bool TitleMentions(ActivityLine line, string word) =>
+        line.Title.Contains(word, StringComparison.Ordinal);
+}
+
+/// <summary>
+/// The one way a health test names the node's states and tallies them into a summary: the four states
+/// by the word the tests say them - <see cref="Healthy" />, <see cref="Unhealthy" />, <see cref="Pending" />
+/// and <see cref="Unreachable" /> - the heap of answers a test builds from the answers given,
+/// <see cref="States(HealthState[])" />, and the heap of <see cref="States(HealthState, int)" /> answers that
+/// all say the one state, and the summary the counts make, <see cref="Summary(int, int, int)" />, beside
+/// the summary the states make, <see cref="Summary(HealthState[])" />, counted through
+/// <see cref="HealthSummary.Of" />. This is the one place a <see cref="HealthState" /> is named in the tests:
+/// the health and version files that used to declare their own four aliases and, in
+/// <see cref="HealthSummaryEdgeCaseTests" />, their own <c>Summary</c> and <c>States</c> builders, now name the
+/// states, the summary and the heap builders through <see cref="HealthStates" /> - so a new <c>HealthState</c>,
+/// or a moved default, is written here once and not in every file. The node-version fixtures that stand on the
+/// states - the regional builders, the one-past sentinel and the pinned reading - are held by <see cref="Nodes" />
+/// in <c>Fixtures/Nodes.cs</c>. The <c>Unknown</c> a serving test casts for an absent state is that file's own word
+/// and is not kept here; the <c>Unnamed</c> of the version tests is the number one past the four states and is held
+/// by <see cref="Nodes" />.
+/// </summary>
+public static class HealthStates
+{
+    /// <summary>The endpoint answered, and answered well.</summary>
+    public const HealthState Healthy = HealthState.Healthy;
+
+    /// <summary>The endpoint answered, and answered anything but well.</summary>
+    public const HealthState Unhealthy = HealthState.Unhealthy;
+
+    /// <summary>The check has not been made yet.</summary>
+    public const HealthState Pending = HealthState.Pending;
+
+    /// <summary>The endpoint did not answer at all.</summary>
+    public const HealthState Unreachable = HealthState.Unreachable;
+
+    /// <summary>A heap of answers built from the answers given, in the order given.</summary>
+    public static HealthState[] States(params HealthState[] states) => states;
+
+    /// <summary>A heap of <paramref name="count" /> answers that all say the one <paramref name="state" />.</summary>
+    public static HealthState[] States(HealthState state, int count) =>
+        [.. Enumerable.Repeat(state, count)];
+
+    /// <summary>The summary built of the three counts the header weighs: the total, the healthy count, the pending count.</summary>
+    public static HealthSummary Summary(int total, int healthy, int pending) =>
+        new(total, healthy, pending);
+
+    /// <summary>The summary the answers make, counted through <see cref="HealthSummary.Of" />: one total for each,
+    /// the healthy and the pending of them counted as they say themselves.</summary>
+    public static HealthSummary Summary(params HealthState[] states) =>
+        HealthSummary.Of(states);
+}
+
+/// <summary>
+/// The deployable-name boundary the address and <see cref="ApplicationText.IsName(string)" /> hold a name to: the
+/// longest name taken, sixty-four letters and digits, and the name one character past it. Three test files spelled
+/// these out on their own - a 64-character literal twice and a builder once (#1118) - so a change to the bound had to
+/// be chased into each; they now share these two, and <see cref="ApplicationNamesObjectMotherTests" /> holds them to
+/// the bound the class itself declares. They are constants so an <c>[InlineData]</c> may name them.
+/// </summary>
+public static class ApplicationNames
+{
+    /// <summary>The longest deployable name the address takes - 64 characters of letters and digits.</summary>
+    public const string Longest = "n123456789012345678901234567890123456789012345678901234567890123";
+
+    /// <summary>One character past the longest deployable name the address takes.</summary>
+    public const string LongestPlusOne = Longest + "4";
+}
+
+/// <summary>
+/// The one way a test walks a <see cref="ViewAddress" /> parsed from a hash: parse it, assert the
+/// whole record against the address built from the named parts, assert each of the five parts by
+/// name, assert the hash the address writes back, and assert the round trip. The four test files
+/// that pin <c>src/Dashboard/Runtime/ViewAddress.cs</c> each wrote this walk again for every
+/// behaviour they test (#1119); a new test that needs to say something the walk does not cover
+/// (identity of a fixed address, the <c>ToHash</c> of an address built by hand) asserts that
+/// itself and calls this for the walk.
+/// </summary>
+public static class ViewAddresses
+{
+    /// <summary>
+    /// Parses <paramref name="hash" /> and asserts the whole address, each of its five parts by
+    /// name, the hash it writes back, and the round trip through <see cref="ViewAddress.ToHash" />
+    /// and <see cref="ViewAddress.Parse(string)" />.
+    /// </summary>
+    /// <param name="hash">The hash to parse; may be <c>null</c>.</param>
+    /// <param name="view">The <see cref="DashboardView" /> the parsed address must carry.</param>
+    /// <param name="environment">The environment name, or <c>null</c> for none.</param>
+    /// <param name="database">Whether the runtime view's database zoom is set.</param>
+    /// <param name="application">The deployable's name, or <c>null</c> for none.</param>
+    /// <param name="audience">The work items filter.</param>
+    public static void AssertHash(
+        string? hash,
+        DashboardView view,
+        string? environment = null,
+        bool database = false,
+        string? application = null,
+        WorkAudience audience = WorkAudience.All)
+    {
+        var address = ViewAddress.Parse(hash);
+        var expected = new ViewAddress(view, environment, database, application, audience);
+
+        Assert.Equal(expected, address);
+        Assert.Equal(view, address.View);
+        Assert.Equal(environment, address.Environment);
+        Assert.Equal(database, address.Database);
+        Assert.Equal(application, address.Application);
+        Assert.Equal(audience, address.Audience);
+
+        var written = expected.ToHash();
+        Assert.Equal(written, address.ToHash());
+        Assert.Equal(address, ViewAddress.Parse(address.ToHash()));
+    }
+}
+
+/// <summary>
+/// The one way a test builds a <see cref="Deployment" />: the four parts a file must give - the project,
+/// the environment, the release, and the state with the word the file wrote for it - and nothing else, so a
+/// deployment the test means to be bare is bare in every file alike. The seven test files that used to build
+/// the record by hand each declared their own private builder under a name of their own, and the copies drifted:
+/// a <c>StateText</c> one file said was <c>"paused"</c> and another said was <c>"as the file wrote it"</c> and a
+/// third said was the state's own word, a <c>Since</c> one file left as nothing and another set to its own moment,
+/// and the two <c>DateTimeOffset?</c> - <c>Since</c> and <c>Finished</c> - sitting side by side positionally so a
+/// swap of them was silent. A caller that wants a part beyond the four names it, and the record's own
+/// <c>with {}</c> handles the rest, so the positional order is written here once and not in every file.
+/// </summary>
+public static class Deployments
+{
+    /// <summary>
+    /// A deployment of the four parts a file must give - the <paramref name="project" /> in the
+    /// <paramref name="environment" />, the <paramref name="release" />, in the <paramref name="state" /> with the
+    /// <paramref name="stateText" /> the file wrote - and nothing else: no start, no end, no address, no account
+    /// that started it, no wait. The defaults are the ones the majority of the callers stood on.
+    /// </summary>
+    public static Deployment Bare(
+        string project = "demo-ui",
+        string environment = "uat",
+        string release = "1",
+        DeploymentState state = DeploymentState.Unknown,
+        string stateText = "paused") =>
+        new(project, environment, release, state, stateText, null, null, null);
+
+    /// <summary>
+    /// A deployment in the <paramref name="state" />, the <paramref name="finished" /> and the
+    /// <paramref name="since" /> named, for the flight and marking questions: a deployment the test means to be in
+    /// a state with the moments named, and nothing else. The <paramref name="stateText" /> defaults to the state's
+    /// own word in lower case, the way the file says it. Named parameters keep <c>Since</c> and <c>Finished</c>
+    /// apart: a swap of them is a compile error here, not a silent swap.
+    /// </summary>
+    public static Deployment InState(
+        DeploymentState state,
+        DateTimeOffset? finished = null,
+        DateTimeOffset? since = null,
+        string stateText = "",
+        string project = "demo-ui",
+        string environment = "uat",
+        string release = "1",
+        Uri? url = null,
+        string? startedBy = null,
+        DeploymentWait? waitsFor = null) =>
+        new(project, environment, release, state, stateText.Length == 0 ? state.ToString().ToLowerInvariant() : stateText, since, finished, url, startedBy, waitsFor);
+
+    /// <summary>
+    /// A deployment in flight - <see cref="DeploymentState.Executing" /> - the <paramref name="since" /> named or
+    /// three minutes before <paramref name="finished" />, and no end: the shape a mark of an in-flight deployment
+    /// is built from.
+    /// </summary>
+    public static Deployment InFlight(
+        string environment = "uat",
+        string project = "demo-ui",
+        string release = "1",
+        DateTimeOffset? since = null,
+        DateTimeOffset? finished = null) =>
+        InState(DeploymentState.Executing, finished: null, since: since ?? finished?.AddMinutes(-3) ?? null, project: project, environment: environment, release: release);
+
+    /// <summary>
+    /// A deployment that ended - the <paramref name="state" /> named, the <paramref name="finished" /> named - the
+    /// shape a mark of an ended deployment is built from.
+    /// </summary>
+    public static Deployment Ended(
+        DeploymentState state,
+        DateTimeOffset finished,
+        string environment = "uat",
+        string project = "demo-api",
+        string release = "2") =>
+        InState(state, finished: finished, since: finished.AddMinutes(-10), project: project, environment: environment, release: release);
+}
+
+/// <summary>
+/// The one mother for the health tile: the tile itself (a node or a Front Door endpoint), the check of it
+/// (a <see cref="ProbeResult" /> at the moment every health test stands at), and the reading of its telemetry
+/// (a <see cref="TelemetrySnapshot" />). The six test files that each declared their own tile factory —
+/// <c>TargetStatusTests.Node</c>, <c>TrendTests.Node</c>, <c>TrendsHelperTests.Node</c>,
+/// <c>HealthHelperCoverageTests.Node</c>, <c>TargetTileClusterCardEnvironmentDeliveryTests.Node</c> and
+/// <c>TargetStatusEdgeCaseTests.Node</c> — now share the shape the mother keeps, and the eight files that
+/// each built their own <c>ProbeResult</c> or <c>TelemetrySnapshot</c> by hand can name the part they move
+/// rather than re-declaring the whole record.
+/// <para>
+/// The moment is the one the health tests have always stood at — 2026-10-04T22:00Z, the same instant as
+/// <see cref="ProbeResults" />'s and <see cref="NodeObservations" />'s default now — so a check built here
+/// and a check built there are the check of the same instant, and the fact that an unreachable node holds no
+/// status and no latency is written once, in <see cref="Check" />, and not in two files and left out in five.
+/// </para>
+/// </summary>
+public static class Tiles
+{
+    /// <summary>The moment every health test stands at: 2026-10-04T22:00Z, UTC.</summary>
+    public static readonly DateTimeOffset At = new(2026, 10, 4, 22, 0, 0, TimeSpan.Zero);
+
+    /// <summary>
+    /// The tile of a node: its name, region and role, each named or the default, the address derived from the name
+    /// the way every health test has always derived it — <c>https://{name}.example.net</c>.
+    /// </summary>
+    public static TargetStatus Node(string name = "app-west", string? region = "westus3", string? role = "primary") =>
+        new(TargetKind.Node, name, new Uri($"https://{name}.example.net"), region, role);
+
+    /// <summary>The tile of a deployable's Front Door endpoint, named or the default of <see cref="TargetStatus.FrontDoorName" />.</summary>
+    public static TargetStatus FrontDoor(string name = TargetStatus.FrontDoorName) =>
+        new(TargetKind.FrontDoor, name, new Uri($"https://{name.Replace(' ', '-')}.example.net"));
+
+    /// <summary>
+    /// The check of a tile at the <paramref name="second" /> offset from <see cref="At" />: an unreachable endpoint
+    /// holds no status and no latency, every other state has 200 in 12 ms, and the version named or the default of
+    /// nothing. The shape <c>TargetStatusTests.Result</c> and <c>TargetStatusEdgeCaseTests.Result</c> each wrote for
+    /// themselves, written here once.
+    /// </summary>
+    public static ProbeResult Check(HealthState state, int second = 0, string? version = null) =>
+        new(state, state == HealthState.Unreachable ? null : 200, state == HealthState.Unreachable ? null : 12, At.AddSeconds(second), version);
+
+    /// <summary>
+    /// The telemetry reading of a tile at <see cref="At" />: the requests and SQL named, and the CPU named as the
+    /// process's vitals with an uptime of 600 — the shape <c>TrendTests.Sample</c> wrote for itself, written here
+    /// once. A reading with no CPU says no process at all.
+    /// </summary>
+    public static TelemetrySnapshot Reading(int requests = 12, int sql = 0, double? cpu = null) =>
+        new(requests, requests, 0, 0, null, 0, 0, sql, null, 0, At)
+        {
+            Process = cpu is null ? null : new ProcessVitals(cpu, null, null, null, null, null, 600),
+        };
 }

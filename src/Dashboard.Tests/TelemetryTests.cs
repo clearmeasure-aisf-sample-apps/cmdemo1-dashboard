@@ -70,7 +70,7 @@ public class TelemetryTests
     [Fact]
     public void TheTopologyCarriesTheTelemetryPathAndTheTrafficPaths()
     {
-        var topology = TopologyParser.Parse(WithTelemetry).Topology!;
+        var topology = TopologyReading.Valid(WithTelemetry);
 
         var ui = topology.Environments[0].Deployables[0];
         Assert.Equal("/_telemetry", ui.TelemetryPath);
@@ -82,15 +82,15 @@ public class TelemetryTests
     [Fact]
     public void ATrafficPathThatIsNotTextIsAnError()
     {
-        var result = TopologyParser.Parse(WithTelemetry.Replace("\"api/workorders/summary\"", "42", StringComparison.Ordinal));
+        var errors = TopologyReading.Errors(WithTelemetry.Replace("\"api/workorders/summary\"", "42", StringComparison.Ordinal));
 
-        Assert.Contains(result.Errors, error => error.Contains("trafficPaths", StringComparison.Ordinal));
+        Assert.Contains(errors, error => error.Contains("trafficPaths", StringComparison.Ordinal));
     }
 
     [Fact]
     public void TrafficGoesToTheFrontDoorAddressOrElseThePrimaryWebApp()
     {
-        var topology = TopologyParser.Parse(WithTelemetry).Topology!;
+        var topology = TopologyReading.Valid(WithTelemetry);
 
         var uat = TrafficPlan.For(topology.Environments[0])!;
         var dev = TrafficPlan.For(topology.Environments[1])!;
@@ -142,7 +142,7 @@ public class TelemetryTests
     [Fact]
     public void ADeployableWithAnEmptyListOfTrafficPathsTakesNoGeneratedTraffic()
     {
-        var topology = TopologyParser.Parse("""
+        var topology = TopologyReading.Valid("""
             { "environments": [ { "name": "uat", "deployables": [
                 { "name": "ui", "frontDoor": null, "nodes": [ { "name": "uat/ui", "role": "primary", "url": "https://ui.uat.example.net" } ] },
                 { "name": "dashboard", "frontDoor": null, "healthPath": "/", "trafficPaths": [],
@@ -150,7 +150,7 @@ public class TelemetryTests
               { "name": "prod", "deployables": [
                 { "name": "dashboard", "frontDoor": null, "healthPath": "/", "trafficPaths": [],
                   "nodes": [ { "name": "prod/dashboard", "role": "primary", "url": "https://dashboard.prod.example.net" } ] } ] } ] }
-            """).Topology!;
+            """);
 
         var uat = TrafficPlan.For(topology.Environments[0])!;
 
@@ -170,7 +170,7 @@ public class TelemetryTests
             _ => StubHandler.Answer(HttpStatusCode.OK, "Healthy"),
         });
         var http = new HttpClient(handler);
-        var monitor = new DashboardMonitor(TopologyParser.Parse(WithTelemetry).Topology!, new NodeProber(http, time), new PinnedVersionsReader(http, time), time);
+        var monitor = new DashboardMonitor(TopologyReading.Valid(WithTelemetry), new NodeProber(http, time), new PinnedVersionsReader(http, time), time, pageAddress: new Uri(Optics.Page));
 
         await monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
 
@@ -187,7 +187,7 @@ public class TelemetryTests
 
     private static EnvironmentStatus Uat(TelemetrySnapshot? primary, TelemetrySnapshot? standby)
     {
-        var topology = TopologyParser.Parse(WebAppDiagram.Topology).Topology!;
+        var topology = TopologyReading.Valid(WebAppDiagram.Topology);
         var uat = new EnvironmentStatus(topology.Environments.Single(environment => environment.Name == "uat"));
         var ui = uat.Deployables[0];
         ui.FrontDoor!.Record(new ProbeResult(HealthState.Healthy, 200, 40, Now, "2.4.21"));
@@ -265,6 +265,44 @@ public class TelemetryTests
         var database = payload.Nodes.Single(tile => tile.Alias == "sqldb");
         Assert.Equal("62 queries/min", database.Facts);
         Assert.Contains("62 while handling requests, 103 in the background (mostly the message bus polling the database)", database.Title, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The optional telemetry sentence of a reachable database follows the period of the sentence the container apps'
+    /// exit says too (#1733): the sentence itself is the same whether or not the apps tell their queries apart.
+    /// </summary>
+    [Fact]
+    public void TheBackgroundQueriesAreSaidAfterTheSentenceTheAppsWithoutTelemetrySay()
+    {
+        var told = RuntimePayloadBuilder.Build(Manifest(), Uat(Split(62, 55), Split(0, 48)), Page, TimeZoneInfo.Utc).Nodes.Single(tile => tile.Alias == "sqldb");
+        var silent = RuntimePayloadBuilder.Build(Manifest(), Uat(null, null), Page, TimeZoneInfo.Utc).Nodes.Single(tile => tile.Alias == "sqldb");
+
+        // The same sentence as the app that reports nothing, and the telemetry sentence appended after its period.
+        Assert.StartsWith(silent.Title, told.Title, StringComparison.Ordinal);
+        Assert.Equal(
+            " Queries per minute, counted by the web apps: 62 while handling requests, 103 in the background (mostly the message bus polling the database).",
+            told.Title[silent.Title.Length..]);
+    }
+
+    /// <summary>
+    /// The reachable database's optional sentence of the web apps' queries per minute never runs into the period of
+    /// the sentence before it (#1754): when it is there, it starts after that period and its own leading space and
+    /// ends with its own full stop; when it is not, the title ends with the first sentence's period alone.
+    /// </summary>
+    [Fact]
+    public void TheQueriesSentenceOfTheReachableDatabaseNeverRunsIntoThePeriodBeforeIt()
+    {
+        var withSplit = RuntimePayloadBuilder.Build(Manifest(), Uat(Split(62, 55), Split(0, 48)), Page, TimeZoneInfo.Utc).Nodes.Single(tile => tile.Alias == "sqldb").Title;
+        var withoutSplit = RuntimePayloadBuilder.Build(Manifest(), Uat(Snapshot(), Snapshot(sql: 3)), Page, TimeZoneInfo.Utc).Nodes.Single(tile => tile.Alias == "sqldb").Title;
+
+        // The clause stands after the period and its own space, and ends with its own full stop.
+        Assert.Contains(" connected to it (last 22:00:00). Queries per minute, counted by the web apps:", withSplit, StringComparison.Ordinal);
+        Assert.DoesNotContain(".Queries per minute", withSplit, StringComparison.Ordinal);
+        Assert.EndsWith("database).", withSplit, StringComparison.Ordinal);
+
+        // Without a split the clause is not there: the title ends with the first sentence's period.
+        Assert.EndsWith(" connected to it (last 22:00:00).", withoutSplit, StringComparison.Ordinal);
+        Assert.DoesNotContain("Queries per minute", withoutSplit, StringComparison.Ordinal);
     }
 
     [Fact]

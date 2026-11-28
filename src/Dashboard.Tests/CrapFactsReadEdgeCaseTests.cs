@@ -60,13 +60,13 @@ public class CrapFactsReadEdgeCaseTests
         Assert.Equal(new CrapFacts(41, 30, expected), CrapOf($$"""{ "max": 41, "threshold": 30, "overThreshold": {{count}} }"""));
     }
 
-    /// <summary>A count said at the half rounds to the even whole, so a half of a method over is none over.</summary>
+    /// <summary>A count said at the half rounds away from zero (#1328), so a half of a method over is one over.</summary>
     [Theory]
     [InlineData("0.4", 0)]
-    [InlineData("0.5", 0)]
+    [InlineData("0.5", 1)]
     [InlineData("1.5", 2)]
-    [InlineData("2.5", 2)]
-    public void ACountAtTheHalfRoundsToTheEvenWhole(string count, int expected)
+    [InlineData("2.5", 3)]
+    public void ACountAtTheHalfRoundsUpToTheNextWhole(string count, int expected)
     {
         Assert.Equal(new CrapFacts(null, null, expected), CrapOf($$"""{ "overThreshold": {{count}} }"""));
     }
@@ -114,8 +114,6 @@ public class CrapFactsReadEdgeCaseTests
         Assert.Equal(new CrapFacts(null, 30, null), CrapOf("""{ "Max": 28.5, "threshold": 30, "overthreshold": 0 }"""));
     }
 
-    /// <summary>The CRAP facts one answer reports, as the dashboard reads them: the version stands so that the answer is
-    /// a build whatever the section says.</summary>
-    private static CrapFacts? CrapOf(string crap) =>
-        BuildInfo.Parse($$"""{ "version": "2.4.15", "crap": {{crap}} }""")!.Crap;
+    /// <summary>The CRAP facts one answer reports, as the dashboard reads them.</summary>
+    private static CrapFacts? CrapOf(string crap) => BuildAnswers.Of("crap", crap).Crap;
 }

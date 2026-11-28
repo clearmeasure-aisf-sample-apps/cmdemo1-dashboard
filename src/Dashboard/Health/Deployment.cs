@@ -25,6 +25,59 @@ public sealed record Deployment(
     string? StartedBy = null,
     DeploymentWait? WaitsFor = null)
 {
+    // The entry words of the deployments file, named once so a rename in the contract cannot silently read
+    // null in one list while the true word sits untyped in the other. The six shared words are read by
+    // <see cref="DeploymentActivity"/>'s <c>RecentDeployment</c> too; the three private ones are <c>Deployment</c>'s own.
+
+    /// <summary>The word of the Octopus project the deployment is to.</summary>
+    internal const string ProjectWord = "project";
+
+    /// <summary>The word of the environment the deployment is to.</summary>
+    internal const string EnvironmentWord = "environment";
+
+    /// <summary>The word of the release the deployment carries.</summary>
+    internal const string ReleaseWord = "release";
+
+    /// <summary>The word of the moment the deployment ended.</summary>
+    internal const string FinishedWord = "finished";
+
+    /// <summary>The word of the account that started the deployment.</summary>
+    internal const string StartedByWord = "startedBy";
+
+    /// <summary>The word of the address of the task in Octopus Deploy.</summary>
+    internal const string UrlWord = "url";
+
+    /// <summary>The word of the state of the deployment, in the file's own word.</summary>
+    private const string StateWord = "state";
+
+    /// <summary>The word of the moment the deployment started, or was queued.</summary>
+    private const string SinceWord = "since";
+
+    /// <summary>The word of what the deployment waits for while it is waiting.</summary>
+    private const string WaitsForWord = "waitsFor";
+
+    // The values of <c>state</c>, named once beside the entry words: what the file says a deployment is doing, as
+    // opposed to the entry's own name. <c>DeploymentText.Shape</c> (its <c>ExecutingShape</c> to <c>EndedShape</c>)
+    // and <c>ActivityKind</c> carry the same letters as dot-shape classes and line kinds; these are the file's words,
+    // and the only ones <see cref="Of"/> matches.
+
+    /// <summary>The value of <c>state</c> for a deployment waiting behind another task.</summary>
+    private const string QueuedState = "queued";
+
+    /// <summary>The value of <c>state</c> for a deployment running now.</summary>
+    private const string ExecutingState = "executing";
+
+    /// <summary>The value of <c>state</c> for a deployment stopped for a person.</summary>
+    private const string WaitingState = "waiting";
+
+    /// <summary>The value of <c>state</c> for a deployment that succeeded.</summary>
+    private const string SucceededState = "succeeded";
+
+    /// <summary>The value of <c>state</c> for a deployment that failed.</summary>
+    private const string FailedState = "failed";
+
+    /// <summary>The value of <c>state</c> for a deployment that was canceled.</summary>
+    private const string CanceledState = "canceled";
     /// <summary>
     /// True while it has not ended: queued, executing or waiting. A state the page does not know counts while the
     /// file gives it no end.
@@ -42,10 +95,19 @@ public sealed record Deployment(
     /// </summary>
     public bool IsMarkedAt(DateTimeOffset now) => InFlight || (Finished is { } ended && now - ended < DeploymentsReport.EndedFor);
 
+    /// <summary>
+    /// The moment the page counts this deployment from: when it started, or when it was queued while it has not
+    /// started, while it is in flight; when it ended otherwise. Null when the file's time does not parse, and for one
+    /// that ended at no time the file can say. What a mark says of the moment's age is
+    /// <see cref="DeploymentMark.Minutes"/>; the sentence says an age only of an end, and <see cref="IsMarkedAt"/> asks
+    /// how lately it ended, so neither counts from here.
+    /// </summary>
+    internal DateTimeOffset? CountsFrom => InFlight ? Since : Finished;
+
     /// <summary>An entry without a project, an environment, a release or a state is left out.</summary>
     internal static Deployment? Read(JsonElement element) =>
-        JsonRead.Text(element, "project") is { } project && JsonRead.Text(element, "environment") is { } environment
-            && JsonRead.Text(element, "release") is { } release && JsonRead.Text(element, "state") is { } state
+        JsonRead.Text(element, ProjectWord) is { } project && JsonRead.Text(element, EnvironmentWord) is { } environment
+            && JsonRead.Text(element, ReleaseWord) is { } release && JsonRead.Text(element, StateWord) is { } state
             && Of(state) is var meant
             ? new Deployment(
                 project,
@@ -53,24 +115,28 @@ public sealed record Deployment(
                 release,
                 meant,
                 state,
-                JsonRead.Time(element, "since"),
-                JsonRead.Time(element, "finished"),
-                JsonRead.Address(element, "url"),
-                JsonRead.Text(element, "startedBy"),
-                meant == DeploymentState.Waiting ? DeploymentWait.Read(JsonRead.Section(element, "waitsFor")) : null)
+                JsonRead.Time(element, SinceWord),
+                JsonRead.Time(element, FinishedWord),
+                JsonRead.Address(element, UrlWord),
+                JsonRead.Text(element, StartedByWord),
+                meant == DeploymentState.Waiting ? DeploymentWait.Read(JsonRead.Section(element, WaitsForWord)) : null)
             : null;
 
     /// <summary>The state a word of the file means; <see cref="DeploymentState.Unknown"/> for one the page does not know.</summary>
     internal static DeploymentState Of(string state) => state.ToLowerInvariant() switch
     {
-        "queued" => DeploymentState.Queued,
-        "executing" => DeploymentState.Executing,
-        "waiting" => DeploymentState.Waiting,
-        "succeeded" => DeploymentState.Succeeded,
-        "failed" => DeploymentState.Failed,
-        "canceled" => DeploymentState.Canceled,
+        QueuedState => DeploymentState.Queued,
+        ExecutingState => DeploymentState.Executing,
+        WaitingState => DeploymentState.Waiting,
+        SucceededState => DeploymentState.Succeeded,
+        FailedState => DeploymentState.Failed,
+        CanceledState => DeploymentState.Canceled,
         _ => DeploymentState.Unknown,
     };
+
+    /// <summary>True for the three ways a deployment ends: succeeded, failed or canceled. The single source of truth for that rule.</summary>
+    internal static bool Ended(DeploymentState state) =>
+        state is DeploymentState.Succeeded or DeploymentState.Failed or DeploymentState.Canceled;
 }
 
 public enum DeploymentState

@@ -36,6 +36,15 @@ public sealed record RuntimeApplicationChange(string Environment, string? Deploy
 /// <param name="Runs">A node reported it; false for the version the environment pins.</param>
 public sealed record ApplicationVersion(string Text, bool Runs);
 
+/// <summary>The role of a deployable's node and the version it last reported (null when it reported none).</summary>
+public sealed record NodeReport(string? Role, string? Version)
+{
+    /// <summary>True when the node reported a version that is more than whitespace.</summary>
+    public bool Reported => !string.IsNullOrWhiteSpace(Version);
+    /// <summary>True when the role is the primary's, by NodeRole.IsPrimary (role compared untrimmed).</summary>
+    public bool IsPrimary => NodeRole.IsPrimary(Role);
+}
+
 public enum ApplicationReadState
 {
     /// <summary>The file answered and is a JSON object.</summary>
@@ -48,12 +57,28 @@ public enum ApplicationReadState
     Failed,
 }
 
-/// <summary>The outcome of asking for <c>&lt;version&gt;.json</c>.</summary>
-public sealed record ApplicationRead(ApplicationReadState State, ApplicationArchitecture? Architecture = null)
+/// <summary>
+/// The outcome of asking for <c>&lt;version&gt;.json</c>: the three states it says, and, for the one that failed, the
+/// reasons why - said in the word and the way of <see cref="RuntimeIndexResult.Failed"/> and
+/// <see cref="RuntimeParseResult{T}.Failed"/>. A read or a missing file carries no problems.
+/// </summary>
+/// <param name="State">What the ask answered.</param>
+/// <param name="Architecture">The assemblies, when the state is <see cref="ApplicationReadState.Read" />; else null.</param>
+/// <param name="Problems">Why the file could not be read, in the order they were found; empty but for <see cref="ApplicationReadState.Failed" />.</param>
+public sealed record ApplicationRead(ApplicationReadState State, ApplicationArchitecture? Architecture, IReadOnlyList<string> Problems)
 {
-    public static ApplicationRead Missing { get; } = new(ApplicationReadState.Missing);
+    /// <summary>HTTP 404: the named outcome that is no problem - the repository published none of that version.</summary>
+    public static ApplicationRead Missing { get; } = new(ApplicationReadState.Missing, null, []);
 
-    public static ApplicationRead Failed { get; } = new(ApplicationReadState.Failed);
+    /// <summary>
+    /// The file is no JSON object or could not be read: failed, with the reasons why. One reason or many, given one by
+    /// one, or a list gathered beforehand and handed over as it is (the same list, not a copy).
+    /// </summary>
+    /// <param name="problems">Why the file could not be read, in the order they were found.</param>
+    public static ApplicationRead Failed(params string[] problems) => new(ApplicationReadState.Failed, null, problems);
+
+    /// <summary>The file was read: the architecture, with no problems.</summary>
+    public static ApplicationRead Read(ApplicationArchitecture architecture) => new(ApplicationReadState.Read, architecture, []);
 }
 
 /// <summary>
@@ -66,26 +91,19 @@ public static class ApplicationParser
     private const int MostAssemblies = 2000;
     private const int MostEntries = 1000;
     private const int LongestText = 300;
-
-    private static readonly JsonDocumentOptions Options = new()
-    {
-        AllowTrailingCommas = true,
-        CommentHandling = JsonCommentHandling.Skip,
-    };
+    private const string NameField = "name";
+    private const string EntryField = "entry";
+    private const string AssembliesField = "assemblies";
+    private const string PackagesField = "packages";
+    private const string ReferencesField = "references";
+    private const string KindField = "kind";
+    private const string ProcessField = "process";
+    private const string TruncatedField = "truncated";
+    private const string VersionField = "version";
 
     public static ApplicationArchitecture? Parse(string? json)
     {
-        if (string.IsNullOrWhiteSpace(json))
-        {
-            return null;
-        }
-
-        JsonDocument document;
-        try
-        {
-            document = JsonDocument.Parse(json, Options);
-        }
-        catch (JsonException)
+        if (!RuntimeManifestParser.TryOpen(json, out var document, out _))
         {
             return null;
         }
@@ -93,40 +111,37 @@ public static class ApplicationParser
         using (document)
         {
             var root = document.RootElement;
-            if (root.ValueKind != JsonValueKind.Object)
-            {
-                return null;
-            }
+            var entry = Text(root, EntryField);
+            var assemblies = JsonRead.Items(root, AssembliesField)
+                .Take(MostAssemblies)
+                .Select(element => Assembly(element, entry))
+                .OfType<ApplicationAssembly>()
+                .ToList();
 
-            var entry = Text(root, "entry");
-            var assemblies = new List<ApplicationAssembly>();
-            foreach (var element in JsonRead.Items(root, "assemblies").Take(MostAssemblies))
-            {
-                if (Text(element, "name") is not { } name)
-                {
-                    continue;
-                }
-
-                var packages = JsonRead.Items(element, "packages")
-                    .Take(MostEntries)
-                    .Where(package => Text(package, "name") is not null)
-                    .Select(package => new ApplicationPackage(Text(package, "name")!, Text(package, "version")))
-                    .ToList();
-                assemblies.Add(new ApplicationAssembly(
-                    name,
-                    JsonRead.Flag(element, "entry") ?? string.Equals(name, entry, StringComparison.Ordinal),
-                    Strings(element, "references"),
-                    packages));
-            }
-
-            return new ApplicationArchitecture(Text(root, "kind"), Text(root, "process"), entry, assemblies, JsonRead.Flag(root, "truncated") ?? false);
+            return new ApplicationArchitecture(Text(root, KindField), Text(root, ProcessField), entry, assemblies, JsonRead.Flag(root, TruncatedField) ?? false);
         }
     }
 
     private static string? Text(JsonElement parent, string name) =>
         JsonRead.Text(parent, name) is { } text ? Shorten(text) : null;
 
-    private static string Shorten(string text) => text.Length <= LongestText ? text : text[..LongestText];
+    private static string Shorten(string text) => Clip.At(text, LongestText);
+
+    private static ApplicationPackage? Package(JsonElement package) =>
+        Text(package, NameField) is { } name ? new ApplicationPackage(name, Text(package, VersionField)) : null;
+
+    private static ApplicationAssembly? Assembly(JsonElement element, string? entry) =>
+        Text(element, NameField) is { } name
+            ? new ApplicationAssembly(
+                name,
+                JsonRead.Flag(element, EntryField) ?? string.Equals(name, entry, StringComparison.Ordinal),
+                Strings(element, ReferencesField),
+                JsonRead.Items(element, PackagesField)
+                    .Take(MostEntries)
+                    .Select(Package)
+                    .OfType<ApplicationPackage>()
+                    .ToList())
+            : null;
 
     private static List<string> Strings(JsonElement parent, string name) =>
     [
@@ -197,13 +212,13 @@ public static class ApplicationText
     /// known), else the one the environment pins; null when neither is known.
     /// </summary>
     /// <param name="nodes">The deployable's nodes in their order: the role and the version each last reported.</param>
-    public static ApplicationVersion? Version(IEnumerable<(string? Role, string? Version)> nodes, string? pinned)
+    public static ApplicationVersion? Version(IEnumerable<NodeReport> nodes, string? pinned)
     {
         ArgumentNullException.ThrowIfNull(nodes);
-        var running = nodes.Where(node => !string.IsNullOrWhiteSpace(node.Version)).ToList();
+        var running = nodes.Where(node => node.Reported).ToList();
         if (running.Count > 0)
         {
-            var chosen = running.FirstOrDefault(node => NodeRole.IsPrimary(node.Role), running[0]);
+            var chosen = running.FirstOrDefault(node => node.IsPrimary, running[0]);
             return new ApplicationVersion(chosen.Version!.Trim(), Runs: true);
         }
 
@@ -225,7 +240,7 @@ public static class ApplicationText
             return null;
         }
 
-        var nodes = boxes.Select(box => (box.Role, CheckedNode(environment, box.Url)?.Version));
+        var nodes = boxes.Select(box => new NodeReport(box.Role, CheckedNode(environment, box.Url)?.Version));
         return Version(nodes, PinOf(environment, DeployableOf(boxes)));
     }
 
@@ -269,7 +284,7 @@ public static class ApplicationText
     {
         ArgumentNullException.ThrowIfNull(architecture);
         return IsVersion(version)
-            ? new Uri($"{architecture.AbsoluteUri.TrimEnd('/')}/{Uri.EscapeDataString(version!)}.{extension}")
+            ? architecture.AppendPath($"{Uri.EscapeDataString(version!)}.{extension}")
             : null;
     }
 
@@ -280,16 +295,27 @@ public static class ApplicationText
         var count = architecture.Assemblies.Count;
         if (count == 0)
         {
-            return architecture.Process is { } process
-                ? $"Architecture of {deployable} {version}: no assemblies, process {process}"
-                : $"Architecture of {deployable} {version}: no assemblies";
+            return WithTail(EmptyLead(deployable, version), "process", architecture.Process);
         }
 
-        var counted = Plural.Of(count, "assembly", "assemblies");
-        return architecture.Entry is { } entry
-            ? $"Assemblies of {deployable} {version}: {counted}, entry {entry}"
-            : $"Assemblies of {deployable} {version}: {counted}";
+        return WithTail(CountedLead(deployable, version, Plural.Of(count, "assembly", "assemblies")), "entry", architecture.Entry);
     }
+
+    /// <summary>The lead of the no-assemblies alternative text: <c>Architecture of ui 1.0.42: no assemblies</c>.</summary>
+    private static string EmptyLead(string deployable, string version) =>
+        $"Architecture of {deployable} {version}: no assemblies";
+
+    /// <summary>The lead of the counted alternative text: <c>Assemblies of ui 1.0.42: 3 assemblies</c>.</summary>
+    private static string CountedLead(string deployable, string version, string counted) =>
+        $"Assemblies of {deployable} {version}: {counted}";
+
+    /// <summary>
+    /// The optional tail of the alternative text: the value as it stands after its word - <c>, process dotnet
+    /// Ui.Server.dll</c> - and nothing for the nothing: the empty word is still a word the file named, so the only
+    /// value refused a tail is the null alone, never a word of whitespace.
+    /// </summary>
+    private static string WithTail(string lead, string word, string? value) =>
+        value is null ? lead : $"{lead}, {word} {value}";
 
     /// <summary>What the artifact is and how it starts: <c>container image, process: dotnet Ui.Server.dll</c>; null when the file says neither.</summary>
     public static string? KindLine(ApplicationArchitecture architecture)
@@ -311,13 +337,30 @@ public static class ApplicationText
         return architecture.Truncated ? "The diagram and the list show only a part of the assemblies." : null;
     }
 
-    /// <summary>The line of a version whose file did not answer; null for one that was read.</summary>
-    public static string? ProblemLine(string deployable, string version, ApplicationReadState state) => state switch
+    /// <summary>The line of a version whose file did not answer, saying what it could not read; null for one that was read.</summary>
+    public static string? ProblemLine(string deployable, string version, ApplicationRead read) => read switch
     {
-        ApplicationReadState.Missing => $"No architecture diagram of {deployable} {version} yet: its repository publishes one with each release.",
-        ApplicationReadState.Failed => $"The architecture diagram of {deployable} {version} could not be read.",
+        { State: ApplicationReadState.Failed, Problems.Count: > 0 } =>
+            $"{NotReadLead(deployable, version)}: {string.Join(ProblemSeparator, read.Problems)}",
+        { } => ProblemLine(deployable, version, read.State),
         _ => null,
     };
+
+    /// <summary>The line of a version whose file did not answer, by its state alone; null for one that was read.</summary>
+    public static string? ProblemLine(string deployable, string version, ApplicationReadState state) => state switch
+    {
+        ApplicationReadState.Missing => NotYetLine(deployable, version),
+        ApplicationReadState.Failed => $"{NotReadLead(deployable, version)}.",
+        _ => null,
+    };
+
+    /// <summary>The lead of the Failed line: <c>The architecture diagram of ui 1.0.42 could not be read</c>.</summary>
+    private static string NotReadLead(string deployable, string version) =>
+        $"The architecture diagram of {deployable} {version} could not be read";
+
+    /// <summary>The Missing line: <c>No architecture diagram of ui 1.0.42 yet: its repository publishes one with each release.</c></summary>
+    private static string NotYetLine(string deployable, string version) =>
+        $"No architecture diagram of {deployable} {version} yet: its repository publishes one with each release.";
 
     /// <summary>The line of a version the page asks no file for.</summary>
     public static string RefusedLine(string deployable) => $"The version of {deployable} names no file: no diagram is asked for.";
@@ -325,8 +368,8 @@ public static class ApplicationText
     /// <summary>
     /// The links of the view's heading row: where the names of the deployable's boxes led before the boxes zoomed.
     /// Per box its own address (<c>links.site</c>, else <c>url</c>) and, where it has one, its page in the Azure
-    /// portal (<c>links.portal</c> of its node in the topology, else of the manifest). One box: "Open the app" and
-    /// "Open in the Azure portal"; several: each link names its box.
+    /// portal (<c>links.portal</c> of its node in the topology, else of the manifest). One box: <see cref="LinkText.OpenTheApp"/> and
+    /// <see cref="LinkText.OpenInPortal"/>; several: each link names its box by <see cref="LinkText.Open(string)"/>.
     /// </summary>
     /// <param name="boxes">The deployable's boxes, as <see cref="Boxes(RuntimeManifest, string?)"/> orders them.</param>
     /// <param name="environment">The monitor's environment of the diagram; null when the topology has none.</param>
@@ -353,28 +396,32 @@ public static class ApplicationText
 
     /// <summary>
     /// The link to where a box's app is: <c>links.site</c>, else the node's <c>url</c> - and only when that one is
-    /// https. Named "Open the app" when the box is <paramref name="alone" /> in its row, else after the box.
+    /// https. Named <see cref="LinkText.OpenTheApp"/> when the box is <paramref name="alone" /> in its row, else by
+    /// <see cref="LinkText.Open(string)"/>.
     /// </summary>
     private static ViewLink? SiteOf(RuntimeNode box, bool alone) =>
         (box.Links?[RuntimeBoxLink.Site] ?? box.Url) is { } site && site.Scheme == Uri.UriSchemeHttps
             ? ViewLink.To(
                 site,
-                alone ? "Open the app" : $"Open {box.Name}",
-                $"{box.Name}: {site.Host}, as a browser opens it{RuntimeBoxLink.NewTabSuffix}")
+                alone ? LinkText.OpenTheApp : LinkText.Open(box.Name),
+                RuntimeBoxLink.SiteTitle(box.Name, site))
             : null;
 
     /// <summary>
     /// The link to a box's page in the Azure portal: <c>links.portal</c> of its <paramref name="node" /> in the
-    /// topology, else of the box. Named "Open in the Azure portal" when the box is <paramref name="alone" /> in its
+    /// topology, else of the box. Named <see cref="LinkText.OpenInPortal"/> when the box is <paramref name="alone" /> in its
     /// row, else after the box.
     /// </summary>
-    private static ViewLink? PortalOf(RuntimeNode box, TargetStatus? node, bool alone) =>
-        (node?.Links[LinkSet.Portal] ?? box.Links?[LinkSet.Portal]) is { } portal
-            ? ViewLink.To(
-                portal,
-                alone ? "Open in the Azure portal" : $"{box.Name} in the Azure portal",
-                LinkText.Portal($"{box.Name} in the Azure portal"))
-            : null;
+    private static ViewLink? PortalOf(RuntimeNode box, TargetStatus? node, bool alone)
+    {
+        if ((node?.Links[LinkSet.Portal] ?? box.Links?[LinkSet.Portal]) is not { } portal)
+        {
+            return null;
+        }
+
+        var named = LinkText.InPortal(box.Name);
+        return ViewLink.To(portal, alone ? LinkText.OpenInPortal : named, LinkText.Portal(named));
+    }
 
     /// <summary>
     /// The node of the environment a box stands for, found by its address as its tile is - the first such node, in
@@ -403,6 +450,25 @@ public static class ApplicationText
     {
         ArgumentNullException.ThrowIfNull(package);
         return package.Version is { } version ? $"{package.Name} {version}" : package.Name;
+    }
+
+    private const string ListSeparator = ", ";
+
+    /// <summary>The separator between the problems of a file that could not be read.</summary>
+    private const string ProblemSeparator = "; ";
+
+    /// <summary>The references of an assembly as the list names them: <c>Core, DataAccess</c>; empty when there are none.</summary>
+    public static string References(ApplicationAssembly assembly)
+    {
+        ArgumentNullException.ThrowIfNull(assembly);
+        return string.Join(ListSeparator, assembly.References);
+    }
+
+    /// <summary>The packages of an assembly as the list names them: <c>Serilog 4.0.1, MediatR</c>; empty when there are none.</summary>
+    public static string Packages(ApplicationAssembly assembly)
+    {
+        ArgumentNullException.ThrowIfNull(assembly);
+        return string.Join(ListSeparator, assembly.Packages.Select(Package));
     }
 }
 

@@ -44,19 +44,22 @@ public class DashboardMonitorEdgeCaseTests
             TopologyParser.Parse(topology).Topology!,
             new NodeProber(http, _time),
             new PinnedVersionsReader(http, _time),
-            _time);
+            _time,
+            pageAddress: new Uri(Optics.Page));
     }
 
     // ----- the intervals -----
 
-    /// <summary>The intervals the page and the site agree on: the delivery facts, the cost and the dashboard's own
-    /// build facts are each read every five minutes. The deployments file is read every minute; that one stands in
-    /// <see cref="DeploymentsTests" />.</summary>
+    /// <summary>The intervals the page and the site agree on: the delivery facts, the cost, the work items, Resource
+    /// Health and the dashboard's own build facts are each read every five minutes. The deployments file is read every
+    /// minute; that one stands in <see cref="DeploymentsTests" />.</summary>
     [Fact]
     public void TheDeliveryCostAndDashboardBuildIntervalsAreFiveMinutes()
     {
         Assert.Equal(TimeSpan.FromMinutes(5), DashboardMonitor.DeliveryInterval);
         Assert.Equal(TimeSpan.FromMinutes(5), DashboardMonitor.CostInterval);
+        Assert.Equal(TimeSpan.FromMinutes(5), DashboardMonitor.WorkItemsInterval);
+        Assert.Equal(TimeSpan.FromMinutes(5), DashboardMonitor.ResourceHealthInterval);
         Assert.Equal(TimeSpan.FromMinutes(5), DashboardMonitor.DashboardBuildRetry);
     }
 
@@ -68,12 +71,12 @@ public class DashboardMonitorEdgeCaseTests
     [Fact]
     public void TheMonitorIsAskedForItsTopologyAndOnlyForIt()
     {
-        var error = Assert.Throws<ArgumentNullException>(() => new DashboardMonitor(null!, null!, null!, null!));
+        var error = Assert.Throws<ArgumentNullException>(() => new DashboardMonitor(null!, null!, null!, null!, pageAddress: new Uri(Optics.Page)));
 
         Assert.Equal("topology", error.ParamName);
 
         var topology = TopologyParser.Parse(Optics.Topology).Topology!;
-        var monitor = new DashboardMonitor(topology, null!, null!, null!);
+        var monitor = new DashboardMonitor(topology, null!, null!, null!, pageAddress: new Uri(Optics.Page));
 
         Assert.Same(topology, monitor.Topology);
         Assert.NotNull(monitor.Events);

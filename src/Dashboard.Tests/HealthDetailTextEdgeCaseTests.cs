@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Reflection;
 
 namespace Dashboard.Tests;
@@ -286,6 +287,49 @@ public class HealthDetailTextEdgeCaseTests
         Assert.Equal(expected, HealthDetailText.Summary(detail));
     }
 
+    /// <summary>The every-entry-healthy line takes the noun from <c>Plural</c> and the tail from the class's own
+    /// word: one entry is the singular <c>1 check healthy</c> - the one place the singular stands - and three are
+    /// the plural <c>3 checks healthy</c>, so the noun and the tail say the same sentence the class says everywhere
+    /// else. The zero count is pinned above in <see cref="TheShortLineOfAnAnswerThatNamesNothingSaysNoneInItsOwnWords" />.</summary>
+    [Theory]
+    [InlineData(1, "1 check healthy")]
+    [InlineData(3, "3 checks healthy")]
+    public void TheShortLineOfEveryEntryHealthySaysTheNounAndTheHealthyTail(int count, string expected)
+    {
+        var detail = Detail([.. Enumerable.Range(0, count).Select(index => Entry($"Check{index}", CheckState.Healthy))]);
+
+        Assert.Equal(expected, HealthDetailText.Summary(detail));
+    }
+
+    /// <summary>The some-failing line counts the failing entries against the whole and takes its noun from
+    /// <c>Plural</c> with the class's own tail: two of two are the whole answer failing, two of five are a part of
+    /// it, and the noun agrees with the whole count - the two that is the failing count still says the plural the
+    /// whole carries. The one-failing line names the entry instead and is pinned below.</summary>
+    [Theory]
+    [InlineData(2, 2, "2 of 2 checks not healthy")]
+    [InlineData(5, 2, "2 of 5 checks not healthy")]
+    public void TheShortLineOfSomeFailingSaysTheNounAndTheNotHealthyTail(int total, int failing, string expected)
+    {
+        var detail = Detail([.. Enumerable.Range(0, total).Select(index => Entry($"Check{index}", index < failing ? CheckState.Unhealthy : CheckState.Healthy))]);
+
+        Assert.Equal(expected, HealthDetailText.Summary(detail));
+    }
+
+    /// <summary>The some-failing line is written with the invariant culture, so the thread culture the page reads
+    /// it in says the same sentence: the noun and the counts stand the same under Finnish, and the tail is a word
+    /// of this class, not of a culture.</summary>
+    [Theory]
+    [InlineData(2, 2, "2 of 2 checks not healthy")]
+    [InlineData(5, 2, "2 of 5 checks not healthy")]
+    public void TheShortLineOfSomeFailingSaysTheNounAndTailTheSameUnderFinnish(int total, int failing, string expected)
+    {
+        var detail = Detail([.. Enumerable.Range(0, total).Select(index => Entry($"Check{index}", index < failing ? CheckState.Unhealthy : CheckState.Healthy))]);
+
+        var said = CultureScope.Says("fi-FI", () => HealthDetailText.Summary(detail));
+
+        Assert.Equal(expected, said);
+    }
+
     /// <summary>The name in the short line is cut to the twenty characters a line of the diagram holds, and one
     /// character under that it is kept whole: the name of exactly twenty stands as the app registered it, the one of
     /// twenty-two loses its last two letters to the ellipsis, and a name that breaks in a space gives the space up
@@ -437,15 +481,19 @@ public class HealthDetailTextEdgeCaseTests
     }
 
     /// <summary>An entry whose words are the empty word, a blank or nothing but full stops is named with its state
-    /// and a colon, and with whatever of its words the trimming leaves: the empty text and a row of full stops both
-    /// end as nothing after the colon, and the three spaces of a blank stand there as the blank they are - unlike
-    /// the entry that says no words at all, which is named with its state and no colon.</summary>
+    /// alone: the one trimming the words are joined by (#1167) leaves nothing of them, and an entry that is left
+    /// with nothing is named the way the entry that says no words at all is - with its state and no colon, and no
+    /// blank standing behind it.</summary>
     [Theory]
-    [InlineData("", "Not healthy: Queue (Unhealthy: )")]
-    [InlineData("   ", "Not healthy: Queue (Unhealthy:    )")]
-    [InlineData("...", "Not healthy: Queue (Unhealthy: )")]
+    [InlineData("", "Not healthy: Queue (Unhealthy)")]
+    [InlineData("   ", "Not healthy: Queue (Unhealthy)")]
+    [InlineData(".", "Not healthy: Queue (Unhealthy)")]
+    [InlineData(". .", "Not healthy: Queue (Unhealthy)")]
+    [InlineData("...", "Not healthy: Queue (Unhealthy)")]
     [InlineData("Login failed.", "Not healthy: Queue (Unhealthy: Login failed)")]
     [InlineData("Login failed....", "Not healthy: Queue (Unhealthy: Login failed)")]
+    [InlineData("Login failed. ", "Not healthy: Queue (Unhealthy: Login failed)")]
+    [InlineData("  Login failed", "Not healthy: Queue (Unhealthy: Login failed)")]
     public void TheReasonSaysAnEntryWhoseWordsAreBlankOrNothingButFullStops(string description, string expected) =>
         Assert.Equal(expected, HealthDetailText.Failed(Detail(Entry("Queue", CheckState.Unhealthy, description))));
 
@@ -468,16 +516,55 @@ public class HealthDetailTextEdgeCaseTests
         Assert.Equal("a (Unhealthy), d (Degraded: D), c (Not known: C)", failed![(failed!.IndexOf(':') + 2)..]);
     }
 
+    // ---------------------------------------------------------- the words under another thread culture
+
+    /// <summary>The words of a length of checking are written with the invariant culture, so the thread culture the
+    /// page reads them in says the same text: the same millisecond is the same word under Finnish, under Russian and
+    /// under the invariant culture the page runs in - the decimal sign, the number and the unit word are all the
+    /// same, and the floor phrase is a word of this class, not of a culture.</summary>
+    [Theory]
+    [InlineData(42.14)]
+    [InlineData(999.96)]
+    [InlineData(1500)]
+    public void ALengthOfCheckingIsSaidTheSameUnderAnotherThreadCulture(double milliseconds)
+    {
+        var invariant = CultureInfo.CurrentCulture;
+        try
+        {
+            var expected = HealthDetailText.Duration(milliseconds);
+
+            CultureInfo.CurrentCulture = new CultureInfo("fi-FI");
+            Assert.Equal(expected, HealthDetailText.Duration(milliseconds));
+
+            CultureInfo.CurrentCulture = new CultureInfo("ru-RU");
+            Assert.Equal(expected, HealthDetailText.Duration(milliseconds));
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = invariant;
+        }
+    }
+
+    /// <summary>The two ends of the rounding these words do, pinned at the values themselves: the smallest shown -
+    /// half of the tenth a number rounds to - is said as the tenth, and the last millisecond under the carry that
+    /// makes a thousand is said as nine hundred and ninety-nine point nine, never as a thousand.</summary>
+    [Fact]
+    public void TheSmallestShownIsSaidAsTheTenthAndTheLastMillisecondUnderACarryAsNineNineNineNine()
+    {
+        Assert.Equal("0.1 ms", HealthDetailText.Duration(0.05));
+        Assert.Equal("999.9 ms", HealthDetailText.Duration(999.94));
+    }
+
     // ---------------------------------------------------------------------- what the class declares itself
 
     /// <summary>The whole public surface of the words of a detailed health check, as the running assembly holds it:
-    /// a static class of no constructor and no instance member, its eight sayers - the word of a state, its place in
-    /// the order of the worst first, the shape of its mark, the tooltip of an entry, a length of checking, the short
-    /// line of an answer, a cut to a line and the reason of a failure - each of them public, static and single, and
-    /// nothing else to call. A ninth word added to the class has to be written here as well, which is the point: a
-    /// mark cannot be drawn with a word nobody decided what it means.</summary>
+    /// a static class of no constructor and no instance member, its nine sayers - the word of a state, its place in
+    /// the order of the worst first, the shape of its mark, the tooltip of an entry, the phrase of one failing entry,
+    /// a length of checking, the short line of an answer, a cut to a line and the reason of a failure - each of them
+    /// public, static and single, and nothing else to call. A tenth word added to the class has to be written here as
+    /// well, which is the point: a mark cannot be drawn with a word nobody decided what it means.</summary>
     [Fact]
-    public void TheClassIsTheEightSayersOfThePagesWordsAndNothingElse()
+    public void TheClassIsTheNineSayersOfThePagesWordsAndNothingElse()
     {
         var type = typeof(HealthDetailText);
 
@@ -488,16 +575,17 @@ public class HealthDetailTextEdgeCaseTests
         var methods = type.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly);
 
         Assert.Equal(
-            ["Brief", "Duration", "Failed", "Icon", "Label", "Severity", "Summary", "Title"],
+            ["Brief", "Duration", "Failed", "Failing", "Icon", "Label", "Severity", "Summary", "Title"],
             methods.Select(method => method.Name).Order(StringComparer.Ordinal));
-        Assert.Equal(8, methods.Length);
+        Assert.Equal(9, methods.Length);
         Assert.All(methods, method => Assert.True(method.IsStatic));
-        Assert.Equal(8, methods.Select(method => method.Name).Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(9, methods.Select(method => method.Name).Distinct(StringComparer.Ordinal).Count());
 
         Assert.Equal(typeof(string), type.GetMethod("Label")!.ReturnType);
         Assert.Equal(typeof(int), type.GetMethod("Severity")!.ReturnType);
         Assert.Equal(typeof(HealthState), type.GetMethod("Icon")!.ReturnType);
         Assert.Equal(typeof(string), type.GetMethod("Title")!.ReturnType);
+        Assert.Equal(typeof(string), type.GetMethod("Failing")!.ReturnType);
         Assert.Equal(typeof(string), type.GetMethod("Duration")!.ReturnType);
         Assert.Equal(typeof(string), type.GetMethod("Summary")!.ReturnType);
         Assert.Equal(typeof(string), type.GetMethod("Brief")!.ReturnType);
@@ -509,6 +597,9 @@ public class HealthDetailTextEdgeCaseTests
         Assert.Equal(
             [typeof(HealthCheckEntry)],
             type.GetMethod("Title")!.GetParameters().Select(parameter => parameter.ParameterType));
+        Assert.Equal(
+            [typeof(HealthCheckEntry)],
+            type.GetMethod("Failing")!.GetParameters().Select(parameter => parameter.ParameterType));
         Assert.Equal(
             [typeof(double)],
             type.GetMethod("Duration")!.GetParameters().Select(parameter => parameter.ParameterType));

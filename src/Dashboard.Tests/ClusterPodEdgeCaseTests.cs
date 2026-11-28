@@ -172,9 +172,7 @@ public class ClusterPodEdgeCaseTests
     [Fact]
     public void APodKeepsTheNothingItIsGiven()
     {
-        var pod = new ClusterPod(
-            "web-1", null, null, null, ClusterPod.Unknown, false, null, null, 0, null, null,
-            ResourceUse.None, ResourceUse.None);
+        var pod = ClusterFixture.SilentPod("web-1", ClusterPod.Unknown);
 
         Assert.Equal("web-1", pod.Name);
         Assert.Null(pod.Workload);
@@ -401,7 +399,7 @@ public class ClusterPodEdgeCaseTests
         Assert.Equal(new ResourceUse(21000000, 268435456, 536870912), podMemory);
 
         var (bareName, bareWorkload, bareKind, bareNode, barePhase, bareReady, bareContainers, bareContainersReady, bareRestarts, bareReason, bareStartedAt, bareCpu, bareMemory) =
-            new ClusterPod("web-1", null, null, null, ClusterPod.Unknown, false, null, null, 0, null, null, ResourceUse.None, ResourceUse.None);
+            ClusterFixture.SilentPod("web-1", ClusterPod.Unknown);
 
         Assert.Equal("web-1", bareName);
         Assert.Null(bareWorkload);
@@ -442,7 +440,7 @@ public class ClusterPodEdgeCaseTests
             + "ContainersReady = , Restarts = 0, Reason = , StartedAt = , "
             + "Cpu = ResourceUse { Usage = , Requests = , Limits = , Allocatable =  }, "
             + "Memory = ResourceUse { Usage = , Requests = , Limits = , Allocatable =  }, Label = web-1 }",
-            Words(new ClusterPod("web-1", null, null, null, ClusterPod.Unknown, false, null, null, 0, null, null, ResourceUse.None, ResourceUse.None)));
+            Words(ClusterFixture.SilentPod("web-1", ClusterPod.Unknown)));
     }
 
     /// <summary>
@@ -614,7 +612,7 @@ public class ClusterPodEdgeCaseTests
     [Fact]
     public void APodWithNoResourcePartsSaidSaysTheEmptyResourceUseConstant()
     {
-        var pod = new ClusterPod("web-1", null, null, null, ClusterPod.Unknown, false, null, null, 0, null, null, ResourceUse.None, ResourceUse.None);
+        var pod = ClusterFixture.SilentPod("web-1", ClusterPod.Unknown);
 
         Assert.Contains($"Cpu = {RecordWords.EmptyResourceUse}", Words(pod), StringComparison.Ordinal);
         Assert.Contains($"Memory = {RecordWords.EmptyResourceUse}", Words(pod), StringComparison.Ordinal);
@@ -640,19 +638,5 @@ public class ClusterPodEdgeCaseTests
     /// <summary>The words a pod says its parts in, taken in the invariant culture whatever the reader of this test
     /// happens to be: the parts themselves outlast any reader, which is pinned on its own further up this file, so
     /// the strings there are the point and the culture only the way to say them once.</summary>
-    private static string Words(ClusterPod pod)
-    {
-        ArgumentNullException.ThrowIfNull(pod);
-
-        var reader = Thread.CurrentThread.CurrentCulture;
-        try
-        {
-            Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture;
-            return pod.ToString();
-        }
-        finally
-        {
-            Thread.CurrentThread.CurrentCulture = reader;
-        }
-    }
+    private static string Words(ClusterPod pod) => ViewerCulture.Invariant(() => pod.ToString()!);
 }

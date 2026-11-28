@@ -8,27 +8,41 @@ public sealed class DeployableStatus
         ArgumentNullException.ThrowIfNull(info);
         Info = info;
         FrontDoor = TargetStatus.ForFrontDoor(info);
-        Nodes = [.. info.Nodes.Select(TargetStatus.ForNode)];
+        TargetStatus[] nodes = [.. info.Nodes.Select(TargetStatus.ForNode)];
+        Nodes = nodes;
+        // One list of the deployable's tiles, made once here and answered by <see cref="Targets" /> on every read:
+        // the Front Door tile first where there is one, the nodes after it in the order of the topology.
+        Targets = FrontDoor is null ? nodes : [FrontDoor, .. nodes];
         BuildSource = info.BuildPath is null ? null : Nodes.FirstOrDefault(node => node.IsPrimary) ?? (Nodes.Count > 0 ? Nodes[0] : null);
-        Pinned = info.PinUrl is null ? null : PinnedVersions.Pending;
+        _pin.Show(info.PinUrl is null ? null : PinnedVersions.Pending);
     }
 
     /// <summary>
-    /// The last reading of the deployable's own pin (<c>pinUrl</c>, a Kustomize file); a failed reading replaces a good
-    /// one. Null when the topology names none: the environment's <c>versions.json</c> then holds the pin.
+    /// The reading of the deployable's own pin: what the page shows of it, and the last reading that succeeded,
+    /// owned by one <see cref="Reading{T}" /> so that the rule a new reading is kept by is written once.
     /// </summary>
-    public PinnedVersions? Pinned { get; private set; }
+    private readonly Reading<PinnedVersions> _pin = new();
 
-    /// <summary>The last reading of the deployable's own pin that succeeded: what a new reading is compared with to find a new pin.</summary>
-    public PinnedVersions? LastReadPinned { get; private set; }
+    /// <summary>
+    /// The reading of the deployable's own pin (<c>pinUrl</c>, a Kustomize file) of this round: what the page shows
+    /// of it. A reading that failed replaces what the page shows but not what the next reading is compared with.
+    /// Null when the topology names none: the environment's <c>versions.json</c> then holds the pin.
+    /// </summary>
+    public PinnedVersions? Pinned => _pin.Current;
+
+    /// <summary>
+    /// The last reading of the deployable's own pin that succeeded: what a new reading is compared with to find a new
+    /// pin. Null until a reading that succeeded comes.
+    /// </summary>
+    public PinnedVersions? LastReadPinned => _pin.LastGood;
 
     public void RecordPin(PinnedVersions pinned)
     {
         ArgumentNullException.ThrowIfNull(pinned);
-        Pinned = pinned;
+        _pin.Show(pinned);
     }
 
-    public void RememberPin(PinnedVersions pinned) => LastReadPinned = pinned;
+    public void RecordGoodPin(PinnedVersions pinned) => _pin.Remember(pinned);
 
     /// <summary>The node asked for the build facts: the primary; null when the topology names no <c>buildPath</c>.</summary>
     public TargetStatus? BuildSource { get; }
@@ -71,8 +85,13 @@ public sealed class DeployableStatus
 
     public IReadOnlyList<TargetStatus> Nodes { get; }
 
-    /// <summary>The Front Door endpoint first, then the nodes in the order of the topology.</summary>
-    public IEnumerable<TargetStatus> Targets => FrontDoor is null ? Nodes : Nodes.Prepend(FrontDoor);
+    /// <summary>
+    /// The tiles of the deployable's endpoints, one stored list read on every call: the Front Door tile first
+    /// where there is one, the nodes after it in the order of the topology - the same instances as
+    /// <see cref="FrontDoor" /> and <see cref="Nodes" />, and one list rather than a sequence made again on each
+    /// read.
+    /// </summary>
+    public IReadOnlyList<TargetStatus> Targets { get; }
 
     public ServingAssessment Assess() => Assess(out _);
 
@@ -92,8 +111,20 @@ public sealed class DeployableStatus
     {
         var healths = Nodes.Select(node => node.ToNodeHealth()).ToList();
         var assessment = ServingAssessment.Assess(healths, FrontDoor?.State);
-        var expected = assessment.Serving;
-        serving = [.. Nodes.Where((_, index) => expected.Any(health => ReferenceEquals(health, healths[index])))];
+        serving = ServingTiles(assessment.Serving);
         return assessment;
+    }
+
+    /// <summary>
+    /// The tiles of the deployable's nodes that the healths of a serving decision name, in the order of the
+    /// topology: matched by the health a tile reads - every part of it, the state included - and not by which
+    /// instance the decision holds, so a decision that answers with a restated copy of a node's health still finds
+    /// the tile the node is.
+    /// </summary>
+    public IReadOnlyList<TargetStatus> ServingTiles(IReadOnlyList<NodeHealth> expected)
+    {
+        ArgumentNullException.ThrowIfNull(expected);
+        var serving = new HashSet<NodeHealth>(expected);
+        return [.. Nodes.Where(node => serving.Contains(node.ToNodeHealth()))];
     }
 }

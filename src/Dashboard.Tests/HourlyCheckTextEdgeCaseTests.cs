@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Dashboard.Tests;
 
 /// <summary>
@@ -103,20 +105,46 @@ public class HourlyCheckTextEdgeCaseTests
         Assert.Equal(line, HourlyCheckText.Result(reports, Now));
     }
 
+    // ---------------------------------------------------------------- the line, in a culture that is not the invariant one
+
+    /// <summary>
+    /// The line is said in the invariant culture and does not follow the culture the thread stands in: with the
+    /// thread in <c>fi-FI</c>, where a comma would otherwise take the place of a decimal point, the line is the
+    /// same word for word - the separator between the result word and the age is the comma the invariant culture
+    /// says, and the age is counted in the whole units the invariant culture counts them in.
+    /// </summary>
+    [Fact]
+    public void TheLineIsSaidInTheInvariantCultureAndNotTheThreadsCulture()
+    {
+        var reports = Reports("ui", new HourlyCheck(HourlyCheck.Healthy, Checked));
+        var original = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = new CultureInfo("fi-FI");
+
+            Assert.Equal("hourly: healthy, 40 min ago", HourlyCheckText.Result(reports, Now));
+            Assert.Equal("24 h: 23 of 24 · 7 d: 160 of 168", HourlyCheckText.Counts(Reports("scorecard", new HourlyCheck(HourlyCheck.Healthy, Checked), new HealthWindow(24, 23), new HealthWindow(168, 160))));
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = original;
+        }
+    }
+
     // ---------------------------------------------------------------- the word the check holds, in the line and the tooltip
 
     /// <summary>
-    /// The line says the word the check carries and the tooltip says it in its own sentence, whichever word the
-    /// check carries: the reading makes the three words it knows, but a check built by hand carries the other case,
-    /// the empty word and the word of spaces just as it holds them, which
-    /// <see cref="HourlyCheckEdgeCaseTests" /> pins of the record itself - and the line and the tooltip say the
-    /// word they are given, the empty word and the word of spaces saying themselves in the spaces they take.
+    /// The line says the word of the result the check holds and the tooltip says it in its own sentence, for each
+    /// of the three results there are, each in its lower-case word. The former cases <c>"HEALTHY"</c>, <c>""</c> and
+    /// <c>" "</c> are retired one for one by <see cref="HourlyCheckResult.Healthy" />,
+    /// <see cref="HourlyCheckResult.Unhealthy" /> and <see cref="HourlyCheckResult.Unreachable" />: a check can no
+    /// longer hold a word outside the three (#897).
     /// </summary>
     [Theory]
-    [InlineData("HEALTHY", "hourly: HEALTHY, 40 min ago", "and found it HEALTHY.")]
-    [InlineData("", "hourly: , 40 min ago", "and found it .")]
-    [InlineData(" ", "hourly:  , 40 min ago", "and found it  .")]
-    public void TheLineAndTheTooltipSayTheWordTheCheckHolds(string word, string line, string sentence)
+    [InlineData(HourlyCheckResult.Healthy, "hourly: healthy, 40 min ago", "and found it healthy.")]
+    [InlineData(HourlyCheckResult.Unhealthy, "hourly: unhealthy, 40 min ago", "and found it unhealthy.")]
+    [InlineData(HourlyCheckResult.Unreachable, "hourly: unreachable, 40 min ago", "and found it unreachable.")]
+    public void TheLineAndTheTooltipSayTheWordTheCheckHolds(HourlyCheckResult word, string line, string sentence)
     {
         var reports = Reports("ui", new HourlyCheck(word, Checked));
 
@@ -125,17 +153,18 @@ public class HourlyCheckTextEdgeCaseTests
     }
 
     /// <summary>
-    /// No word at all is the word the line and the tooltip say: a check built by hand with no word carries none, as
-    /// it carries the empty word, and the line and the tooltip say the line they say with the word the check holds -
-    /// nothing the page refuses and nothing the page fills in.
+    /// A result outside the three is refused before the line or the tooltip says it, rather than said as no word
+    /// (<c>hourly: , 40 min ago</c>). Retires the former test of a check holding no word at all: a check can no
+    /// longer hold a word outside the three (#897), and the only way left to build one is a cast, which
+    /// <see cref="HourlyCheckResultWords.Word" /> refuses.
     /// </summary>
     [Fact]
-    public void TheLineAndTheTooltipSayNoWordWhenTheCheckHoldsNone()
+    public void AResultOutsideTheThreeIsRefusedBeforeTheBoxSaysIt()
     {
-        var reports = Reports("ui", new HourlyCheck(null!, Checked));
+        var reports = Reports("ui", new HourlyCheck((HourlyCheckResult)99, Checked));
 
-        Assert.Equal("hourly: , 40 min ago", HourlyCheckText.Result(reports, Now));
-        Assert.Contains("and found it .", HourlyCheckText.Title(reports, Now, Utc), StringComparison.Ordinal);
+        Assert.Throws<ArgumentOutOfRangeException>(() => HourlyCheckText.Result(reports, Now));
+        Assert.Throws<ArgumentOutOfRangeException>(() => HourlyCheckText.Title(reports, Now, Utc));
     }
 
     // ---------------------------------------------------------------- the counts, where one window counts nothing and the other counts
@@ -290,16 +319,14 @@ public class HourlyCheckTextTemplateTests
     }
 
     /// <summary>
-    /// The words of the two counted windows - <c>24 h</c> and <c>7 d</c> on the box, <c>24 hours</c> and <c>7 days</c>
-    /// in the tooltip - are each written once in <see cref="HourlyCheckText" />: <c>Counts</c> and <c>Title</c> walk
-    /// the same list of windows, so a third window is one entry and the box and its tooltip cannot drift apart.
+    /// The box labels of the two counted windows - <c>24 h</c> and <c>7 d</c> - are each written once as string
+    /// literals in <see cref="HourlyCheckText" />: <c>Counts</c> and <c>Title</c> walk the same list of windows, so
+    /// a third window is one entry and the box and its tooltip cannot drift apart.
     /// </summary>
     [Theory]
     [InlineData(@"\b24 h\b")]
     [InlineData(@"\b7 d\b")]
-    [InlineData(@"\b24 hours\b")]
-    [InlineData(@"\b7 days\b")]
-    public void EachWordOfACountedWindowIsWrittenOnce(string word)
+    public void EachBoxLabelOfACountedWindowIsWrittenOnce(string word)
     {
         var literals = System.Text.RegularExpressions.Regex.Matches(HourlyCheckTextSource(), "\"(?:[^\"\\\\]|\\\\.)*\"")
             .Select(match => match.Value)
@@ -307,6 +334,37 @@ public class HourlyCheckTextTemplateTests
             .ToList();
 
         Assert.Single(literals);
+    }
+
+    /// <summary>
+    /// The tooltip words of the two counted windows - <c>24 hours</c> and <c>7 days</c> - are not written as string
+    /// literals in <see cref="HourlyCheckText" />: they are owned by <see cref="AvailabilityText.DayWindow" /> and
+    /// <see cref="AvailabilityText.WeekWindow" />, and <see cref="HourlyCheckText" /> reads them by reference, so the
+    /// availability line and the box tooltip say the same words.
+    /// </summary>
+    [Theory]
+    [InlineData("AvailabilityText.DayWindow")]
+    [InlineData("AvailabilityText.WeekWindow")]
+    public void TheTooltipWordsAreReadFromAvailabilityText(string reference)
+    {
+        Assert.Contains(reference, HourlyCheckTextSource(), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The sentence words <c>24 hours</c> and <c>7 days</c> appear as string literals zero times in
+    /// <see cref="HourlyCheckText" />: they are owned by <see cref="AvailabilityText" /> and read by reference.
+    /// </summary>
+    [Theory]
+    [InlineData(@"\b24 hours\b")]
+    [InlineData(@"\b7 days\b")]
+    public void TheSentenceWordsAreNotLiteralsInHourlyCheckText(string word)
+    {
+        var literals = System.Text.RegularExpressions.Regex.Matches(HourlyCheckTextSource(), "\"(?:[^\"\\\\]|\\\\.)*\"")
+            .Select(match => match.Value)
+            .Where(literal => System.Text.RegularExpressions.Regex.IsMatch(literal, word))
+            .ToList();
+
+        Assert.Empty(literals);
     }
 
     /// <summary>

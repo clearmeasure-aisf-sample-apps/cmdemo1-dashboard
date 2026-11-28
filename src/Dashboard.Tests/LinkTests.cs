@@ -9,24 +9,23 @@ public class LinkTests
 
     private readonly SignallingTimeProvider _time = new();
 
-    private static readonly Topology Parsed = TopologyParser.Parse(Optics.Topology).Topology!;
+    private static readonly Topology Parsed = TopologyReading.Valid(Optics.Topology);
 
-    private static readonly RuntimeManifest Manifest = new(
+    private static readonly RuntimeManifest Manifest = Manifests.Of(
         "uat",
         [
-            new RuntimeNode("browser", RuntimeNodeKind.Person, "Browser"),
-            new RuntimeNode("fd_ui", RuntimeNodeKind.FrontDoor, "demo-uat-ui", new Uri("https://fd-uat.example.net"), "ui"),
-            new RuntimeNode("app_ui_primary", RuntimeNodeKind.WebApp, "uat-west", new Uri("https://uat-west.example.net"), "ui", "primary", "westus3", "region_primary"),
-            new RuntimeNode("app_ui_standby", RuntimeNodeKind.WebApp, "uat-east", new Uri("https://uat-east.example.net"), "ui", "standby", "eastus2", "region_standby"),
-            new RuntimeNode("sqldb", RuntimeNodeKind.Sql, "sqldb-demo-uat", null, null, null, "centralus", "region_data"),
+            ManifestNodes.Browser(),
+            ManifestNodes.FrontDoor("fd_ui", "demo-uat-ui", "https://fd-uat.example.net", "ui"),
+            ManifestNodes.WebApp("app_ui_primary", "uat-west", "https://uat-west.example.net", "ui", "primary", "westus3", "region_primary"),
+            ManifestNodes.WebApp("app_ui_standby", "uat-east", "https://uat-east.example.net", "ui", "standby", "eastus2", "region_standby"),
+            ManifestNodes.Database("sqldb", "sqldb-demo-uat", "centralus", "region_data"),
         ],
-        [],
         [
-            new RuntimeEdge("browser-to-fd_ui", "browser", "fd_ui", RuntimeEdgeKind.Public),
-            new RuntimeEdge("fd_ui-to-app_ui_primary", "fd_ui", "app_ui_primary", RuntimeEdgeKind.Origin, 1),
-            new RuntimeEdge("fd_ui-to-app_ui_standby", "fd_ui", "app_ui_standby", RuntimeEdgeKind.Origin, 2),
-            new RuntimeEdge("app_ui_primary-to-sqldb", "app_ui_primary", "sqldb", RuntimeEdgeKind.Sql),
-            new RuntimeEdge("app_ui_standby-to-sqldb", "app_ui_standby", "sqldb", RuntimeEdgeKind.Sql),
+            ManifestEdges.Between("browser", "fd_ui", RuntimeEdgeKind.Public),
+            ManifestEdges.Between("fd_ui", "app_ui_primary", RuntimeEdgeKind.Origin, 1),
+            ManifestEdges.Between("fd_ui", "app_ui_standby", RuntimeEdgeKind.Origin, 2),
+            ManifestEdges.Between("app_ui_primary", "sqldb", RuntimeEdgeKind.Sql),
+            ManifestEdges.Between("app_ui_standby", "sqldb", RuntimeEdgeKind.Sql),
         ]);
 
     private async Task<RuntimePayload> PayloadAsync(Func<HttpRequestMessage, HttpResponseMessage>? respond = null, string topology = Optics.Topology)
@@ -80,7 +79,7 @@ public class LinkTests
     [InlineData("""{ "environments": [ { "name": "tdd", "links": { }, "deployables": [ { "links": { "portal": 4 }, "nodes": [ { "url": "https://a.example.net", "links": { "portal": "ftp://a" } } ] } ] } ] }""")]
     public void LinksOfAnotherShapeAreNoLinks(string json)
     {
-        var environment = TopologyParser.Parse(json).Topology!.Environments[0];
+        var environment = TopologyReading.Valid(json).Environments[0];
 
         Assert.Null(environment.Links);
         Assert.Null(environment.Deployables[0].Links);
@@ -96,7 +95,7 @@ public class LinkTests
     [Fact]
     public void TheLinksOfTheSampleTopologyKeepTheirPortalAddresses()
     {
-        var topology = TopologyParser.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "topology.sample.json"))).Topology!;
+        var topology = TopologyReading.Valid(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "topology.sample.json")));
         var uat = topology.Environments.Single(environment => environment.Name == "uat");
         const string Group = "https://portal.azure.com/#@00000000-0000-0000-0000-000000000000/resource/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-cmdemo1-nonprod";
 

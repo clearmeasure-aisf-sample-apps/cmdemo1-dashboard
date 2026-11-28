@@ -32,7 +32,8 @@ public class DashboardMonitorTests
             TopologyParser.Parse(TwoEnvironments).Topology!,
             new NodeProber(http, _time),
             new PinnedVersionsReader(http, _time),
-            _time);
+            _time,
+            pageAddress: new Uri(Optics.Page));
     }
 
     private static HttpResponseMessage Healthy(HttpRequestMessage request) =>
@@ -104,6 +105,36 @@ public class DashboardMonitorTests
         Assert.Equal("Failed over to eastus2", uat.Headline);
         Assert.Equal(FrontDoorAgreement.Agrees, uat.FrontDoor);
         Assert.Equal("uat-east", expected?.Name);
+    }
+
+    /// <summary>
+    /// Repeated reads of <see cref="DashboardMonitor.Summary" /> between changes return the same instance:
+    /// the summary is computed once per change, not once per access, so the four reads the page makes per
+    /// render (the class, the text, the state and the page title) all share one immutable record.
+    /// </summary>
+    [Fact]
+    public async Task RepeatedReadsOfSummaryBetweenChangesReturnTheSameInstance()
+    {
+        var monitor = Monitor(new StubHandler(Healthy));
+
+        // Before any round: five pending nodes.
+        var first = monitor.Summary;
+        Assert.Equal("Checking 5 nodes", first.Text);
+
+        // Repeated reads without a change return the same instance.
+        Assert.Same(first, monitor.Summary);
+        Assert.Same(first, monitor.Summary);
+        Assert.Same(first, monitor.Summary);
+
+        // A round changes the states; the next read is a different instance with the new counts.
+        await monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
+        var afterRound = monitor.Summary;
+        Assert.NotSame(first, afterRound);
+        Assert.Equal("All 5 nodes healthy", afterRound.Text);
+
+        // And repeated reads after the round share that new instance.
+        Assert.Same(afterRound, monitor.Summary);
+        Assert.Same(afterRound, monitor.Summary);
     }
 
     [Fact]
@@ -205,5 +236,66 @@ public class DashboardMonitorTests
         Assert.All(monitor.Targets, target =>
             Assert.Equal([HealthState.Healthy, HealthState.Unhealthy], target.History.Select(result => result.State)));
         Assert.Equal("5 of 5 nodes not healthy", monitor.Summary.Text);
+    }
+
+    /// <summary>
+    /// The serving decision of every deployable is assessed once per round, at the end of it: before a round ends the
+    /// deployable has no serving decision of its own yet, and after it does - and it is compared with the last round's
+    /// decision exactly once. A failover seen in the first round is not repeated by the second, because the second is
+    /// compared with the first's recorded decision, not with nothing.
+    /// </summary>
+    [Fact]
+    public async Task TheServingDecisionIsAssessedOncePerRoundAndComparedWithTheLast()
+    {
+        // uat-west is the primary; make it unreachable so the standby uat-east serves. uat-east stays healthy.
+        var handler = new StubHandler(request => request.RequestUri!.Host == "uat-west.example.net"
+            ? StubHandler.Answer(HttpStatusCode.InternalServerError)
+            : Healthy(request));
+        var monitor = Monitor(handler);
+        var uat = monitor.Environments.Single(environment => environment.Name == "uat").Deployables[0];
+
+        // Before any round the serving decision stands null.
+        Assert.Null(uat.LastServing);
+
+        var round = monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
+        await round.WaitAsync(Patience);
+
+        // After the round the decision is recorded, and it failed over to the standby.
+        Assert.Equal(ServingState.FailedOver, uat.LastServing!.State);
+        Assert.Equal("uat-east", uat.LastServing.Expected?.Name);
+        var afterFirst = monitor.Events.Newest.Count(entry => entry.Kind == EventKind.Serving);
+        Assert.Equal(1, afterFirst);
+
+        // The second round sees the same states: the decision is compared with the recorded one, not with nothing, so
+        // no new serving event is added.
+        await monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
+
+        Assert.Equal(ServingState.FailedOver, uat.LastServing!.State);
+        Assert.Equal("uat-east", uat.LastServing.Expected?.Name);
+        Assert.Equal(1, monitor.Events.Newest.Count(entry => entry.Kind == EventKind.Serving));
+    }
+
+    /// <summary>
+    /// The monitor's file reads are on the one owner the database view's live-file read is on (#1804): each read
+    /// keeps the stamp of its last asking in an <c>IntervalRead</c>, not in a private <c>DateTimeOffset?</c>
+    /// field, so the stamp-when-due rule and the keep of the last good answer stand in one place on the page's
+    /// half and the monitor's half of the dashboard alike.
+    /// </summary>
+    [Fact]
+    public void TheFilesReadsKeepTheirStampsOnTheSharedOwner()
+    {
+        var text = File.ReadAllText(MarkupGuards.SourcePath("Health/DashboardMonitor.cs"));
+
+        Assert.Contains("private readonly IntervalRead<DeliveryReport> _delivery = new(DeliveryInterval);", text, StringComparison.Ordinal);
+        Assert.Contains("private readonly IntervalRead<WorkItemsReport> _workItems = new(WorkItemsInterval);", text, StringComparison.Ordinal);
+        Assert.Contains("private readonly IntervalRead<CostReport> _cost = new(CostInterval);", text, StringComparison.Ordinal);
+        Assert.Contains("private readonly IntervalRead<DeploymentsReport> _deployments = new(DeploymentsInterval);", text, StringComparison.Ordinal);
+        Assert.Contains("private readonly IntervalRead<BuildInfo> _dashboardBuild = new(DashboardBuildRetry);", text, StringComparison.Ordinal);
+        Assert.Contains("private readonly IntervalRead<ResourceHealthReport> _resourceHealth = new(ResourceHealthInterval);", text, StringComparison.Ordinal);
+
+        foreach (var stamp in new[] { "_deliveryReadAt", "_workItemsReadAt", "_costReadAt", "_deploymentsReadAt", "_dashboardBuildAskedAt", "_resourceHealthReadAt" })
+        {
+            Assert.DoesNotContain($"DateTimeOffset? {stamp}", text, StringComparison.Ordinal);
+        }
     }
 }

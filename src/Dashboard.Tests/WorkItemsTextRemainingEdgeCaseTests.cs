@@ -19,7 +19,7 @@ public class WorkItemsTextRemainingEdgeCaseTests
         IReadOnlyList<ColumnVisit>? history = null,
         double? costUsd = null,
         WorkWorker worker = WorkWorker.Unknown) =>
-        new(number, "An item", null, null, column, history ?? [], null, null, [], [], null, WorkItemEnvironments.None, costUsd, worker);
+        new(new WorkItemIdentity(number, "An item", null, null, column), history ?? [], null, null, [], [], null, WorkItemEnvironments.None, costUsd, worker);
 
     private static WorkItemsReport Releases(params WorkRelease[] releases) =>
         new(null, null, WorkItemsStats.Empty, [], releases, null, null);
@@ -31,6 +31,13 @@ public class WorkItemsTextRemainingEdgeCaseTests
     [InlineData(0d, "0 %")]
     [InlineData(0.5, "50 %")]
     public void ARateOfAtMostOneIsAPercentAndOneItselfIsAHundred(double rate, string text) =>
+        Assert.Equal(text, WorkItemsText.Rework(new WorkRework(null, null, rate)));
+
+    [Theory]
+    [InlineData(1.0, "100 %")]
+    [InlineData(1.005, "1.01")]
+    [InlineData(1.25, "1.25")]
+    public void BothSidesOfTheLargestFractionAreSaidTheirOwnWay(double rate, string text) =>
         Assert.Equal(text, WorkItemsText.Rework(new WorkRework(null, null, rate)));
 
     // ---- Duration: the parts a median leaves out ----
@@ -83,6 +90,14 @@ public class WorkItemsTextRemainingEdgeCaseTests
         Assert.Equal(
             "$1.50 per item · $3.00 total · Cursor agent usage",
             WorkItemsText.Cost(new WorkCost(3, "Cursor agent usage"), [Item(1, costUsd: 1), Item(2)]));
+
+    [Fact]
+    public void ACostLineWithANoteSplitsIntoExactlyThreeParts() =>
+        Assert.Equal(3, WorkItemsText.Cost(new WorkCost(3, "Cursor agent usage"), [Item(1, costUsd: 1), Item(2)])!.Split(" · ").Length);
+
+    [Fact]
+    public void ACostLineWithoutANoteSplitsIntoExactlyTwoParts() =>
+        Assert.Equal(2, WorkItemsText.Cost(new WorkCost(3, null), [Item(1, costUsd: 1), Item(2)])!.Split(" · ").Length);
 
     [Fact]
     public void NoMeteredItemIsNoCostEvenWithAPublishedTotal() =>
@@ -144,7 +159,7 @@ public class WorkItemsTextRemainingEdgeCaseTests
         IReadOnlyList<WorkItem> items = [Item(1, worker: WorkWorker.Team), Item(2)];
 
         Assert.Empty(WorkItemsText.Select(items, WorkAudience.Bot));
-        Assert.Equal([1], WorkItemsText.Select(items, WorkAudience.Team).Select(item => item.Number));
+        Assert.Equal([1], WorkItemsText.Select(items, WorkAudience.Team).Select(item => item.Identity.Number));
     }
 
     [Fact]
@@ -153,6 +168,6 @@ public class WorkItemsTextRemainingEdgeCaseTests
         var group = Assert.Single(WorkItemsText.Active([Item(1, "todo"), Item(2, "TODO"), Item(3, "done")]));
 
         Assert.Equal(WorkColumns.Todo, group.Column);
-        Assert.Equal([1, 2], group.Items.Select(item => item.Number));
+        Assert.Equal([1, 2], group.Items.Select(item => item.Identity.Number));
     }
 }

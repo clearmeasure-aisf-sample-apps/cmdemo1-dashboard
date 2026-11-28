@@ -68,10 +68,55 @@ public sealed class LinkSet
 public static class LinkText
 {
     public const string PortalSuffix = " (opens in a new tab; the Azure portal asks you to sign in)";
+
+    /// <summary>
+    /// The visible label of a heading-row link to a resource's page in the Azure portal, used when the link needs no
+    /// box name.
+    /// </summary>
+    internal const string OpenInPortal = "Open in the Azure portal";
+
+    /// <summary>
+    /// The visible label of a heading-row link to an app's own address, used when the link needs no box name.
+    /// </summary>
+    internal const string OpenTheApp = "Open the app";
+
+    /// <summary>
+    /// The visible label of a heading-row link that names its box, <c>Open {subject}</c>.
+    /// </summary>
+    internal static string Open(string subject) => $"Open {subject}";
     public const string OctopusSuffix = " (opens in a new tab; Octopus Deploy asks you to sign in)";
     public const string GitHubSuffix = " (opens in a new tab)";
 
     public static string Portal(string what) => what + PortalSuffix;
+
+    /// <summary>
+    /// The plain words naming a resource by its page in the Azure portal, with no suffix: <c>{subject} in the Azure
+    /// portal</c>.
+    /// </summary>
+    public static string InPortal(string subject) => $"{subject} in the Azure portal";
+
+    /// <summary>
+    /// The accessible name of an environment's group of links: its resources in the Azure portal, its pages of the
+    /// system, or both.
+    /// <c>EnvironmentGroup("tdd", true, true)</c> gives
+    /// <c>"Resources of tdd in the Azure portal, and pages of the system there"</c>;
+    /// <c>EnvironmentGroup("tdd", false, true)</c> gives <c>"Pages of the system in tdd"</c>;
+    /// <c>EnvironmentGroup("tdd", true, false)</c> and <c>EnvironmentGroup("tdd", false, false)</c> both give
+    /// <c>"Resources of tdd in the Azure portal"</c>.
+    /// </summary>
+    /// <param name="environment">The environment's name; not null.</param>
+    /// <param name="hasLinks">Whether the group has at least one resource link.</param>
+    /// <param name="hasPages">Whether the group has at least one page of the system.</param>
+    public static string EnvironmentGroup(string environment, bool hasLinks, bool hasPages)
+    {
+        ArgumentNullException.ThrowIfNull(environment);
+        return (hasLinks, hasPages) switch
+        {
+            (true, true) => $"{InPortal($"Resources of {environment}")}, and pages of the system there",
+            (false, true) => $"Pages of the system in {environment}",
+            _ => InPortal($"Resources of {environment}"),
+        };
+    }
 
     /// <summary>
     /// The one table of a key of <see cref="LinkSet"/> to the sentence its tooltip says of a subject. A new link is one
@@ -81,17 +126,17 @@ public static class LinkText
     private static readonly Dictionary<string, Func<string, string>> Sentences =
         new Dictionary<string, Func<string, string>>(StringComparer.Ordinal)
         {
-            [LinkSet.Portal] = subject => $"The web app {subject} in the Azure portal",
+            [LinkSet.Portal] = subject => InPortal($"The web app {subject}"),
             [LinkSet.LiveMetrics] = subject => $"Live Metrics of Application Insights for {subject}: requests, failures and servers as they happen",
             [LinkSet.Performance] = subject => $"Performance in Application Insights for {subject}: requests and their duration",
             [LinkSet.Failures] = subject => $"Failures in Application Insights for {subject}: failed requests and exceptions",
             [LinkSet.Dependencies] = subject => $"Dependency calls of {subject} (SQL and HTTP) of the last hour, a query in Application Insights Logs",
-            [LinkSet.FrontDoor] = subject => $"The Front Door profile of {subject} in the Azure portal",
+            [LinkSet.FrontDoor] = subject => InPortal($"The Front Door profile of {subject}"),
             [LinkSet.Logs] = subject => $"Requests of {subject} of the last hour, a query in Application Insights Logs",
-            [LinkSet.ApplicationInsights] = subject => $"Application Insights of {subject} in the Azure portal",
+            [LinkSet.ApplicationInsights] = subject => InPortal($"Application Insights of {subject}"),
             [LinkSet.ApplicationMap] = subject => $"The application map of {subject} in Application Insights",
-            [LinkSet.Database] = subject => $"The database of {subject} in the Azure portal",
-            [LinkSet.ResourceGroup] = subject => $"The resource group of {subject} in the Azure portal",
+            [LinkSet.Database] = subject => InPortal($"The database of {subject}"),
+            [LinkSet.ResourceGroup] = subject => InPortal($"The resource group of {subject}"),
         };
 
     /// <summary>The keys the table has a sentence for, matched by their exact spelling.</summary>
@@ -128,7 +173,7 @@ public static class LinkText
     public static Uri? Release(Uri? projectUrl, string? version) =>
         projectUrl is null || string.IsNullOrWhiteSpace(version)
             ? null
-            : new Uri($"{projectUrl.AbsoluteUri.TrimEnd('/')}/deployments/releases/{Uri.EscapeDataString(version)}");
+            : projectUrl.AppendPath($"deployments/releases/{Uri.EscapeDataString(version)}");
 
     public static string ReleaseTitle(string deployable, string version) =>
         $"Release {version} of {deployable} in Octopus Deploy{OctopusSuffix}";

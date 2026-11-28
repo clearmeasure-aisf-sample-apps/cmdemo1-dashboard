@@ -62,10 +62,10 @@ public sealed class ClusterMonitor
     public HistoryBuffer<ClusterSample?> Samples { get; } = new(SampleLength);
 
     /// <summary>The trend of the CPU the nodes use, in cores; null with fewer than two readings.</summary>
-    public Trend? CpuTrend => Trend.Of(Samples.Select(sample => sample?.CpuMillicores / 1000), "CPU used in the cluster", " cores");
+    public Trend? CpuTrend => Trend.Of(Samples.Select(sample => sample?.CpuMillicores / ClusterText.MillicoresPerCore), "CPU used in the cluster", $" {ClusterText.CoresUnit}");
 
     /// <summary>The trend of the memory the nodes use, in GiB; null with fewer than two readings.</summary>
-    public Trend? MemoryTrend => Trend.Of(Samples.Select(sample => sample?.MemoryBytes / (1024d * 1024 * 1024)), "Memory used in the cluster", " GiB");
+    public Trend? MemoryTrend => Trend.Of(Samples.Select(sample => sample?.MemoryBytes / ClusterText.Gibibyte), "Memory used in the cluster", ClusterText.GibibyteTrendUnit);
 
     /// <summary>Reads both files at the same time; each is recorded as it arrives.</summary>
     public Task CheckAsync(CancellationToken cancellationToken) =>
@@ -98,11 +98,7 @@ public sealed class ClusterMonitor
         }
 
         // A check without a live status is a gap in the trend, once there is a trend.
-        var sample = liveness == ClusterLiveness.Live && reading.Value is { } live ? ClusterSample.Of(live) : null;
-        if (sample is not null || Samples.Count > 0)
-        {
-            Samples.Add(sample);
-        }
+        Samples.Record(liveness == ClusterLiveness.Live && reading.Value is { } live ? ClusterSample.Of(live) : null);
 
         _liveness = liveness;
         Status = reading;

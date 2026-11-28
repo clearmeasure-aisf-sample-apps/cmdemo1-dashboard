@@ -30,7 +30,7 @@
                             <th scope="row" class="grid__name">@node.Name</th>
                             <td>
                                 <span class="grid__chips">
-                                    <ClusterBadge State="@(node.Ready ? ClusterState.Healthy : ClusterState.Unreachable)" Label="@(node.Ready ? "Ready" : "NotReady")" Quiet="true" />
+                                    <ClusterBadge State="@ClusterText.NodeBadge(node)" Label="@ClusterText.NodeWords(node)" Quiet="true" />
                                     @foreach (var pressure in node.Pressures)
                                     {
                                         <span class="chip chip--warn" title="@($"The node reports the condition {pressure}")">
@@ -70,15 +70,15 @@
                             </td>
                             <td>
                                 <UseCell Value="@ClusterText.NodeCpu(node.Cpu)" Percent="ClusterText.Share(node.Cpu.Usage, node.Cpu.Allocatable)"
-                                         Label="@($"CPU of {node.Name}, used of what it offers")" />
+                                         Label="@ClusterText.NodeCpuLabel(node)" />
                             </td>
                             <td>
                                 <UseCell Value="@ClusterText.NodeMemory(node.Memory)" Percent="ClusterText.Share(node.Memory.Usage, node.Memory.Allocatable)"
-                                         Label="@($"Memory of {node.Name}, used of what it offers")" />
+                                         Label="@ClusterText.NodeMemoryLabel(node)" />
                             </td>
                             <td>
-                                <UseCell Value="@Pods(node)" Percent="ClusterText.Share(node.Pods, node.PodCapacity)"
-                                         Label="@($"Pods on {node.Name}, of how many it can take")" />
+                                <UseCell Value="@ClusterText.NodePods(node)" Percent="ClusterText.Share(node.Pods, node.PodCapacity)"
+                                         Label="@ClusterText.NodePodsLabel(node)" />
                             </td>
                         </tr>
                     }
@@ -89,7 +89,7 @@
 </section>
 
 @code {
-    private const string None = "—";
+    private const string None = ClusterText.NotGiven;
 
     [Parameter, EditorRequired]
     public ClusterStatus Status { get; set; } = default!;
@@ -100,11 +100,4 @@
 
     [Parameter, EditorRequired]
     public TimeZoneInfo Zone { get; set; } = default!;
-
-    private static string? Pods(ClusterNode node) => (node.Pods, node.PodCapacity) switch
-    {
-        ({ } count, { } capacity) => ClusterText.Of(count, capacity),
-        ({ } count, null) => BuildText.Count(count),
-        _ => null,
-    };
 }

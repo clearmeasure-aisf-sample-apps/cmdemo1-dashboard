@@ -1,18 +1,12 @@
+using System.Globalization;
+using static Dashboard.Tests.ClusterFixture;
+
 namespace Dashboard.Tests;
 
 public class ClusterAssessmentTests
 {
-    private static readonly DateTimeOffset Generated = ClusterFixture.Generated;
-    private static readonly DateTimeOffset Now = Generated.AddSeconds(20);
-    private static readonly TimeZoneInfo Utc = TimeZoneInfo.Utc;
-
     private static ClusterAssessment Live(ClusterStatus status, DateTimeOffset? now = null) =>
         ClusterAssessment.Live(ClusterFixture.Read(status), null, now ?? Now, Utc);
-
-    private static SourceReading<ClusterStatus> Silent(SourceState state = SourceState.Unavailable, string detail = "no answer within 10 s") =>
-        new(state, Detail: detail);
-
-    private static ClusterAssessment Service(AksService service) => ClusterAssessment.Service(ClusterFixture.Read(service));
 
     // ----- A pod -----
 
@@ -136,6 +130,46 @@ public class ClusterAssessmentTests
     }
 
     [Fact]
+    public void AnEmptyListIsNamedAsAnEmptyString()
+    {
+        Assert.Equal(string.Empty, ClusterAssessment.Named(Array.Empty<string>()));
+    }
+
+    [Fact]
+    public void ExactlyNamedProblemsItemsGiveNoMoreClause()
+    {
+        Assert.Equal("a; b; c", ClusterAssessment.Named(["a", "b", "c"]));
+        Assert.Equal("a; b; c; and 2 more", ClusterAssessment.Named(["a", "b", "c", "d", "e"]));
+    }
+
+    [Fact]
+    public void ACountOfExtraItemsHasNoGroupSeparatorUnderANonInvariantThreadCulture()
+    {
+        var culture = CultureInfo.GetCultureInfo("fi-FI");
+        var previous = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = culture;
+            var items = Enumerable.Range(0, ClusterAssessment.NamedProblems + 1000).Select(i => $"p{i}").ToList();
+            var result = ClusterAssessment.Named(items);
+            // The count must use invariant digits: fi-FI would group 1000 with a non-breaking space (U+00A0); the plain form must stand.
+            Assert.EndsWith($"; and {1000} more", result);
+            Assert.DoesNotContain("\u00a0", result);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previous;
+        }
+    }
+
+    [Fact]
+    public void ANullListThrowsArgumentNullExceptionWithParamNameItems()
+    {
+        var error = Assert.Throws<ArgumentNullException>(() => ClusterAssessment.Named(null!));
+        Assert.Equal("items", error.ParamName);
+    }
+
+    [Fact]
     public void AStatusWithoutANodeIsUnhealthy()
     {
         var status = ClusterFixture.Status([], ClusterFixture.Space("apps", ClusterFixture.Pod("ui")));
@@ -153,6 +187,31 @@ public class ClusterAssessmentTests
 
         Assert.Equal(new ClusterAssessment(ClusterState.Checking, "Starting", "1 pod is starting: ui in apps"), Live(one));
         Assert.Equal(new ClusterAssessment(ClusterState.Checking, "Starting", "2 pods are starting: ui in apps; db in apps"), Live(two));
+    }
+
+    [Fact]
+    public void ThreeStartingPodsAreNamedWithoutATail()
+    {
+        var status = ClusterFixture.Status(
+            null,
+            ClusterFixture.Space(
+                "apps",
+                ClusterFixture.Pod("a", ready: false, age: TimeSpan.FromSeconds(40)),
+                ClusterFixture.Pod("b", ready: false, age: TimeSpan.FromSeconds(40)),
+                ClusterFixture.Pod("c", ready: false, age: TimeSpan.FromSeconds(40))));
+
+        Assert.Equal(new ClusterAssessment(ClusterState.Checking, "Starting", "3 pods are starting: a in apps; b in apps; c in apps"), Live(status));
+    }
+
+    [Fact]
+    public void OneStartingPodInAnotherNamespaceIsSaidSingularlyWithTheCheckingState()
+    {
+        var status = ClusterFixture.Status(null, ClusterFixture.Space("batch", ClusterFixture.Pod("ui", ready: false, age: TimeSpan.FromSeconds(40))));
+
+        var assessment = Live(status);
+
+        Assert.Equal(ClusterState.Checking, assessment.State);
+        Assert.Equal(new ClusterAssessment(ClusterState.Checking, "Starting", "1 pod is starting: ui in batch"), assessment);
     }
 
     [Theory]

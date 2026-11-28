@@ -22,21 +22,32 @@ public sealed record ClusterStatus(
     IReadOnlyList<ClusterNode> Nodes,
     IReadOnlyList<ClusterNamespace> Namespaces)
 {
+    /// <summary>The cluster file's top-level list word for its nodes.</summary>
+    private const string NodesWord = "nodes";
+
+    /// <summary>The cluster file's top-level list word for its namespaces.</summary>
+    private const string NamespacesWord = "namespaces";
+
+    /// <summary>A node's Ready condition and a pod's all-containers-ready flag.</summary>
+    internal const string ReadyWord = "ready";
+
+    /// <summary>A node's pod-count object and a namespace's pod list.</summary>
+    internal const string PodsWord = "pods";
+
+    /// <summary>A pod's phase and a volume claim's phase.</summary>
+    internal const string PhaseWord = "phase";
+
+    /// <summary>A node's pod capacity and a volume claim's size in bytes.</summary>
+    internal const string CapacityWord = "capacity";
+
     /// <summary>A file is stale when it is older than this many of the collector's intervals.</summary>
     public const int StaleIntervals = 4;
 
     /// <summary>A file younger than this is never stale, however often the collector writes.</summary>
     public static readonly TimeSpan MinimumStaleAfter = TimeSpan.FromSeconds(60);
 
-    /// <summary>The age from which the file is stale: four intervals of the collector, and a minute at least.</summary>
-    public TimeSpan StaleAfter
-    {
-        get
-        {
-            var intervals = TimeSpan.FromSeconds((double)StaleIntervals * (IntervalSeconds ?? 0));
-            return intervals > MinimumStaleAfter ? intervals : MinimumStaleAfter;
-        }
-    }
+    /// <summary>The age from which the file is stale: the <see cref="ClusterStaleness"/> of the collector's interval.</summary>
+    public TimeSpan StaleAfter => new ClusterStaleness(IntervalSeconds).After;
 
     /// <summary>Every pod with its namespace, in the order of the file.</summary>
     public IEnumerable<(ClusterNamespace Namespace, ClusterPod Pod)> Pods =>
@@ -55,50 +66,42 @@ public sealed record ClusterStatus(
     /// a volume without a name is left out, and unknown fields are ignored. If a field is spelled more than once, the
     /// last spelling is the one the reader takes - the fact it gives is the fact the file gives last.
     /// </summary>
-    public static Parsed<ClusterStatus> Parse(string? json)
+    public static Parsed<ClusterStatus> Parse(string? json) =>
+        JsonRead.Root(json,
+            root =>
+            {
+                if (!JsonRead.HasArray(root, NodesWord) && !JsonRead.HasArray(root, NamespacesWord))
+                {
+                    return new Parsed<ClusterStatus>(null, $"the file has neither {NodesWord} nor {NamespacesWord}");
+                }
+
+                return new Parsed<ClusterStatus>(new ClusterStatus(
+                    JsonRead.Generated(root),
+                    JsonRead.Count(root, "intervalSeconds"),
+                    JsonRead.Text(root, "kubernetesVersion"),
+                    JsonRead.Named(root, NodesWord, ClusterNode.Read),
+                    JsonRead.Named(root, NamespacesWord, ClusterNamespace.Read)));
+            },
+            problem => new Parsed<ClusterStatus>(null, problem));
+}
+
+/// <summary>
+/// The one home of the stale rule of <see cref="ClusterStatus"/>: a file written every <paramref name="IntervalSeconds"/>
+/// is stale from <see cref="After"/> - <see cref="ClusterStatus.StaleIntervals"/> of the intervals, and
+/// <see cref="ClusterStatus.MinimumStaleAfter"/> at least (also for an interval absent, zero or negative).
+/// </summary>
+/// <param name="IntervalSeconds">How often the collector writes; null when the file does not say.</param>
+public readonly record struct ClusterStaleness(int? IntervalSeconds)
+{
+    /// <summary>The age from which the file is stale: four intervals of the collector, and a minute at least.</summary>
+    public TimeSpan After
     {
-        if (string.IsNullOrWhiteSpace(json))
+        get
         {
-            return new Parsed<ClusterStatus>(null, FileProblems.Empty);
-        }
-
-        try
-        {
-            using var document = JsonDocument.Parse(json);
-            var root = document.RootElement;
-            if (root.ValueKind != JsonValueKind.Object)
-            {
-                return new Parsed<ClusterStatus>(null, FileProblems.NotAnObject);
-            }
-
-            if (!JsonRead.HasArray(root, "nodes") && !JsonRead.HasArray(root, "namespaces"))
-            {
-                return new Parsed<ClusterStatus>(null, "the file has neither nodes nor namespaces");
-            }
-
-            return new Parsed<ClusterStatus>(new ClusterStatus(
-                JsonRead.Time(root, "generated"),
-                JsonRead.Count(root, "intervalSeconds"),
-                JsonRead.Text(root, "kubernetesVersion"),
-                ReadNamed(root, "nodes", ClusterNode.Read),
-                ReadNamed(root, "namespaces", ClusterNamespace.Read)));
-        }
-        catch (JsonException)
-        {
-            return new Parsed<ClusterStatus>(null, FileProblems.Broken);
+            var intervals = TimeSpan.FromSeconds((double)ClusterStatus.StaleIntervals * (IntervalSeconds ?? 0));
+            return intervals > ClusterStatus.MinimumStaleAfter ? intervals : ClusterStatus.MinimumStaleAfter;
         }
     }
-
-    /// <summary>
-    /// The rows of the array under <paramref name="name"/>, each made by <paramref name="read"/> from its name and its
-    /// object. The one place of the rule that a row without a name is left out: a row type gets it by construction.
-    /// </summary>
-    internal static IReadOnlyList<T> ReadNamed<T>(JsonElement? parent, string name, Func<string, JsonElement, T> read)
-        where T : class =>
-        [.. JsonRead.Items(parent, name).Select(item => JsonRead.Identified(item, RowName, read)).OfType<T>()];
-
-    /// <summary>The field that names a node, a namespace, a pod or a volume: the one part without which there is no row.</summary>
-    private const string RowName = "name";
 }
 
 /// <summary>One resource (CPU in millicores, or memory in bytes) of a node or a pod. Each number may be absent.</summary>
@@ -110,14 +113,23 @@ public sealed record ResourceUse(double? Usage, double? Requests, double? Limits
 {
     public static ResourceUse None { get; } = new(null, null, null);
 
+    /// <summary>The word a node or a pod element uses for its CPU resource object.</summary>
+    internal const string CpuWord = "cpu";
+
+    /// <summary>The word a node or a pod element uses for its memory resource object.</summary>
+    internal const string MemoryWord = "memory";
+
     internal static ResourceUse Read(JsonElement? section) =>
         section is null
             ? None
             : new ResourceUse(
-                JsonRead.Number(section, "usage"),
-                JsonRead.Number(section, "requests"),
-                JsonRead.Number(section, "limits"),
-                JsonRead.Number(section, "allocatable"));
+                Usage: JsonRead.Number(section, "usage"),
+                Requests: JsonRead.Number(section, "requests"),
+                Limits: JsonRead.Number(section, "limits"),
+                Allocatable: JsonRead.Number(section, "allocatable"));
+
+    /// <summary>The resource of <paramref name="word" /> under <paramref name="element" />; <see cref="None" /> when the element does not say it.</summary>
+    internal static ResourceUse Of(JsonElement element, string word) => Read(JsonRead.Section(element, word));
 }
 
 /// <summary>One node of the cluster.</summary>
@@ -151,10 +163,10 @@ public sealed record ClusterNode(
 
     internal static ClusterNode Read(string name, JsonElement element)
     {
-        var pods = JsonRead.Section(element, "pods");
+        var pods = JsonRead.Section(element, ClusterStatus.PodsWord);
         return new ClusterNode(
             name,
-            JsonRead.Flag(element, "ready") ?? false,
+            JsonRead.Flag(element, ClusterStatus.ReadyWord) ?? false,
             [.. JsonRead.Items(element, "pressures")
                 .Where(pressure => pressure.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(pressure.GetString()))
                 .Select(pressure => pressure.GetString()!.Trim())],
@@ -164,10 +176,10 @@ public sealed record ClusterNode(
             JsonRead.Text(element, "zone"),
             JsonRead.Text(element, "kubeletVersion"),
             JsonRead.Time(element, "createdAt"),
-            ResourceUse.Read(JsonRead.Section(element, "cpu")),
-            ResourceUse.Read(JsonRead.Section(element, "memory")),
+            ResourceUse.Of(element, ResourceUse.CpuWord),
+            ResourceUse.Of(element, ResourceUse.MemoryWord),
             JsonRead.Count(pods, "count"),
-            JsonRead.Count(pods, "capacity"));
+            JsonRead.Count(pods, ClusterStatus.CapacityWord));
     }
 }
 
@@ -184,8 +196,8 @@ public sealed record ClusterNamespace(string Name, IReadOnlyList<ClusterPod> Pod
     internal static ClusterNamespace Read(string name, JsonElement element) =>
         new(
             name,
-            ClusterStatus.ReadNamed(element, "pods", ClusterPod.Read),
-            ClusterStatus.ReadNamed(element, "volumes", ClusterVolume.Read));
+            JsonRead.Named(element, ClusterStatus.PodsWord, ClusterPod.Read),
+            JsonRead.Named(element, "volumes", ClusterVolume.Read));
 }
 
 /// <summary>One pod.</summary>
@@ -226,19 +238,19 @@ public sealed record ClusterPod(
 
     internal static ClusterPod Read(string name, JsonElement element) =>
         new(
-            name,
-            JsonRead.Text(element, "workload"),
-            JsonRead.Text(element, "kind"),
-            JsonRead.Text(element, "node"),
-            JsonRead.Text(element, "phase") ?? Unknown,
-            JsonRead.Flag(element, "ready") ?? false,
-            JsonRead.Count(element, "containers"),
-            JsonRead.Count(element, "containersReady"),
-            JsonRead.Count(element, "restarts") ?? 0,
-            JsonRead.Text(element, "reason"),
-            JsonRead.Time(element, "startedAt"),
-            ResourceUse.Read(JsonRead.Section(element, "cpu")),
-            ResourceUse.Read(JsonRead.Section(element, "memory")));
+            Name: name,
+            Workload: JsonRead.Text(element, "workload"),
+            Kind: JsonRead.Text(element, "kind"),
+            Node: JsonRead.Text(element, "node"),
+            Phase: JsonRead.Text(element, ClusterStatus.PhaseWord) ?? Unknown,
+            Ready: JsonRead.Flag(element, ClusterStatus.ReadyWord) ?? false,
+            Containers: JsonRead.Count(element, "containers"),
+            ContainersReady: JsonRead.Count(element, "containersReady"),
+            Restarts: JsonRead.Count(element, "restarts") ?? 0,
+            Reason: JsonRead.Text(element, "reason"),
+            StartedAt: JsonRead.Time(element, "startedAt"),
+            Cpu: ResourceUse.Of(element, ResourceUse.CpuWord),
+            Memory: ResourceUse.Of(element, ResourceUse.MemoryWord));
 }
 
 /// <summary>One volume claim of a namespace.</summary>
@@ -247,7 +259,7 @@ public sealed record ClusterPod(
 public sealed record ClusterVolume(string Name, double? Capacity, string? Phase)
 {
     internal static ClusterVolume Read(string name, JsonElement element) =>
-        new(name, JsonRead.Number(element, "capacity"), JsonRead.Text(element, "phase"));
+        new(name, JsonRead.Number(element, ClusterStatus.CapacityWord), JsonRead.Text(element, ClusterStatus.PhaseWord));
 }
 
 /// <summary>The pod phases of Kubernetes the page tells apart; <see cref="Other"/> for any other word.</summary>

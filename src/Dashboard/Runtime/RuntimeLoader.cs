@@ -3,58 +3,6 @@ using Dashboard.Health;
 
 namespace Dashboard.Runtime;
 
-public enum RuntimeAvailability
-{
-    /// <summary>The deployment rendered the diagrams.</summary>
-    Available,
-
-    /// <summary>
-    /// The site has no <c>runtime/</c>: a deployment from before the runtime view, or <c>dotnet run</c> without the
-    /// sample. Not an error.
-    /// </summary>
-    NotDeployed,
-
-    /// <summary>The files are there and cannot be read.</summary>
-    Failed,
-}
-
-/// <summary>The outcome of loading <c>runtime/index.json</c>.</summary>
-public sealed record RuntimeIndexResult(RuntimeAvailability Availability, RuntimeIndex? Index, IReadOnlyList<string> Errors)
-{
-    public static RuntimeIndexResult NotDeployed { get; } = new(RuntimeAvailability.NotDeployed, null, []);
-
-    /// <summary>The index was read: available, with no errors.</summary>
-    internal static RuntimeIndexResult Read(RuntimeIndex index) => new(RuntimeAvailability.Available, index, []);
-
-    /// <summary>The files are there and cannot be read: no index, the reasons why.</summary>
-    internal static RuntimeIndexResult Failed(IReadOnlyList<string> errors) => new(RuntimeAvailability.Failed, null, errors);
-
-    /// <summary>The site has no <c>runtime/</c>: the page says so, not as a problem.</summary>
-    internal bool IsNotDeployed => Availability == RuntimeAvailability.NotDeployed;
-
-    /// <summary>There is an index to show (it may list no environment); otherwise <see cref="Errors"/> say why not.</summary>
-    internal bool IsValid => Index is not null;
-
-    /// <summary>The index lists at least one environment to pick and draw.</summary>
-    internal bool HasEnvironments => Index is { Environments.Count: > 0 };
-
-    /// <summary>Whether the index records a database view for the environment of that exact name.</summary>
-    internal bool RecordsDatabaseOf(string environment) =>
-        Index?.Environments.Any(entry => entry.Database is not null && string.Equals(entry.Name, environment, StringComparison.Ordinal)) ?? false;
-}
-
-/// <summary>One environment's diagram: its manifest and the SVG as text, or the reasons there is none.</summary>
-public sealed record RuntimeDiagram(string Environment, RuntimeManifest? Manifest, string? Svg, IReadOnlyList<string> Errors)
-{
-    public bool IsValid => Manifest is not null && Svg is not null;
-}
-
-/// <summary>One environment's database view: its manifest and the SVG as text, or the reasons there is none.</summary>
-public sealed record DatabaseDiagram(DatabaseManifest? Manifest, string? Svg, IReadOnlyList<string> Errors)
-{
-    public bool IsValid => Manifest is not null && Svg is not null;
-}
-
 /// <summary>Loads the files of <c>runtime/</c> from the dashboard's own address, as it loads <c>topology.json</c>.</summary>
 public sealed class RuntimeLoader(HttpClient http)
 {
@@ -71,80 +19,27 @@ public sealed class RuntimeLoader(HttpClient http)
 
         if (error is not null)
         {
-            return RuntimeIndexResult.Failed([error]);
+            return RuntimeIndexResult.Failed(error);
         }
 
         var parsed = RuntimeManifestParser.ParseIndex(text);
         return parsed.Value is { } index
             ? RuntimeIndexResult.Read(index)
-            : RuntimeIndexResult.Failed([.. parsed.Errors.Select(problem => $"{Folder}{IndexFile}: {problem}")]);
+            : RuntimeIndexResult.Failed(Prefixed(IndexFile, parsed.Errors));
     }
 
     public async Task<RuntimeDiagram> LoadDiagramAsync(RuntimeIndexEntry entry, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        var manifestTask = GetAsync(entry.Manifest, cancellationToken);
-        var svgTask = GetAsync(entry.Svg, cancellationToken);
-        var (_, manifestText, manifestError) = await manifestTask;
-        var (_, svg, svgError) = await svgTask;
-
-        var errors = new List<string>();
-        RuntimeManifest? manifest = null;
-        if (manifestError is not null)
-        {
-            errors.Add(manifestError);
-        }
-        else
-        {
-            var parsed = RuntimeManifestParser.ParseManifest(manifestText);
-            manifest = parsed.Value;
-            errors.AddRange(parsed.Errors.Select(problem => $"{Folder}{entry.Manifest}: {problem}"));
-        }
-
-        if (svgError is not null)
-        {
-            errors.Add(svgError);
-        }
-        else if (svg is null || !svg.Contains("<svg", StringComparison.Ordinal))
-        {
-            errors.Add($"{Folder}{entry.Svg}: not an SVG.");
-            svg = null;
-        }
-
-        return errors.Count > 0 ? new RuntimeDiagram(entry.Name, null, null, errors) : new RuntimeDiagram(entry.Name, manifest, svg, []);
+        var read = await ReadPairAsync(entry.Manifest, entry.Svg, RuntimeManifestParser.ParseManifest, cancellationToken);
+        return new RuntimeDiagram(entry.Name, read.Manifest, read.Svg, read.Errors);
     }
 
     public async Task<DatabaseDiagram> LoadDatabaseAsync(RuntimeDatabaseFiles files, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(files);
-        var manifestTask = GetAsync(files.Manifest, cancellationToken);
-        var svgTask = GetAsync(files.Svg, cancellationToken);
-        var (_, manifestText, manifestError) = await manifestTask;
-        var (_, svg, svgError) = await svgTask;
-
-        var errors = new List<string>();
-        DatabaseManifest? manifest = null;
-        if (manifestError is not null)
-        {
-            errors.Add(manifestError);
-        }
-        else
-        {
-            var parsed = DatabaseParser.ParseManifest(manifestText);
-            manifest = parsed.Value;
-            errors.AddRange(parsed.Errors.Select(problem => $"{Folder}{files.Manifest}: {problem}"));
-        }
-
-        if (svgError is not null)
-        {
-            errors.Add(svgError);
-        }
-        else if (svg is null || !svg.Contains("<svg", StringComparison.Ordinal))
-        {
-            errors.Add($"{Folder}{files.Svg}: not an SVG.");
-        }
-
-        return errors.Count > 0 ? new DatabaseDiagram(null, null, errors) : new DatabaseDiagram(manifest, svg, []);
+        var read = await ReadPairAsync(files.Manifest, files.Svg, DatabaseParser.ParseManifest, cancellationToken);
+        return new DatabaseDiagram(read.Manifest, read.Svg, read.Errors);
     }
 
     /// <summary>
@@ -191,19 +86,69 @@ public sealed class RuntimeLoader(HttpClient http)
                 return ApplicationRead.Missing;
             }
 
-            return response.IsSuccessStatusCode && ApplicationParser.Parse(await response.Content.ReadAsStringAsync(linked.Token)) is { } architecture
-                ? new ApplicationRead(ApplicationReadState.Read, architecture)
-                : ApplicationRead.Failed;
+            if (!response.IsSuccessStatusCode)
+            {
+                return ApplicationRead.Failed(FileProblems.ServerAnswered((int)response.StatusCode, address.ToString()));
+            }
+
+            return ApplicationParser.Parse(await response.Content.ReadAsStringAsync(linked.Token)) is { } architecture
+                ? ApplicationRead.Read(architecture)
+                : ApplicationRead.Failed($"{address} is no JSON object.");
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return ApplicationRead.Failed;
+            return ApplicationRead.Failed($"{address} did not answer in time.");
         }
-        catch (HttpRequestException)
+        catch (HttpRequestException exception)
         {
-            return ApplicationRead.Failed;
+            return ApplicationRead.Failed(FileProblems.NotLoaded(address.ToString(), exception.Message));
         }
     }
+
+    /// <summary>
+    /// A manifest and its SVG, both asked for at once: each file that cannot be read, parsed or is no SVG adds its
+    /// reasons, in that order (the manifest's first).
+    /// </summary>
+    private async Task<RuntimeFilesRead<TManifest>> ReadPairAsync<TManifest>(
+        string manifestFile, string svgFile, Func<string?, RuntimeParseResult<TManifest>> parse, CancellationToken cancellationToken)
+        where TManifest : class
+    {
+        var manifestTask = GetAsync(manifestFile, cancellationToken);
+        var svgTask = GetAsync(svgFile, cancellationToken);
+        var (_, manifestText, manifestError) = await manifestTask;
+        var (_, svg, svgError) = await svgTask;
+
+        var errors = new List<string>();
+        TManifest? manifest = null;
+        if (manifestError is not null)
+        {
+            errors.Add(manifestError);
+        }
+        else
+        {
+            var parsed = parse(manifestText);
+            manifest = parsed.Value;
+            errors.AddRange(Prefixed(manifestFile, parsed.Errors));
+        }
+
+        if (svgError is not null)
+        {
+            errors.Add(svgError);
+        }
+        else if (!IsSvg(svg))
+        {
+            errors.AddRange(Prefixed(svgFile, ["not an SVG."]));
+        }
+
+        return RuntimeFilesRead<TManifest>.Of(manifest, svg, errors);
+    }
+
+    /// <summary>The text of a file of <c>runtime/</c> is a picture only when it holds an <c>&lt;svg</c> element.</summary>
+    private static bool IsSvg(string? text) => text is not null && text.Contains("<svg", StringComparison.Ordinal);
+
+    /// <summary>Each problem of a file of <c>runtime/</c>, said with the file's path in front.</summary>
+    private static IReadOnlyList<string> Prefixed(string file, IEnumerable<string> problems) =>
+        [.. problems.Select(problem => $"{Folder}{file}: {problem}")];
 
     /// <summary>
     /// A host that answers every unknown address with the page itself (a fallback route) serves no JSON either.
@@ -222,7 +167,7 @@ public sealed class RuntimeLoader(HttpClient http)
         var address = ProbeUrl.ResolveRelative(http.BaseAddress, path);
         if (address is null)
         {
-            return (null, null, $"{path} is no path of this site.");
+            return (null, null, FileProblems.NoPathOfThisSite(path));
         }
 
         try
@@ -231,14 +176,14 @@ public sealed class RuntimeLoader(HttpClient http)
             using var response = await http.SendAsync(request, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
-                return (response.StatusCode, null, $"The server answered HTTP {(int)response.StatusCode} for {path}.");
+                return (response.StatusCode, null, FileProblems.ServerAnswered((int)response.StatusCode, path));
             }
 
             return (response.StatusCode, await response.Content.ReadAsStringAsync(cancellationToken), null);
         }
         catch (HttpRequestException exception)
         {
-            return (null, null, $"{path} could not be loaded: {exception.Message}");
+            return (null, null, FileProblems.NotLoaded(path, exception.Message));
         }
     }
 }

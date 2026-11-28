@@ -87,7 +87,7 @@ public static class WorkBotText
 
         return
         [
-            .. items.GroupBy(item => item.Agent ?? "unnamed", StringComparer.OrdinalIgnoreCase)
+            .. items.GroupBy(item => item.Agent ?? WorkThroughput.Unnamed, StringComparer.OrdinalIgnoreCase)
                 .Select(group => new WorkThroughput(
                     group.Key,
                     group.Count(item => item.PullRequests.Any(Merged)),
@@ -102,16 +102,23 @@ public static class WorkBotText
         ArgumentNullException.ThrowIfNull(row);
         if (row.Done is { } done && row.Merged is null && row.DeployedProd is null)
         {
-            return $"{row.Agent}: {Plural.Of(done, "done", "done")}";
+            return DoneLine(row.Agent, done);
         }
 
         var merged = row.Merged ?? 0;
         var deployed = row.DeployedProd ?? 0;
-        return $"{row.Agent}: {merged} merged, {deployed} deployed to prod";
+        return WorkWeekCharts.MergedAndDeployed(CultureInfo.CurrentCulture, row.Agent, merged, deployed);
     }
 
+    /// <summary>The line a throughput row gets when the file gives only a done count.</summary>
+    public static string DoneLine(string agent, int done) =>
+        string.Create(CultureInfo.InvariantCulture, $"{agent}: {done} {DoneWord}");
+
+    /// <summary>The word the done-only throughput line uses.</summary>
+    private const string DoneWord = "done";
+
     public static string NoteHeading(WorkNote note) =>
-        string.Equals(note.Kind, "blocker", StringComparison.OrdinalIgnoreCase) ? "Blocker" : "Status";
+        string.Equals(note.Kind, WorkNote.BlockerKind, StringComparison.OrdinalIgnoreCase) ? WorkNote.BlockerHeading : WorkNote.StatusHeading;
 
     /// <summary>Merge to production. The file's <c>mergeToProdHours</c> wins; otherwise merged-at against the prod deployment.</summary>
     public static WorkDuration? MergeToProd(WorkItemsStats? published, IReadOnlyList<WorkItem> items)
@@ -125,15 +132,7 @@ public static class WorkBotText
         var hours = new List<double>();
         foreach (var item in items)
         {
-            DateTimeOffset? merged = null;
-            foreach (var pull in item.PullRequests.Where(Merged))
-            {
-                if (pull.MergedAt is { } at && (merged is null || at < merged))
-                {
-                    merged = at;
-                }
-            }
-
+            var merged = Earliest(item.PullRequests, pull => pull.MergedAt);
             if (merged is not { } mergedAt || item.Environments.Prod?.DeployedAt is not { } deployed || deployed < mergedAt)
             {
                 continue;
@@ -164,7 +163,7 @@ public static class WorkBotText
             else if (visit.EnteredAt is { } entered)
             {
                 DateTimeOffset? end = index + 1 < visits.Count ? visits[index + 1].EnteredAt : null;
-                if (end is null && visit.Column is { } column && WorkColumns.Same(item.Column, column))
+                if (end is null && visit.Column is { } column && WorkColumns.Same(item.Identity.Column, column))
                 {
                     end = now;
                     open = true;
@@ -182,6 +181,12 @@ public static class WorkBotText
         return stays;
     }
 
+    /// <summary>What stands between the parts of a work line, both the pull's line and a column stay.</summary>
+    private const string PartSeparator = " · ";
+
+    /// <summary>The words after the length of a stay that is still open.</summary>
+    private const string SoFarWord = "so far";
+
     public static string Stay(ColumnStay stay)
     {
         ArgumentNullException.ThrowIfNull(stay);
@@ -190,9 +195,15 @@ public static class WorkBotText
             return stay.Column;
         }
 
-        var length = TimeText.Span(spent);
-        return stay.Open ? $"{stay.Column} · {length} so far" : $"{stay.Column} · {length}";
+        var line = $"{stay.Column}{PartSeparator}{TimeText.Span(spent)}";
+        return stay.Open ? $"{line} {SoFarWord}" : line;
     }
+
+    /// <summary>The word before what the file says of a pull's checks.</summary>
+    private const string ChecksWord = "checks";
+
+    /// <summary>The word before how long ago a pull was merged.</summary>
+    private const string MergedWord = "merged";
 
     /// <summary><c>#181 · merged · checks passed · merged 2 h ago · a1b2c3d</c>. A part the pull request does not have is left out.</summary>
     public static string PullLine(WorkPullRequest pull, DateTimeOffset now)
@@ -206,12 +217,12 @@ public static class WorkBotText
 
         if (pull.Checks is { } checks)
         {
-            parts.Add($"checks {checks}");
+            parts.Add($"{ChecksWord} {checks}");
         }
 
         if (pull.MergedAt is { } merged)
         {
-            parts.Add($"merged {TimeText.Ago(merged, now)}");
+            parts.Add($"{MergedWord} {TimeText.Ago(merged, now)}");
         }
 
         if (pull.MergeSha is { } sha)
@@ -219,7 +230,7 @@ public static class WorkBotText
             parts.Add(BuildText.ShortCommit(sha));
         }
 
-        return string.Join(" · ", parts);
+        return string.Join(PartSeparator, parts);
     }
 
     public static bool Merged(WorkPullRequest pull) =>
@@ -230,10 +241,10 @@ public static class WorkBotText
         var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         foreach (var column in WorkColumns.Active)
         {
-            counts[column] = items.Count(item => WorkColumns.Same(item.Column, column));
+            counts[column] = items.Count(item => WorkColumns.Same(item.Identity.Column, column));
         }
 
-        var unplaced = items.Count(item => !WorkColumns.IsKnown(item.Column) && !WorkColumns.IsDone(item.Column));
+        var unplaced = items.Count(item => WorkColumns.IsUnplaced(item.Identity.Column));
         if (unplaced > 0)
         {
             counts[WorkColumns.Unplaced] = unplaced;
@@ -263,32 +274,30 @@ public static class WorkBotText
         return Summarize(hours);
     }
 
-    private static DateTimeOffset? First(WorkItem item)
+    private static DateTimeOffset? First(WorkItem item) => Earliest(item.ColumnHistory, visit => visit.EnteredAt);
+
+    private static DateTimeOffset? FirstWorking(WorkItem item) =>
+        Earliest(
+            item.ColumnHistory.Where(visit => visit.Column is not null && !WorkColumns.Same(visit.Column, WorkColumns.Todo)),
+            visit => visit.EnteredAt)
+        ?? First(item);
+
+    /// <summary>
+    /// The earliest of the times the elements have, or null when none has one. A later equal time does not replace an
+    /// earlier one (strict <c>&lt;</c>), so ties keep the first element's offset.
+    /// </summary>
+    private static DateTimeOffset? Earliest<T>(IEnumerable<T> source, Func<T, DateTimeOffset?> time)
     {
         DateTimeOffset? found = null;
-        foreach (var visit in item.ColumnHistory)
+        foreach (var element in source)
         {
-            if (visit.EnteredAt is { } at && (found is null || at < found))
+            if (time(element) is { } at && (found is null || at < found))
             {
                 found = at;
             }
         }
 
         return found;
-    }
-
-    private static DateTimeOffset? FirstWorking(WorkItem item)
-    {
-        DateTimeOffset? found = null;
-        foreach (var visit in item.ColumnHistory)
-        {
-            if (visit.EnteredAt is { } at && visit.Column is not null && !WorkColumns.Same(visit.Column, WorkColumns.Todo) && (found is null || at < found))
-            {
-                found = at;
-            }
-        }
-
-        return found ?? First(item);
     }
 
     private static List<WorkWeek> Weeks(IReadOnlyList<WorkItem> items)
@@ -319,11 +328,18 @@ public static class WorkBotText
         ];
     }
 
+    /// <summary>The day a week starts on: a Sunday belongs to the week of the Monday before it.</summary>
+    private const DayOfWeek FirstDayOfWeek = DayOfWeek.Monday;
+
+    /// <summary>How many days a week has.</summary>
+    private const int DaysInWeek = 7;
+
     private static DateTimeOffset WeekOf(DateTimeOffset time)
     {
         var date = time.UtcDateTime.Date;
-        var monday = date.AddDays(-(((int)date.DayOfWeek + 6) % 7));
-        return new DateTimeOffset(monday, TimeSpan.Zero);
+        var daysSinceStart = ((int)date.DayOfWeek - (int)FirstDayOfWeek + DaysInWeek) % DaysInWeek;
+        var start = date.AddDays(-daysSinceStart);
+        return new DateTimeOffset(start, TimeSpan.Zero);
     }
 
     private static WorkRework? ReworkOf(IReadOnlyList<WorkItem> items)
@@ -365,6 +381,15 @@ public static class WorkBotText
         return hours.Select(pair => (pair.Key, Summarize(pair.Value)!));
     }
 
+    /// <summary>What fraction of the sorted durations the median represents; fills <see cref="WorkDuration.Median"/>.</summary>
+    private const double MedianFraction = 0.5;
+
+    /// <summary>What fraction the 85th percentile represents; fills <see cref="WorkDuration.P85"/> and the p85 word the page writes.</summary>
+    private const double P85Fraction = 0.85;
+
+    /// <summary>How many decimal places of an hour a page-measured duration keeps.</summary>
+    private const int HourDecimals = 2;
+
     private static WorkDuration? Summarize(List<double> hours)
     {
         if (hours.Count == 0)
@@ -373,13 +398,14 @@ public static class WorkBotText
         }
 
         hours.Sort();
-        return new WorkDuration(Percentile(hours, 0.5), Percentile(hours, 0.85), hours.Count);
+        return new WorkDuration(Percentile(hours, MedianFraction), Percentile(hours, P85Fraction), hours.Count);
     }
 
+    /// <summary>The nearest-rank percentile (rank = ceil(n·fraction), clamped to 1..n) over an already sorted list.</summary>
     private static double Percentile(List<double> sorted, double fraction)
     {
         var rank = (int)Math.Ceiling(sorted.Count * fraction);
         var index = Math.Clamp(rank, 1, sorted.Count) - 1;
-        return Math.Round(sorted[index], 2);
+        return Math.Round(sorted[index], HourDecimals);
     }
 }

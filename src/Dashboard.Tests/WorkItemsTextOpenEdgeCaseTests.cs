@@ -52,7 +52,7 @@ public class WorkItemsTextOpenEdgeCaseTests
         string? state = null,
         double? costUsd = null,
         WorkWorker worker = WorkWorker.Unknown) =>
-        new(number, "An item", null, state, column, history ?? [], assignee, agent, [], [], null, WorkItemEnvironments.None, costUsd, worker);
+        new(new WorkItemIdentity(number, "An item", null, state, column), history ?? [], assignee, agent, [], [], null, WorkItemEnvironments.None, costUsd, worker);
 
     private static WorkItemsReport Report(IReadOnlyList<WorkItem> items, WorkItemsStats? bot = null, WorkItemsStats? team = null) =>
         new(null, null, WorkItemsStats.Empty, items, [], bot, team);
@@ -64,9 +64,9 @@ public class WorkItemsTextOpenEdgeCaseTests
     // ---- the surface: every fixed word, and every member the class has ----
 
     /// <summary>
-    /// The whole of what <see cref="WorkItemsText" /> declares of itself: eight fixed words (seven of them the
-    /// sentence or the mark a cell shows, one of them the height of the chart), and exactly forty members - the
-    /// thirty-nine a caller can ask, <see cref="WorkItemsText.Wip(WorkItemsStats, IReadOnlyList{WorkItem})" /> asked
+    /// The whole of what <see cref="WorkItemsText" /> declares of itself: nine fixed words (eight of them the
+    /// sentence, the mark a cell shows, or the format a bar coordinate is written with, and one of them the height of
+    /// the chart), and exactly forty members - the thirty-nine a caller can ask, <see cref="WorkItemsText.Wip(WorkItemsStats, IReadOnlyList{WorkItem})" /> asked
     /// of a report and of a strip being the one name with two doors. Nothing of its own is held by an instance,
     /// because there is no instance: the class is the static one the compiler seals. A member added without a
     /// sentence, or a word renamed, has to be written here as well - which is the point.
@@ -84,7 +84,7 @@ public class WorkItemsTextOpenEdgeCaseTests
 
         var fields = type.GetFields(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly);
         Assert.Equal(
-            ["Loading", "NoAddress", "NotPublished", "None", "NoActive", "ChartHeight", "NotMetered", "Missing"],
+            ["Loading", "NoAddress", "NotPublished", "None", "NoActive", "ChartHeight", "PixelFormat", "NotMetered", "Missing"],
             fields.Select(field => field.Name));
         Assert.All(fields, field =>
         {
@@ -99,14 +99,14 @@ public class WorkItemsTextOpenEdgeCaseTests
             .Where(method => !method.IsSpecialName)
             .ToList();
 
-        Assert.Equal(40, methods.Count);
+        Assert.Equal(42, methods.Count);
         Assert.All(methods, method => Assert.True(method.IsStatic));
         Assert.Equal(
             [
-                "Active", "Agent", "Assignee", "AudienceHash", "AudienceLabel", "AudienceOf", "Availability",
+                "Active", "Agent", "Assignee", "AudienceHash", "AudienceLabel", "AudienceOf", "Availability", "Availability",
                 "BarHeight", "CandidateTitle", "Carries", "Chart", "ColumnId", "Comparison", "Cost", "Duration",
                 "Entered", "HasMeteredCost", "IsMerged", "IssueTitle", "ItemCost", "LatestWeek", "NoneOf", "Number",
-                "PlaceLabel", "PlaceTitle", "Places", "PullLabel", "PullTitle", "RecentlyDone", "Rework", "Scope",
+                "PlaceLabel", "PlaceTitle", "Places", "PullLabel", "PullSummary", "PullTitle", "RecentlyDone", "Rework", "Scope",
                 "Select", "SessionLabel", "SessionTitle", "Since", "Slice", "Unavailable", "Wip", "Wip", "WorkerLabel",
             ],
             methods.Select(method => method.Name).Order(StringComparer.Ordinal));
@@ -206,8 +206,8 @@ public class WorkItemsTextOpenEdgeCaseTests
         var groups = WorkItemsText.Active(items);
 
         Assert.Equal([WorkColumns.Todo, WorkColumns.Unplaced], groups.Select(group => group.Column));
-        Assert.Equal([2], groups[0].Items.Select(item => item.Number));
-        Assert.Equal([1, 3], groups[1].Items.Select(item => item.Number));
+        Assert.Equal([2], groups[0].Items.Select(item => item.Identity.Number));
+        Assert.Equal([1, 3], groups[1].Items.Select(item => item.Identity.Number));
         Assert.Same(items[0], groups[1].Items[0]);
         Assert.Same(items[2], groups[1].Items[1]);
     }
@@ -222,7 +222,7 @@ public class WorkItemsTextOpenEdgeCaseTests
             Item(3, WorkColumns.Done, [new ColumnVisit(WorkColumns.Done, Now)]),
         ];
 
-        Assert.Equal([3, 20, 1], WorkItemsText.RecentlyDone(items).Select(item => item.Number));
+        Assert.Equal([3, 20, 1], WorkItemsText.RecentlyDone(items).Select(item => item.Identity.Number));
     }
 
     // ---- Wip: a count the file gives below zero ----

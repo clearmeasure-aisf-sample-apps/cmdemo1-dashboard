@@ -5,17 +5,71 @@ namespace Dashboard.Health;
 /// <summary>Times as the dashboard shows them, in the time zone of the viewer.</summary>
 public static class TimeText
 {
+    /// <summary>Seconds before the unit rolls up to a minute.</summary>
+    private const double SecondsUntilMinutes = 60;
+
+    /// <summary>Minutes (two hours) before the unit rolls up to an hour.</summary>
+    private const double MinutesUntilHours = 120;
+
+    /// <summary>Hours (two days) before the unit rolls up to a day.</summary>
+    private const double HoursUntilDays = 48;
+
+    /// <summary>Moments newer than this are "just now".</summary>
+    private static readonly TimeSpan JustNow = TimeSpan.FromMinutes(1);
+
+    /// <summary>The time of day: <c>15:04:05</c>.</summary>
+    private const string ClockFormat = "HH:mm:ss";
+
+    /// <summary>Date and time to the minute with the offset from UTC: <c>2026-10-04 17:00 -05:00</c>.</summary>
+    private const string DateAndTimeFormat = "yyyy-MM-dd HH:mm zzz";
+
+    /// <summary>
+    /// The UTC machine-readable form for a <c>time</c> element's <c>datetime</c> attribute: <c>2026-10-04T22:00:00Z</c>.
+    /// </summary>
+    private const string IsoFormat = "yyyy-MM-dd'T'HH:mm:ss'Z'";
+
+    /// <summary>The word a length in seconds is said in: <c>45 s</c>.</summary>
+    public const string SecondsUnit = "s";
+
+    /// <summary>The word a length in minutes is said in: <c>3 min</c>.</summary>
+    public const string MinutesUnit = "min";
+
+    /// <summary>The word a length in hours is said in: <c>2 h</c>, <c>5.2 h</c>.</summary>
+    public const string HoursUnit = "h";
+
+    /// <summary>The word a length in days is said in: <c>4 d</c>, <c>3.5 d</c>.</summary>
+    public const string DaysUnit = "d";
+
+    /// <summary>The word that turns a length into a moment in the past: <c>3 min</c> → <c>3 min ago</c>.</summary>
+    private const string AgoSuffix = " ago";
+
+    /// <summary>
+    /// A length in one whole unit, truncated and in the invariant culture: <c>45 s</c>, <c>3 min</c>, <c>2 h</c>,
+    /// <c>4 d</c> (<c>5 h</c> for five and a half hours). The one home of how a count of whole units is said, for
+    /// <see cref="Span"/> and for <see cref="DeploymentText.Age"/>, each of which keeps its own unit boundaries. The
+    /// unit words themselves live here too (<see cref="SecondsUnit"/>, <see cref="MinutesUnit"/>,
+    /// <see cref="HoursUnit"/>, <see cref="DaysUnit"/>), shared with <see cref="DeliveryText.LeadTime"/>.
+    /// </summary>
+    internal static string Whole(double amount, string unit) =>
+        string.Create(CultureInfo.InvariantCulture, $"{(int)amount} {unit}");
+
+    /// <summary>
+    /// A length said as a moment in the past: <c>3 min</c> → <c>3 min ago</c>. The one home of the <see cref="AgoSuffix"/>
+    /// suffix, for <see cref="Ago"/>, <see cref="DeploymentText.Ago"/> and <see cref="VitalsText.Uptime"/>.
+    /// </summary>
+    internal static string Before(string length) => length + AgoSuffix;
+
     /// <summary>The time of day: <c>15:04:05</c>.</summary>
     public static string Clock(DateTimeOffset time, TimeZoneInfo zone) =>
-        TimeZoneInfo.ConvertTime(time, zone).ToString("HH:mm:ss", CultureInfo.InvariantCulture);
+        TimeZoneInfo.ConvertTime(time, zone).ToString(ClockFormat, CultureInfo.InvariantCulture);
 
     /// <summary>Date and time to the minute with the offset from UTC: <c>2026-10-04 17:00 -05:00</c>.</summary>
     public static string DateAndTime(DateTimeOffset time, TimeZoneInfo zone) =>
-        TimeZoneInfo.ConvertTime(time, zone).ToString("yyyy-MM-dd HH:mm zzz", CultureInfo.InvariantCulture);
+        TimeZoneInfo.ConvertTime(time, zone).ToString(DateAndTimeFormat, CultureInfo.InvariantCulture);
 
     /// <summary>The machine-readable form for the <c>datetime</c> attribute of a <c>time</c> element.</summary>
     public static string Iso(DateTimeOffset time) =>
-        time.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+        time.ToUniversalTime().ToString(IsoFormat, CultureInfo.InvariantCulture);
 
     /// <summary>
     /// A length of time in whole units: <c>45 s</c>, <c>3 min</c>, <c>2 h</c>, <c>4 d</c>. A unit is used until two of
@@ -28,13 +82,13 @@ public static class TimeText
             span = TimeSpan.Zero;
         }
 
-        return span.TotalSeconds < 60 ? string.Create(CultureInfo.InvariantCulture, $"{(int)span.TotalSeconds} s")
-            : span.TotalMinutes < 120 ? string.Create(CultureInfo.InvariantCulture, $"{(int)span.TotalMinutes} min")
-            : span.TotalHours < 48 ? string.Create(CultureInfo.InvariantCulture, $"{(int)span.TotalHours} h")
-            : string.Create(CultureInfo.InvariantCulture, $"{(int)span.TotalDays} d");
+        return span.TotalSeconds < SecondsUntilMinutes ? Whole(span.TotalSeconds, SecondsUnit)
+            : span.TotalMinutes < MinutesUntilHours ? Whole(span.TotalMinutes, MinutesUnit)
+            : span.TotalHours < HoursUntilDays ? Whole(span.TotalHours, HoursUnit)
+            : Whole(span.TotalDays, DaysUnit);
     }
 
     /// <summary>How long ago a moment was: <c>just now</c> within a minute (and for a moment ahead of the clock), then <c>3 min ago</c>.</summary>
     public static string Ago(DateTimeOffset then, DateTimeOffset now) =>
-        now - then < TimeSpan.FromMinutes(1) ? "just now" : $"{Span(now - then)} ago";
+        now - then < JustNow ? "just now" : Before(Span(now - then));
 }

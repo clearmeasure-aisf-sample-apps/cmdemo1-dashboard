@@ -50,6 +50,22 @@ public class TrendTests
     }
 
     [Fact]
+    public void AHeightIsKeptToThreeDecimalsWhileTheCoordinatePrintsTwo()
+    {
+        var trend = Trend.Of([1, 7], "x")!;
+
+        // 1 / 7 = 0.14285… keeps three decimals; the coordinate still writes at most two.
+        Assert.Equal([0.143, 1], trend.Points);
+
+        var firstPair = trend.Polyline(52, 16, 2.5).Split(' ')[0];
+        var printedY = firstPair.Split(',')[1];
+
+        // The coordinate written for the 0.143 height has at most two decimals.
+        var decimals = printedY.Contains('.') ? printedY.Split('.')[1].Length : 0;
+        Assert.InRange(decimals, 0, 2);
+    }
+
+    [Fact]
     public void TheLineIsDrawnInsideItsBoxWithTheLastReadingAtTheRight()
     {
         var trend = Trend.Of([0, 5, 10], "x")!;
@@ -113,18 +129,17 @@ public class TrendTests
     {
         var requests = 10;
         var monitor = Optics.Monitor(new StubHandler(request => Optics.Answer(request, telemetry: Optics.Telemetry(requests: requests, sql: requests * 2, cpu: requests / 10d))), _time);
-        var manifest = new RuntimeManifest(
+        var manifest = Manifests.Of(
             "uat",
             [
-                new RuntimeNode("fd_ui", RuntimeNodeKind.FrontDoor, "demo-uat-ui", new Uri("https://fd-uat.example.net"), "ui"),
-                new RuntimeNode("app_ui_primary", RuntimeNodeKind.WebApp, "uat-west", new Uri("https://uat-west.example.net"), "ui", "primary", "westus3", "region_primary"),
-                new RuntimeNode("sqldb", RuntimeNodeKind.Sql, "sqldb-demo-uat"),
+                ManifestNodes.FrontDoor("fd_ui", "demo-uat-ui", "https://fd-uat.example.net", "ui"),
+                ManifestNodes.WebApp("app_ui_primary", "uat-west", "https://uat-west.example.net", "ui", "primary", "westus3", "region_primary"),
+                ManifestNodes.Database("sqldb", "sqldb-demo-uat"),
             ],
-            [],
             [
-                new RuntimeEdge("browser-to-fd_ui", "browser", "fd_ui", RuntimeEdgeKind.Public),
-                new RuntimeEdge("fd_ui-to-app_ui_primary", "fd_ui", "app_ui_primary", RuntimeEdgeKind.Origin, 1),
-                new RuntimeEdge("app_ui_primary-to-sqldb", "app_ui_primary", "sqldb", RuntimeEdgeKind.Sql),
+                ManifestEdges.Between("browser", "fd_ui", RuntimeEdgeKind.Public),
+                ManifestEdges.Between("fd_ui", "app_ui_primary", RuntimeEdgeKind.Origin, 1),
+                ManifestEdges.Between("app_ui_primary", "sqldb", RuntimeEdgeKind.Sql),
             ]);
         RuntimePayload Payload() => RuntimePayloadBuilder.Build(manifest, monitor.Environments[1], null, TimeZoneInfo.Utc);
 

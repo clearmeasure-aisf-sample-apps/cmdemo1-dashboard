@@ -199,17 +199,11 @@ public partial class DatabaseViewTests
     [InlineData(12345678, "12,345,678 rows")]
     public void ARowCountIsWrittenAsTheDiagramWritesIt(long rows, string text)
     {
-        var culture = Thread.CurrentThread.CurrentCulture;
-        try
+        // The diagram's separators are the invariant culture's, whatever the viewer's is.
+        CultureScope.Runs("de-DE", () =>
         {
-            // The diagram's separators are the invariant culture's, whatever the viewer's is.
-            Thread.CurrentThread.CurrentCulture = new System.Globalization.CultureInfo("de-DE");
             Assert.Equal(text, DatabaseText.Rows(rows));
-        }
-        finally
-        {
-            Thread.CurrentThread.CurrentCulture = culture;
-        }
+        });
     }
 
     [Theory]
@@ -533,5 +527,23 @@ public partial class DatabaseViewTests
         Assert.Null(await Loader(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.NotFound, "404: Not Found"))).ReadLiveDatabaseAsync(source, CancellationToken.None));
         Assert.Null(await Loader(new StubHandler(_ => throw new HttpRequestException("CORS"))).ReadLiveDatabaseAsync(source, CancellationToken.None));
         Assert.Null(await Loader(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.OK, "<html>"))).ReadLiveDatabaseAsync(source, CancellationToken.None));
+    }
+
+    /// <summary>
+    /// The live-file read is on the one owner the monitor's file reads are on (#1804): the stamp of the last
+    /// asking and the keep of the last good answer stand in <c>IntervalRead</c>, not in fields of the view. The
+    /// view keeps its own re-entrancy gate and the page's active gate, and asks the due question of the read's
+    /// home through <see cref="DatabaseRefresh"/>.
+    /// </summary>
+    [Fact]
+    public void TheLiveFileReadKeepsItsStampAndKeepOnTheSharedOwner()
+    {
+        var text = File.ReadAllText(DatabaseViewComponent());
+
+        Assert.Contains("private readonly IntervalRead<DatabaseLive> _liveRead = new(DatabaseRefresh.Interval);", text, StringComparison.Ordinal);
+        Assert.Contains("DatabaseRefresh.IsDue(Active, _liveRead.LastAsked, Now)", text, StringComparison.Ordinal);
+        Assert.Contains("await _liveRead.ReadIfDueAsync(Now, token => Loader.ReadLiveDatabaseAsync(source, token), _stopping.Token);", text, StringComparison.Ordinal);
+        Assert.Contains("private DatabaseLive? Live => _liveRead.Last;", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("private DateTimeOffset? _lastRead;", text, StringComparison.Ordinal);
     }
 }

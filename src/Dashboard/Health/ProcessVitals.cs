@@ -26,7 +26,13 @@ public sealed record ProcessVitals(
     /// <summary>An uptime below this is shown as a restart.</summary>
     public static readonly TimeSpan RecentRestart = TimeSpan.FromMinutes(5);
 
-    public bool RestartedRecently => UptimeSeconds is { } seconds && seconds < RecentRestart.TotalSeconds;
+    /// <summary>The reading of a <c>process</c> object that holds no value: every part unmeasured.</summary>
+    private static readonly ProcessVitals Nothing = new(null, null, null, null, null, null, null);
+
+    public bool RestartedRecently => UptimeSeconds is { } seconds && IsRecentRestart(seconds);
+
+    /// <summary>The one statement of the rule: an uptime of fewer seconds than <see cref="RecentRestart" /> is a restart.</summary>
+    internal static bool IsRecentRestart(double uptimeSeconds) => uptimeSeconds < RecentRestart.TotalSeconds;
 
     /// <summary>The <c>process</c> object; null when the answer has none (an older app) or it holds no value.</summary>
     internal static ProcessVitals? Read(JsonElement root)
@@ -45,31 +51,83 @@ public sealed record ProcessVitals(
             JsonRead.Count(process, "inFlight"),
             JsonRead.Count(process, "exceptionsPerMinute"),
             JsonRead.Long(process, "uptimeSeconds"));
-        return vitals == new ProcessVitals(null, null, null, null, null, null, null) ? null : vitals;
+        return vitals == Nothing ? null : vitals;
     }
 }
 
 /// <summary>A process's vitals in the words of the tiles.</summary>
 public static class VitalsText
 {
-    /// <summary><c>3 %</c>; one decimal below ten.</summary>
+    /// <summary>The CPU percent below which the tile keeps one decimal: <see cref="Cpu" /> says <c>3.2 %</c> not <c>3 %</c>.</summary>
+    private const double OneDecimalBelow = 10;
+
+    /// <summary>The megabytes in one gigabyte: <see cref="Memory" /> switches from MB to GB at this point and divides by it.</summary>
+    private const double MegabytesPerGigabyte = 1024;
+
+    /// <summary>The digits the tile keeps for the one decimal it says below <see cref="OneDecimalBelow" />: <see cref="OneDecimalFormat" /> keeps the same count.</summary>
+    private const int OneDecimalDigits = 1;
+
+    /// <summary>The digits of a number the tile says to one decimal, <c>3.2</c>: the one decimal of <see cref="OneDecimalDigits" />.</summary>
+    private const string OneDecimalFormat = "0.0";
+
+    /// <summary>The digits of a number the tile says whole, <c>3</c>, <c>412</c>: no decimal.</summary>
+    private const string WholeFormat = "0";
+
+    /// <summary>The unit the tile says after a cpu percent, <c> %</c>: the same sign <see cref="Trends.Cpu" /> gives its trend, reading the one <see cref="Shares.PercentSign" /> the whole dashboard stands on.</summary>
+    internal const string PercentSign = Shares.PercentSign;
+
+    /// <summary>The unit the tile says after the gigabytes of <see cref="Memory" />, <c> GB</c>: the word the memory switches to at <see cref="MegabytesPerGigabyte" /> MB.</summary>
+    private const string GigabyteUnit = " GB";
+
+    /// <summary>The unit the tile says after the megabytes of <see cref="Memory" />, <c> MB</c>: the word the memory says below <see cref="MegabytesPerGigabyte" /> MB.</summary>
+    private const string MegabyteUnit = " MB";
+
+    /// <summary>The words <see cref="Uptime" /> says before the length of a young process, <c>restarted </c>: below <see cref="ProcessVitals.RecentRestart" />.</summary>
+    private const string RestartedLead = "restarted ";
+
+    /// <summary>The word <see cref="Uptime" /> says before the length of a settled process, <c>up </c>: from <see cref="ProcessVitals.RecentRestart" /> on.</summary>
+    private const string UpLead = "up ";
+
+    /// <summary>The words <see cref="MemoryDetail" /> says before the working set, <c>Working set </c>: the first clause of the memory tooltip.</summary>
+    private const string WorkingSetLead = "Working set ";
+
+    /// <summary>The words <see cref="MemoryDetail" /> says between the working set and the heap within it, <c>, of which </c>.</summary>
+    private const string OfWhichLead = ", of which ";
+
+    /// <summary>The words <see cref="MemoryDetail" /> says before the heap after <see cref="OfWhichLead" />, <c>managed heap </c>.</summary>
+    private const string HeapWords = "managed heap ";
+
+    /// <summary>The words <see cref="MemoryDetail" /> says before the heap when no working set leads it, <c>Managed heap </c>: <see cref="HeapWords" /> opening the clause.</summary>
+    private const string ManagedHeapLead = "Managed heap ";
+
+    /// <summary>The word <see cref="MemoryDetail" /> says after the thread count, <c> threads</c>.</summary>
+    private const string ThreadsWord = " threads";
+
+    /// <summary><c>3 %</c>; one decimal below <see cref="OneDecimalBelow" />.</summary>
     public static string Cpu(double percent) =>
-        percent < 10 && Math.Round(percent, 1) != Math.Round(percent)
-            ? string.Create(CultureInfo.InvariantCulture, $"{percent:0.0} %")
-            : string.Create(CultureInfo.InvariantCulture, $"{percent:0} %");
+        percent.ToString(percent < OneDecimalBelow && Math.Round(percent, OneDecimalDigits) != Math.Round(percent)
+            ? OneDecimalFormat
+            : WholeFormat, CultureInfo.InvariantCulture) + PercentSign;
 
-    /// <summary><c>412 MB</c>, and from 1024 MB on <c>1.4 GB</c>.</summary>
+    /// <summary><c>412 MB</c>, and from <see cref="MegabytesPerGigabyte" /> MB on <c>1.4 GB</c>.</summary>
     public static string Memory(double megabytes) =>
-        megabytes >= 1024
-            ? string.Create(CultureInfo.InvariantCulture, $"{megabytes / 1024:0.0} GB")
-            : string.Create(CultureInfo.InvariantCulture, $"{megabytes:0} MB");
+        megabytes >= MegabytesPerGigabyte
+            ? (megabytes / MegabytesPerGigabyte).ToString(OneDecimalFormat, CultureInfo.InvariantCulture) + GigabyteUnit
+            : megabytes.ToString(WholeFormat, CultureInfo.InvariantCulture) + MegabyteUnit;
 
-    /// <summary><c>up 2 h</c>; below five minutes <c>restarted 3 min ago</c>.</summary>
+    /// <summary><c>up 2 h</c>; below <see cref="ProcessVitals.RecentRestart" /> <c>restarted 3 min ago</c>.</summary>
     public static string Uptime(long seconds)
     {
         var span = TimeSpan.FromSeconds(seconds);
-        return span < ProcessVitals.RecentRestart ? $"restarted {TimeText.Span(span)} ago" : $"up {TimeText.Span(span)}";
+        var length = TimeText.Span(span);
+        return ProcessVitals.IsRecentRestart(span.TotalSeconds) ? RestartedLead + TimeText.Before(length) : Up(seconds);
     }
+
+    /// <summary>
+    /// <c>up 12 s</c>: the settled-process phrase — the <see cref="Uptime" /> of a process from
+    /// <see cref="ProcessVitals.RecentRestart" /> on, and the uptime clause of a restart event alike.
+    /// </summary>
+    internal static string Up(long seconds) => UpLead + TimeText.Span(TimeSpan.FromSeconds(seconds));
 
     /// <summary>The memory in full, for the tooltip: <c>Working set 412 MB, of which managed heap 96 MB; 41 threads</c>.</summary>
     public static string? MemoryDetail(ProcessVitals vitals)
@@ -78,18 +136,19 @@ public static class VitalsText
         var parts = new List<string>();
         if (vitals.WorkingSetMb is { } workingSet)
         {
-            parts.Add(vitals.GcHeapMb is { } heap ? $"Working set {Memory(workingSet)}, of which managed heap {Memory(heap)}" : $"Working set {Memory(workingSet)}");
+            var said = WorkingSetLead + Memory(workingSet);
+            parts.Add(vitals.GcHeapMb is { } heap ? said + OfWhichLead + HeapWords + Memory(heap) : said);
         }
         else if (vitals.GcHeapMb is { } heap)
         {
-            parts.Add($"Managed heap {Memory(heap)}");
+            parts.Add(ManagedHeapLead + Memory(heap));
         }
 
         if (vitals.Threads is { } threads)
         {
-            parts.Add(string.Create(CultureInfo.InvariantCulture, $"{threads} threads"));
+            parts.Add(threads.ToString(CultureInfo.InvariantCulture) + ThreadsWord);
         }
 
-        return parts.Count == 0 ? null : string.Join("; ", parts);
+        return TooltipClauses.Join(parts);
     }
 }

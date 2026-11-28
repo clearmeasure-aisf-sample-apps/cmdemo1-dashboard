@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -7,7 +6,7 @@ namespace Dashboard.Tests;
 /// <summary>
 /// <see cref="ComplexityFacts" /> asked from the side that goes out rather than the side that comes in: what the
 /// record's three public parts - the average its methods make, the worst of them and the count of the methods they
-/// are of, declared in <c>src/Dashboard/Health/BuildInfo.cs</c> - hand a JSON writer, and what stands at the end of
+/// are of, declared in <c>src/Dashboard/Health/ComplexityFacts.cs</c> - hand a JSON writer, and what stands at the end of
 /// that when the writing is read back the only way these facts can be read, through
 /// <see cref="BuildInfo.Parse" /> of a build endpoint's answer.
 /// <para>
@@ -267,10 +266,8 @@ public class ComplexityFactsJsonRoundTripEdgeCaseTests
 
     // ---------------------------------------------------------------------------------- the machinery
 
-    /// <summary>The complexity one answer holds, as the dashboard reads it: the version stands so that the answer is
-    /// a build whatever its section says, and the section under the question is the text the test brings.</summary>
-    private static ComplexityFacts? ReadBack(string section) =>
-        BuildInfo.Parse($$"""{ "version": "2.4.15", "complexity": {{section}} }""")!.Complexity;
+    /// <summary>The complexity one answer holds, as the dashboard reads it, the section being the text the test brings.</summary>
+    private static ComplexityFacts? ReadBack(string section) => BuildAnswers.Of("complexity", section).Complexity;
 
     /// <summary>The facts as a build file would write them, under the names the endpoint writes its parts under.</summary>
     private static string Written(ComplexityFacts facts)
@@ -319,15 +316,6 @@ public class ComplexityFactsJsonRoundTripEdgeCaseTests
     {
         ArgumentNullException.ThrowIfNull(facts);
 
-        var reader = Thread.CurrentThread.CurrentCulture;
-        try
-        {
-            Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture;
-            return facts.ToString()!;
-        }
-        finally
-        {
-            Thread.CurrentThread.CurrentCulture = reader;
-        }
+        return CultureScope.Words(facts);
     }
 }

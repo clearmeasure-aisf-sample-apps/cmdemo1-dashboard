@@ -28,11 +28,11 @@
     <dl class="metrics">
         <div>
             <dt>HTTP status</dt>
-            <dd>@(Target.Last?.StatusCode?.ToString(CultureInfo.InvariantCulture) ?? None)</dd>
+            <dd>@Target.StatusCell</dd>
         </div>
         <div>
             <dt>Latency</dt>
-            <dd>@(Target.Last?.LatencyMs is { } latency ? $"{latency} ms" : None)</dd>
+            <dd>@Target.LatencyCell</dd>
         </div>
         <div>
             <dt>Version</dt>
@@ -78,7 +78,7 @@
                 </div>
                 <div>
                     <dt>p95</dt>
-                    <dd>@(telemetry.P95Ms is { } p95 ? $"{p95} ms" : None)</dd>
+                    <dd>@(telemetry.P95Ms is { } p95 ? HistoryText.Milliseconds(p95) : None)</dd>
                 </div>
                 <div class="@(telemetry.Errors > 0 ? "metrics__warn" : null)">
                     <dt>Errors</dt>
@@ -198,7 +198,7 @@
 </article>
 
 @code {
-    private const string None = "—";
+    private const string None = TargetStatus.NotGiven;
 
     [Parameter, EditorRequired]
     public TargetStatus Target { get; set; } = default!;
@@ -234,9 +234,9 @@
     private string Title => IsFrontDoor ? "Front Door" : Target.Region ?? Target.Name;
 
     /// <summary>The web app's name; for Front Door the endpoint's name, the first label of its host.</summary>
-    private string ResourceName => IsFrontDoor ? Target.Url.Host.Split('.')[0] : Target.Name;
+    private string ResourceName => Target.ResourceName;
 
-    private string Subtitle => IsFrontDoor ? "public address" : Target.Role ?? "node";
+    private string Subtitle => Target.Chip;
 
     /// <summary>Why this node serves; a deployable's only node without a Front Door endpoint has no order to explain.</summary>
     private string ServesHelp => Deployable is { HasFrontDoor: false, Nodes.Count: 1 }
@@ -261,6 +261,6 @@
 
     /// <summary>What the SQL number counts: the commands of the requests where the app tells them from the background ones.</summary>
     private static string SqlHelp(TelemetrySnapshot telemetry) => telemetry.SplitsSql
-        ? $"SQL commands while handling requests: what traffic causes. Another {Count(telemetry.SqlBackground!.Value)} a minute run in the background (mostly the message bus polling the database); {Count(telemetry.Sql)} in all."
+        ? $"SQL commands while handling requests: what traffic causes. Another {Count(telemetry.SqlBackground!.Value)} a minute run {RuntimePayloadBuilder.BackgroundSql}; {Count(telemetry.Sql)} in all."
         : "SQL commands the process ran, whatever caused them";
 }

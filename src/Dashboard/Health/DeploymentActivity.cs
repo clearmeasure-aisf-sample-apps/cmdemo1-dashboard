@@ -21,7 +21,13 @@ public sealed record DeploymentWait(string Kind, string? Title, DateTimeOffset? 
     public bool IsGuidedFailure => string.Equals(Kind, GuidedFailure, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>True for a title that says no more than the kind does (<c>Sign-off</c> for a sign-off).</summary>
-    public bool TitleIsTheKind => Title is null || string.Equals(Title.Replace(" ", "-", StringComparison.Ordinal), Kind.Replace(" ", "-", StringComparison.Ordinal), StringComparison.OrdinalIgnoreCase);
+    public bool TitleIsTheKind => Title is null || string.Equals(Spelled(Title), Spelled(Kind), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// A kind word spelled with a hyphen instead of its space (<c>guided failure</c> / <c>guided-failure</c>,
+    /// <c>Sign off</c> / <c>sign-off</c>): the same kind, in the letters the file writes it in.
+    /// </summary>
+    private static string Spelled(string word) => word.Replace(" ", "-", StringComparison.Ordinal);
 
     /// <summary>
     /// The kind as a noun: <c>the question after a failed step</c>, <c>the sign-off</c>, else the file's own word.
@@ -77,20 +83,31 @@ public sealed record RecentDeployment(
     string? StartedBy,
     Uri? Url)
 {
+    /// <summary>
+    /// The result a recent entry's word means: <see cref="DeploymentState.Succeeded"/>, <see cref="DeploymentState.Failed"/>
+    /// or <see cref="DeploymentState.Canceled"/> - the three ways a deployment ends; <see cref="DeploymentState.Unknown"/>
+    /// for any other word, a state of a deployment in flight included.
+    /// </summary>
+    private static DeploymentState ResultOf(string result) =>
+        Deployment.Of(result) is var state && Deployment.Ended(state) ? state : DeploymentState.Unknown;
+
+    /// <summary>The word of the result of the deployment, in the file's own word.</summary>
+    private const string ResultWord = "result";
+
     /// <summary>An entry without a project, an environment, a release, a result or a time it ended at is left out.</summary>
     internal static RecentDeployment? Read(JsonElement element) =>
-        JsonRead.Text(element, "project") is { } project && JsonRead.Text(element, "environment") is { } environment
-            && JsonRead.Text(element, "release") is { } release && JsonRead.Text(element, "result") is { } result
-            && JsonRead.Time(element, "finished") is { } finished
+        JsonRead.Text(element, Deployment.ProjectWord) is { } project && JsonRead.Text(element, Deployment.EnvironmentWord) is { } environment
+            && JsonRead.Text(element, Deployment.ReleaseWord) is { } release && JsonRead.Text(element, ResultWord) is { } result
+            && JsonRead.Time(element, Deployment.FinishedWord) is { } finished
             ? new RecentDeployment(
                 project,
                 environment,
                 release,
-                Deployment.Of(result) is var state and (DeploymentState.Succeeded or DeploymentState.Failed or DeploymentState.Canceled) ? state : DeploymentState.Unknown,
+                ResultOf(result),
                 result,
                 finished,
-                JsonRead.Text(element, "startedBy"),
-                JsonRead.Address(element, "url"))
+                JsonRead.Text(element, Deployment.StartedByWord),
+                JsonRead.Address(element, Deployment.UrlWord))
             : null;
 }
 
@@ -140,11 +157,8 @@ public sealed record DeploymentFreeze(
     /// <summary>An entry without a name or a time it ends at is left out.</summary>
     internal static DeploymentFreeze? Read(JsonElement element) =>
         JsonRead.Text(element, "name") is { } name && JsonRead.Time(element, "to") is { } to
-            ? new DeploymentFreeze(name, JsonRead.Time(element, "from"), to, JsonRead.Flag(element, "active") ?? false, Names(element, "environments"), Names(element, "projects"))
+            ? new DeploymentFreeze(name, JsonRead.Time(element, "from"), to, JsonRead.Flag(element, "active") ?? false, JsonRead.Names(element, "environments"), JsonRead.Names(element, "projects"))
             : null;
-
-    private static List<string> Names(JsonElement element, string name) =>
-        [.. JsonRead.Items(element, name).Where(item => item.ValueKind == JsonValueKind.String).Select(item => item.GetString()!).Where(text => text.Length > 0)];
 }
 
 /// <summary>
@@ -188,6 +202,28 @@ public static class ActivityKind
     public const string Canceled = "canceled";
 
     public static IReadOnlyList<string> All { get; } = [Waiting, Deploying, Queued, Frozen, Freeze, Deployed, Failed, Canceled];
+
+    /// <summary>The kinds of a deployment in flight: said in the tile's title with the marks already.</summary>
+    private static readonly string[] InFlightKinds = [Waiting, Deploying, Queued];
+
+    /// <summary>Whether <paramref name="kind"/> is one of the eight words, letter for letter.</summary>
+    internal static bool Knows(string? kind) => kind is not null && All.Contains(kind, StringComparer.Ordinal);
+
+    /// <summary>Whether <paramref name="kind"/> is a deployment in flight: waiting, deploying or queued.</summary>
+    internal static bool IsInFlight(string? kind) => kind is not null && InFlightKinds.Contains(kind, StringComparer.Ordinal);
+
+    /// <summary>
+    /// The kind of the last deployment that ended, by its result: <see cref="Deployed"/> and <see cref="Failed"/>
+    /// for those, and <see cref="Canceled"/> for a canceled one and - the one decision the page makes about it - for
+    /// a result it does not know (or a state that is no end), which is drawn as a deployment that did not finish.
+    /// </summary>
+    internal static string OfResult(DeploymentState result) => result switch
+    {
+        DeploymentState.Succeeded => Deployed,
+        DeploymentState.Failed => Failed,
+        DeploymentState.Canceled => Canceled,
+        _ => Canceled,
+    };
 }
 
 /// <summary>
@@ -247,7 +283,7 @@ public static class DeploymentActivity
 
     /// <summary>The freezes that cover the project in the environment, briefly: in force first, then by their start.</summary>
     private static IEnumerable<ActivityLine> FreezeLines(DeploymentsReport report, string environment, string project, DateTimeOffset now, TimeZoneInfo zone) =>
-        Freezes(report, environment, project, now).Select(freeze => OfFreeze(freeze, now, zone, Brief(freeze, now, zone)));
+        Freezes(report, environment, project, now).Select(freeze => OfFreeze(freeze, now, zone, FreezeText.Brief(freeze, now, zone)));
 
     /// <summary>The last deployment of the project to the environment that ended, briefly; none when the file names none.</summary>
     private static IEnumerable<ActivityLine> LastLines(DeploymentsReport report, string environment, string project, DateTimeOffset now, TimeZoneInfo zone) =>
@@ -272,17 +308,13 @@ public static class DeploymentActivity
         if (freezes.Count > 0)
         {
             var first = freezes[0];
-            var more = freezes.Count > 1 ? string.Create(CultureInfo.InvariantCulture, $", and {freezes.Count - 1} more") : string.Empty;
-            var words = first.InForceAt(now)
-                ? $"deployment freeze {first.Name}: {Names(first.Projects)} frozen until {When(first.To, now, zone)}{more}"
-                : $"deployment freeze {first.Name}: {Names(first.Projects)} frozen from {When(Begins(first), now, zone)} until {When(first.To, now, zone)}{more}";
-            lines.Add(OfFreeze(first, now, zone, words) with { Title = string.Join('\n', freezes.Select(freeze => FreezeTitle(freeze, now, zone))) });
+            lines.Add(OfFreeze(first, now, zone, FreezeText.Sentence(first, freezes.Count, now, zone)) with { Title = string.Join('\n', freezes.Select(freeze => FreezeText.Title(freeze, now, zone))) });
         }
 
         var last = report.Recent.FirstOrDefault(recent => string.Equals(recent.Environment, environment, StringComparison.OrdinalIgnoreCase));
         if (last is not null && !marks.Any(mark => !mark.InFlight && string.Equals(mark.Project, last.Project, StringComparison.OrdinalIgnoreCase) && mark.Release == last.Release))
         {
-            lines.Add(Last(last, now, zone, $"last: {Sentence(last, now)}{By(last.StartedBy, ", started by ")}"));
+            lines.Add(Last(last, now, zone, $"last: {Sentence(last, now)}{By(last.StartedBy, StartedByLead)}"));
         }
 
         return lines;
@@ -297,7 +329,7 @@ public static class DeploymentActivity
 
     private static ActivityLine InFlight(Deployment deployment, DateTimeOffset now)
     {
-        var age = deployment.Since is { } since ? DeploymentText.Age(now - since) : null;
+        var age = deployment.CountsFrom is { } since ? DeploymentText.Age(now - since) : null;
         var sentence = DeploymentText.Sentence(deployment, now);
         var title = DeploymentText.Detail(deployment, now) is { } detail ? $"{sentence} ({detail})" : sentence;
         switch (deployment.State)
@@ -306,7 +338,7 @@ public static class DeploymentActivity
                 return OfWait(deployment, now, age, title);
 
             case DeploymentState.Executing:
-                return new ActivityLine(ActivityKind.Deploying, $"deploying {deployment.Release}{After(age)}{By(deployment.StartedBy, ", by ")}", title, deployment.Url);
+                return new ActivityLine(ActivityKind.Deploying, $"deploying {deployment.Release}{After(age)}{By(deployment.StartedBy, ByLead)}", title, deployment.Url);
 
             case DeploymentState.Queued:
                 return new ActivityLine(ActivityKind.Queued, $"{deployment.Release} queued{After(age)}", title, deployment.Url);
@@ -328,59 +360,39 @@ public static class DeploymentActivity
     }
 
     private static ActivityLine OfFreeze(DeploymentFreeze freeze, DateTimeOffset now, TimeZoneInfo zone, string words) =>
-        new(freeze.InForceAt(now) ? ActivityKind.Frozen : ActivityKind.Freeze, words, FreezeTitle(freeze, now, zone));
-
-    /// <summary><c>frozen until Sun 19:00: prod weekend</c>, <c>freeze from Sat 19:00: prod weekend</c>.</summary>
-    private static string Brief(DeploymentFreeze freeze, DateTimeOffset now, TimeZoneInfo zone) =>
-        freeze.InForceAt(now)
-            ? $"frozen until {When(freeze.To, now, zone)}: {freeze.Name}"
-            : $"freeze from {When(Begins(freeze), now, zone)}: {freeze.Name}";
-
-    private static string FreezeTitle(DeploymentFreeze freeze, DateTimeOffset now, TimeZoneInfo zone)
-    {
-        var from = freeze.From is { } begins ? $" from {TimeText.DateAndTime(begins, zone)}" : string.Empty;
-        var state = freeze.InForceAt(now)
-            ? "In force now"
-            : $"Begins in {TimeText.Span(Begins(freeze) - now)}";
-        return $"Deployment freeze {freeze.Name}: no deployment of {Names(freeze.Projects)} to {Names(freeze.Environments)}{from} until {TimeText.DateAndTime(freeze.To, zone)}. {state}. "
-            + "A freeze belongs to the Octopus Deploy instance; a person with the right may override it for one deployment.";
-    }
-
-    /// <summary>
-    /// The start of a freeze the page says of that is not in force: one of <see cref="Freezes"/>, so one that
-    /// <see cref="DeploymentFreeze.ComesAt"/> the moment, which only a freeze with a known
-    /// <see cref="DeploymentFreeze.From"/> does. The caller holds that; the record does not.
-    /// </summary>
-    private static DateTimeOffset Begins(DeploymentFreeze freeze) => freeze.From!.Value;
+        new(freeze.InForceAt(now) ? ActivityKind.Frozen : ActivityKind.Freeze, words, FreezeText.Title(freeze, now, zone));
 
     private static ActivityLine Last(RecentDeployment last, DateTimeOffset now, TimeZoneInfo zone, string words) =>
         new(
-            last.Result switch
-            {
-                DeploymentState.Succeeded => ActivityKind.Deployed,
-                DeploymentState.Failed => ActivityKind.Failed,
-                _ => ActivityKind.Canceled,
-            },
+            ActivityKind.OfResult(last.Result),
             words,
-            $"The last deployment of {last.Project} to {last.Environment} that ended: {Sentence(last, now)} ({TimeText.DateAndTime(last.Finished, zone)}){By(last.StartedBy, ", started by ")}.",
+            $"The last deployment of {last.Project} to {last.Environment} that ended: {Sentence(last, now)} ({TimeText.DateAndTime(last.Finished, zone)}){By(last.StartedBy, StartedByLead)}.",
             last.Url);
 
-    /// <summary><c>2.4.43 deployed 5 h ago by ai-ops</c>, <c>2.4.43 failed 5 h ago by ai-ops</c>, <c>2.4.43 canceled 5 h ago</c>.</summary>
+    /// <summary>
+    /// <c>2.4.43 deployed 5 h ago by ai-ops</c>, <c>2.4.43 failed 5 h ago by ai-ops</c>, <c>2.4.43 canceled 5 h ago</c>.
+    /// The word is the mark's kind (<see cref="ActivityKind.OfResult"/>); the file's own word for a result the page
+    /// does not know.
+    /// </summary>
     private static string Brief(RecentDeployment last, DateTimeOffset now)
     {
-        var result = last.Result switch
-        {
-            DeploymentState.Succeeded => "deployed",
-            DeploymentState.Failed => "failed",
-            DeploymentState.Canceled => "canceled",
-            _ => last.ResultText,
-        };
-        return $"{last.Release} {result} {DeploymentText.Ago(now - last.Finished)}{By(last.StartedBy, " by ")}";
+        var result = Deployment.Ended(last.Result) ? ActivityKind.OfResult(last.Result) : last.ResultText;
+        return $"{last.Release} {result} {DeploymentText.Ago(now - last.Finished)}{By(last.StartedBy, BriefByLead)}";
     }
 
+    /// <summary>The lead to who started a deployment, on the last ended deployment's line and its tooltip (<c>, started by ai-ops</c>).</summary>
+    private const string StartedByLead = ", started by ";
+
+    /// <summary>The lead to who started a deployment, on the line of a deployment that is executing (<c>, by ai-ops</c>).</summary>
+    private const string ByLead = ", by ";
+
+    /// <summary>The lead to who started a deployment, on a mark's brief words (<c> by ai-ops</c>).</summary>
+    private const string BriefByLead = " by ";
+
     /// <summary>
-    /// Who started a deployment, after the <paramref name="words"/> that lead to the name (<c>, by ai-ops</c>,
-    /// <c>, started by ai-ops</c>, <c> by ai-ops</c>); nothing when the file does not say.
+    /// Who started a deployment, after the <paramref name="words"/> that lead to the name
+    /// (<see cref="StartedByLead"/>, <see cref="ByLead"/>, <see cref="BriefByLead"/>; <c>, started by ai-ops</c>);
+    /// nothing when the file does not say.
     /// </summary>
     private static string By(string? startedBy, string words) => startedBy is { } who ? $"{words}{who}" : string.Empty;
 
@@ -390,15 +402,10 @@ public static class DeploymentActivity
     /// <summary>The words of a mark that ended, for the last deployment: <c>cmdemo2-ui 2.4.43 reached uat 5 h ago</c>.</summary>
     private static string Sentence(RecentDeployment last, DateTimeOffset now)
     {
-        var what = $"{last.Project} {last.Release}";
+        var what = DeploymentText.What(last.Project, last.Release);
         var ago = DeploymentText.Ago(now - last.Finished);
-        return last.Result switch
-        {
-            DeploymentState.Succeeded => $"{what} reached {last.Environment} {ago}",
-            DeploymentState.Failed => $"{what} failed in {last.Environment} {ago}",
-            DeploymentState.Canceled => $"{what} was canceled in {last.Environment} {ago}",
-            _ => $"{what} in {last.Environment}: {last.ResultText}, {ago}",
-        };
+        return DeploymentText.Ended(last.Result, what, last.Environment, $" {ago}")
+            ?? $"{what} in {last.Environment}: {last.ResultText}, {ago}";
     }
 
     /// <summary>
@@ -411,10 +418,30 @@ public static class DeploymentActivity
         var local = TimeZoneInfo.ConvertTime(time, zone);
         var today = TimeZoneInfo.ConvertTime(now, zone);
         var days = Math.Abs((local.Date - today.Date).TotalDays);
-        return local.ToString(days < 1 ? "HH:mm" : days < 7 ? "ddd HH:mm" : "d MMM HH:mm", CultureInfo.InvariantCulture);
+        var format = days switch
+        {
+            < DaysBeforeWeekday => TimeOfDayFormat,
+            < DaysBeforeDate => WeekdayFormat,
+            _ => DateFormat,
+        };
+        return local.ToString(format, CultureInfo.InvariantCulture);
     }
 
-    private static string Names(IReadOnlyList<string> names) => names.Count == 0 ? "the system" : string.Join(", ", names);
+    /// <summary>A moment is said by its time of day below this many calendar days away: the same day.</summary>
+    private const double DaysBeforeWeekday = 1;
+
+    /// <summary>A moment is said by its day of the week below this many calendar days away (a weekday name still
+    /// points to one day), then by its date.</summary>
+    private const double DaysBeforeDate = 7;
+
+    /// <summary>The time of day: <c>19:00</c>.</summary>
+    private const string TimeOfDayFormat = "HH:mm";
+
+    /// <summary>The day of the week and the time: <c>Sun 19:00</c>.</summary>
+    private const string WeekdayFormat = "ddd HH:mm";
+
+    /// <summary>The date and the time: <c>12 Oct 19:00</c>.</summary>
+    private const string DateFormat = "d MMM HH:mm";
 
     /// <summary>
     /// The words cut to what a line of a node holds, with an ellipsis; the tooltip has them in full. A
@@ -426,6 +453,6 @@ public static class DeploymentActivity
     {
         ArgumentNullException.ThrowIfNull(text);
         ArgumentOutOfRangeException.ThrowIfLessThan(length, 1);
-        return text.Length <= length ? text : $"{text[..(length - 1)].TrimEnd()}…";
+        return text.Length <= length ? text : Ellipsis.Cut(text, length);
     }
 }

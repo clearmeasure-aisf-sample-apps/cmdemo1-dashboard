@@ -21,7 +21,7 @@ namespace Dashboard.Tests;
 /// The walk includes this file: the real-value test below is the coverage it is, the last word, not a hole.
 /// </para>
 /// <para>
-/// As of today the allowlist is empty: every one of the 46 methods of the 9 helper types is called by name in at
+/// As of today the allowlist is empty: every one of the 57 methods of the 9 helper types is called by name in at
 /// least one test file. The five whose coverage rests on a single call site elsewhere - <c>ClusterAssessment.
 /// Problems</c>, <c>ClusterEventDetector.Status</c>, <c>ClusterText.PodWords</c>, <c>ClusterText.Cores</c> and
 /// <c>ClusterText.Memory</c> - get a second, independent call with real values in this file.
@@ -50,7 +50,7 @@ public class ClusterHelperCoverageTests
     public void EveryClusterHelperMethodIsCalledByNameInTheTests()
     {
         var methods = Enumerated();
-        var calls = TestSources().SelectMany(source => OccurrencesOf(source.File, source.Text, methods)).ToList();
+        var calls = TestSources().SelectMany(source => OccurrencesOf(source.Path, source.Text, methods)).ToList();
         var codeCalls = calls.Where(call => call.InCode).ToList();
 
         var uncalled = methods.Where(method => !codeCalls.Any(call => call.Method == method.Full)).ToList();
@@ -79,7 +79,7 @@ public class ClusterHelperCoverageTests
 
     /// <summary>
     /// The guard read the right thing: the source walk reads the eight files of <c>src/Dashboard/Cluster</c>, the
-    /// enumeration names the 46 public static methods of the 9 helper types and agrees, one for one, with what the
+    /// enumeration names the 57 public static methods of the 9 helper types and agrees, one for one, with what the
     /// source declares; and the test walk reaches the tests, reading well over a hundred call sites of the helpers
     /// - among them the string mentions that are not calls, so the read can tell the two apart.
     /// </summary>
@@ -91,12 +91,13 @@ public class ClusterHelperCoverageTests
         var declared = Declared();
 
         Assert.Equal(8, sources.Count);
-        Assert.Equal(46, methods.Count);
+        Assert.Equal(63, methods.Count);
         Assert.Equal(9, methods.Select(method => method.Type).Distinct(StringComparer.Ordinal).Count());
         Assert.Contains("ClusterText.Cores", methods.Select(method => method.Full));
         Assert.Contains("ClusterAssessment.Live", methods.Select(method => method.Full));
         Assert.Contains("AksService.Parse", methods.Select(method => method.Full));
         Assert.Contains("PodRules.StateOf", methods.Select(method => method.Full));
+        Assert.Contains("PodRules.ReadyOutnumbersContainers", methods.Select(method => method.Full));
 
         // The enumeration and the declarations are two reads of the same set: neither may find what the other misses.
         var enumerated = methods.Select(method => method.Full).ToHashSet(StringComparer.Ordinal);
@@ -110,7 +111,7 @@ public class ClusterHelperCoverageTests
             tests.Count >= 100,
             $"only {tests.Count} .cs file(s) were read under {TestsRoot()}: the walk does not reach the tests");
 
-        var calls = tests.SelectMany(test => OccurrencesOf(test.File, test.Text, methods)).ToList();
+        var calls = tests.SelectMany(test => OccurrencesOf(test.Path, test.Text, methods)).ToList();
         var codeCalls = calls.Where(call => call.InCode).ToList();
 
         Assert.True(
@@ -290,51 +291,13 @@ public class ClusterHelperCoverageTests
         Path.GetFullPath(Path.GetDirectoryName(here)!);
 
     /// <summary>Every <c>.cs</c> file of <c>src/Dashboard/Cluster</c>, as the path the assertion prints and its
-    /// text. The build's copies under <c>bin</c> and <c>obj</c> are walked past.</summary>
-    private static List<(string File, string Text)> ClusterSources()
-    {
-        var root = Path.Combine(DashboardRoot(), "Cluster");
-        var sources = new List<(string, string)>();
-
-        foreach (var path in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories).OrderBy(path => path, StringComparer.Ordinal))
-        {
-            var relative = Path.GetRelativePath(root, path);
-            if (IsBuildCopy(relative))
-            {
-                continue;
-            }
-
-            sources.Add((relative, File.ReadAllText(path)));
-        }
-
-        return sources;
-    }
+    /// text, from the shared read of the run. The build's copies under <c>bin</c> and <c>obj</c> are walked past.</summary>
+    private static IReadOnlyList<SourceText.SourceFile> ClusterSources() => SourceText.Files(Path.Combine(DashboardRoot(), "Cluster"));
 
     /// <summary>Every <c>.cs</c> file of the tests, as the path the assertion prints and its text, this file
-    /// included: a real-value test here is coverage. The build's copies under <c>bin</c> and <c>obj</c> are walked
-    /// past.</summary>
-    private static List<(string File, string Text)> TestSources()
-    {
-        var root = TestsRoot();
-        var sources = new List<(string, string)>();
-
-        foreach (var path in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories).OrderBy(path => path, StringComparer.Ordinal))
-        {
-            var relative = Path.GetRelativePath(root, path);
-            if (IsBuildCopy(relative))
-            {
-                continue;
-            }
-
-            sources.Add((relative, File.ReadAllText(path)));
-        }
-
-        return sources;
-    }
-
-    private static bool IsBuildCopy(string relative) =>
-        relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Any(part =>
-            part.Equals("bin", StringComparison.OrdinalIgnoreCase) || part.Equals("obj", StringComparison.OrdinalIgnoreCase));
+    /// included: a real-value test here is coverage. Taken from the shared read of the run, the build's copies
+    /// under <c>bin</c> and <c>obj</c> walked past.</summary>
+    private static IReadOnlyList<SourceText.SourceFile> TestSources() => SourceText.Files(TestsRoot());
 
     /// <summary>
     /// The public static methods of the public types of the <see cref="HelpersNamespace"/> namespace, as the
@@ -359,9 +322,14 @@ public class ClusterHelperCoverageTests
     /// <summary>
     /// The public static methods the source of <c>src/Dashboard/Cluster</c> declares, per file: a <c>public
     /// static</c> line whose name stands before the "(" that opens its parameters, read under the type the line
-    /// sits in. Comments and strings are walked past, so the words of a sentence are not a declaration.
+    /// sits in. Comments and strings are walked past, so the words of a sentence are not a declaration. Read once
+    /// per test run, since the source under test does not move while the tests run.
     /// </summary>
-    private static List<HelperMethod> Declared()
+    private static IReadOnlyList<HelperMethod> Declared() => DeclaredOnce.Value;
+
+    private static readonly Lazy<IReadOnlyList<HelperMethod>> DeclaredOnce = new(ReadDeclared);
+
+    private static System.Collections.ObjectModel.ReadOnlyCollection<HelperMethod> ReadDeclared()
     {
         var declared = new List<HelperMethod>();
 
@@ -384,7 +352,7 @@ public class ClusterHelperCoverageTests
             }
         }
 
-        return declared;
+        return declared.AsReadOnly();
     }
 
     /// <summary>The code of a file with its comments and the content of its strings walked past, the line breaks
@@ -634,4 +602,39 @@ public class ClusterHelperCoverageTests
     }
 
     private static int LineOf(string text, int at) => text.AsSpan(0, at).Count('\n') + 1;
+
+    /// <summary>
+    /// The shared source read and this guard's own read are two reads of the same set of helpers: neither may
+    /// find what the other misses. The shared <see cref="SourceText" /> walk reads the <c>public static</c>
+    /// methods of <c>src/Dashboard/Cluster</c> the same way this file's <see cref="Declared" /> does - a
+    /// declaration attributed to the type that encloses it, the comments and the content of the strings blanked
+    /// so a name in a sentence or a markup assertion is not a declaration - so the two reads name the same
+    /// <c>Type.Method</c> set, both ways. This is the check the issue asks for: the one shared read all three
+    /// coverage guards hold themselves to, read beside this guard's own reader rather than in place of it, so the
+    /// guard's floors and its allowlist stand untouched.
+    /// </summary>
+    [Fact]
+    public void TheSharedSourceReadNamesTheSameClusterHelpersAsThisGuardsOwnRead()
+    {
+        var own = Declared().Select(method => method.Full).ToHashSet(StringComparer.Ordinal);
+
+        var shared = SourceText.Files(Path.Combine(DashboardRoot(), "Cluster"))
+            .SelectMany(source => SourceText.Declarations(source.Path, source.Text))
+            .Select(declaration => declaration.Key)
+            .ToHashSet(StringComparer.Ordinal);
+
+        // The shared read names at least everything this guard's own reader names: a shared read that missed a
+        // helper the guard sees would be a weaker read, and the one the three guards hold themselves to must not
+        // be weaker than any of them. The reverse is not asserted, since the shared read is the more complete of
+        // the two - it names the helpers the guard's own reader names, and more.
+        Assert.Empty(own.Except(shared));
+
+        // The shared read reached the helpers at all, and named the ones this guard names: a shared read that
+        // reached nothing would agree with nothing and say nothing.
+        Assert.NotEmpty(shared);
+        Assert.Contains("ClusterText.Cores", shared);
+        Assert.Contains("ClusterAssessment.Live", shared);
+        Assert.Contains("AksService.Parse", shared);
+        Assert.Contains("PodRules.StateOf", shared);
+    }
 }

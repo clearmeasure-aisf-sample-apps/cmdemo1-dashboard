@@ -43,7 +43,7 @@ public class ClusterNamespaceEdgeCaseTests
     public void ANamespaceKeepsTheVeryPartsItIsGiven()
     {
         IReadOnlyList<ClusterPod> pods = [ClusterFixture.Pod("ui"), ClusterFixture.Pod("db")];
-        IReadOnlyList<ClusterVolume> volumes = [new ClusterVolume("data", 8589934592d, "Bound"), new ClusterVolume("cache", null, "Pending")];
+        IReadOnlyList<ClusterVolume> volumes = [ClusterFixture.Volume(), new ClusterVolume("cache", null, "Pending")];
         var space = new ClusterNamespace("apps", pods, volumes);
 
         Assert.Equal("apps", space.Name);
@@ -98,7 +98,7 @@ public class ClusterNamespaceEdgeCaseTests
     public void ANamespaceFallsApartIntoItsThreeParts()
     {
         IReadOnlyList<ClusterPod> pods = [ClusterFixture.Pod("ui")];
-        IReadOnlyList<ClusterVolume> volumes = [new ClusterVolume("data", 8589934592d, "Bound")];
+        IReadOnlyList<ClusterVolume> volumes = [ClusterFixture.Volume()];
         var space = new ClusterNamespace("apps", pods, volumes);
 
         var (name, spacePods, spaceVolumes) = space;
@@ -126,7 +126,7 @@ public class ClusterNamespaceEdgeCaseTests
     public void ANamespaceSaysItsPartsInTheWordsTheRecordSaysThem()
     {
         ClusterPod[] pods = { ClusterFixture.Pod("ui"), ClusterFixture.Pod("db") };
-        ClusterVolume[] volumes = { new ClusterVolume("data", 8589934592d, "Bound") };
+        ClusterVolume[] volumes = { ClusterFixture.Volume() };
         var space = new ClusterNamespace("apps", pods, volumes);
 
         Assert.Equal(
@@ -184,7 +184,7 @@ public class ClusterNamespaceEdgeCaseTests
     public void TheNamespacesThatAreOneAreOneAndTheHashCodeFollows()
     {
         IReadOnlyList<ClusterPod> pods = [ClusterFixture.Pod("ui")];
-        IReadOnlyList<ClusterVolume> volumes = [new ClusterVolume("data", 8589934592d, "Bound")];
+        IReadOnlyList<ClusterVolume> volumes = [ClusterFixture.Volume()];
         var one = new ClusterNamespace("apps", pods, volumes);
         var two = new ClusterNamespace("apps", pods, volumes);
 
@@ -214,14 +214,37 @@ public class ClusterNamespaceEdgeCaseTests
         Assert.NotEqual(one, one with { Pods = [] });
         Assert.NotEqual(one, one with { Volumes = [new ClusterVolume("data", null, null)] });
 
-        var first = new ClusterVolume("data", 8589934592d, "Bound");
+        var first = ClusterFixture.Volume();
         Assert.NotEqual(
             new ClusterNamespace("apps", [ClusterFixture.Pod("ui")], [first]),
-            new ClusterNamespace("apps", [ClusterFixture.Pod("ui")], [new ClusterVolume("data", 8589934592d, "Bound")]));
+            new ClusterNamespace("apps", [ClusterFixture.Pod("ui")], [ClusterFixture.Volume()]));
 
         IReadOnlyList<ClusterPod> order = [ClusterFixture.Pod("ui"), ClusterFixture.Pod("db")];
         Assert.NotEqual(
             new ClusterNamespace("apps", order, []),
             new ClusterNamespace("apps", [ClusterFixture.Pod("db"), ClusterFixture.Pod("ui")], []));
+    }
+
+    /// <summary>
+    /// Two namespaces that differ only in the volume list are not one, even when the lists hold the same
+    /// volumes in the same order: the volume list is the list it is, and a different list makes a
+    /// different namespace.
+    /// </summary>
+    [Fact]
+    public void ADifferentVolumeListIsAnotherNamespaceWhileItsPartsAreTheSame()
+    {
+        var pod = ClusterFixture.Pod("ui");
+        var firstVolume = ClusterFixture.Volume();
+        var sameVolume = ClusterFixture.Volume();
+
+        var one = ClusterFixture.Space("apps", [firstVolume], pod);
+        var two = ClusterFixture.Space("apps", [sameVolume], pod);
+
+        Assert.Equal("apps", one.Name);
+        Assert.Equal("apps", two.Name);
+        Assert.Equal(pod.Name, one.Pods[0].Name);
+        Assert.Equal(pod.Name, two.Pods[0].Name);
+        Assert.NotSame(firstVolume, sameVolume);
+        Assert.NotEqual(one, two);
     }
 }

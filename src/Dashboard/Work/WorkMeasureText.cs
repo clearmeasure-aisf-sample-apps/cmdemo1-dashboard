@@ -15,8 +15,8 @@ internal static class WorkMeasureText
     /// <summary>A percent is shown to one decimal, without a trailing zero.</summary>
     private const string PercentFormat = "0.#";
 
-    /// <summary>The unit a percent rate is written with, after a space: <c>12.5 %</c>.</summary>
-    private const string PercentSuffix = " %";
+    /// <summary>The unit a percent rate is written with: the <see cref="Shares.PercentSign" />, <c>12.5 %</c>.</summary>
+    private const string PercentSuffix = Shares.PercentSign;
 
     /// <summary>The middle dot that joins a measure's parts: <c>median 18.5 h · p85 3 d · 11 items</c>.</summary>
     private const string PartSeparator = " · ";

@@ -26,8 +26,8 @@ public static class AvailabilityText
     /// </summary>
     private const string PercentFormat = "0.#";
 
-    /// <summary>What every percent word ends with: a space and the sign, <c>95.8 %</c>.</summary>
-    private const string PercentSuffix = " %";
+    /// <summary>What every percent word ends with: the <see cref="Dashboard.Shares.PercentSign" />, <c>95.8 %</c>.</summary>
+    private const string PercentSuffix = Dashboard.Shares.PercentSign;
 
     /// <summary>
     /// The highest percent said while a report failed: one tenth below the whole, so the rounding of a single

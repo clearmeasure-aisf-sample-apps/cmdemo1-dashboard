@@ -73,8 +73,8 @@ public static class VitalsText
     /// <summary>The digits of a number the tile says whole, <c>3</c>, <c>412</c>: no decimal.</summary>
     private const string WholeFormat = "0";
 
-    /// <summary>The unit the tile says after a cpu percent, <c> %</c>: the same sign <see cref="Trends.Cpu" /> gives its trend.</summary>
-    internal const string PercentSign = " %";
+    /// <summary>The unit the tile says after a cpu percent, <c> %</c>: the same sign <see cref="Trends.Cpu" /> gives its trend, reading the one <see cref="Shares.PercentSign" /> the whole dashboard stands on.</summary>
+    internal const string PercentSign = Shares.PercentSign;
 
     /// <summary>The unit the tile says after the gigabytes of <see cref="Memory" />, <c> GB</c>: the word the memory switches to at <see cref="MegabytesPerGigabyte" /> MB.</summary>
     private const string GigabyteUnit = " GB";

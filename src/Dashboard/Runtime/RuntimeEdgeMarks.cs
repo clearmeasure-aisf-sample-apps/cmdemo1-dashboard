@@ -62,7 +62,7 @@ internal static class RuntimeEdgeMarks
 
         var state = CallerState(from);
         var telemetry = from?.Target.Telemetry;
-        var latency = telemetry?.SqlP95Ms is { } p95 ? string.Create(CultureInfo.InvariantCulture, $", p95 {HistoryText.Milliseconds(p95)}") : string.Empty;
+        var latency = telemetry?.SqlP95Ms is { } p95 ? string.Create(CultureInfo.InvariantCulture, $", {HistoryText.Percentile95(p95)}") : string.Empty;
         var counted = Counted(QueriesWord, telemetry switch
         {
             null => null,

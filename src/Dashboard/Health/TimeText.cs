@@ -49,13 +49,31 @@ public static class TimeText
     /// <summary>
     /// A length in one whole unit, truncated and in the invariant culture: <c>45 s</c>, <c>3 min</c>, <c>2 h</c>,
     /// <c>4 d</c> (<c>5 h</c> for five and a half hours). The one home of how a count of whole units is said, for
-    /// <see cref="Span"/> and for <see cref="DeploymentText.Age"/>, each of which keeps its own unit boundaries. The
+    /// <see cref="Span"/> and for <see cref="DeploymentText.Age"/>, each of which keeps its own unit boundaries. Its
+    /// one-decimal sibling is <see cref="Tenth"/>, which keeps the tenth rather than truncating to the whole unit. The
     /// unit words themselves live here too (<see cref="SecondsUnit"/>, <see cref="MinutesUnit"/>,
     /// <see cref="HoursUnit"/>, <see cref="DaysUnit"/>), shared with <see cref="DeliveryText.LeadTime"/> and
     /// <see cref="HealthDetailText.Duration"/>.
     /// </summary>
     internal static string Whole(double amount, string unit) =>
         string.Create(CultureInfo.InvariantCulture, $"{(int)amount} {unit}");
+
+    /// <summary>
+    /// The format of a length said to its tenth: at most one decimal, and a whole number is written without it
+    /// (<c>5.2</c>, <c>2</c>), in the invariant culture.
+    /// </summary>
+    private const string TenthFormat = "0.#";
+
+    /// <summary>
+    /// A length in one unit said to its tenth, in the invariant culture: <c>5.2 h</c>, <c>3.5 d</c>, <c>2 h</c>,
+    /// <c>1.5 s</c> - the number in <see cref="TenthFormat"/>, a space, then the unit. The one home of how a length is
+    /// said to its tenth, the one-decimal counterpart of <see cref="Whole"/>, for <see cref="DeliveryText.LeadTime"/>
+    /// (its hours and days arms) and the standby seconds of <see cref="DeliveryText.Failover"/>, each of which keeps
+    /// its own unit boundaries. The unit words are the shared words (<see cref="SecondsUnit"/>, <see cref="MinutesUnit"/>,
+    /// <see cref="HoursUnit"/>, <see cref="DaysUnit"/>).
+    /// </summary>
+    internal static string Tenth(double amount, string unit) =>
+        string.Create(CultureInfo.InvariantCulture, $"{amount.ToString(TenthFormat, CultureInfo.InvariantCulture)} {unit}");
 
     /// <summary>
     /// A length said as a moment in the past: <c>3 min</c> → <c>3 min ago</c>. The one home of the <see cref="AgoSuffix"/>

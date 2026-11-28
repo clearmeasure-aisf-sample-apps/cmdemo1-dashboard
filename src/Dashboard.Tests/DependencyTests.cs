@@ -277,6 +277,16 @@ public class DependencyTests
     }
 
     [Fact]
+    public void TheLivenessProbeTitlesADependencyWithWhatItDoesNotReadAndWhatToChooseInstead()
+    {
+        var liveness = Tile(Build(Uat(primary: null, standby: null, probe: ProbeKind.Liveness)), Gateway);
+
+        Assert.Equal(
+            "LLM gateway: the probe is Liveness, which does not read what the web apps' health checks found. Choose Health check to see its state.",
+            liveness.Title);
+    }
+
+    [Fact]
     public void BeforeTheFirstCheckADependencyWaitsAndWithoutTheTopologyItIsNotProbed()
     {
         var waiting = Tile(Build(new EnvironmentStatus(SampleTopology.Environments.Single(environment => environment.Name == "uat"))), Gateway);

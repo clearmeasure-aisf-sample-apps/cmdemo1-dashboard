@@ -132,9 +132,6 @@ public static class HealthDetailText
     /// <summary>The word a duration under a second is said with: <c>42.1 ms</c>.</summary>
     private const string MillisecondsUnit = "ms";
 
-    /// <summary>The word a duration from a second on is said with: <c>1.2 s</c>.</summary>
-    private const string SecondsUnit = "s";
-
     /// <summary>
     /// What <see cref="Duration" /> says below <see cref="SmallestShown" />: the floor phrase is built from
     /// <see cref="MillisecondsUnit" />, so the words move together with the unit.
@@ -222,7 +219,7 @@ public static class HealthDetailText
     public static string Duration(double milliseconds) =>
         milliseconds < SmallestShown ? UnderSmallestShown
         : milliseconds < MillisecondsPerSecond ? OneDecimal(milliseconds, MillisecondsUnit)
-        : OneDecimal(milliseconds / MillisecondsPerSecond, SecondsUnit);
+        : OneDecimal(milliseconds / MillisecondsPerSecond, TimeText.SecondsUnit);
 
     /// <summary>A number to one decimal place in the invariant culture, with its unit: <c>42.1 ms</c>, <c>1.5 s</c>.</summary>
     private static string OneDecimal(double value, string unit) =>

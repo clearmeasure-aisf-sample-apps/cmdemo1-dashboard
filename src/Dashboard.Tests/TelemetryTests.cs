@@ -236,6 +236,14 @@ public class TelemetryTests
         Assert.Equal("33 queries/min", payload.Nodes.Single(tile => tile.Alias == "sqldb").Facts);
     }
 
+    [Fact]
+    public void TheDatabaseQueriesAreACountPerMinuteOfEveryWebApp()
+    {
+        var payload = RuntimePayloadBuilder.Build(Manifest(), Uat(Snapshot(sql: 7), Snapshot(frontDoor: 0, direct: 0, sql: 5)), Page, TimeZoneInfo.Utc);
+
+        Assert.Equal("12 queries/min", payload.Nodes.Single(tile => tile.Alias == "sqldb").Facts);
+    }
+
     private static TelemetrySnapshot Split(int requests, int background) =>
         Snapshot(sql: requests + background) with { SqlRequests = requests, SqlBackground = background };
 

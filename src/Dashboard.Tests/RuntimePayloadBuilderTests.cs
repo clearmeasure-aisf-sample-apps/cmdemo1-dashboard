@@ -706,6 +706,31 @@ public class RuntimePayloadBuilderTests
         Assert.Contains("does not answer", inside.Edges.Single(edge => edge.Id == "browser-to-swa_status").Title, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void ADashboardStillBeingCheckedSaysTheCheckingSentenceOfItsEdgeState()
+    {
+        // The dashboard node matches a target of the monitor (so the edge is built from its state), but the check has not
+        // recorded yet: the target is still pending, and the arrow's tooltip says the checking sentence of EdgeState.
+        var manifest = new RuntimeManifest(
+            "uat",
+            [
+                new RuntimeNode("browser", RuntimeNodeKind.Person, "Browser"),
+                new RuntimeNode("swa_dashboard", RuntimeNodeKind.StaticSite, "uat/dashboard", new Uri("https://dashboard.uat.example.net"), "dashboard"),
+            ],
+            [],
+            [new RuntimeEdge("browser-to-swa_dashboard", "browser", "swa_dashboard", RuntimeEdgeKind.Dashboard)]);
+        var uat = new EnvironmentStatus(TopologyParser.Parse("""
+            { "environments": [ { "name": "uat", "deployables": [
+                { "name": "dashboard", "frontDoor": null, "healthPath": "/", "alivePath": "/", "versionPath": "/version.json",
+                  "nodes": [ { "name": "uat/dashboard", "role": "primary", "url": "https://dashboard.uat.example.net" } ] } ] } ] }
+            """).Topology!.Environments[0]);
+        // No record on the node: the target stays pending, and the dashboard edge is the checking state.
+        var payload = RuntimePayloadBuilder.Build(manifest, uat, new Uri("https://status.example.net/"), TimeZoneInfo.Utc);
+        var edge = payload.Edges.Single(edge => edge.Id == "browser-to-swa_dashboard");
+        Assert.Equal("checking", edge.State);
+        Assert.EndsWith($"The browser to uat/dashboard: {EdgeState.Checking.Sentence()}", edge.Title, StringComparison.Ordinal);
+    }
+
     /// <summary>
     /// A cluster's environment: the app is one node at one public address, without a Front Door endpoint, and the
     /// database runs next to it. The diagram has the kinds the page already updates.

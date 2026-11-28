@@ -136,7 +136,7 @@ internal static class RuntimeEdgeMarks
         var words = state switch
         {
             EdgeState.Active => "It answers.",
-            EdgeState.Checking => "Being checked.",
+            EdgeState.Checking => state.Sentence(),
             _ => "Down: it does not answer.",
         };
         return new RuntimeEdgeMark(

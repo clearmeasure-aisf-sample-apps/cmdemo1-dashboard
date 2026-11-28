@@ -6,9 +6,11 @@ public sealed class TargetStatus(TargetKind kind, string name, Uri url, string? 
     public const int HistoryLength = 30;
 
     /// <summary>
-    /// The tile's word for a cell with no value: the same em-dash the tile has always rendered in markup, owned here
-    /// once so the rule for "what the tile shows for its last answer, or the dash when there is none" lives in tested
-    /// C# rather than in untested markup.
+    /// The dashboard's one empty-cell mark: the em-dash the tile renders in a cell with no value, and the same mark
+    /// the cluster tables (<see cref="Dashboard.Cluster.ClusterText.NotGiven" />), the work cells
+    /// (<see cref="Dashboard.Work.WorkItemsText.Missing" />) and the cost numbers (<see cref="CostText.NoNumber" />) read
+    /// as aliases of it. Owned here once so the rule for "what a cell shows when there is no value" lives in tested C#
+    /// rather than in untested markup, and every page's mark cannot drift apart.
     /// </summary>
     public const string NotGiven = "—";
 

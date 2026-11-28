@@ -65,8 +65,11 @@ public static class WorkItemsText
 
     public const string NotMetered = "n/a";
 
-    /// <summary>What a cell shows when the file does not have that part. Cost uses <see cref="NotMetered"/>.</summary>
-    public const string Missing = "—";
+    /// <summary>
+    /// What a cell shows when the file does not have that part: the dashboard's one empty-cell mark, reading the one
+    /// <see cref="TargetStatus.NotGiven" /> the whole dashboard stands on. Cost uses <see cref="NotMetered"/>.
+    /// </summary>
+    public const string Missing = TargetStatus.NotGiven;
 
     public static WorkItemsAvailability Availability(bool hasAddress, bool asked, WorkItemsReport? report) =>
         report is not null ? WorkItemsAvailability.Ready

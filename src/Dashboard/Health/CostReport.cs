@@ -181,8 +181,11 @@ public sealed record CostPart(string Amount, string Period);
 /// <summary>The cost in the words of the page. Nothing here says "now": every wording names the days it covers.</summary>
 public static class CostText
 {
-    /// <summary>What stands for a number Azure did not give.</summary>
-    public const string NoNumber = "—";
+    /// <summary>
+    /// What stands for a number Azure did not give: the dashboard's one empty-cell mark, reading the one
+    /// <see cref="TargetStatus.NotGiven" /> the whole dashboard stands on.
+    /// </summary>
+    public const string NoNumber = TargetStatus.NotGiven;
 
     /// <summary>The currency code said with a leading $ instead of after the number.</summary>
     public const string Dollars = "USD";

@@ -87,8 +87,11 @@ public static class ClusterText
     /// <summary>The separator between the words of a list: <c>Running, Succeeded</c>.</summary>
     private const string ListSeparator = ", ";
 
-    /// <summary>The cell a cluster table shows when the cluster file does not give that fact.</summary>
-    public const string NotGiven = "—";
+    /// <summary>
+    /// The cell a cluster table shows when the cluster file does not give that fact: the dashboard's one empty-cell
+    /// mark, reading the one <see cref="TargetStatus.NotGiven" /> the whole dashboard stands on.
+    /// </summary>
+    public const string NotGiven = TargetStatus.NotGiven;
 
     private const double Kibibyte = 1024;
     private const double Mebibyte = Kibibyte * 1024;

@@ -240,7 +240,7 @@ public static class RuntimeManifestParser
             var path = $"{property}[{index++}]";
             if (element.ValueKind != JsonValueKind.Object)
             {
-                errors.Add($"{path}: not an object.");
+                errors.Add(FileProblems.NotAnObjectAt(path));
                 continue;
             }
 

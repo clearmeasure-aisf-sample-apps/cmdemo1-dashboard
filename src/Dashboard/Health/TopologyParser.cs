@@ -118,7 +118,7 @@ public static class TopologyParser
             var name = JsonRead.Text(element, NameField);
             if (name is null)
             {
-                errors.Add($"{path}.name: missing or empty.");
+                errors.Add(FileProblems.MissingOrEmpty($"{path}.{NameField}"));
                 continue;
             }
 
@@ -181,7 +181,7 @@ public static class TopologyParser
 
         if (cluster.ValueKind != JsonValueKind.Object)
         {
-            errors.Add($"{Path}: not an object.");
+            errors.Add(FileProblems.NotAnObjectAt(Path));
             return null;
         }
 
@@ -321,7 +321,7 @@ public static class TopologyParser
             var path = $"{arrayPath}[{position}]";
             if (element.ValueKind != JsonValueKind.Object)
             {
-                errors.Add($"{path}: not an object.");
+                errors.Add(FileProblems.NotAnObjectAt(path));
                 continue;
             }
 

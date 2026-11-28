@@ -88,7 +88,7 @@ public sealed class RuntimeLoader(HttpClient http)
 
             if (!response.IsSuccessStatusCode)
             {
-                return ApplicationRead.Failed($"The server answered HTTP {(int)response.StatusCode} for {address}.");
+                return ApplicationRead.Failed(FileProblems.ServerAnswered((int)response.StatusCode, address.ToString()));
             }
 
             return ApplicationParser.Parse(await response.Content.ReadAsStringAsync(linked.Token)) is { } architecture
@@ -101,7 +101,7 @@ public sealed class RuntimeLoader(HttpClient http)
         }
         catch (HttpRequestException exception)
         {
-            return ApplicationRead.Failed($"{address} could not be loaded: {exception.Message}");
+            return ApplicationRead.Failed(FileProblems.NotLoaded(address.ToString(), exception.Message));
         }
     }
 
@@ -167,7 +167,7 @@ public sealed class RuntimeLoader(HttpClient http)
         var address = ProbeUrl.ResolveRelative(http.BaseAddress, path);
         if (address is null)
         {
-            return (null, null, $"{path} is no path of this site.");
+            return (null, null, FileProblems.NoPathOfThisSite(path));
         }
 
         try
@@ -176,14 +176,14 @@ public sealed class RuntimeLoader(HttpClient http)
             using var response = await http.SendAsync(request, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
-                return (response.StatusCode, null, $"The server answered HTTP {(int)response.StatusCode} for {path}.");
+                return (response.StatusCode, null, FileProblems.ServerAnswered((int)response.StatusCode, path));
             }
 
             return (response.StatusCode, await response.Content.ReadAsStringAsync(cancellationToken), null);
         }
         catch (HttpRequestException exception)
         {
-            return (null, null, $"{path} could not be loaded: {exception.Message}");
+            return (null, null, FileProblems.NotLoaded(path, exception.Message));
         }
     }
 }

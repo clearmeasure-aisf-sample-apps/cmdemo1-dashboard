@@ -14,7 +14,7 @@ public sealed class TopologyLoader(HttpClient http)
         var address = ProbeUrl.ResolveRelative(http.BaseAddress, FileName);
         if (address is null)
         {
-            return TopologyParseResult.Failed($"{FileName} is no path of this site.");
+            return TopologyParseResult.Failed(FileProblems.NoPathOfThisSite(FileName));
         }
 
         try
@@ -23,14 +23,14 @@ public sealed class TopologyLoader(HttpClient http)
             using var response = await http.SendAsync(request, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
-                return TopologyParseResult.Failed($"The server answered HTTP {(int)response.StatusCode} for {FileName}.");
+                return TopologyParseResult.Failed(FileProblems.ServerAnswered((int)response.StatusCode, FileName));
             }
 
             return TopologyParser.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
         }
         catch (HttpRequestException exception)
         {
-            return TopologyParseResult.Failed($"The file could not be loaded: {exception.Message}");
+            return TopologyParseResult.Failed(FileProblems.NotLoaded("The file", exception.Message));
         }
     }
 }

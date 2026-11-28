@@ -15,6 +15,13 @@ namespace Dashboard.Health;
 /// no drift; the page-facing tests that name what the card shows (<c>ClusterReaderEdgeCaseTests</c>,
 /// <c>ClusterMonitorEdgeCaseTests</c>) keep the words themselves, so that a change here is a change they see.
 /// </para>
+/// <para>
+/// The whole-sentence members (<see cref="ServerAnswered" />, <see cref="NotLoaded" />, <see cref="NoPathOfThisSite" />)
+/// are the three ends of a load failure, said by <see cref="Dashboard.Runtime.RuntimeLoader" /> and
+/// <see cref="TopologyLoader" /> when a file of the dashboard's own site cannot be read: the server answered a status
+/// that is not a success, the request failed, or the path names no file of this site. They are full sentences with a
+/// full stop, unlike the three ends above, because they stand alone where the card shows them.
+/// </para>
 /// </summary>
 internal static class FileProblems
 {
@@ -33,4 +40,13 @@ internal static class FileProblems
     /// a colon, and the words ending with a full stop, the way those readers' refusals are worded.
     /// </summary>
     public static string MissingOrEmpty(string place) => $"{place}: missing or empty.";
+
+    /// <summary>The server answered a status that is not a success: the status, and the file asked for.</summary>
+    public static string ServerAnswered(int status, string file) => $"The server answered HTTP {status} for {file}.";
+
+    /// <summary>A file could not be read: the subject (a path or the words <c>The file</c>), and the reason.</summary>
+    public static string NotLoaded(string file, string reason) => $"{file} could not be loaded: {reason}";
+
+    /// <summary>A path names no file of this site: the path as it was written.</summary>
+    public static string NoPathOfThisSite(string path) => $"{path} is no path of this site.";
 }

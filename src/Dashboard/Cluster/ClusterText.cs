@@ -87,6 +87,9 @@ public static class ClusterText
     /// <summary>The separator between the words of a list: <c>Running, Succeeded</c>.</summary>
     private const string ListSeparator = ", ";
 
+    /// <summary>The word a used amount is said against its whole: <c>258 of 512 MiB</c>.</summary>
+    private const string OfWord = " of ";
+
     /// <summary>
     /// The cell a cluster table shows when the cluster file does not give that fact: the dashboard's one empty-cell
     /// mark, reading the one <see cref="TargetStatus.NotGiven" /> the whole dashboard stands on.
@@ -121,7 +124,7 @@ public static class ClusterText
 
     /// <summary>The CPU of a node or of the cluster, in cores: <c>0.81 of 3.86 cores</c>.</summary>
     public static string CoresOf(double usedMillicores, double ofMillicores) =>
-        $"{Cores(usedMillicores)} of {Cores(ofMillicores)} {CoresUnitOf(ofMillicores)}";
+        Against(Cores(usedMillicores), $"{Cores(ofMillicores)} {CoresUnitOf(ofMillicores)}");
 
     /// <summary>The CPU of a pod: <c>14 m</c> (millicores, a thousandth of a core) below one core, then <c>1.25 cores</c>.</summary>
     public static string Cpu(double millicores) =>
@@ -133,9 +136,9 @@ public static class ClusterText
     public static string CpuOf(double usedMillicores, double limitMillicores) =>
         (usedMillicores < MillicoresPerCore, limitMillicores < MillicoresPerCore) switch
         {
-            (true, true) => $"{Millicores(usedMillicores)} of {Millicores(limitMillicores)} {MillicoreUnit}",
+            (true, true) => Against(Millicores(usedMillicores), $"{Millicores(limitMillicores)} {MillicoreUnit}"),
             (false, false) => CoresOf(usedMillicores, limitMillicores),
-            _ => $"{Cpu(usedMillicores)} of {Cpu(limitMillicores)}",
+            _ => Against(Cpu(usedMillicores), Cpu(limitMillicores)),
         };
 
     /// <summary>A pod's CPU for its row: against its limit where it has one, the plain number otherwise; null without a usage.</summary>
@@ -243,7 +246,7 @@ public static class ClusterText
     {
         var (used, usedUnit) = MemoryParts(usedBytes);
         var (of, ofUnit) = MemoryParts(ofBytes);
-        return usedUnit == ofUnit ? $"{used} of {of} {ofUnit}" : $"{used} {usedUnit} of {of} {ofUnit}";
+        return usedUnit == ofUnit ? Against(used, $"{of} {ofUnit}") : Against($"{used} {usedUnit}", $"{of} {ofUnit}");
     }
 
     /// <summary>
@@ -267,7 +270,8 @@ public static class ClusterText
     public static string? Age(DateTimeOffset? since, DateTimeOffset asOf) => since is { } start ? TimeText.Span(asOf - start) : null;
 
     /// <summary><c>n of m</c>.</summary>
-    public static string Of(int part, int whole) => string.Create(CultureInfo.InvariantCulture, $"{part} of {whole}");
+    public static string Of(int part, int whole) =>
+        Against(part.ToString(CultureInfo.InvariantCulture), whole.ToString(CultureInfo.InvariantCulture));
 
     /// <summary>
     /// A node's name for a sentence: its first part and its last six characters, <c>aks-…000000</c> for
@@ -486,6 +490,12 @@ public static class ClusterText
     /// <see cref="TextReason.Words"/>.
     /// </summary>
     internal static string Words(string? detail) => TextReason.Words(detail);
+
+    /// <summary>
+    /// A used amount against its whole, one phrase the six members share: the used number, the <see cref="OfWord" /> between
+    /// them, then the whole with its unit - <c>258 of 512 MiB</c>, <c>0.81 of 3.86 cores</c>, <c>3 of 4</c>.
+    /// </summary>
+    private static string Against(string used, string whole) => used + OfWord + whole;
 
     /// <summary>
     /// The unit a quantity of CPU is said in: <c>core</c> for a quantity of exactly one core (1000 millicores),

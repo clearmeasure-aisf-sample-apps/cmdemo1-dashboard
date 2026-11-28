@@ -24,7 +24,7 @@ internal static class WorkBoard
 
         var unplaced = fromFile
             ? counts.Where(pair => !WorkColumns.IsKnown(pair.Key)).Sum(pair => pair.Value)
-            : items.Count(item => IsUnplaced(item.Identity.Column));
+            : items.Count(item => WorkColumns.IsUnplaced(item.Identity.Column));
         if (unplaced > 0)
         {
             rows.Add(new WorkWip(WorkColumns.Unplaced, unplaced));
@@ -47,7 +47,7 @@ internal static class WorkBoard
             }
         }
 
-        var unplaced = items.Where(item => IsUnplaced(item.Identity.Column)).ToList();
+        var unplaced = items.Where(item => WorkColumns.IsUnplaced(item.Identity.Column)).ToList();
         if (unplaced.Count > 0)
         {
             groups.Add(new WorkColumnGroup(WorkColumns.Unplaced, unplaced));
@@ -83,9 +83,6 @@ internal static class WorkBoard
 
         return found;
     }
-
-    /// <summary>A column that is neither one of the board's nor Done: blank, or a name the board does not have.</summary>
-    private static bool IsUnplaced(string? column) => !WorkColumns.IsKnown(column) && !WorkColumns.IsDone(column);
 
     private static int CountOf(IReadOnlyDictionary<string, int> counts, string column)
     {

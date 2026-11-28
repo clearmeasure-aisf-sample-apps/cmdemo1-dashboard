@@ -244,7 +244,7 @@ public static class WorkBotText
             counts[column] = items.Count(item => WorkColumns.Same(item.Identity.Column, column));
         }
 
-        var unplaced = items.Count(item => !WorkColumns.IsKnown(item.Identity.Column) && !WorkColumns.IsDone(item.Identity.Column));
+        var unplaced = items.Count(item => WorkColumns.IsUnplaced(item.Identity.Column));
         if (unplaced > 0)
         {
             counts[WorkColumns.Unplaced] = unplaced;

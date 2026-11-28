@@ -39,6 +39,9 @@ public static class WorkColumns
 
     public static bool IsKnown(string? column) => column is not null && Order.Any(name => Same(column, name));
 
+    /// <summary>A column that is neither one of the board's nor Done: blank, or a name the board does not have.</summary>
+    internal static bool IsUnplaced(string? column) => !IsKnown(column) && !IsDone(column);
+
     /// <summary>The column's own spelling when it is one of <see cref="Order"/>; the file's spelling otherwise.</summary>
     public static string Canonical(string? column) =>
         Order.FirstOrDefault(name => Same(column, name)) ?? (string.IsNullOrWhiteSpace(column) ? Unplaced : column.Trim());

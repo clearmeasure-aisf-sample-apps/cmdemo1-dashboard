@@ -12,8 +12,8 @@ public static class DeploymentText
     /// <summary>An age is said in minutes below this many of them.</summary>
     private const int MinutesBeforeHours = 60;
 
-    /// <summary>An age is said in hours below this many of them (two days), then in days.</summary>
-    private const int HoursBeforeDays = 48;
+    /// <summary>An age is said in hours below this many of them (two days), then in days: <see cref="TimeText" />'s boundary.</summary>
+    private const double HoursBeforeDays = TimeText.HoursUntilDays;
 
     /// <summary>An age is never said as less than a minute.</summary>
     private const int FewestMinutes = 1;
@@ -60,7 +60,8 @@ public static class DeploymentText
 
     /// <summary>
     /// <c>5 min</c> under an hour and never less than <c>1 min</c>, <c>5 h</c> under two days, then <c>3 d</c>. The
-    /// boundaries are the deployment's own; the words of a count of whole units are <see cref="TimeText"/>'s.
+    /// minute boundaries are the deployment's own; the two-days boundary and the words of a count of whole units
+    /// are <see cref="TimeText"/>'s.
     /// </summary>
     public static string Age(TimeSpan span)
     {

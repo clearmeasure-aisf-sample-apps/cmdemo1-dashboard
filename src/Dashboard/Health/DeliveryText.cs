@@ -197,8 +197,8 @@ public static class DeliveryText
     /// <summary>A lead time is said in minutes below this many hours.</summary>
     private const double OneHour = 1.0;
 
-    /// <summary>A lead time is said in hours below this many hours (two days), then in days.</summary>
-    private const double HoursBeforeDays = 48.0;
+    /// <summary>A lead time is said in hours below this many hours (two days), then in days: <see cref="TimeText" />'s boundary.</summary>
+    private const double HoursBeforeDays = TimeText.HoursUntilDays;
 
     /// <summary>Minutes per hour, for converting lead times under one hour.</summary>
     private const double MinutesPerHour = 60.0;

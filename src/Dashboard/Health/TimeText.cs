@@ -11,8 +11,11 @@ public static class TimeText
     /// <summary>Minutes (two hours) before the unit rolls up to an hour.</summary>
     private const double MinutesUntilHours = 120;
 
-    /// <summary>Hours (two days) before the unit rolls up to a day.</summary>
-    private const double HoursUntilDays = 48;
+    /// <summary>
+    /// Hours (two days) before the unit rolls up to a day: the one home of the two-days boundary, for
+    /// <see cref="Span" />, <see cref="DeploymentText.Age" /> and <see cref="DeliveryText.LeadTime" />.
+    /// </summary>
+    internal const double HoursUntilDays = 48;
 
     /// <summary>Moments newer than this are "just now".</summary>
     private static readonly TimeSpan JustNow = TimeSpan.FromMinutes(1);

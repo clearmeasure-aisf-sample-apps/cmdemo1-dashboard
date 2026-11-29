@@ -20,20 +20,19 @@ namespace Dashboard.Tests;
 /// and is not one of them.
 /// </para>
 /// <para>
-/// What both of those leave open is pinned here, and only that: the words of counts that cannot be and of counts at
-/// the ends of <see cref="int" /> - the singular noun a total of one wears under counts that are nothing like a total
-/// of one, the empty reading taken on the total alone, negative numbers said as the numbers they are, and a
-/// subtraction that wrapped its way into a problem (<c>Text</c>, which neither of those files reads at all);
-/// <c>NotHealthy</c> at the ends of <see cref="int" />, where the subtraction is not <c>checked</c> and wraps, so a
-/// total of nothing carries the largest count there is; <c>Of</c> refusing nothing as its source - a source walked
+/// What both of those leave open is pinned here, and only that: the words of counts at the ends of
+/// <see cref="int" /> (<c>Text</c>, which neither of those files reads at all) - the largest count there is, healthy
+/// throughout; the total at the ends of <see cref="int" /> being the whole count of the topology, where with the
+/// validating constructor the difference can no longer overflow and stands within the counts that made it;
+/// <c>Of</c> refusing nothing as its source - a source walked
 /// over before <c>Of</c> answers, the same source counted the same twice over, a source found changed between two
 /// calls and counted as the call found it, a source that dies mid-walk or refuses the walk outright with its
 /// exception carried out untouched, and a heap that changes under the walk; and the record that the three counts
 /// make - the same counts made twice being one summary, one count moved making another, the same words worded from
-/// different counts not being one summary, <c>with</c> moving the one count it names and carrying the other two
-/// along out of a copy that is not the summary it was copied from, the three counts coming out of the record in
-/// the order they went in, and the record's own words - its three counts, its difference, its level and its
-/// words - in the one string the record says them in.
+/// different counts not being one summary, a copy made through the constructor moving the one count it names and
+/// carrying the other two along out of a copy that is not the summary it was copied from, the three counts coming
+/// out of the record in the order they went in, and the record's own words - its three counts, its difference, its
+/// level and its words - in the one string the record says them in.
 /// </para>
 /// <para>
 /// Nothing here reaches the network and nothing asks a clock what time it is: every count and every heap of answers
@@ -42,55 +41,59 @@ namespace Dashboard.Tests;
 /// </summary>
 public class HealthSummaryEdgeCaseTests
 {
-    // ----- the words of counts that cannot be, and of counts at the ends of int
+    // ----- the words of counts at the ends of int
 
-    /// <summary>The words of counts that cannot be, and of counts at the ends of <see cref="int" />: a healthy count
-    /// above the total still reads as everything being well, the reading of an empty topology is taken on the total
-    /// alone whatever stands behind it, negative numbers are said as the negative numbers they are, the noun follows
-    /// the total and nothing else - the one node of a total of one called <c>node</c> under a problem of three - and
-    /// a subtraction that wrapped past the end of <see cref="int" /> comes back as a problem of the largest kind.</summary>
+    /// <summary>The words of counts at the ends of <see cref="int" />: the largest count there is, healthy
+    /// throughout, says everything being well.</summary>
     [Theory]
-    // A healthy count above the total leaves NotHealthy negative, which is no problem, and the words are the honest
-    // ones of a round with nothing wrong - on counts that could never have produced them.
-    [InlineData(2, 3, 0, "All 2 nodes healthy")]
-    [InlineData(2, 4, -1, "All 2 nodes healthy")]
-    // A total of nothing says the topology is empty whatever the counts behind it are; HealthSummaryTests pins the
-    // words of a topology that really has no endpoint at all.
-    [InlineData(0, 5, 5, "No nodes in the topology")]
-    // A pending count on a total of less than nothing, with nothing healthy behind it and with something behind it.
-    [InlineData(-3, 0, 4, "Checking -3 nodes")]
-    [InlineData(3, -2, 5, "-2 of 3 nodes healthy, 5 being checked")]
-    // A problem is counted, not measured, and is said as the number it is even when it is bigger than the total it
-    // stands under.
-    [InlineData(3, 1, -1, "3 of 3 nodes not healthy")]
-    [InlineData(1, int.MaxValue, int.MaxValue, "3 of 1 node not healthy")]
-    // The ends of int: the largest count there is, healthy throughout; a total that is nothing at all and not less,
-    // with a pending count that wrapped into the largest problem there is; and a negative reading of every part.
+    // The ends of int: the largest count there is, healthy throughout.
     [InlineData(int.MaxValue, int.MaxValue, 0, "All 2147483647 nodes healthy")]
-    [InlineData(int.MinValue, 0, 1, "2147483647 of -2147483648 nodes not healthy")]
-    [InlineData(int.MinValue, int.MinValue, 4, "-2147483648 of -2147483648 nodes healthy, 4 being checked")]
     public void TheWordsFollowTheCountsTheyAreGiven(int total, int healthy, int pending, string expected) =>
         Assert.Equal(expected, Summary(total, healthy, pending).Text);
 
-    // ----- NotHealthy at the ends of int
+    // ----- the total is the whole count of the topology, at the ends of int
 
-    /// <summary><c>NotHealthy</c> is a subtraction and nothing else, and the subtraction is not <c>checked</c>: the
-    /// difference stands at the ends of <see cref="int" /> where the counts put it, and a difference that goes past
-    /// either end comes back at the other - the total of nothing carrying the largest count there is, the largest
-    /// count there is carrying nothing, and the sum of the two ends carrying one less than nothing. The level and
-    /// the words of those extremes are pinned elsewhere as far as they are pinned at all:
-    /// <see cref="SummaryLevelEdgeCaseTests" /> for the level of exact counts, <see cref="HealthSummaryTests" /> for
-    /// the words of the counts a round brings.</summary>
+    /// <summary>The constructor validates the counts, so the total is the whole count of the topology: the healthy
+    /// and the pending counts stand under it, <c>NotHealthy</c> is what is left of it, and the difference can no
+    /// longer overflow - it stays within the counts that made it. The level and the words of those extremes are
+    /// pinned elsewhere as far as they are pinned at all: <see cref="SummaryLevelEdgeCaseTests" /> for the level of
+    /// exact counts, <see cref="HealthSummaryTests" /> for the words of the counts a round brings.</summary>
     [Theory]
-    [InlineData(int.MaxValue, 0, 0, int.MaxValue)]
-    [InlineData(int.MinValue, 0, 0, int.MinValue)]
-    [InlineData(int.MinValue, int.MinValue, int.MinValue, int.MinValue)]
-    [InlineData(int.MaxValue, int.MinValue, 0, -1)]
-    [InlineData(int.MinValue, 1, 0, int.MaxValue)]
-    [InlineData(0, int.MaxValue, int.MaxValue, 2)]
-    [InlineData(1, int.MaxValue, int.MaxValue, 3)]
-    public void NotHealthyStandsWhereTheCountsPutItEvenPastTheEndsOfInt(int total, int healthy, int pending, int expected) =>
-        Assert.Equal(expected, Summary(total, healthy, pending).NotHealthy);
+    // The ends of int: the largest count there is with nothing behind it, the largest count there is healthy
+    // throughout, and the empty topology.
+    [InlineData(int.MaxValue, 0, 0)]
+    [InlineData(int.MaxValue, int.MaxValue, 0)]
+    [InlineData(0, 0, 0)]
+    public void TheTotalIsTheWholeCountOfTheTopologyAtTheEndsOfInt(int total, int healthy, int pending)
+    {
+        var summary = Summary(total, healthy, pending);
+
+        Assert.True(summary.NotHealthy >= 0);
+        Assert.Equal(summary.Total, summary.Healthy + summary.Pending + summary.NotHealthy);
+    }
+
+    // ----- the constructor refuses counts a round could never produce
+
+    /// <summary>The constructor refuses the counts a round could never produce and names the argument that is not a
+    /// count a round could have counted out: the examples from the issue, a negative part, a part past the total with
+    /// nothing negative behind it, and the one row at the ends of <see cref="int" /> whose negative part is the
+    /// healthy count.</summary>
+    [Theory]
+    [InlineData(0, 2, 1, "pending")]
+    [InlineData(3, 3, 1, "pending")]
+    [InlineData(10, 20, 5, "pending")]
+    [InlineData(-1, 0, 0, "total")]
+    [InlineData(1, -2, 0, "healthy")]
+    [InlineData(1, 0, -3, "pending")]
+    [InlineData(2, 3, 0, "pending")]
+    [InlineData(1, int.MaxValue, int.MaxValue, "pending")]
+    [InlineData(int.MaxValue, int.MinValue, 0, "healthy")]
+    public void TheConstructorRefusesTheCountsARoundCouldNeverProduce(int total, int healthy, int pending, string paramName)
+    {
+        var fault = Assert.Throws<ArgumentOutOfRangeException>(() => new HealthSummary(total, healthy, pending));
+
+        Assert.Equal(paramName, fault.ParamName);
+    }
 
     // ----- Of refuses nothing as its source
 
@@ -209,7 +212,7 @@ public class HealthSummaryEdgeCaseTests
         Assert.Throws<InvalidOperationException>(() => HealthSummary.Of(GrowsWhileWalked()));
     }
 
-    // ----- the record: the three counts it is, and with
+    // ----- the record: the three counts it is, and the copy made through the constructor
 
     /// <summary>The same three counts made twice are one summary: equal both ways round, one to the <c>==</c>, not
     /// two to the <c>!=</c>, of one hash code, and of the same hash code from call to call.</summary>
@@ -236,13 +239,14 @@ public class HealthSummaryEdgeCaseTests
     }
 
     /// <summary>One count moved is another summary: the total, the healthy count and the pending count each count on
-    /// their own, and counts of nothing - or of less than nothing - are not counts of something.</summary>
+    /// their own, and counts of nothing are not counts of something. The negative counts that used to stand in here
+    /// are no longer a thing: the constructor refuses them outright, so a moved count is refused rather than another
+    /// summary.</summary>
     [Theory]
-    [InlineData(6, 5, 2)]
+    [InlineData(9, 5, 2)]
     [InlineData(7, 4, 2)]
     [InlineData(7, 5, 1)]
     [InlineData(0, 0, 0)]
-    [InlineData(-7, -5, -2)]
     public void OneCountMovedMakesAnotherSummary(int total, int healthy, int pending)
     {
         var summary = Summary(7, 5, 2);
@@ -272,18 +276,18 @@ public class HealthSummaryEdgeCaseTests
     [Fact]
     public void TwoSummariesThatSayTheSameWordsAreNotOneSummary()
     {
-        var impossible = Summary(2, 3, 0);
-        var alsoImpossible = Summary(2, 4, -1);
+        var first = Summary(5, 1, 2);
+        var second = Summary(5, 2, 1);
 
-        Assert.Equal(impossible.Text, alsoImpossible.Text);
-        Assert.False(impossible.Equals(alsoImpossible));
-        Assert.True(impossible != alsoImpossible);
+        Assert.Equal(first.Text, second.Text);
+        Assert.False(first.Equals(second));
+        Assert.True(first != second);
 
-        var problem = Summary(3, 0, 0);
-        var anotherProblem = Summary(3, 1, -1);
+        var third = Summary(4, 0, 3);
+        var fourth = Summary(4, 1, 2);
 
-        Assert.Equal(problem.Text, anotherProblem.Text);
-        Assert.NotEqual(problem, anotherProblem);
+        Assert.Equal(third.Text, fourth.Text);
+        Assert.NotEqual(third, fourth);
     }
 
     /// <summary>A copy with nothing moved is the summary it was copied from in every way but one: equal to it, one to
@@ -292,7 +296,7 @@ public class HealthSummaryEdgeCaseTests
     public void ACopyWithNothingMovedIsThatSummaryAndNotIt()
     {
         var original = Summary(4, 3, 1);
-        var copy = original with { };
+        var copy = new HealthSummary(original.Total, original.Healthy, original.Pending);
 
         Assert.Equal(original, copy);
         Assert.True(original == copy);
@@ -301,17 +305,16 @@ public class HealthSummaryEdgeCaseTests
         Assert.Equal(original.GetHashCode(), copy.GetHashCode());
     }
 
-    /// <summary><c>with</c> moves the one count it names and carries the other two along, and the copy's
-    /// <c>NotHealthy</c> is subtracted from the copy's counts rather than from the counts it came from - while the
-    /// summary it was copied from stands exactly where it stood.</summary>
+    /// <summary>A copy made through the constructor moves the one count it names and carries the other two along,
+    /// and the copy's <c>NotHealthy</c> is subtracted from the copy's counts rather than from the counts it came
+    /// from - while the summary it was copied from stands exactly where it stood.</summary>
     [Theory]
     [InlineData(1)]
     [InlineData(0)]
-    [InlineData(-3)]
     public void WithMovesTheCountItNamesAndCarriesTheOtherTwoAlong(int pending)
     {
         var original = Summary(9, 6, 3);
-        var moved = original with { Pending = pending };
+        var moved = new HealthSummary(9, 6, pending);
 
         Assert.Equal(pending, moved.Pending);
         Assert.Equal(9, moved.Total);
@@ -323,14 +326,14 @@ public class HealthSummaryEdgeCaseTests
         Assert.Equal(0, original.NotHealthy);
     }
 
-    /// <summary>A copy that moves the total moves what is subtracted from it as well: the count the copy was not
-    /// given carries along, and the summary the copy was made from keeps its own total, its own healthy count and
-    /// its own difference.</summary>
+    /// <summary>A copy made through the constructor that moves the total moves what is subtracted from it as well:
+    /// the count the copy was not given carries along, and the summary the copy was made from keeps its own total,
+    /// its own healthy count and its own difference.</summary>
     [Fact]
     public void ACopysDifferenceIsSubtractedFromItsOwnCounts()
     {
         var original = Summary(9, 6, 3);
-        var moved = original with { Total = 8, Healthy = 2 };
+        var moved = new HealthSummary(8, 2, 3);
 
         Assert.Equal(8, moved.Total);
         Assert.Equal(2, moved.Healthy);
@@ -356,12 +359,12 @@ public class HealthSummaryEdgeCaseTests
         Assert.Equal(2, pending);
         Assert.Equal(Summary(7, 5, 2), Summary(total, healthy, pending));
 
-        var summary = Summary(166, 164, 162);
+        var summary = Summary(166, 164, 1);
         summary.Deconstruct(out var totalOfTheSummary, out var healthyOfTheSummary, out var pendingOfTheSummary);
 
         Assert.Equal(166, totalOfTheSummary);
         Assert.Equal(164, healthyOfTheSummary);
-        Assert.Equal(162, pendingOfTheSummary);
+        Assert.Equal(1, pendingOfTheSummary);
 
         var (nothing, none, notPending) = Summary(0, 0, 0);
 

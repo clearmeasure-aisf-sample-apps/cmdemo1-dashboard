@@ -196,29 +196,27 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
         ProbeTransport.GetAsync(http, address, Timeout, time, completion, configure, onLinkedToken, caller);
 
     /// <summary>
-    /// The version is a courtesy read routed through <see cref="ProbeTransport.Outcome" />, like the other courtesy
-    /// reads: when it cannot be read, the node has no version, not a failure. Unwaited by design: the
-    /// <paramref name="cancellationToken" /> is the probe's linked token, so the version read shares the probe's one
-    /// timeout. Any failure, including the caller's own cancellation, is no version, not a throw; the caller's
-    /// cancellation still surfaces from <see cref="ProbeAsync" />'s <see cref="CancellationToken.ThrowIfCancellationRequested" />
-    /// after the version await.
+    /// Starts the one-time courtesy version read, routed through the <see cref="VersionRead" /> spec like the other
+    /// courtesy reads: when it cannot be read, the node has no version, not a failure. It sends the no-wait
+    /// <see cref="ProbeTransport.GetAsync" /> with the probe's linked token, so the version read shares the probe's
+    /// one timeout and no second wait is created. Any failure, including the caller's own cancellation, is no
+    /// version, not a throw; the caller's cancellation still surfaces from <see cref="ProbeAsync" />'s
+    /// <see cref="CancellationToken.ThrowIfCancellationRequested" /> after the version await. Nothing is sent when
+    /// <paramref name="versionPath" /> is null.
     /// </summary>
-    private async Task<string?> ReadVersionAsync(Uri address, CancellationToken cancellationToken)
+    private async Task<string?> StartVersionRead(Uri baseAddress, string? versionPath, CancellationToken linkedToken)
     {
-        var outcome = await ProbeTransport.GetAsync(http, address, HttpCompletionOption.ResponseContentRead, cancellationToken);
-        return outcome.Status is >= 200 and < 300 && outcome.Body is { } body
-            ? VersionText.FromVersionResponse(body)
+        if (versionPath is null)
+            return null;
+
+        var outcome = await ProbeTransport.GetAsync(http, ProbeUrl.Combine(baseAddress, versionPath), HttpCompletionOption.ResponseContentRead, linkedToken);
+        return outcome.Failure is null && outcome.Status is { } status && VersionRead.Reads(status)
+            ? VersionRead.Parse(outcome.Body, time.GetUtcNow())?.Value
             : null;
     }
 
-    /// <summary>
-    /// Starts the one-time courtesy version read bound to the probe's linked token: it shares the probe's one
-    /// timeout, and nothing is sent when <paramref name="versionPath" /> is null.
-    /// </summary>
-    private Task<string?> StartVersionRead(Uri baseAddress, string? versionPath, CancellationToken linkedToken) =>
-        versionPath is null
-            ? Task.FromResult<string?>(null)
-            : ReadVersionAsync(ProbeUrl.Combine(baseAddress, versionPath), linkedToken);
+    /// <summary>The node's version as a small value, so <see cref="OptionalRead{T}" /> (whose <c>T</c> is a class) can carry the string.</summary>
+    internal sealed record Version(string Value);
 
     /// <summary>Telemetry: status-gated (only a 2xx answer is read).</summary>
     private static readonly OptionalRead<TelemetrySnapshot> TelemetryRead =
@@ -231,6 +229,10 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     /// <summary>A node's build, or the dashboard's own: status-gated.</summary>
     private static readonly OptionalRead<BuildInfo> BuildRead =
         OptionalRead.StatusGated((body, _) => BuildInfo.Parse(body));
+
+    /// <summary>A node's version: status-gated.</summary>
+    private static readonly OptionalRead<Version> VersionRead =
+        OptionalRead.StatusGated((body, _) => VersionText.FromVersionResponse(body) is { } v ? new Version(v) : null);
 
     /// <summary>Delivery facts: status-gated.</summary>
     private static readonly OptionalRead<DeliveryReport> DeliveryRead =

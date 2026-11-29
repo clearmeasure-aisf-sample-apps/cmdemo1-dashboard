@@ -25,7 +25,18 @@ public class DashboardMonitorTests
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
     private readonly SignallingTimeProvider _time = new();
 
-    private DashboardMonitor Monitor(StubHandler handler, string topology = TwoEnvironments)
+    private DashboardMonitor Monitor(StubHandler handler)
+    {
+        var http = new HttpClient(handler);
+        return new DashboardMonitor(
+            TopologyParser.Parse(TwoEnvironments).Topology!,
+            new NodeProber(http, _time),
+            new PinnedVersionsReader(http, _time),
+            _time,
+            pageAddress: new Uri(Optics.Page));
+    }
+
+    private DashboardMonitor Monitor(StubHandler handler, string topology)
     {
         var http = new HttpClient(handler);
         return new DashboardMonitor(

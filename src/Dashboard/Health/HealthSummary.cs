@@ -63,14 +63,11 @@ public sealed record HealthSummary
         pending = Pending;
     }
 
-    public int NotHealthy => NotHealthyOf(Total, Healthy, Pending);
-
     /// <summary>
-    /// The not-healthy count is whatever is neither healthy nor pending: <paramref name="total" /> minus the healthy
-    /// and the pending. The constructor refuses the counts a round of probes could never produce, so NotHealthy is
-    /// always in [0, Total].
+    /// The one home of the subtraction: the not-healthy count is whatever is neither healthy nor pending. The
+    /// constructor refuses the counts a round of probes could never produce, so NotHealthy is always in [0, Total].
     /// </summary>
-    public static int NotHealthyOf(int total, int healthy, int pending) => total - healthy - pending;
+    public int NotHealthy => Total - Healthy - Pending;
 
     /// <summary>
     /// The level the counts fall on, asked in order of precedence: a total of nothing outranks a problem, and a problem
@@ -84,7 +81,7 @@ public sealed record HealthSummary
         _ => SummaryLevel.AllHealthy,
     };
 
-    public string Text => SummaryWords.Text(Level, Total, Healthy, Pending);
+    public string Text => SummaryWords.Text(this);
 
     public static HealthSummary Of(IEnumerable<HealthState> states)
     {

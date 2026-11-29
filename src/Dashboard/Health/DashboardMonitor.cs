@@ -257,13 +257,24 @@ public sealed class DashboardMonitor
             select ReadPinAsync(environment, deployable, cancellationToken);
         var started = _time.GetUtcNow();
         var containerApps = _watched.Where(app => app.IsDue(started)).Select(app => ProbeContainerAppAsync(app, probe, started, cancellationToken)).ToList();
+        // The six system-file readings, fanned out in one order-independent set:
+        //   delivery facts, work items, cost: one guard each — their address is named, and a failed read keeps the
+        //   last good one; resource health: read only while a box of the runtime view asks for it; deployments:
+        //   its own guard and record (a failed read replaces the last one); the dashboard's own build: once, until
+        //   it answers.
         await Task.WhenAll(checks.Concat(readings).Concat(pins).Concat(containerApps)
-            .Append(ReadDeliveryAsync(cancellationToken))
-            .Append(ReadWorkItemsAsync(cancellationToken))
-            .Append(ReadCostAsync(cancellationToken))
+            .Append(ReadSystemFileAsync(_delivery, Topology.System.DeliveryUrl,
+                token => _prober.ReadDeliveryAsync(Topology.System.DeliveryUrl!, token), cancellationToken))
+            .Append(ReadSystemFileAsync(_workItems, Topology.System.WorkItemsUrl,
+                token => _prober.ReadWorkItemsAsync(Topology.System.WorkItemsUrl!, token), cancellationToken))
+            .Append(ReadSystemFileAsync(_cost, Topology.System.CostUrl,
+                token => _prober.ReadCostAsync(Topology.System.CostUrl!, token), cancellationToken))
+            .Append(_resourceHealthWanted
+                ? ReadSystemFileAsync(_resourceHealth, Topology.System.ContainersUrl,
+                    token => _prober.ReadResourceHealthAsync(Topology.System.ContainersUrl!, token), cancellationToken)
+                : Task.CompletedTask)
             .Append(ReadDeploymentsAsync(cancellationToken))
             .Append(ReadDashboardBuildAsync(cancellationToken))
-            .Append(ReadResourceHealthAsync(cancellationToken))
             .Append(Cluster?.CheckAsync(cancellationToken) ?? Task.CompletedTask));
         var now = _time.GetUtcNow();
         AssessServingRound(now);
@@ -345,44 +356,18 @@ public sealed class DashboardMonitor
         RaiseChanged();
     }
 
-    private async Task ReadDeliveryAsync(CancellationToken cancellationToken)
-    {
-        if (Topology.System.DeliveryUrl is not { } address)
-        {
-            return;
-        }
-
-        if (await _delivery.ReadIfDueAsync(_time.GetUtcNow(), token => _prober.ReadDeliveryAsync(address, token), cancellationToken) is not null)
-        {
-            RaiseChanged();
-        }
-    }
-
     /// <summary>
-    /// Reads <c>workitems.json</c> from beside the delivery facts. A reading that fails keeps the last good one, and
-    /// the view says the file is not published until the first one succeeds.
+    /// Reads one of the system files beside the delivery facts. A reading that fails keeps the last good one.
     /// </summary>
-    private async Task ReadWorkItemsAsync(CancellationToken cancellationToken)
+    private async Task ReadSystemFileAsync<T>(IntervalRead<T> read, Uri? address, Func<CancellationToken, Task<T?>> ask, CancellationToken cancellationToken)
+        where T : class
     {
-        if (Topology.System.WorkItemsUrl is not { } address)
+        if (address is null)
         {
             return;
         }
 
-        if (await _workItems.ReadIfDueAsync(_time.GetUtcNow(), token => _prober.ReadWorkItemsAsync(address, token), cancellationToken) is not null)
-        {
-            RaiseChanged();
-        }
-    }
-
-    private async Task ReadCostAsync(CancellationToken cancellationToken)
-    {
-        if (Topology.System.CostUrl is not { } address)
-        {
-            return;
-        }
-
-        if (await _cost.ReadIfDueAsync(_time.GetUtcNow(), token => _prober.ReadCostAsync(address, token), cancellationToken) is not null)
+        if (await read.ReadIfDueAsync(_time.GetUtcNow(), ask, cancellationToken) is not null)
         {
             RaiseChanged();
         }
@@ -414,19 +399,6 @@ public sealed class DashboardMonitor
         app.Start(now);
         app.Record(await _prober.ProbeContainerAppAsync(app.Target, probe, app.AskMode, cancellationToken));
         RaiseChanged();
-    }
-
-    private async Task ReadResourceHealthAsync(CancellationToken cancellationToken)
-    {
-        if (!_resourceHealthWanted || Topology.System.ContainersUrl is not { } address)
-        {
-            return;
-        }
-
-        if (await _resourceHealth.ReadIfDueAsync(_time.GetUtcNow(), token => _prober.ReadResourceHealthAsync(address, token), cancellationToken) is not null)
-        {
-            RaiseChanged();
-        }
     }
 
     private async Task ReadDashboardBuildAsync(CancellationToken cancellationToken)

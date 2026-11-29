@@ -6,19 +6,57 @@ namespace Dashboard.Cluster;
 public sealed record PodRow(ClusterPod Pod, PodState State);
 
 /// <summary>
+/// A running count kept in a checked <see cref="int" />: each <see cref="Add" /> adds its addend, the overflow latches
+/// the moment the count goes past an <see cref="int" />, and the count read after the latch throws, as a checked
+/// <c>Sum</c> does.
+/// </summary>
+public readonly struct CheckedInt
+{
+    private readonly int value;
+    private readonly bool overflowed;
+
+    public CheckedInt()
+    {
+    }
+
+    private CheckedInt(int value, bool overflowed)
+    {
+        this.value = value;
+        this.overflowed = overflowed;
+    }
+
+    /// <summary>The count, as an <see cref="int" />.</summary>
+    /// <exception cref="OverflowException">The count went past an <see cref="int" /> on the way.</exception>
+    public int Value => overflowed
+        ? throw new OverflowException("The restarts of the rows add up to more than an int holds.")
+        : value;
+
+    /// <summary>The count with <paramref name="addend" /> added; once the overflow latches, it stays latched.</summary>
+    public CheckedInt Add(int addend)
+    {
+        if (overflowed)
+        {
+            return this;
+        }
+        var sum = (long)value + addend;
+        return new CheckedInt((int)sum, sum is > int.MaxValue or < int.MinValue);
+    }
+}
+
+/// <summary>
 /// The rows of a namespace's table counted in one walk: how many are in each state, the restarts they carry and the
 /// CPU and memory they use. Every count and sum of a <see cref="NamespaceGroup" /> is read off one of these, so the
 /// four counts come from one <c>switch</c> and cannot fall out of step with one another.
 /// </summary>
 public sealed class PodTally
 {
-    private readonly int restarts;
-    private readonly bool restartsPastAnInt;
+    private readonly CheckedInt restarts;
 
     /// <summary>Walks <paramref name="rows" /> once.</summary>
     public PodTally(IEnumerable<PodRow> rows)
     {
         ArgumentNullException.ThrowIfNull(rows);
+        var running = new CheckedInt();
         foreach (var row in rows)
         {
             Rows++;
@@ -30,17 +68,12 @@ public sealed class PodTally
                 case PodState.Finished: Finished++; break;
             }
 
-            // A checked sum: past an int on the way is past it for good, as Enumerable.Sum would throw there.
-            if (!restartsPastAnInt)
-            {
-                var sum = (long)restarts + row.Pod.Restarts;
-                restartsPastAnInt = sum is > int.MaxValue or < int.MinValue;
-                restarts = (int)sum;
-            }
+            running = running.Add(row.Pod.Restarts);
 
             CpuUsage = Sums.Add(CpuUsage, row.Pod.Cpu.Usage);
             MemoryUsage = Sums.Add(MemoryUsage, row.Pod.Memory.Usage);
         }
+        restarts = running;
     }
 
     /// <summary>Every row, whatever its state.</summary>
@@ -58,11 +91,9 @@ public sealed class PodTally
     /// <summary>The pods that count: every pod but the finished ones.</summary>
     public int Total => Rows - Finished;
 
-    /// <summary>The restarts of every row, counted in an <see cref="int" />.</summary>
+    /// <summary>The restarts of every row, counted in a checked <see cref="int" />.</summary>
     /// <exception cref="OverflowException">The count went past an <see cref="int" /> on the way.</exception>
-    public int Restarts => restartsPastAnInt
-        ? throw new OverflowException("The restarts of the rows add up to more than an int holds.")
-        : restarts;
+    public int Restarts => restarts.Value;
 
     /// <summary>The CPU the rows use, in millicores; null when none reports a usage.</summary>
     public double? CpuUsage { get; }

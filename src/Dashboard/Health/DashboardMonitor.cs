@@ -153,26 +153,32 @@ public sealed class DashboardMonitor
     public DeploymentsReport? Deployments { get; private set; }
 
     /// <summary>
+    /// The identity the deployments of the system in <paramref name="environment"/> are read for: the system's slug
+    /// and the environment, the one place <see cref="DeploymentSubject"/> is built in the monitor.
+    /// </summary>
+    private DeploymentSubject Subject(string environment) => new(Topology.System.Slug, environment);
+
+    /// <summary>
     /// What is marked as being deployed in an environment at <paramref name="now"/> (<see cref="DeploymentsReport.Marks"/>);
     /// nothing without the file.
     /// </summary>
     /// <param name="deployables">The deployables a mark may belong to.</param>
     public IReadOnlyList<DeploymentMark> DeploymentMarks(string environment, IEnumerable<string> deployables, DateTimeOffset now) =>
-        Deployments?.Marks(environment, Topology.System.Slug, deployables, now) ?? [];
+        Deployments?.Marks(Subject(environment), deployables, now) ?? [];
 
     /// <summary>
     /// What the deployments file says in words about one deployable in an environment (<see cref="DeploymentActivity.OfNode"/>);
     /// empty without the file.
     /// </summary>
     public IReadOnlyList<ActivityLine> NodeActivity(string environment, string deployable, DateTimeOffset now, TimeZoneInfo zone) =>
-        Deployments is { } report ? DeploymentActivity.OfNode(report, environment, Topology.System.Slug, deployable, now, zone) : [];
+        Deployments is { } report ? DeploymentActivity.OfNode(report, Subject(environment), deployable, now, zone) : [];
 
     /// <summary>
     /// What follows the marks under an environment's name (<see cref="DeploymentActivity.OfEnvironment"/>): a
     /// deployment freeze and the last deployment that ended; empty without the file.
     /// </summary>
     public IReadOnlyList<ActivityLine> EnvironmentActivity(string environment, IReadOnlyList<DeploymentMark> marks, DateTimeOffset now, TimeZoneInfo zone) =>
-        Deployments is { } report ? DeploymentActivity.OfEnvironment(report, environment, marks, now, zone) : [];
+        Deployments is { } report ? DeploymentActivity.OfEnvironment(report, Subject(environment), marks, now, zone) : [];
 
     /// <summary>
     /// The build of the dashboard itself (this page), from the file its own site serves; null when the topology names

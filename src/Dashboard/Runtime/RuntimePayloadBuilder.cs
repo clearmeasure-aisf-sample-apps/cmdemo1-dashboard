@@ -1,4 +1,3 @@
-using System.Globalization;
 using Dashboard.Health;
 
 namespace Dashboard.Runtime;
@@ -15,7 +14,8 @@ namespace Dashboard.Runtime;
 /// last checks; where the topology has a link for a number or a name, the payload carries it. Where a web app
 /// answers its detailed health check (<see cref="HealthDetail"/>), its tile has one mark per entry, and a dependency of
 /// its deployable (a node of the manifest outside the subscription) takes its state from the entry the manifest names.
-/// A dependency's tile is built by <see cref="RuntimeDependencyTiles"/>, and the database's by <see cref="RuntimeDatabaseTiles"/> (#2555).
+/// A dependency's tile is built by <see cref="RuntimeDependencyTiles"/>, the database's by <see cref="RuntimeDatabaseTiles"/> (#2555),
+/// a Front Door endpoint's by <see cref="RuntimeFrontDoorTiles"/> (#2557), and a web app's by <see cref="RuntimeWebAppTiles"/> (#2556).
 /// A deployment in flight (<see cref="DeploymentMark"/>) marks every node of its deployable, by the deployable the
 /// manifest names for the node; and what the system's deployments file says about that deployable in words
 /// (<see cref="DeploymentActivity.OfNode"/>) follows the node's own lines. A container app's box has the page's own
@@ -30,8 +30,8 @@ public static class RuntimePayloadBuilder
     public const string NoNumber = "–";
     public const string CallsUnit = "calls" + PerMinute;
 
-    /// <summary>The mark that says a count covers the last minute.</summary>
-    private const string PerMinute = "/min";
+    /// <summary>The mark that says a count covers the last minute; also the end of a web app tile's rates (<see cref="RuntimeWebAppTiles.PerMinuteRate"/>).</summary>
+    internal const string PerMinute = "/min";
 
     /// <summary>What the background SQL commands are (<see cref="TelemetrySnapshot.SqlBackground" />), said after their count.</summary>
     public const string BackgroundSql = "in the background (mostly the message bus polling the database)";
@@ -65,9 +65,6 @@ public static class RuntimePayloadBuilder
 
     /// <summary>The label of the static site that serves this very dashboard.</summary>
     private const string ThisPage = "This page";
-
-    /// <summary>The line of a checked node the deployable's serving decision sends traffic through; <see cref="RoleLine"/> says it with the node's role, <see cref="SingleNodeLine"/> bare.</summary>
-    private const string ServesTraffic = "serves traffic";
 
     /// <summary>The line of a checked node the serving decision does not send traffic through, in its failed or unreachable state; the healthy-but-unrouted node says "ready, no traffic" instead. <see cref="RuntimeRegionMarks" /> reads it too, for the label of a region whose web apps are all in a failed or unreachable state and none serves.</summary>
     internal const string NotServing = "not serving";
@@ -375,7 +372,7 @@ public static class RuntimePayloadBuilder
 
         if (entry is not null)
         {
-            return node.Kind == RuntimeNodeKind.FrontDoor ? RuntimeFrontDoorTiles.Tile(ctx, node, entry) : WebAppTile(ctx, node, entry, environment!);
+            return node.Kind == RuntimeNodeKind.FrontDoor ? RuntimeFrontDoorTiles.Tile(ctx, node, entry) : RuntimeWebAppTiles.Tile(ctx, node, entry, environment!);
         }
 
         return node.Kind switch
@@ -524,139 +521,6 @@ public static class RuntimePayloadBuilder
     /// joined with <see cref="NameSeparator"/>.
     /// </summary>
     internal static string Names(IEnumerable<string> names) => string.Join(NameSeparator, names);
-
-    private static RuntimeTile WebAppTile(RuntimeTileContext ctx, RuntimeNode node, Entry entry, EnvironmentStatus environment)
-    {
-        var target = entry.Target;
-        var lines = new List<RuntimeTileLine> { RuntimeFrontDoorTiles.VersionLine(target, entry.Deployable) };
-        if (RuntimeFrontDoorTiles.PinnedLine(environment.AssessVersions(entry.Deployable), target) is { } pinned)
-        {
-            lines.Add(pinned);
-        }
-
-        if (target.Telemetry is { } telemetry)
-        {
-            lines.AddRange(TelemetryLines(node, target, telemetry));
-        }
-
-        lines.Add(entry.Assessment.OnlyNode is null ? RoleLine(target, entry.Serves) : SingleNodeLine(target, entry.Serves));
-
-        // Last, so a diagram from before this line (a slot of seven lines) loses it and nothing else.
-        if (target.HealthDetail is { } detail)
-        {
-            lines.Add(ChecksLine(detail));
-        }
-
-        return RuntimeFrontDoorTiles.Checked(ctx, node, target, lines, HealthDetailText.Failed(target.HealthDetail)) with
-        {
-            Link = RuntimeTargetLink.To(target, LinkSet.LiveMetrics, node.Name),
-            NameLink = RuntimeTargetLink.To(target, LinkSet.Portal, node.Name),
-        };
-    }
-
-    /// <summary>
-    /// What the node's health check found, as one line: a mark per entry (those that are not healthy first when there
-    /// are more than the line holds) and the summary in words.
-    /// </summary>
-    private static RuntimeTileLine ChecksLine(HealthDetail detail)
-    {
-        var failing = detail.NotHealthy;
-        var shown = detail.Entries.Count <= MostMarks
-            ? detail.Entries
-            : [.. failing.Concat(detail.Entries.Where(entry => entry.IsHealthy)).Take(MostMarks)];
-        return new RuntimeTileLine(
-            HealthDetailText.Summary(detail),
-            failing.Count > 0 ? RuntimeLineTone.Warn : RuntimeLineTone.Plain,
-            Marks: [.. shown.Select(entry => new RuntimeCheckMark(RuntimeStateMapping.MarkOf(entry.State), HealthDetailText.Title(entry)))]);
-    }
-
-    /// <summary>
-    /// A node's role and whether the deployable's traffic goes through it. A node that names no role is not primary
-    /// (<see cref="NodeRole.IsPrimary"/> of null is false), so it is said as the <see cref="NodeInfo.StandbyRole"/>.
-    /// </summary>
-    private static RuntimeTileLine RoleLine(TargetStatus target, bool serves)
-    {
-        var role = target.Role ?? NodeInfo.StandbyRole;
-        return serves
-            ? new RuntimeTileLine($"{role}: {ServesTraffic}", RuntimeLineTone.Serving)
-            : target.State switch
-            {
-                HealthState.Healthy => new RuntimeTileLine($"{role}: ready, no traffic", RuntimeLineTone.Muted),
-                HealthState.Pending => new RuntimeTileLine(role, RuntimeLineTone.Muted),
-                _ => new RuntimeTileLine($"{role}: {NotServing}", RuntimeLineTone.Plain),
-            };
-    }
-
-    /// <summary>
-    /// The same line for the only node of a deployable without a Front Door endpoint: no role, since nothing stands by.
-    /// </summary>
-    private static RuntimeTileLine SingleNodeLine(TargetStatus target, bool serves) =>
-        serves ? new RuntimeTileLine(ServesTraffic, RuntimeLineTone.Serving)
-        : target.State == HealthState.Pending ? new RuntimeTileLine(RuntimeStateWords.Checking, RuntimeLineTone.Muted)
-        : new RuntimeTileLine(NotServing, RuntimeLineTone.Plain);
-
-    /// <summary>A count of the last minute with its noun and the <see cref="PerMinute" /> mark, as in "120 req" per minute.</summary>
-    internal static string PerMinuteRate(int count, string noun) =>
-        string.Create(CultureInfo.InvariantCulture, $"{count} {noun}{PerMinute}");
-
-    /// <summary>
-    /// A web app's own numbers: its traffic of the last minute with the trend of the requests, what failed, and its
-    /// process's vitals (an app that reports none gets the first two lines only).
-    /// </summary>
-    private static IEnumerable<RuntimeTileLine> TelemetryLines(RuntimeNode node, TargetStatus target, TelemetrySnapshot telemetry)
-    {
-        var requests = PerMinuteRate(telemetry.Requests, "req");
-        var traffic = new List<RuntimeTextPart> { new(requests, RuntimeTargetLink.To(target, LinkSet.Performance, node.Name)) };
-        if (telemetry.P95Ms is { } p95)
-        {
-            traffic.Add(new RuntimeTextPart(PartSeparator + HistoryText.Percentile95(p95)));
-        }
-
-        yield return RuntimeTileLine.Of(RuntimeLineTone.Plain, traffic, RuntimeTrend.Of(Trends.Requests(target)));
-
-        var vitals = telemetry.Process;
-        var failed = new List<RuntimeTextPart> { new(Errors(telemetry.Errors), RuntimeTargetLink.To(target, LinkSet.Failures, node.Name)) };
-        if (vitals?.ExceptionsPerMinute is { } exceptions)
-        {
-            failed.Add(new RuntimeTextPart(PartSeparator + PerMinuteRate(exceptions, "exceptions")));
-        }
-
-        yield return RuntimeTileLine.Of(telemetry.Errors > 0 || vitals?.ExceptionsPerMinute > 0 ? RuntimeLineTone.Warn : RuntimeLineTone.Plain, failed);
-
-        if (vitals is null)
-        {
-            yield break;
-        }
-
-        var process = new List<string>();
-        if (vitals.CpuPercent is { } cpu)
-        {
-            process.Add($"CPU {VitalsText.Cpu(cpu)}");
-        }
-
-        if ((vitals.WorkingSetMb ?? vitals.GcHeapMb) is { } memory)
-        {
-            process.Add(VitalsText.Memory(memory));
-        }
-
-        if (vitals.InFlight is { } inFlight)
-        {
-            process.Add(string.Create(CultureInfo.InvariantCulture, $"{inFlight} in flight"));
-        }
-
-        if (process.Count > 0)
-        {
-            yield return new RuntimeTileLine(string.Join(PartSeparator, process), RuntimeLineTone.Plain, null, RuntimeTrend.Of(Trends.Cpu(target)));
-        }
-
-        if (vitals.UptimeSeconds is { } uptime)
-        {
-            // A process that started within the last minutes is worth a second look: a deployment, a crash, a scale-in.
-            yield return new RuntimeTileLine(VitalsText.Uptime(uptime), vitals.RestartedRecently ? RuntimeLineTone.Warn : RuntimeLineTone.Muted);
-        }
-    }
-
-    private static string Errors(int errors) => Plural.Of(errors, "error");
 
     /// <summary>
     /// Where a version leads: the release in Octopus Deploy, or else the commit of the build with that version.

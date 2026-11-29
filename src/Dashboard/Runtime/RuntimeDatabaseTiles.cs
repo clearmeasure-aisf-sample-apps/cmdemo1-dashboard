@@ -78,7 +78,7 @@ internal static class RuntimeDatabaseTiles
                 node,
                 reached,
                 PassedLine(reached.Count, reached[0].Label, RuntimePayloadBuilder.WebApps),
-                queries.Count == 0 ? null : RuntimePayloadBuilder.PerMinuteRate(queries.Sum(telemetry => telemetry.SqlOfTraffic), "queries"),
+                queries.Count == 0 ? null : RuntimeWebAppTiles.PerMinuteRate(queries.Sum(telemetry => telemetry.SqlOfTraffic), "queries"),
                 queries);
         }
 

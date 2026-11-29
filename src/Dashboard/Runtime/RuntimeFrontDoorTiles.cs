@@ -7,7 +7,7 @@ namespace Dashboard.Runtime;
 /// The tile of the Front Door endpoint: how the deployable's serving decision routes traffic (primary, failed over,
 /// down), whether its own check agrees with the web apps, and the version whichever node served (#2557, slice 4 of
 /// #2526). It shares the checked-node helpers (<see cref="Checked"/>, <see cref="VersionLine"/>, <see cref="PinnedLine"/>)
-/// with the web app tile, which the builder keeps, and the builder's tile words with <see cref="RuntimePayloadBuilder"/>.
+/// with the web app tile (<see cref="RuntimeWebAppTiles"/>), and the builder's tile words with <see cref="RuntimePayloadBuilder"/>.
 /// </summary>
 internal static class RuntimeFrontDoorTiles
 {
@@ -54,7 +54,7 @@ internal static class RuntimeFrontDoorTiles
 
     /// <summary>
     /// A node this page checks: its state, the facts of its last check, and the title the caller assembles. Shared
-    /// with the web app tile, which the builder keeps.
+    /// with the web app tile (<see cref="RuntimeWebAppTiles"/>).
     /// </summary>
     internal static RuntimeTile Checked(RuntimePayloadBuilder.RuntimeTileContext ctx, RuntimeNode node, TargetStatus target, List<RuntimeTileLine> lines, string? note = null)
     {
@@ -106,7 +106,7 @@ internal static class RuntimeFrontDoorTiles
     /// <summary>
     /// The version a node runs. A web app's version leads to its release in Octopus Deploy, or else to the commit its
     /// build names for that version; a Front Door endpoint (no deployable given) answers with the version of whichever
-    /// node served, so its version is no link. Shared with the web app tile, which the builder keeps.
+    /// node served, so its version is no link. Shared with the web app tile (<see cref="RuntimeWebAppTiles"/>).
     /// </summary>
     internal static RuntimeTileLine VersionLine(TargetStatus target, DeployableStatus? deployable)
     {
@@ -134,7 +134,7 @@ internal static class RuntimeFrontDoorTiles
 
     /// <summary>
     /// This node's part of the comparison with the version pinned in Git; null when nothing is pinned for the
-    /// environment. Shared with the web app tile, which the builder keeps.
+    /// environment. Shared with the web app tile (<see cref="RuntimeWebAppTiles"/>).
     /// </summary>
     internal static RuntimeTileLine? PinnedLine(VersionAssessment? versions, TargetStatus target)
     {

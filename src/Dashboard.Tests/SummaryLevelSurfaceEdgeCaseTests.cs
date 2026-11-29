@@ -4,26 +4,13 @@ using System.Reflection;
 namespace Dashboard.Tests;
 
 /// <summary>
-/// The boundary, null/empty and fixed-value tests still open for <see cref="SummaryLevel" />, the four words the
+/// The boundary, null/empty and fixed-value tests of <see cref="SummaryLevel" />, the four words the
 /// header weighs what it has checked against, declared in <c>src/Dashboard/Health/HealthSummary.cs</c>: a level read
 /// out of text and written into text with no string in between, a level weighed as a flag it was never declared to
-/// be, and the four as the metadata the type is compiled into.
-/// <para>
-/// The name this issue asked for is held. <see cref="SummaryLevelEdgeCaseTests" /> already pins the four as the
-/// numbers 0 to 3, their names, the order they are declared in, the <see cref="int" /> underneath them, the unset
-/// level, everything outside the four, and the reads of <c>Enum.TryParse</c> and <c>Enum.Parse</c> taken on a
-/// <see cref="string" />; <see cref="SummaryLevelBoundaryEdgeCaseTests" /> pins them as values - comparing, sorting,
-/// standing apart as keys, hashing, saying themselves in every format, turning into <see cref="int" />,
-/// <see cref="string" /> and <see cref="bool" />, combining as the numbers they are, and the nullable level that is
-/// nothing at all; and <see cref="HealthSummaryTests" />, <see cref="HealthSummaryEdgeCaseTests" /> and both of those
-/// pin the level a <see cref="HealthSummary" />'s counts fall on and the words built out of it. What none of them
-/// reads - <c>HasFlag</c>, the <see cref="ReadOnlySpan{T}" /> overloads of those same two reads, the overloads told
-/// which enum on the side of the call rather than by a type argument, <c>Enum.TryFormat</c> and the
-/// <see cref="ISpanFormattable" /> the four implement, and everything reflection sees of the type - is set down here,
-/// a file of its own over a name that stands, as <see cref="SummaryLevelBoundaryEdgeCaseTests" /> stands over
-/// <see cref="SummaryLevelEdgeCaseTests" /> and <see cref="DeploymentBoundaryEdgeCaseTests" /> over
-/// <see cref="DeploymentEdgeCaseTests" />.
-/// </para>
+/// be, and the four as the metadata the type is compiled into - <c>HasFlag</c>, the <see cref="ReadOnlySpan{T}" />
+/// overloads of the two enum reads, the overloads told which enum on the side of the call rather than by a type
+/// argument, <c>Enum.TryFormat</c> and the <see cref="ISpanFormattable" /> the four implement, and everything
+/// reflection sees of the type.
 /// <para>
 /// Nothing here reaches the network and nothing asks a clock what time it is: every text, slice, buffer, format,
 /// reader, boxed number and field is one the test brings.
@@ -298,8 +285,8 @@ public class SummaryLevelSurfaceEdgeCaseTests
 
     /// <summary>A list of names joined with a comma is added together and the sum read as a level: the pending check
     /// and the healthy round make <see cref="SummaryLevel.Problems" />, which is nothing of the sort, because the
-    /// comma is an or of numbers and the four carry no <see cref="FlagsAttribute" /> to make it mean anything else
-    /// (<see cref="SummaryLevelEdgeCaseTests" /> pins that they carry none). Spaces stand between the parts as they
+    /// comma is an or of numbers and the four carry no <see cref="FlagsAttribute" /> to make it mean anything else.
+    /// Spaces stand between the parts as they
     /// stand around the whole, and a name written twice is the name written once.</summary>
     [Theory]
     [InlineData("Empty,Pending", SummaryLevel.Pending, 1)]

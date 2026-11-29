@@ -3,24 +3,9 @@ using System.Globalization;
 namespace Dashboard.Tests;
 
 /// <summary>
-/// The boundary, null/empty and fixed-value tests left open for <see cref="SummaryLevel" />, the four words the header
-/// weighs what it has checked against, declared in <c>src/Dashboard/Health/HealthSummary.cs</c>.
-/// <para>
-/// <see cref="SummaryLevelEdgeCaseTests" /> already holds the enum's own edge cases - and holds them under the name
-/// this issue asked for, so what is left over is set down under a name of its own rather than over that file, whose
-/// every test stands; the precedent is <see cref="DeploymentBoundaryEdgeCaseTests" />, set down the same way over
-/// <see cref="DeploymentEdgeCaseTests" />. Pinned there, and not pinned again here: the four levels as the numbers 0 to
-/// 3, their names, the order they are declared in, the <see cref="int" /> underneath them and the fact that they are no
-/// set; the unset level being <see cref="SummaryLevel.Empty" />; nothing outside the four being no level and saying its
-/// own number; the text that is a level and the text that is not, through <c>Enum.TryParse</c> and <c>Enum.Parse</c>;
-/// and the level of the eight exact count triples, the adding-up ones and the one triple that cannot.
-/// <see cref="HealthSummaryTests" /> pins the level and the words of the counts a round really brings;
-/// <see cref="HealthSummaryEdgeCaseTests" /> pins the words of counts that cannot be - the empty reading taken on the
-/// total alone among them - and the difference subtracted at the ends of <see cref="int" />, but never the level those
-/// counts fall on.
-/// </para>
-/// <para>
-/// Left open by all of that, and pinned here: the four levels as values - how every one of them compares with every
+/// The boundary, null/empty and fixed-value tests of <see cref="SummaryLevel" />, the four words the header
+/// weighs what it has checked against, declared in <c>src/Dashboard/Health/HealthSummary.cs</c>: the four levels as
+/// values - how every one of them compares with every
 /// other and with nothing at all, how they sort, that they stand apart from one another as keys and from the numbers and
 /// from the node's states that share their numbers, and how each one hashes; the words each level says of itself when
 /// asked how - named, numbered, or in eight hexadecimal digits which come capital whatever the case of the ask, and the
@@ -428,8 +413,7 @@ public class SummaryLevelBoundaryEdgeCaseTests
     [InlineData(5, 5, 0, SummaryLevel.AllHealthy)]
     [InlineData(5, 4, 1, SummaryLevel.Pending)]
     [InlineData(5, 4, 0, SummaryLevel.Problems)]
-    // The ends of int, whose words HealthSummaryEdgeCaseTests pins and whose level nobody did: the whole topology
-    // healthy, and a problem counted out of a total of one.
+    // The ends of int: the whole topology healthy, and a problem counted out of a total of one.
     [InlineData(int.MaxValue, int.MaxValue, 0, SummaryLevel.AllHealthy)]
     [InlineData(1, 0, 0, SummaryLevel.Problems)]
     public void TheLevelFallsOnTheCountsAndNotOnWhatTheyCouldEverHaveCounted(

@@ -10,18 +10,8 @@ namespace Dashboard.Tests;
 /// with <c>NotHealthy</c> subtracted from them, <c>Level</c> fallen out of the three and <c>Text</c> worded from all
 /// four, and <c>Of</c>, the one way the counts are counted out of a heap of answers.
 /// <para>
-/// What the counts say for the answers a round really brings is pinned where the summary is used:
-/// <see cref="HealthSummaryTests" /> pins the level, the words and <c>NotHealthy</c> for every combination a round
-/// produces - all healthy, a problem among the answers, everything waiting, answers arriving, a problem before every
-/// answer arrived - together with the topology of no nodes and the three singular readings;
-/// <see cref="SummaryLevelEdgeCaseTests" /> pins <c>NotHealthy</c> and the level of the eight exact count triples the
-/// factory <c>Of</c> is asked to weigh - of the counts that add up and of the one triple that cannot be
-/// (<c>10, 20, 5</c>) - and the four levels themselves, their numbers, their names, their order and the text that is
-/// and is not one of them.
-/// </para>
-/// <para>
-/// What both of those leave open is pinned here, and only that: the words of counts at the ends of
-/// <see cref="int" /> (<c>Text</c>, which neither of those files reads at all) - the largest count there is, healthy
+/// What this file pins: the words of counts at the ends of
+/// <see cref="int" /> (<c>Text</c>) - the largest count there is, healthy
 /// throughout; the total at the ends of <see cref="int" /> being the whole count of the topology, where with the
 /// validating factory the difference can no longer overflow and stands within the counts that made it;
 /// <c>Of</c> refusing nothing as its source - a source walked
@@ -55,9 +45,7 @@ public class HealthSummaryEdgeCaseTests
 
     /// <summary>The factory <c>Of</c> validates the counts, so the total is the whole count of the topology: the healthy
     /// and the pending counts stand under it, <c>NotHealthy</c> is what is left of it, and the difference can no
-    /// longer overflow - it stays within the counts that made it. The level and the words of those extremes are
-    /// pinned elsewhere as far as they are pinned at all: <see cref="SummaryLevelEdgeCaseTests" /> for the level of
-    /// exact counts, <see cref="HealthSummaryTests" /> for the words of the counts a round brings.</summary>
+    /// longer overflow - it stays within the counts that made it.</summary>
     [Theory]
     // The ends of int: the largest count there is with nothing behind it, the largest count there is healthy
     // throughout, and the empty topology.

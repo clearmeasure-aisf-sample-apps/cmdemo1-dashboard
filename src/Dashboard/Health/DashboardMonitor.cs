@@ -514,13 +514,24 @@ public sealed class DashboardMonitor
             _time.GetUtcNow()));
         RaiseChanged();
 
-        // The build facts change only with a deployment: asked once, and again when the node reports another version.
-        if (target == status.BuildSource && deployable.BuildPath is { } buildPath
-            && result.State != HealthState.Unreachable && status.BuildIsDue(target.Version))
+        await ReadBuildFactsAsync(status, target, result, cancellationToken);
+    }
+
+    /// <summary>
+    /// Reads the build facts of the deployable, when the probed node is its build source, the node answered,
+    /// and the node reports a version the build facts were not read for yet: the build facts change only with a
+    /// deployment, so they are asked once, and again when the node reports another version.
+    /// </summary>
+    private async Task ReadBuildFactsAsync(DeployableStatus status, TargetStatus target, ProbeResult result, CancellationToken cancellationToken)
+    {
+        if (target != status.BuildSource || status.Info.BuildPath is not { } buildPath
+            || result.State == HealthState.Unreachable || !status.BuildIsDue(target.Version))
         {
-            var version = target.Version;
-            status.RecordBuild(await _prober.ReadBuildAsync(target.Url, buildPath, cancellationToken), version);
-            RaiseChanged();
+            return;
         }
+
+        var version = target.Version;
+        status.RecordBuild(await _prober.ReadBuildAsync(target.Url, buildPath, cancellationToken), version);
+        RaiseChanged();
     }
 }

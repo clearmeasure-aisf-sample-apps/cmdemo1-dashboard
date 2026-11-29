@@ -546,9 +546,9 @@ public class DeployableInfoEdgeCaseTests
 
         Assert.Equal([typeof(IEquatable<DeployableInfo>)], typeof(DeployableInfo).GetInterfaces());
 
-        // The three fixed paths are the only fields the record carries, and all three are words.
+        // The default name and the three fixed paths are the only fields the record carries, and all four are words.
         Assert.Equal(
-            ["DefaultAlivePath", "DefaultHealthPath", "DefaultVersionPath"],
+            ["DefaultAlivePath", "DefaultHealthPath", "DefaultName", "DefaultVersionPath"],
             [.. typeof(DeployableInfo)
                 .GetFields(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly)
                 .Select(field => field.Name)

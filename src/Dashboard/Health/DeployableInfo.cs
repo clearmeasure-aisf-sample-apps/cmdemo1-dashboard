@@ -38,6 +38,9 @@ public sealed record DeployableInfo(
     Uri? PinHistoryUrl = null,
     string? HealthDetailPath = null)
 {
+    /// <summary>The name a deployable gets when the topology names none.</summary>
+    public const string DefaultName = "app";
+
     /// <summary>The default the page asks when the file names none: <see cref="HealthPaths.DefaultHealthPath" />.</summary>
     public const string DefaultHealthPath = HealthPaths.DefaultHealthPath;
     public const string DefaultAlivePath = "/alive";

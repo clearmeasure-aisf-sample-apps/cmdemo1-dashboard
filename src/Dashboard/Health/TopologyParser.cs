@@ -98,7 +98,7 @@ public static class TopologyParser
             return null;
         }
 
-        return ReadOptionalPath(dashboard, "buildPath") is { } build
+        return ReadOptionalPath(dashboard, BuildPathField) is { } build
             ? new DashboardInfo(JsonRead.Text(dashboard, NameField) ?? DashboardInfo.DefaultName, build)
             : null;
     }
@@ -219,7 +219,7 @@ public static class TopologyParser
             var pinHistory = ReadOptionalAddress(element, "pinHistoryUrl", path, errors);
             var nodes = ReadNodes(element, path, errors);
             deployables.Add(new DeployableInfo(
-                Name: JsonRead.Text(element, NameField) ?? "app",
+                Name: JsonRead.Text(element, NameField) ?? DeployableInfo.DefaultName,
                 FrontDoor: frontDoor,
                 HealthPath: ReadPath(element, "healthPath", HealthPaths.DefaultHealthPath),
                 AlivePath: ReadPath(element, "alivePath", DeployableInfo.DefaultAlivePath),
@@ -228,7 +228,7 @@ public static class TopologyParser
                 ProjectUrl: project,
                 TelemetryPath: ReadOptionalPath(element, "telemetryPath"),
                 TrafficPaths: ReadPaths(element, "trafficPaths", path, errors),
-                BuildPath: ReadOptionalPath(element, "buildPath"),
+                BuildPath: ReadOptionalPath(element, BuildPathField),
                 Links: ReadLinks(element),
                 PinUrl: pin,
                 PinHistoryUrl: pinHistory,
@@ -337,6 +337,9 @@ public static class TopologyParser
 
     /// <summary>The element word of the address a node or a page is called at.</summary>
     private const string UrlField = "url";
+
+    /// <summary>The element word of the path of a build's facts; shared by <c>system.dashboard</c> and each deployable.</summary>
+    private const string BuildPathField = "buildPath";
 
     /// <summary>The sentences the page says a refused part of the file in; the tests pin them letter for letter.</summary>
     private static class Messages

@@ -4,8 +4,11 @@ using Dashboard.Health;
 namespace Dashboard.Runtime;
 
 /// <summary>Loads the files of <c>runtime/</c> from the dashboard's own address, as it loads <c>topology.json</c>.</summary>
-public sealed class RuntimeLoader(HttpClient http)
+public sealed class RuntimeLoader(HttpClient http, TimeProvider time)
 {
+    /// <summary>How long a read of another origin may take: as long as a node's.</summary>
+    public TimeSpan Timeout { get; init; } = ProbeDefaults.DefaultTimeout;
+
     public const string Folder = "runtime/";
     public const string IndexFile = "index.json";
 
@@ -49,7 +52,7 @@ public sealed class RuntimeLoader(HttpClient http)
     public async Task<DatabaseLive?> ReadLiveDatabaseAsync(Uri source, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(source);
-        var outcome = await ProbeTransport.GetAsync(http, source, NodeProber.DefaultTimeout, TimeProvider.System, new ProbeTransport.ProbeSendOptions(HttpCompletionOption.ResponseContentRead), cancellationToken);
+        var outcome = await ProbeTransport.GetAsync(http, source, Timeout, time, new ProbeTransport.ProbeSendOptions(HttpCompletionOption.ResponseContentRead), cancellationToken);
         return outcome.Failure is null && outcome.Status is >= 200 and < 300
             ? DatabaseParser.ParseLive(outcome.Body)
             : null;
@@ -68,9 +71,9 @@ public sealed class RuntimeLoader(HttpClient http)
             using var response = await ProbeTransport.SendAsync(
                 http,
                 address,
-                NodeProber.DefaultTimeout,
-                TimeProvider.System,
-                HttpCompletionOption.ResponseContentRead,
+                Timeout,
+                time,
+                new ProbeTransport.ProbeSendOptions(HttpCompletionOption.ResponseContentRead),
                 cancellationToken);
             if (response.StatusCode == HttpStatusCode.NotFound)
             {
@@ -166,7 +169,7 @@ public sealed class RuntimeLoader(HttpClient http)
             using var response = await ProbeTransport.SendAsync(
                 http,
                 address,
-                HttpCompletionOption.ResponseContentRead,
+                new ProbeTransport.ProbeSendOptions(HttpCompletionOption.ResponseContentRead),
                 cancellationToken);
             if (!response.IsSuccessStatusCode)
             {

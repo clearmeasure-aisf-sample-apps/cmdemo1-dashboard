@@ -12,7 +12,7 @@ namespace Dashboard.Tests;
 public class RuntimeLoaderTimeoutTests
 {
     private static RuntimeLoader Loader(StubHandler handler) =>
-        new(new HttpClient(handler) { BaseAddress = new Uri("https://dashboard.example.net/") });
+        new(new HttpClient(handler) { BaseAddress = new Uri("https://dashboard.example.net/") }, TimeProvider.System);
 
     /// <summary>The handler that never answers, the way the prober's own tests build it.</summary>
     private static StubHandler Never() => new((_, cancellationToken) => StubHandler.NeverAsync(cancellationToken));

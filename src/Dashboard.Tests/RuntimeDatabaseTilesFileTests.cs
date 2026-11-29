@@ -8,9 +8,9 @@ namespace Dashboard.Tests;
 /// </summary>
 public class RuntimeDatabaseTilesFileTests
 {
-    private static string Builder => File.ReadAllText(MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimePayloadBuilder.cs")));
+    private static string Builder => RuntimeTileSources.Text(RuntimeTileSources.Builder);
 
-    private static string DatabaseTiles => File.ReadAllText(MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimeDatabaseTiles.cs")));
+    private static string DatabaseTiles => RuntimeTileSources.Text("RuntimeDatabaseTiles.cs");
 
     /// <summary>The members of the database tile family the issue moves out of the builder, as the builder spelled
     /// them; the entry point <c>DatabaseTile</c> is <c>RuntimeDatabaseTiles.Tile</c> in its new home.</summary>

@@ -85,8 +85,9 @@ public class ProbeDefaultChoiceTests
     // ---------------------------------------------------------------- the machinery
 
     /// <summary>The choices as the app compiles them: a private static of the class <c>App.razor</c> writes, which
-    /// the app keeps to itself - the app declares no <c>InternalsVisibleTo</c>, so it is read by reflection the way
-    /// <see cref="IntervalDefaultChoiceTests"/> reads the interval's choices.</summary>
+    /// the app keeps private, so it is read by reflection the way
+    /// <see cref="IntervalDefaultChoiceTests"/> reads the interval's choices - the app does declare
+    /// <c>InternalsVisibleTo</c> for <c>Dashboard.Tests</c>, but that makes internals nameable, not privates.</summary>
     private static IReadOnlyList<ProbeChoice> ProbeChoicesOfThePage()
     {
         var field = PageField("ProbeChoices");

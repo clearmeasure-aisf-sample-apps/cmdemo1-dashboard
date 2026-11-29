@@ -96,7 +96,7 @@ public class ProbeDefaultsFailureSentenceTests
     [Fact]
     public void TheFailureSentencesAreSpelledOnceInTheApp()
     {
-        var src = Path.Combine(RepoRoot(), "src", "Dashboard");
+        var src = Path.Combine(TestPaths.RepoRoot(), "src", "Dashboard");
 
         foreach (var body in new[] { ProbeDefaults.NodeNotReadable, ProbeDefaults.NothingAnswers })
         {
@@ -111,16 +111,5 @@ public class ProbeDefaultsFailureSentenceTests
             var expected = new[] { "ProbeDefaults.cs" };
             Assert.Equal(expected, writers);
         }
-    }
-
-    private static string RepoRoot()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Dashboard.sln")))
-        {
-            dir = dir.Parent;
-        }
-
-        return dir?.FullName ?? throw new InvalidOperationException("Dashboard.sln not found above the test output.");
     }
 }

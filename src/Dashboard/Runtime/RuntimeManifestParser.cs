@@ -89,7 +89,7 @@ public static class RuntimeManifestParser
                 entries.Add(new RuntimeIndexEntry(name, manifest, svg, Database(element)));
             }
 
-            return RuntimeParseResult<RuntimeIndex>.Collected(errors, () => new RuntimeIndex(entries, JsonRead.Text(root, "plantuml")));
+            return RuntimeParseResult<RuntimeIndex>.Collected(errors, () => new RuntimeIndex(entries, JsonRead.Text(root, PlantUml)));
         }
     }
 
@@ -110,7 +110,7 @@ public static class RuntimeManifestParser
                 errors.Add(FileProblems.MissingOrEmpty(EnvironmentWord));
             }
 
-            var nodes = ReadArray(root, "nodes", errors, (element, path) =>
+            var nodes = ReadArray(root, NodesWord, errors, (element, path) =>
             {
                 if (RequiredWord(element, path, Alias, errors) is not { } alias)
                 {
@@ -129,30 +129,30 @@ public static class RuntimeManifestParser
                     kind,
                     TextOr(element, Name, alias),
                     url,
-                    JsonRead.Text(element, "deployable"),
+                    JsonRead.Text(element, Deployable),
                     NodeRole.Read(element),
                     JsonRead.Text(element, NodeRole.RegionWord),
-                    JsonRead.Text(element, "regionAlias"),
-                    JsonRead.Text(element, "healthCheck"),
-                    JsonRead.Text(element, "dependencyKind"),
+                    JsonRead.Text(element, RegionAlias),
+                    JsonRead.Text(element, HealthCheck),
+                    JsonRead.Text(element, DependencyKind),
                     Links(element),
                     HealthPath(element),
                     Ids(element),
                     Architecture(element, kind));
             });
-            var regions = ReadArray(root, "regions", errors, (element, path) =>
+            var regions = ReadArray(root, RegionsWord, errors, (element, path) =>
             {
                 if (RequiredWord(element, path, Alias, errors) is not { } alias)
                 {
                     return null;
                 }
 
-                var roles = element.TryGetProperty("roles", out var array) && array.ValueKind == JsonValueKind.Array
+                var roles = element.TryGetProperty(Roles, out var array) && array.ValueKind == JsonValueKind.Array
                     ? array.EnumerateArray().Where(role => role.ValueKind == JsonValueKind.String).Select(role => role.GetString()!).ToList()
                     : [];
                 return new RuntimeRegion(alias, TextOr(element, Name, alias), roles, Links(element));
             });
-            var frames = ReadArray(root, "frames", errors, (element, path) =>
+            var frames = ReadArray(root, FramesWord, errors, (element, path) =>
             {
                 if (RequiredWord(element, path, Alias, errors) is not { } alias)
                 {
@@ -161,14 +161,14 @@ public static class RuntimeManifestParser
 
                 return new RuntimeFrame(alias, TextOr(element, Kind, string.Empty), TextOr(element, Name, alias), Links(element));
             });
-            var edges = ReadArray(root, "edges", errors, (element, path) =>
+            var edges = ReadArray(root, EdgesWord, errors, (element, path) =>
             {
-                if (RequiredWords(element, $"{path}: id, from and to are required.", errors, "id", "from", "to") is not [var id, var from, var to])
+                if (RequiredWords(element, $"{path}: {IdWord}, {FromWord} and {ToWord} are required.", errors, IdWord, FromWord, ToWord) is not [var id, var from, var to])
                 {
                     return null;
                 }
 
-                int? priority = element.TryGetProperty("priority", out var number) && number.TryGetInt32(out var value) ? value : null;
+                int? priority = element.TryGetProperty(Priority, out var number) && number.TryGetInt32(out var value) ? value : null;
                 return new RuntimeEdge(id, from, to, EdgeKind(JsonRead.Text(element, Kind)), priority);
             });
 
@@ -349,6 +349,29 @@ public static class RuntimeManifestParser
     private const string ManifestWord = "manifest";
     private const string SvgWord = "svg";
     private const string DatabaseWord = "database";
+    private const string PlantUml = "plantuml";
+    private const string NodesWord = "nodes";
+    private const string RegionsWord = "regions";
+    private const string FramesWord = "frames";
+    private const string EdgesWord = "edges";
+    private const string Deployable = "deployable";
+    private const string RegionAlias = "regionAlias";
+    private const string Roles = "roles";
+    private const string IdWord = "id";
+    private const string FromWord = "from";
+    private const string ToWord = "to";
+    private const string Priority = "priority";
+    private const string UnplacedWord = "unplaced";
+    private const string Type = "type";
+    private const string Group = "group";
+    private const string Words = "words";
+    private const string Portal = "portal";
+    private const string Site = "site";
+    private const string HealthCheck = "healthCheck";
+    private const string DependencyKind = "dependencyKind";
+    private const string HealthPathWord = "healthPath";
+    private const string ArchitectureWord = "architecture";
+    private const string IdsWord = "ids";
 
     /// <summary>The longest text kept of an entry of <c>unplaced</c>, and the most entries.</summary>
     public const int LongestUnplacedText = 300;
@@ -364,7 +387,7 @@ public static class RuntimeManifestParser
     /// </summary>
     private static List<RuntimeUnplaced>? Unplaced(JsonElement root)
     {
-        if (!root.TryGetProperty("unplaced", out var array) || array.ValueKind != JsonValueKind.Array)
+        if (!root.TryGetProperty(UnplacedWord, out var array) || array.ValueKind != JsonValueKind.Array)
         {
             return null;
         }
@@ -385,12 +408,12 @@ public static class RuntimeManifestParser
             var links = JsonRead.Section(element, LinksWord);
             found.Add(new RuntimeUnplaced(
                 name,
-                Cut(element, "type"),
-                Cut(element, "group"),
-                Cut(element, "words"),
+                Cut(element, Type),
+                Cut(element, Group),
+                Cut(element, Words),
                 Ids(element)?.Select(id => Clip.At(id, LongestUnplacedId)).ToList(),
-                links is { } portal ? Secure(portal, "portal") : null,
-                (links is { } site ? Secure(site, "site") : null) ?? Secure(element, Url)));
+                links is { } portal ? Secure(portal, Portal) : null,
+                (links is { } site ? Secure(site, Site) : null) ?? Secure(element, Url)));
         }
 
         return found;
@@ -418,7 +441,7 @@ public static class RuntimeManifestParser
     /// left out, never an error: the page then asks the app's root.
     /// </summary>
     private static string? HealthPath(JsonElement parent) =>
-        JsonRead.Text(parent, "healthPath") is { Length: <= LongestPath } path && path[0] == '/' && !path.StartsWith("//", StringComparison.Ordinal)
+        JsonRead.Text(parent, HealthPathWord) is { Length: <= LongestPath } path && path[0] == '/' && !path.StartsWith("//", StringComparison.Ordinal)
             && path.All(character => char.IsAsciiLetterOrDigit(character) || "/._~-".Contains(character, StringComparison.Ordinal))
             ? path
             : null;
@@ -430,7 +453,7 @@ public static class RuntimeManifestParser
     /// </summary>
     private static Uri? Architecture(JsonElement parent, RuntimeNodeKind kind) =>
         kind is RuntimeNodeKind.WebApp or RuntimeNodeKind.ContainerApp
-        && JsonRead.Text(parent, "architecture") is { Length: <= LongestPath * 2 } text
+        && JsonRead.Text(parent, ArchitectureWord) is { Length: <= LongestPath * 2 } text
         && Uri.TryCreate(text, UriKind.Absolute, out var address)
         && address.Scheme == Uri.UriSchemeHttps
         && address.Query.Length == 0 && address.Fragment.Length == 0 && address.UserInfo.Length == 0
@@ -439,7 +462,7 @@ public static class RuntimeManifestParser
 
     /// <summary>A node's resource ids: the first <see cref="MostIds"/> of the strings of its list; null without one.</summary>
     private static List<string>? Ids(JsonElement parent) =>
-        JsonRead.Strings(parent, "ids") is { } strings ? strings.Take(MostIds).ToList() : null;
+        JsonRead.Strings(parent, IdsWord) is { } strings ? strings.Take(MostIds).ToList() : null;
 
     private static RuntimeNodeKind NodeKind(string? kind) => kind?.ToLowerInvariant() switch
     {

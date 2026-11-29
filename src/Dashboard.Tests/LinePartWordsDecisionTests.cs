@@ -36,7 +36,7 @@ public class LinePartWordsDecisionTests
     [InlineData("CostReport.cs", "public sealed record CostPart(", "CostText.Parts")]
     public void EachPartWritesTheDecisionInItsOwnDocComment(string file, string declaration, string producer)
     {
-        var source = File.ReadAllText(Path.Combine(RepoRoot(), "src", "Dashboard", "Health", file));
+        var source = File.ReadAllText(Path.Combine(TestPaths.RepoRoot(), "src", "Dashboard", "Health", file));
         var at = source.IndexOf(declaration, StringComparison.Ordinal);
         Assert.True(at > 0, $"{declaration} not found in {file}");
 
@@ -54,17 +54,5 @@ public class LinePartWordsDecisionTests
         var nullability = new NullabilityInfoContext();
         return [.. Assert.Single(record.GetConstructors()).GetParameters()
             .Select(parameter => nullability.Create(parameter).WriteState == NullabilityState.Nullable)];
-    }
-
-    private static string RepoRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Dashboard.sln")))
-        {
-            directory = directory.Parent;
-        }
-
-        Assert.NotNull(directory);
-        return directory.FullName;
     }
 }

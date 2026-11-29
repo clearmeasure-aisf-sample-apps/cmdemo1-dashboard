@@ -89,7 +89,7 @@ public class ProbeDefaultsNotReadableTests
     public void TheNotReadableClauseIsSpelledOnceInTheApp()
     {
         var clause = ProbeDefaults.NotReadable;
-        var src = Path.Combine(RepoRoot(), "src", "Dashboard");
+        var src = Path.Combine(TestPaths.RepoRoot(), "src", "Dashboard");
         var writers = Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories)
             .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                 && !file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
@@ -99,16 +99,5 @@ public class ProbeDefaultsNotReadableTests
             .ToList();
 
         Assert.Equal(["ProbeDefaults.cs"], writers);
-    }
-
-    private static string RepoRoot()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Dashboard.sln")))
-        {
-            dir = dir.Parent;
-        }
-
-        return dir?.FullName ?? throw new InvalidOperationException("Dashboard.sln not found above the test output.");
     }
 }

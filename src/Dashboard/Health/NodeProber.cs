@@ -6,26 +6,6 @@ namespace Dashboard.Health;
 /// <summary>Checks one endpoint: calls its probe path, classifies the answer and reads the app version.</summary>
 public sealed class NodeProber(HttpClient http, TimeProvider time)
 {
-    /// <summary>The kind of a probe failure: the wait ended first, or the browser could not read an answer.</summary>
-    private enum ProbeFailureKind
-    {
-        /// <summary>The probe's own wait ended before any answer came.</summary>
-        Timeout,
-        /// <summary>The browser could not read an answer (network or CORS).</summary>
-        NotReadable,
-    }
-
-    /// <summary>
-    /// The one classifier every unusable answer goes through: maps the shared failure clause
-    /// (<see cref="ProbeTransport.Outcome.Failure" />) to its kind — the probe's own wait ended first
-    /// (<see cref="ProbeFailureKind.Timeout" />) or the browser could not read one
-    /// (<see cref="ProbeFailureKind.NotReadable" />). Each context keeps its own words for the two kinds.
-    /// </summary>
-    private static ProbeFailureKind ClassifyFailure(string failure, TimeSpan timeout) =>
-        failure == ProbeDefaults.NoAnswerWithin(timeout)
-            ? ProbeFailureKind.Timeout
-            : ProbeFailureKind.NotReadable;
-
     /// <summary>The shared probe default (<see cref="ProbeDefaults.DefaultTimeout" />).</summary>
     public static readonly TimeSpan DefaultTimeout = ProbeDefaults.DefaultTimeout;
 
@@ -40,11 +20,11 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     {
         var checkedAt = time.GetUtcNow();
 
-        var deferredVersion = new DeferredTask<string?>(linkedToken => StartVersionRead(target.BaseAddress, target.VersionPath, linkedToken));
+        var deferredVersion = new DeferredTask<string?>(linkedToken => StartVersionRead(target, linkedToken));
 
         var started = time.GetTimestamp();
         var outcome = await SendAsync(
-            ProbeUrl.Combine(target.BaseAddress, target.ProbePath),
+            target.ReadAddress,
             new ProbeTransport.ProbeSendOptions(HttpCompletionOption.ResponseHeadersRead,
                 OnLinkedToken: linkedToken => deferredVersion.Start(linkedToken)),
             caller: cancellationToken);
@@ -57,8 +37,8 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
 
     /// <summary>
     /// The one classifier that turns a probe's <see cref="ProbeTransport.Outcome" /> into its <see cref="ProbeResult" />:
-    /// where the send failed, the failure clause (<see cref="ProbeTransport.Outcome.Failure" />) is read through
-    /// <see cref="ClassifyFailure" /> and becomes Unreachable with either the no-answer sentence
+    /// where the send failed, the failure kind (<see cref="ProbeTransport.Outcome.FailureKind" />) is read through
+    /// <see cref="FailureSentence" /> and becomes Unreachable with either the no-answer sentence
     /// (<see cref="ProbeDefaults.NoAnswerSentence" />) or the not-readable sentence (<see cref="ProbeDefaults.NodeNotReadable" />);
     /// where the send answered, its status is read through <see cref="HealthClassifier.FromStatusCode" /> and the
     /// latency is the whole-millisecond wait since <paramref name="started" />. The <paramref name="checkedAt" />
@@ -66,9 +46,9 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     /// </summary>
     private ProbeResult ClassifyOutcome(ProbeTransport.Outcome outcome, long started, DateTimeOffset checkedAt)
     {
-        if (outcome.Failure is { } failure)
+        if (outcome.FailureKind is { } failureKind)
         {
-            return Unreachable(checkedAt, FailureSentence(failure, Timeout, ProbeDefaults.NodeNotReadable));
+            return Unreachable(checkedAt, FailureSentence(failureKind, Timeout, ProbeDefaults.NodeNotReadable));
         }
 
         var status = outcome.Status!.Value;
@@ -76,14 +56,14 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     }
 
     /// <summary>
-    /// The one failure-clause-to-sentence mapping both probe paths share: the no-answer sentence
-    /// (<see cref="ProbeDefaults.NoAnswerSentence" />) where <paramref name="failure" /> classifies as
+    /// The one failure-kind-to-sentence mapping both probe paths share: the no-answer sentence
+    /// (<see cref="ProbeDefaults.NoAnswerSentence" />) where <paramref name="kind" /> is
     /// <see cref="ProbeFailureKind.Timeout" />, and the context's own <paramref name="notReadableSentence" />
     /// (<see cref="ProbeDefaults.NodeNotReadable" /> for a node, <see cref="ProbeDefaults.NothingAnswers" /> for the
     /// opaque container-app ask) where it classifies as <see cref="ProbeFailureKind.NotReadable" />.
     /// </summary>
-    private static string FailureSentence(string failure, TimeSpan timeout, string notReadableSentence) =>
-        ClassifyFailure(failure, timeout) is ProbeFailureKind.Timeout
+    private static string FailureSentence(ProbeFailureKind kind, TimeSpan timeout, string notReadableSentence) =>
+        kind is ProbeFailureKind.Timeout
             ? ProbeDefaults.NoAnswerSentence(timeout)
             : notReadableSentence;
 
@@ -127,10 +107,10 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
             new ProbeTransport.ProbeSendOptions(HttpCompletionOption.ResponseContentRead),
             caller: caller);
 
-        return readable.Failure switch
+        return readable.FailureKind switch
         {
             null => ReadAnswered(ask, started, readable),
-            var failure when ClassifyFailure(failure, Timeout) is ProbeFailureKind.NotReadable => await ReAskOpaque(ask, caller),
+            ProbeFailureKind.NotReadable => await ReAskOpaque(ask, caller),
             _ => TimedOut(ask),
         };
     }
@@ -169,8 +149,8 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
                 Configure: request => request.SetBrowserRequestMode(BrowserRequestMode.NoCors)),
             caller: caller);
 
-        return opaque.Failure is { } failure
-            ? ask.NoAnswer(FailureSentence(failure, Timeout, ProbeDefaults.NothingAnswers))
+        return opaque.FailureKind is { } failureKind
+            ? ask.NoAnswer(FailureSentence(failureKind, Timeout, ProbeDefaults.NothingAnswers))
             : ask.Opaque(Elapsed(started));
     }
 
@@ -206,14 +186,14 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     /// failure. Any failure, including the caller's own cancellation, is no version, not a throw; the caller's
     /// cancellation still surfaces from <see cref="ProbeAsync" />'s
     /// <see cref="CancellationToken.ThrowIfCancellationRequested" /> after the version await. Nothing is sent when
-    /// <paramref name="versionPath" /> is null.
+    /// the target has no version path (<see cref="ProbeTarget.VersionAddress" /> is null).
     /// </summary>
-    private async Task<string?> StartVersionRead(Uri baseAddress, string? versionPath, CancellationToken linkedToken)
+    private async Task<string?> StartVersionRead(ProbeTarget target, CancellationToken linkedToken)
     {
-        if (versionPath is null)
+        if (target.VersionAddress is null)
             return null;
 
-        return (await ReadOnLinkedToken(ProbeUrl.Combine(baseAddress, versionPath), NodeReads.VersionRead, linkedToken))?.Value;
+        return (await ReadOnLinkedToken(target.VersionAddress, NodeReads.VersionRead, linkedToken));
     }
 
     /// <summary>A one-shot deferred task: the factory runs at most once, and the produced task is readable after <see cref="Start" />.</summary>
@@ -236,9 +216,6 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
         public Task<T> Value => _value ?? throw new InvalidOperationException("The deferred task has not been started.");
     }
 
-    /// <summary>The node's version as a small value, so <see cref="OptionalRead{T}" /> (whose <c>T</c> is a class) can carry the string.</summary>
-    internal sealed record Version(string Value);
-
     private static class NodeReads
     {
         /// <summary>Telemetry: status-gated (only a 2xx answer is read).</summary>
@@ -254,8 +231,8 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
             OptionalRead.StatusGated((body, _) => BuildInfo.Parse(body));
 
         /// <summary>A node's version: status-gated.</summary>
-        public static readonly OptionalRead<Version> VersionRead =
-            OptionalRead.StatusGated((body, _) => VersionText.FromVersionResponse(body) is { } v ? new Version(v) : null);
+        public static readonly OptionalRead<string> VersionRead =
+            OptionalRead.StatusGated((body, _) => VersionText.FromVersionResponse(body));
 
         /// <summary>Delivery facts: status-gated.</summary>
         public static readonly OptionalRead<DeliveryReport> DeliveryRead =
@@ -283,8 +260,8 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     /// the endpoint, or one that does not answer in time, has no numbers, and that is no failure. Status-gated like the
     /// other report reads: only a 2xx answer is read.
     /// </summary>
-    public Task<TelemetrySnapshot?> ReadTelemetryAsync(Uri baseAddress, string telemetryPath, CancellationToken cancellationToken) =>
-        ReadAsync(ProbeUrl.Combine(baseAddress, telemetryPath), NodeReads.TelemetryRead, cancellationToken);
+    public Task<TelemetrySnapshot?> ReadTelemetryAsync(ProbeTarget target, CancellationToken cancellationToken) =>
+        ReadAsync(target.ReadAddress, NodeReads.TelemetryRead, cancellationToken);
 
     /// <summary>
     /// The entries of a node's detailed health check (<see cref="HealthDetail"/>). A courtesy like the telemetry: no
@@ -292,15 +269,15 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     /// (<see cref="OptionalRead.AnyStatus{T}"/>), unlike the status-gated report reads: a failing health check answers
     /// 503 with the same JSON, and that answer is the one worth reading.
     /// </summary>
-    public Task<HealthDetail?> ReadHealthDetailAsync(Uri baseAddress, string detailPath, CancellationToken cancellationToken) =>
-        ReadAsync(ProbeUrl.Combine(baseAddress, detailPath), NodeReads.HealthDetailRead, cancellationToken);
+    public Task<HealthDetail?> ReadHealthDetailAsync(ProbeTarget target, CancellationToken cancellationToken) =>
+        ReadAsync(target.ReadAddress, NodeReads.HealthDetailRead, cancellationToken);
 
     /// <summary>
     /// The build a node runs (<see cref="BuildInfo"/>), from its build endpoint. A courtesy like the telemetry: no
     /// answer, another status or anything but the expected JSON is no build facts.
     /// </summary>
-    public Task<BuildInfo?> ReadBuildAsync(Uri baseAddress, string buildPath, CancellationToken cancellationToken) =>
-        ReadAsync(ProbeUrl.Combine(baseAddress, buildPath), NodeReads.BuildRead, cancellationToken);
+    public Task<BuildInfo?> ReadBuildAsync(ProbeTarget target, CancellationToken cancellationToken) =>
+        ReadAsync(target.ReadAddress, NodeReads.BuildRead, cancellationToken);
 
     /// <summary>
     /// The build of the dashboard itself (<see cref="BuildInfo"/>): a file of the site the page is served from,

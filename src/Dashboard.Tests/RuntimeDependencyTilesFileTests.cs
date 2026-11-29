@@ -9,9 +9,9 @@ namespace Dashboard.Tests;
 /// </summary>
 public class RuntimeDependencyTilesFileTests
 {
-    private static string Builder => File.ReadAllText(MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimePayloadBuilder.cs")));
+    private static string Builder => RuntimeTileSources.Text(RuntimeTileSources.Builder);
 
-    private static string DependencyTiles => File.ReadAllText(MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimeDependencyTiles.cs")));
+    private static string DependencyTiles => RuntimeTileSources.Text("RuntimeDependencyTiles.cs");
 
     [Fact]
     public void TheDependencyTilesOwnTheTileAndTheBuilderHoldsNoSecondCopy()

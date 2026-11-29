@@ -61,7 +61,7 @@ public class CostPartSeparatorOwnerTests
     public void TheQuotedLiteralStaysInOneFile(string file, string folder, bool holdsTheLiteral)
     {
         const string literal = "\" · \"";
-        var source = File.ReadAllText(Path.Combine(RepoRoot(), "src", folder, file));
+        var source = File.ReadAllText(Path.Combine(TestPaths.RepoRoot(), "src", folder, file));
 
         if (holdsTheLiteral)
         {
@@ -109,16 +109,5 @@ public class CostPartSeparatorOwnerTests
         Assert.Equal(
             $"$1.52 yesterday{separator}$9.80 in 7 days{separator}$11.02 this month{separator}as of 2026-10-06 (UTC)",
             CostText.Line(report.Find("uat")!.Amounts, report, now));
-    }
-
-    private static string RepoRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Dashboard.sln")))
-        {
-            directory = directory.Parent;
-        }
-
-        return directory?.FullName ?? throw new InvalidOperationException("Dashboard.sln not found above the test output.");
     }
 }

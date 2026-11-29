@@ -463,6 +463,7 @@ public class CostTextEstimateShareTests
     [InlineData(0.995d, " (100 % of what all pods request)")]
     [InlineData(1d, " (100 % of what all pods request)")]
     [InlineData(0.125d, " (13 % of what all pods request)")]
+    [InlineData(0.135d, " (14 % of what all pods request)")]
     public void TheShareClauseSaysThePercentItRoundsToAwayFromZero(double share, string expected) =>
         Assert.Equal(expected, Share(share));
 

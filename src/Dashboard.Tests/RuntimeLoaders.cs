@@ -39,7 +39,7 @@ internal static class RuntimeLoaders
     internal static RuntimeLoader From(StubHandler handler)
     {
         ArgumentNullException.ThrowIfNull(handler);
-        return new RuntimeLoader(new HttpClient(handler) { BaseAddress = new Uri(Site) });
+        return new RuntimeLoader(new HttpClient(handler) { BaseAddress = new Uri(Site) }, TimeProvider.System);
     }
 
     /// <summary>The routing of the files named: each answers with its body where the site is asked for it, and

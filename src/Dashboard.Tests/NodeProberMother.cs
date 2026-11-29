@@ -23,6 +23,12 @@ public static class NodeProberMother
     /// <summary>The <see cref="ProbeTarget" /> of the well-known node without a version path.</summary>
     public static readonly ProbeTarget ProbeWithoutVersion = new(Node, "/_healthcheck", null);
 
+    /// <summary>The <see cref="ProbeTarget" /> of the well-known node's health detail path.</summary>
+    public static readonly ProbeTarget HealthDetail = new(Node, "/_healthcheck/detailed");
+
+    /// <summary>The <see cref="ProbeTarget" /> of the well-known node's telemetry path.</summary>
+    public static readonly ProbeTarget Telemetry = new(Node, "/_telemetry");
+
     /// <summary>The address of the well-known <c>containers.json</c> report the NodeProber tests read.</summary>
     public static readonly Uri Containers = new("https://raw.githubusercontent.com/org/demo-system/status/containers.json");
 

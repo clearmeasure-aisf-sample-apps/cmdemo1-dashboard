@@ -37,7 +37,7 @@ public class TrafficCountProbeClauseTests
     [Fact]
     public void TheNoAnswerWordsAreWrittenOnceInTheApp()
     {
-        var src = Path.Combine(RepoRoot(), "src", "Dashboard");
+        var src = Path.Combine(TestPaths.RepoRoot(), "src", "Dashboard");
         var writers = Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories)
             .Concat(Directory.EnumerateFiles(src, "*.razor", SearchOption.AllDirectories))
             .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
@@ -48,16 +48,5 @@ public class TrafficCountProbeClauseTests
             .ToList();
 
         Assert.Equal(["ProbeDefaults.cs"], writers);
-    }
-
-    private static string RepoRoot()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Dashboard.sln")))
-        {
-            dir = dir.Parent;
-        }
-
-        return dir?.FullName ?? throw new InvalidOperationException("Dashboard.sln not found above the test output.");
     }
 }

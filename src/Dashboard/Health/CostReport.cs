@@ -357,11 +357,20 @@ public static class CostText
         $"{service.Name} {Money(service.MonthToDate, currency)}";
 
     /// <summary>
+    /// The estimate's share as a whole percent, rounded half away from zero (<c>12.5</c> -> <c>13</c>), unlike the
+    /// half-to-even <see cref="Shares.WholePercent" />: the estimate is the one place the dashboard says a percent
+    /// rounded that way, and the rounding is named beside the words it rounds so a reader sees the rule without
+    /// parsing the line that says the words.
+    /// </summary>
+    private static double EstimatePercent(double share) =>
+        Math.Round(Shares.Of(share, EstimateWhole), MidpointRounding.AwayFromZero);
+
+    /// <summary>
     /// <c>(20 % of what all pods request)</c>: the estimate's share of what all pods request, rounded away from zero
     /// to the whole percent it stands on, in the invariant culture.
     /// </summary>
     internal static string EstimateShare(double share) =>
-        $" ({Math.Round(Shares.Of(share, EstimateWhole), MidpointRounding.AwayFromZero).ToString(EstimatePercentFormat, CultureInfo.InvariantCulture)}{Shares.PercentSign}{EstimateShareTail})";
+        $" ({EstimatePercent(share).ToString(EstimatePercentFormat, CultureInfo.InvariantCulture)}{Shares.PercentSign}{EstimateShareTail})";
 
     /// <summary>
     /// <c>plus about $2.69 this month of what the environments share (20 % of what all pods request)</c>; null when

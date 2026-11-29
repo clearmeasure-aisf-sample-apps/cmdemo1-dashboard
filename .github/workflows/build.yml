@@ -2,8 +2,11 @@
 # cmdemo1-system, pinned to std-v1, runs every gate (G1 build warnings-as-errors, G2 format, G3/G4 tests, G5 coverage
 # ratchet, G5b CRAP, G6 CodeQL, G7 vulnerable dependencies, G8 secrets, G10 Qodana, G12 10-minute integration build)
 # with the settings in pipeline.json. The integration build publishes the site with version.json and build-facts.json
-# and keeps it as the artifact dashboard-site; after a green Build of master, release.yml turns it into a release.
-# The version is MAJOR.MINOR.<run number>: pipeline.json version, mirrored below because release.yml reads it here.
+# and keeps it as the artifact dashboard-site. On master, std-release (same pin) turns that artifact, unchanged, into
+# the Octopus package and release cmdemo1-dashboard (R1-R5: one version, the artifact std-ci built, OIDC only, never an
+# older commit than the newest release, release notes with build, commit and commit time).
+# The version is MAJOR.MINOR.<run number> from pipeline.json; MAJOR/MINOR stay mirrored below for the old release.yml
+# (workflow_dispatch only now; deleted in rollout step 15).
 name: Build
 
 on:
@@ -28,6 +31,19 @@ jobs:
       contents: read
       security-events: write
       actions: read
+
+  release:
+    needs: ci
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    uses: clearmeasure-aisf-sample-apps/cmdemo1-system/.github/workflows/std-release.yml@std-v1
+    with:
+      std-ref: std-v1
+      version: ${{ needs.ci.outputs.version }}
+      artifact: ${{ needs.ci.outputs.artifact }}
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
 
   # Kept under its old name while the ruleset moves to "ci / Pipeline result" (rollout step 4).
   result:

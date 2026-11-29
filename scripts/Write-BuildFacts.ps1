@@ -220,6 +220,48 @@ function Get-TestFact {
     }
 }
 
+function Merge-CoberturaClass {
+    param(
+        $class,
+        [System.Collections.Generic.Dictionary[string, bool]]$lineHits,
+        [System.Collections.Generic.Dictionary[string, int]]$branchesCovered,
+        [System.Collections.Generic.Dictionary[string, int]]$branchesTotal,
+        [System.Collections.Generic.Dictionary[string, int]]$complexity,
+        [regex]$conditions
+    )
+
+    # What the build generates (the JSON source generator's files under obj/) is nobody's code to test.
+    $fileName = $class.GetAttribute('filename').Replace('\', '/')
+    if ($generatedOrVendored.IsMatch($fileName)) { return }
+    $classKey = "$fileName|$($class.GetAttribute('name'))"
+
+    # Of a line's branches, as many count as the report that covered most of them: the per-key maximum.
+    $mergeMax = {
+        param($dictionary, [string]$key, [int]$value)
+        $known = 0
+        if (-not $dictionary.TryGetValue($key, [ref]$known) -or $value -gt $known) { $dictionary[$key] = $value }
+    }
+
+    foreach ($line in $class.SelectNodes('lines/line')) {
+        # A line counts once, covered when any report hit it.
+        $key = "$classKey|$($line.GetAttribute('number'))"
+        $hit = $line.GetAttribute('hits') -ne '0'
+        $known = $false
+        if (-not $lineHits.TryGetValue($key, [ref]$known) -or ($hit -and -not $known)) { $lineHits[$key] = $hit }
+
+        $match = $conditions.Match($line.GetAttribute('condition-coverage'))
+        if (-not $match.Success) { continue }
+        & $mergeMax $branchesCovered $key ([int]$match.Groups[1].Value)
+        & $mergeMax $branchesTotal $key ([int]$match.Groups[2].Value)
+    }
+
+    foreach ($method in $class.SelectNodes('methods/method')) {
+        $value = $method.GetAttribute('complexity')
+        if (-not $value) { continue }
+        $complexity["$classKey|$($method.GetAttribute('name'))|$($method.GetAttribute('signature'))"] = [int](Get-Number -Text $value)
+    }
+}
+
 function Read-CoberturaFile {
     param([string]$Directory)
 
@@ -239,31 +281,7 @@ function Read-CoberturaFile {
     foreach ($file in $files) {
         $document = Read-XmlFile -Path $file.FullName
         foreach ($class in $document.SelectNodes('//class')) {
-            # What the build generates (the JSON source generator's files under obj/) is nobody's code to test.
-            $fileName = $class.GetAttribute('filename').Replace('\', '/')
-            if ($generatedOrVendored.IsMatch($fileName)) { continue }
-            $classKey = "$fileName|$($class.GetAttribute('name'))"
-
-            foreach ($line in $class.SelectNodes('lines/line')) {
-                $key = "$classKey|$($line.GetAttribute('number'))"
-                $hit = $line.GetAttribute('hits') -ne '0'
-                $known = $false
-                if (-not $lineHits.TryGetValue($key, [ref]$known) -or ($hit -and -not $known)) { $lineHits[$key] = $hit }
-
-                $match = $conditions.Match($line.GetAttribute('condition-coverage'))
-                if (-not $match.Success) { continue }
-                $covered = [int]$match.Groups[1].Value
-                $total = [int]$match.Groups[2].Value
-                $knownCount = 0
-                if (-not $branchesCovered.TryGetValue($key, [ref]$knownCount) -or $covered -gt $knownCount) { $branchesCovered[$key] = $covered }
-                if (-not $branchesTotal.TryGetValue($key, [ref]$knownCount) -or $total -gt $knownCount) { $branchesTotal[$key] = $total }
-            }
-
-            foreach ($method in $class.SelectNodes('methods/method')) {
-                $value = $method.GetAttribute('complexity')
-                if (-not $value) { continue }
-                $complexity["$classKey|$($method.GetAttribute('name'))|$($method.GetAttribute('signature'))"] = [int](Get-Number -Text $value)
-            }
+            Merge-CoberturaClass -class $class -lineHits $lineHits -branchesCovered $branchesCovered -branchesTotal $branchesTotal -complexity $complexity -conditions $conditions
         }
     }
 

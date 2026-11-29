@@ -8,40 +8,26 @@ namespace Dashboard.Tests;
 /// passed, a read exactly one interval later going ahead. The monitor's file reads, the container app probe and the
 /// database view's live-file read all compose it; <see cref="DashboardMonitorEdgeCaseTests" /> pins the monitor's
 /// five-minute boundary through a round of checks, and <see cref="ContainerAppProbeTests" /> and
-/// <see cref="DatabaseViewTests" /> pin the two public surfaces through their own rules. The home itself is internal
-/// to an app that declares no <c>InternalsVisibleTo</c>, so it is reached by name under its own assembly, the way
-/// <see cref="ProbeDefaultsEdgeCaseTests" /> reaches <c>ProbeDefaults</c>.
+/// <see cref="DatabaseViewTests" /> pin the two public surfaces through their own rules. The home itself is internal,
+/// but the app declares <c>InternalsVisibleTo</c> for the test assembly, so the tests reference
+/// <see cref="IntervalDue" /> directly, the way <see cref="ProbeDefaultsEdgeCaseTests" /> references <c>ProbeDefaults</c>.
 /// </summary>
 public class IntervalDueEdgeCaseTests
 {
     private static readonly DateTimeOffset ReadAt = new(2026, 10, 4, 22, 0, 0, TimeSpan.Zero);
-
-    /// <summary>The internal <c>Dashboard.Health.IntervalDue</c>, reached by reflection under its own name, so the
-    /// tests below write <c>IntervalDue.IsDue(...)</c> as the app does.</summary>
-    private static class IntervalDue
-    {
-        public static bool IsDue(DateTimeOffset? last, DateTimeOffset now, TimeSpan interval)
-        {
-            var method = Type()
-                .GetMethod("IsDue", BindingFlags.Public | BindingFlags.Static, [typeof(DateTimeOffset?), typeof(DateTimeOffset), typeof(TimeSpan)]);
-            Assert.NotNull(method);
-            return (bool)method.Invoke(null, [last, now, interval])!;
-        }
-
-        private static Type Type() => typeof(NodeProber).Assembly.GetType("Dashboard.Health.IntervalDue", throwOnError: true)!;
-    }
 
     /// <summary>The rule has one home: a static class the app keeps to itself, with exactly the one method the rule
     /// takes - a nullable last asking, the now and the interval - and no second way to state the boundary beside it.</summary>
     [Fact]
     public void TheRuleHasOneStaticHomeAndOneMethod()
     {
-        var type = typeof(NodeProber).Assembly.GetType("Dashboard.Health.IntervalDue", throwOnError: true)!;
+        var type = typeof(IntervalDue);
 
+        Assert.Equal("Dashboard.Health.IntervalDue", type.FullName);
         Assert.False(type.IsPublic);
         Assert.True(type.IsAbstract && type.IsSealed, "The home stays a static class.");
 
-        var isDue = type.GetMethods(BindingFlags.Public | BindingFlags.Static).Where(method => method.Name == "IsDue").ToList();
+        var isDue = type.GetMethods(BindingFlags.Public | BindingFlags.Static).Where(method => method.Name == nameof(IntervalDue.IsDue)).ToList();
         Assert.Single(isDue);
         Assert.Equal([typeof(DateTimeOffset?), typeof(DateTimeOffset), typeof(TimeSpan)],
             isDue[0].GetParameters().Select(parameter => parameter.ParameterType));

@@ -5,8 +5,9 @@ namespace Dashboard.Work;
 /// <summary>The metered Cursor agent cost of the work items, in words. <see cref="WorkItemsText"/> says them.</summary>
 internal static class WorkCostText
 {
-    /// <summary>The middle dot that joins a cost line's parts: <c>$2.00 per item · $18.00 total</c>.</summary>
-    private const string PartSeparator = " · ";
+    /// <summary>The middle dot that joins a cost line's parts: <c>$2.00 per item · $18.00 total</c>. The value is the
+    /// one <see cref="WorkMeasureText.PartSeparator" /> holds; the name is kept so a cost line reads as a cost line.</summary>
+    private const string PartSeparator = WorkMeasureText.PartSeparator;
 
     /// <summary>The word before the per-item amount.</summary>
     private const string PerItem = "per item";

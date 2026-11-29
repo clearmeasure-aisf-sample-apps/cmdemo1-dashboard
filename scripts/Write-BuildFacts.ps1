@@ -204,6 +204,34 @@ function Get-Integer {
     return [int]::Parse($Text, [System.Globalization.CultureInfo]::InvariantCulture)
 }
 
+# The shared scan-parse-fold: read every -Filter file under -Directory (sorted by FullName), parse each with
+# -Parser, and fold the non-null results into one accumulator with -Merger. -Parser takes a [System.IO.FileInfo]
+# and returns an object or $null (a $null is skipped); -Merger takes -Accumulator and -Item and folds one parsed
+# result into the accumulator in place. $null when -Directory does not exist or holds no matching file; otherwise
+# the accumulator.
+function Read-FilesInDirectory {
+    param(
+        [string]$Directory,
+        [string]$Filter,
+        [scriptblock]$Parser,
+        [scriptblock]$Merger
+    )
+
+    if (-not (Test-Path -LiteralPath $Directory -PathType Container)) { return $null }
+
+    $files = @(Get-ChildItem -LiteralPath $Directory -Recurse -File -Filter $Filter | Sort-Object -Property FullName)
+    if ($files.Count -eq 0) { return $null }
+
+    $accumulator = $null
+    foreach ($file in $files) {
+        $item = & $Parser $file
+        if ($null -eq $item) { continue }
+        $accumulator = & $Merger -Accumulator $accumulator -Item $item
+    }
+
+    return $accumulator
+}
+
 # The non-blank lines of a file: the lines that carry anything but white space.
 function Count-NonBlankLines {
     param([string]$Path, [regex]$NonBlankLine)
@@ -258,17 +286,16 @@ function Get-CodeFact {
 }
 
 function Read-TestResultFile {
-    param([System.IO.FileInfo]$File)
+    param([System.IO.FileInfo]$File, [System.Xml.XmlDocument]$Document)
 
-    $document = Read-XmlFile -Path $File.FullName
     $run = "/*[local-name()='TestRun']"
-    $counters = $document.SelectSingleNode("$run/*[local-name()='ResultSummary']/*[local-name()='Counters']")
+    $counters = $Document.SelectSingleNode("$run/*[local-name()='ResultSummary']/*[local-name()='Counters']")
     if ($null -eq $counters) { return $null }
 
     # The assembly the tests ran from names the run: a folder that holds two runs of it counts the later one.
-    $testMethod = $document.SelectSingleNode("//*[local-name()='UnitTest']/*[local-name()='TestMethod']")
+    $testMethod = $Document.SelectSingleNode("//*[local-name()='UnitTest']/*[local-name()='TestMethod']")
     $assembly = if ($null -ne $testMethod) { [System.IO.Path]::GetFileName($testMethod.GetAttribute('codeBase')) } else { '' }
-    $times = $document.SelectSingleNode("$run/*[local-name()='Times']")
+    $times = $Document.SelectSingleNode("$run/*[local-name()='Times']")
     $finished = [datetimeoffset]$File.LastWriteTimeUtc
     if ($null -ne $times -and $times.GetAttribute('finish')) {
         $finished = [datetimeoffset]::Parse($times.GetAttribute('finish'), [System.Globalization.CultureInfo]::InvariantCulture)
@@ -280,18 +307,20 @@ function Read-TestResultFile {
 function Get-TestFact {
     param([string]$Directory)
 
-    if (-not (Test-Path -LiteralPath $Directory -PathType Container)) { return $null }
-
-    $latest = @{}
-    foreach ($file in Get-ChildItem -LiteralPath $Directory -Recurse -File -Filter '*.trx' | Sort-Object -Property FullName) {
-        $result = Read-TestResultFile -File $file
-        if ($null -eq $result) { continue }
-        if (-not $latest.ContainsKey($result.assembly) -or $result.finished -gt $latest[$result.assembly].finished) {
-            $latest[$result.assembly] = $result
+    # The fold: one trx run into the per-assembly latest, the later run of an assembly winning.
+    $latest = Read-FilesInDirectory -Directory $Directory -Filter '*.trx' -Parser {
+        param([System.IO.FileInfo]$File)
+        Read-TestResultFile -File $File -Document (Read-XmlFile -Path $File.FullName)
+    } -Merger {
+        param($Accumulator, $Item)
+        if ($null -eq $Accumulator) { $Accumulator = @{} }
+        if (-not $Accumulator.ContainsKey($Item.assembly) -or $Item.finished -gt $Accumulator[$Item.assembly].finished) {
+            $Accumulator[$Item.assembly] = $Item
         }
+        return $Accumulator
     }
 
-    if ($latest.Count -eq 0) { return $null }
+    if ($null -eq $latest) { return $null }
 
     # The dashboard's tests are unit tests, all of them: no browser, no network, no database. The kinds an app
     # also has (integration, acceptance) are left out, not zero: the card then says "<n> unit" and claims no more.
@@ -326,14 +355,13 @@ function New-CoverageTotals {
 }
 
 function Merge-CoberturaClass {
-    param( $class, [object]$Totals )
+    param( $class, [object]$Totals, [regex]$GeneratedOrVendored )
 
     # The key is the file's parts as a value object, never a '|'-joined string: a class name that contains '|' is
     # one part, and it can no longer read as a different file/class pair.
     # What the build generates (the JSON source generator's files under obj/) is nobody's code to test.
-    # ($generatedOrVendored still rides in from script scope; passing it as a parameter is a later, optional step.)
     $fileName = $class.GetAttribute('filename').Replace('\', '/')
-    if ($generatedOrVendored.IsMatch($fileName)) { return }
+    if ($GeneratedOrVendored.IsMatch($fileName)) { return }
     $className = $class.GetAttribute('name')
 
     foreach ($line in $class.SelectNodes('lines/line')) {
@@ -359,30 +387,32 @@ function Merge-CoberturaClass {
 }
 
 function Merge-CoverageReport {
-    param( [string]$Path, [object]$Totals )
+    param( $Document, [object]$Totals, [regex]$GeneratedOrVendored )
 
     # One Cobertura file: walk its classes and fold their lines, branches, and complexity into the running totals.
-    $document = Read-XmlFile -Path $Path
-    foreach ($class in $document.SelectNodes('//class')) {
-        Merge-CoberturaClass -class $class -Totals $Totals
+    foreach ($class in $Document.SelectNodes('//class')) {
+        Merge-CoberturaClass -class $class -Totals $Totals -GeneratedOrVendored $GeneratedOrVendored
     }
 }
 
 function Read-CoberturaFile {
-    param([string]$Directory)
-
-    if (-not (Test-Path -LiteralPath $Directory -PathType Container)) { return $null }
-    $files = @(Get-ChildItem -LiteralPath $Directory -Recurse -File -Filter '*.cobertura.xml' | Sort-Object -Property FullName)
-    if ($files.Count -eq 0) { return $null }
+    param([string]$Directory, [regex]$GeneratedOrVendored)
 
     # The test run leaves the same report twice (the collector's file and the copy attached to the trx), and a
     # second test project would instrument the same assembly again. A line counts once, covered when any report
-    # hit it; of a line's branches, as many count as the report that covered most of them.
-    $totals = New-CoverageTotals
-
-    foreach ($file in $files) {
-        Merge-CoverageReport -Path $file.FullName -Totals $totals
+    # hit it; of a line's branches, as many count as the report that covered most of them. The accumulator is the
+    # running totals (a New-CoverageTotals); Merge-CoverageReport folds each file's document into it.
+    $totals = Read-FilesInDirectory -Directory $Directory -Filter '*.cobertura.xml' -Parser {
+        param([System.IO.FileInfo]$File)
+        Read-XmlFile -Path $File.FullName
+    } -Merger {
+        param($Accumulator, $Item)
+        if ($null -eq $Accumulator) { $Accumulator = New-CoverageTotals }
+        Merge-CoverageReport -Document $Item -Totals $Accumulator -GeneratedOrVendored $GeneratedOrVendored
+        $Accumulator
     }
+
+    if ($null -eq $totals) { return $null }
 
     return @{
         lines           = $totals.LineHits.Count
@@ -459,7 +489,7 @@ $buildUrl = if ($github -and $RunId) { "$github/actions/runs/$RunId" } else { ''
 $cobertura = $null
 $coberturaFailed = $false
 try {
-    $cobertura = Read-CoberturaFile -Directory $CoveragePath
+    $cobertura = Read-CoberturaFile -Directory $CoveragePath -GeneratedOrVendored $generatedOrVendored
 }
 catch {
     $coberturaFailed = $true

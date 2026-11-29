@@ -207,6 +207,15 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
         public Task<T> Value => _value ?? throw new InvalidOperationException("The deferred task has not been started.");
     }
 
+    /// <summary>
+    /// The specs of the courtesy reads, one per kind of answer. The one-per-endpoint rule: every endpoint the dashboard
+    /// reads has its own named public method (<see cref="ReadTelemetryAsync" />, <see cref="ReadDeliveryAsync" /> and
+    /// the rest), which <see cref="DashboardMonitor" /> calls by name, and that method forwards to
+    /// <see cref="ReadAsync{T}" /> with the one spec here that parses its answer. A spec is shared only where two
+    /// endpoints truly share a parse (<see cref="BuildRead" /> serves both <see cref="ReadBuildAsync" /> and
+    /// <see cref="ReadOwnBuildAsync" />); a new endpoint adds one spec and one named method here rather than a registry
+    /// or a generic read keyed by endpoint, which would trade the named surface for little saved code.
+    /// </summary>
     private static class NodeReads
     {
         /// <summary>Telemetry: status-gated (only a 2xx answer is read).</summary>

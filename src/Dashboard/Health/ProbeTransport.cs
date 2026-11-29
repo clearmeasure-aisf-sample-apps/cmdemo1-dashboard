@@ -135,15 +135,15 @@ internal static class ProbeTransport
             var body = completion == HttpCompletionOption.ResponseContentRead
                 ? await response.Content.ReadAsStringAsync(caller)
                 : null;
-            return new Outcome(status, body, null);
+            return Outcome.Answer(status, body);
         }
         catch (OperationCanceledException)
         {
-            return new Outcome(null, null, ProbeDefaults.NoAnswer);
+            return Outcome.OfFailure(ProbeDefaults.NoAnswer);
         }
         catch (HttpRequestException)
         {
-            return new Outcome(null, null, ProbeDefaults.NotReadable);
+            return Outcome.OfFailure(ProbeDefaults.NotReadable);
         }
     }
 

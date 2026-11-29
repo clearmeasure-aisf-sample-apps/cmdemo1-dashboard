@@ -53,7 +53,7 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
         {
             result = failure == ProbeDefaults.NoAnswerWithin(Timeout)
                 ? Unreachable(checkedAt, ProbeDefaults.NoAnswerSentence(Timeout))
-                : Unreachable(checkedAt, NodeNotReadable);
+                : Unreachable(checkedAt, ProbeDefaults.NodeNotReadable);
         }
         else
         {
@@ -67,20 +67,6 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
         cancellationToken.ThrowIfCancellationRequested();
         return result with { Version = reported };
     }
-
-    /// <summary>
-    /// The sentence a node's probe says when the browser could not read an answer at all: a network failure, or
-    /// an origin the node refuses.
-    /// </summary>
-    private const string NodeNotReadable =
-        "The browser could not read an answer: the network failed, or the node does not allow this origin (CORS).";
-
-    /// <summary>
-    /// The sentence a container app's probe says when the browser got no answer at all: a network failure, or
-    /// nothing that answers at the address.
-    /// </summary>
-    private const string NothingAnswers =
-        "The browser got no answer: the network failed, or nothing answers at the address.";
 
     /// <summary>Whole milliseconds since <paramref name="started" />, rounded the way <see cref="Math.Round(double)" /> rounds.</summary>
     private int Elapsed(long started) => (int)Math.Round(time.GetElapsedTime(started).TotalMilliseconds);
@@ -136,7 +122,7 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
 
     /// <summary>
     /// The ask without reading (no-cors): any answer at all is an opaque answer; a browser that still could not read
-    /// one means nothing answers at the address (<see cref="NothingAnswers" />), and a wait that ended is no answer.
+    /// one means nothing answers at the address (<see cref="ProbeDefaults.NothingAnswers" />), and a wait that ended is no answer.
     /// </summary>
     private async Task<ContainerAppAnswer> AskOpaqueAsync(ContainerAppAsk ask, CancellationToken cancellationToken)
     {
@@ -152,7 +138,7 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
             caller: cancellationToken);
 
         return opaque.Failure is { } failure
-            ? ask.NoAnswer(failure == ProbeDefaults.NotReadable ? NothingAnswers : ProbeDefaults.NoAnswerSentence(Timeout))
+            ? ask.NoAnswer(failure == ProbeDefaults.NotReadable ? ProbeDefaults.NothingAnswers : ProbeDefaults.NoAnswerSentence(Timeout))
             : ask.Opaque(Elapsed(started));
     }
 

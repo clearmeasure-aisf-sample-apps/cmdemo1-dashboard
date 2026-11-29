@@ -47,8 +47,9 @@ public static class AvailabilityText
     /// </summary>
     internal const string WeekWindow = "7 days";
 
-    /// <summary>The words between the parts of the line, the dot the parts hang on: <c>·</c>.</summary>
-    private const string PartSeparator = " · ";
+    /// <summary>The words between the parts of the line: the runtime box's one separator,
+    /// <see cref="HourlyCheckText.PartSeparator" />, so the availability line never drifts from the box lines.</summary>
+    private const string PartSeparator = HourlyCheckText.PartSeparator;
 
     /// <summary>The lead word of the last failure's part, the words the age of the failure hangs after.</summary>
     private const string LastFailureLead = "last failure ";

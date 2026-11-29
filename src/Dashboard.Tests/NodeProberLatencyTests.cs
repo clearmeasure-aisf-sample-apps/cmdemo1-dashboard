@@ -11,12 +11,7 @@ namespace Dashboard.Tests;
 /// </summary>
 public class NodeProberLatencyTests
 {
-    private static readonly Uri Node = new("https://app-demo-tdd-ui.azurewebsites.net");
-    private static readonly Uri App = new("https://ca-demo-tdd-ui.graybush-1.southcentralus.azurecontainerapps.io");
-    private static readonly ContainerAppTarget AppTarget = new(App, "/_healthcheck");
-    private readonly SignallingTimeProvider _time = new();
-
-    private NodeProber Prober(StubHandler handler) => new(new HttpClient(handler), _time);
+    private readonly SignallingTimeProvider _time = NodeProberMother.Time();
 
     [Theory]
     [InlineData(42.4, 42)]
@@ -30,7 +25,7 @@ public class NodeProberLatencyTests
             return Task.FromResult(StubHandler.Answer(HttpStatusCode.OK));
         });
 
-        var result = await Prober(handler).ProbeAsync(Node, "/_healthcheck", null, CancellationToken.None);
+        var result = await NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.Node, "/_healthcheck", null, CancellationToken.None);
 
         Assert.Equal(latencyMs, result.LatencyMs);
     }
@@ -47,7 +42,7 @@ public class NodeProberLatencyTests
             return Task.FromResult(StubHandler.Answer(HttpStatusCode.OK, "Healthy"));
         });
 
-        var answer = await Prober(handler).ProbeContainerAppAsync(AppTarget, ProbeKind.Health, ContainerAppAskMode.Readable, CancellationToken.None);
+        var answer = await NodeProberMother.Prober(handler, _time).ProbeContainerAppAsync(NodeProberMother.Target, ProbeKind.Health, ContainerAppAskMode.Readable, CancellationToken.None);
 
         Assert.Equal(latencyMs, answer.LatencyMs);
     }
@@ -69,7 +64,7 @@ public class NodeProberLatencyTests
             return Task.FromResult(StubHandler.Answer(HttpStatusCode.OK));
         });
 
-        var answer = await Prober(handler).ProbeContainerAppAsync(AppTarget, ProbeKind.Health, ContainerAppAskMode.Opaque, CancellationToken.None);
+        var answer = await NodeProberMother.Prober(handler, _time).ProbeContainerAppAsync(NodeProberMother.Target, ProbeKind.Health, ContainerAppAskMode.Opaque, CancellationToken.None);
 
         Assert.Single(handler.Requests);
         Assert.True(answer.Opaque);
@@ -85,7 +80,7 @@ public class NodeProberLatencyTests
     {
         var handler = new StubHandler((_, cancellationToken) => StubHandler.NeverAsync(cancellationToken));
 
-        var probe = Prober(handler).ProbeContainerAppAsync(AppTarget, ProbeKind.Health, ContainerAppAskMode.Opaque, CancellationToken.None);
+        var probe = NodeProberMother.Prober(handler, _time).ProbeContainerAppAsync(NodeProberMother.Target, ProbeKind.Health, ContainerAppAskMode.Opaque, CancellationToken.None);
         await _time.TimerCreatedAsync();
         _time.Advance(NodeProber.DefaultTimeout);
         var answer = await probe.WaitAsync(TimeSpan.FromSeconds(10));
@@ -106,7 +101,7 @@ public class NodeProberLatencyTests
     {
         var handler = new StubHandler(_ => throw new HttpRequestException("TypeError: Failed to fetch"));
 
-        var answer = await Prober(handler).ProbeContainerAppAsync(AppTarget, ProbeKind.Health, ContainerAppAskMode.Opaque, CancellationToken.None);
+        var answer = await NodeProberMother.Prober(handler, _time).ProbeContainerAppAsync(NodeProberMother.Target, ProbeKind.Health, ContainerAppAskMode.Opaque, CancellationToken.None);
 
         Assert.Single(handler.Requests);
         Assert.Null(answer.StatusCode);

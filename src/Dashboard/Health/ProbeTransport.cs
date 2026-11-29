@@ -12,13 +12,6 @@ namespace Dashboard.Health;
 /// </summary>
 internal static class ProbeTransport
 {
-    /// <summary>The answer of one shared send: a non-null <paramref name="Status" /> and, where the completion
-    /// option read it, the <paramref name="Body" />.</summary>
-    internal sealed record Answer(int Status, string? Body);
-
-    /// <summary>The failure of one shared send: the shared <paramref name="Clause" /> saying why no answer was
-    /// usable - the probe's own wait ended first or the browser could not read one.</summary>
-    internal sealed record Failure(string Clause);
 
     /// <summary>A GET that the browser neither answers from its cache nor stores in it.</summary>
     internal static HttpRequestMessage NewRequest(Uri address)
@@ -226,47 +219,56 @@ internal static class ProbeTransport
     }
 
     /// <summary>
-    /// The answer of one shared send: either an <see cref="Answer" /> - a non-null status and, where the completion
-    /// option read it, the body - or a <see cref="Failure" /> - the shared clause saying why no answer was usable.
+    /// The answer of one shared send, as a record hierarchy: either <see cref="AnswerOutcome" /> - a non-null
+    /// <see cref="Status" /> and, where the completion option read it, the <see cref="Body" /> - or
+    /// <see cref="FailureOutcome" /> - the shared <see cref="Failure" /> clause saying why no answer was usable.
     /// The two shapes are mutually exclusive: the outcome is one or the other, never both, never neither.
-    /// The three exposed properties (<see cref="Status" />, <see cref="Body" />, <see cref="Failure" />) are the
-    /// same names the callers and the reflection-based tests read, but only the two factory shapes can construct
-    /// them, so the impossible combinations are unconstructible.
+    /// The three exposed read-only properties (<see cref="Status" />, <see cref="Body" />, <see cref="Failure" />)
+    /// are the same names the callers and the reflection-based tests read, and each concrete record sets only the
+    /// properties of its own shape, so the impossible combinations are unconstructible.
     /// </summary>
-    internal sealed class Outcome
+    internal abstract record Outcome
     {
-        private readonly Answer? answer;
-        private readonly Failure? failure;
-
         /// <summary>The status of the answer (absent where the outcome is a failure).</summary>
-        public int? Status => answer?.Status;
+        public virtual int? Status => null;
 
         /// <summary>The body read where the completion option asked for it (absent where not read, or where the outcome is a failure).</summary>
-        public string? Body => answer?.Body;
+        public virtual string? Body => null;
 
         /// <summary>The clause saying why no answer was usable (absent where an answer came).</summary>
-        public string? Failure => failure?.Clause;
+        public virtual string? Failure => null;
 
         /// <summary>
         /// The answer shape: a non-null <paramref name="status" /> and an optional <paramref name="body" />
         /// (absent where the completion option did not read one). No failure.
         /// </summary>
-        internal static Outcome Answer(int status, string? body) => new(new Answer(status, body), null);
+        internal static Outcome Answer(int status, string? body) => new AnswerOutcome(status, body);
 
         /// <summary>
         /// The failure shape: the shared <paramref name="clause" /> saying why no answer was usable - the probe's own
         /// wait ended first or the browser could not read one. No status, no body.
         /// </summary>
-        internal static Outcome OfFailure(string clause) => new(null, new Failure(clause));
+        internal static Outcome OfFailure(string clause) => new FailureOutcome(clause);
 
-        private Outcome(Answer? answer, Failure? failure)
+        /// <summary>
+        /// The answer shape of the <see cref="Outcome" /> hierarchy: the non-null <paramref name="status" /> and, where
+        /// the completion option read it, the <paramref name="body" />. No failure.
+        /// </summary>
+        internal sealed record AnswerOutcome(int status, string? body) : Outcome
         {
-            if (answer is not null && failure is not null)
-                throw new ArgumentException("an Outcome cannot be both an answer and a failure");
-            if (answer is null && failure is null)
-                throw new ArgumentException("an Outcome must be an answer or a failure");
-            this.answer = answer;
-            this.failure = failure;
+            public override int? Status => status;
+
+            public override string? Body => body;
         }
+
+        /// <summary>
+        /// The failure shape of the <see cref="Outcome" /> hierarchy: the shared <paramref name="clause" /> saying why no
+        /// answer was usable - the probe's own wait ended first or the browser could not read one. No status, no body.
+        /// </summary>
+        internal sealed record FailureOutcome(string clause) : Outcome
+        {
+            public override string? Failure => clause;
+        }
+
     }
 }

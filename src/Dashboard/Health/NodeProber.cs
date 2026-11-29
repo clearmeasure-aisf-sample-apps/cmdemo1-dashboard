@@ -112,22 +112,31 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
             new ProbeTransport.ProbeSendOptions(HttpCompletionOption.ResponseContentRead),
             caller: caller);
 
-        if (readable.FailureKind is not { } failureKind)
+        return readable.FailureKind switch
         {
-            var status = readable.Status!.Value;
-            return ask.Answered(status, Elapsed(started), ContainerAppProbe.IsHealthyPayload(status, readable.Body));
-        }
-
-        if (failureKind is ProbeFailureKind.NotReadable)
-        {
-            // Not readable: asked again without reading, measuring the latency from the fresh moment.
-            started = time.GetTimestamp();
-            return await ProbeOpaqueOnly(ask, started, caller);
-        }
-
-        // The wait ended before any answer came.
-        return ask.NoAnswer(NoAnswerSentence);
+            null => ReadAnswered(ask, started, readable),
+            ProbeFailureKind.NotReadable => await ReAskOpaque(ask, caller),
+            _ => TimedOut(ask),
+        };
     }
+
+    /// <summary>The readable ask that came back with a status: the read answer, with its payload health.</summary>
+    private ContainerAppAnswer ReadAnswered(ContainerAppAsk ask, long started, ProbeTransport.Outcome readable)
+    {
+        var status = readable.Status!.Value;
+        return ask.Answered(status, Elapsed(started), ContainerAppProbe.IsHealthyPayload(status, readable.Body));
+    }
+
+    /// <summary>The not-readable outcome: asked again without reading, measuring the latency from the fresh moment.</summary>
+    private async Task<ContainerAppAnswer> ReAskOpaque(ContainerAppAsk ask, CancellationToken caller)
+    {
+        var started = time.GetTimestamp();
+        return await ProbeOpaqueOnly(ask, started, caller);
+    }
+
+    /// <summary>The wait that ended before any answer came: the no-answer sentence.</summary>
+    private ContainerAppAnswer TimedOut(ContainerAppAsk ask) =>
+        ask.NoAnswer(NoAnswerSentence);
 
     /// <summary>
     /// The opaque-only ask of a container app: the single request without reading — the <see cref="ProbeTransport.GetAsync" />

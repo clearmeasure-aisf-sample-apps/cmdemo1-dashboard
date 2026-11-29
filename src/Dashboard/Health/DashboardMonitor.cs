@@ -37,7 +37,7 @@ public sealed class DashboardMonitor
     private readonly PinnedVersionsReader _versions;
     private readonly TimeProvider _time;
     private readonly Uri _pageAddress;
-    private readonly List<(EnvironmentStatus Environment, DeployableStatus Deployable, TargetStatus Target)> _targets;
+    private readonly List<TargetEntry> _targets;
     private readonly Dictionary<ContainerAppTarget, ContainerAppProbe> _containerApps = [];
     private readonly IntervalRead<DeliveryReport> _delivery = new(DeliveryInterval);
     private readonly IntervalRead<WorkItemsReport> _workItems = new(WorkItemsInterval);
@@ -84,7 +84,7 @@ public sealed class DashboardMonitor
             .. from environment in Environments
                from deployable in environment.Deployables
                from target in deployable.Targets
-               select (environment, deployable, target),
+               select new TargetEntry(environment, deployable, target),
         ];
         if (topology.Cluster is { } info && cluster is not null)
         {
@@ -448,6 +448,9 @@ public sealed class DashboardMonitor
             RaiseChanged();
         }
     }
+
+    /// <summary>A single target entry of the monitor: the environment, its deployable, and the target.</summary>
+    private sealed record TargetEntry(EnvironmentStatus Environment, DeployableStatus Deployable, TargetStatus Target);
 
     /// <summary>One probe of a container app the runtime view shows; its result is shown as it arrives.</summary>
     private async Task ProbeContainerAppAsync(ContainerAppProbe app, DateTimeOffset now, CancellationToken cancellationToken)

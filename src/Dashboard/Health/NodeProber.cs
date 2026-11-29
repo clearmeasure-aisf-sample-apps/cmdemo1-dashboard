@@ -192,7 +192,7 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
         ProbeTransport.GetAsync(http, address, Timeout, time, options, caller);
 
     /// <summary>
-    /// Starts the one-time courtesy version read, routed through the <see cref="VersionRead" /> spec on the probe's
+    /// Starts the one-time courtesy version read, routed through the <see cref="NodeReads.VersionRead" /> spec on the probe's
     /// linked token via <see cref="ReadOnLinkedToken{T}" />: when it cannot be read, the node has no version, not a
     /// failure. Any failure, including the caller's own cancellation, is no version, not a throw; the caller's
     /// cancellation still surfaces from <see cref="ProbeAsync" />'s
@@ -204,7 +204,7 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
         if (versionPath is null)
             return null;
 
-        return (await ReadOnLinkedToken(ProbeUrl.Combine(baseAddress, versionPath), VersionRead, linkedToken))?.Value;
+        return (await ReadOnLinkedToken(ProbeUrl.Combine(baseAddress, versionPath), NodeReads.VersionRead, linkedToken))?.Value;
     }
 
     /// <summary>A one-shot deferred task: the factory runs at most once, and the produced task is readable after <see cref="Start" />.</summary>
@@ -230,41 +230,44 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     /// <summary>The node's version as a small value, so <see cref="OptionalRead{T}" /> (whose <c>T</c> is a class) can carry the string.</summary>
     internal sealed record Version(string Value);
 
-    /// <summary>Telemetry: status-gated (only a 2xx answer is read).</summary>
-    private static readonly OptionalRead<TelemetrySnapshot> TelemetryRead =
-        OptionalRead.StatusGated((body, readAt) => TelemetrySnapshot.Parse(body!, readAt));
+    private static class NodeReads
+    {
+        /// <summary>Telemetry: status-gated (only a 2xx answer is read).</summary>
+        public static readonly OptionalRead<TelemetrySnapshot> TelemetryRead =
+            OptionalRead.StatusGated((body, readAt) => TelemetrySnapshot.Parse(body!, readAt));
 
-    /// <summary>Health detail: status-agnostic (a failing check answers 503 with the same JSON).</summary>
-    private static readonly OptionalRead<HealthDetail> HealthDetailRead =
-        OptionalRead.AnyStatus((body, readAt) => HealthDetail.Parse(body, readAt));
+        /// <summary>Health detail: status-agnostic (a failing check answers 503 with the same JSON).</summary>
+        public static readonly OptionalRead<HealthDetail> HealthDetailRead =
+            OptionalRead.AnyStatus((body, readAt) => HealthDetail.Parse(body, readAt));
 
-    /// <summary>A node's build, or the dashboard's own: status-gated.</summary>
-    private static readonly OptionalRead<BuildInfo> BuildRead =
-        OptionalRead.StatusGated((body, _) => BuildInfo.Parse(body));
+        /// <summary>A node's build, or the dashboard's own: status-gated.</summary>
+        public static readonly OptionalRead<BuildInfo> BuildRead =
+            OptionalRead.StatusGated((body, _) => BuildInfo.Parse(body));
 
-    /// <summary>A node's version: status-gated.</summary>
-    private static readonly OptionalRead<Version> VersionRead =
-        OptionalRead.StatusGated((body, _) => VersionText.FromVersionResponse(body) is { } v ? new Version(v) : null);
+        /// <summary>A node's version: status-gated.</summary>
+        public static readonly OptionalRead<Version> VersionRead =
+            OptionalRead.StatusGated((body, _) => VersionText.FromVersionResponse(body) is { } v ? new Version(v) : null);
 
-    /// <summary>Delivery facts: status-gated.</summary>
-    private static readonly OptionalRead<DeliveryReport> DeliveryRead =
-        OptionalRead.StatusGated((body, _) => DeliveryReport.Parse(body));
+        /// <summary>Delivery facts: status-gated.</summary>
+        public static readonly OptionalRead<DeliveryReport> DeliveryRead =
+            OptionalRead.StatusGated((body, _) => DeliveryReport.Parse(body));
 
-    /// <summary>Work items: status-gated.</summary>
-    private static readonly OptionalRead<WorkItemsReport> WorkItemsRead =
-        OptionalRead.StatusGated((body, _) => WorkItemsReport.Parse(body));
+        /// <summary>Work items: status-gated.</summary>
+        public static readonly OptionalRead<WorkItemsReport> WorkItemsRead =
+            OptionalRead.StatusGated((body, _) => WorkItemsReport.Parse(body));
 
-    /// <summary>Azure cost: status-gated.</summary>
-    private static readonly OptionalRead<CostReport> CostRead =
-        OptionalRead.StatusGated((body, _) => CostReport.Parse(body));
+        /// <summary>Azure cost: status-gated.</summary>
+        public static readonly OptionalRead<CostReport> CostRead =
+            OptionalRead.StatusGated((body, _) => CostReport.Parse(body));
 
-    /// <summary>Deployments in flight: status-gated.</summary>
-    private static readonly OptionalRead<DeploymentsReport> DeploymentsRead =
-        OptionalRead.StatusGated((body, _) => DeploymentsReport.Parse(body));
+        /// <summary>Deployments in flight: status-gated.</summary>
+        public static readonly OptionalRead<DeploymentsReport> DeploymentsRead =
+            OptionalRead.StatusGated((body, _) => DeploymentsReport.Parse(body));
 
-    /// <summary>Resource Health: status-gated.</summary>
-    private static readonly OptionalRead<ResourceHealthReport> ResourceHealthRead =
-        OptionalRead.StatusGated((body, _) => ResourceHealthReport.Parse(body));
+        /// <summary>Resource Health: status-gated.</summary>
+        public static readonly OptionalRead<ResourceHealthReport> ResourceHealthRead =
+            OptionalRead.StatusGated((body, _) => ResourceHealthReport.Parse(body));
+    }
 
     /// <summary>
     /// A node's own count of its calls (<see cref="TelemetrySnapshot"/>). Like the version, a courtesy: a node without
@@ -272,7 +275,7 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     /// other report reads: only a 2xx answer is read.
     /// </summary>
     public Task<TelemetrySnapshot?> ReadTelemetryAsync(Uri baseAddress, string telemetryPath, CancellationToken cancellationToken) =>
-        ReadAsync(ProbeUrl.Combine(baseAddress, telemetryPath), TelemetryRead, cancellationToken);
+        ReadAsync(ProbeUrl.Combine(baseAddress, telemetryPath), NodeReads.TelemetryRead, cancellationToken);
 
     /// <summary>
     /// The entries of a node's detailed health check (<see cref="HealthDetail"/>). A courtesy like the telemetry: no
@@ -281,14 +284,14 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     /// 503 with the same JSON, and that answer is the one worth reading.
     /// </summary>
     public Task<HealthDetail?> ReadHealthDetailAsync(Uri baseAddress, string detailPath, CancellationToken cancellationToken) =>
-        ReadAsync(ProbeUrl.Combine(baseAddress, detailPath), HealthDetailRead, cancellationToken);
+        ReadAsync(ProbeUrl.Combine(baseAddress, detailPath), NodeReads.HealthDetailRead, cancellationToken);
 
     /// <summary>
     /// The build a node runs (<see cref="BuildInfo"/>), from its build endpoint. A courtesy like the telemetry: no
     /// answer, another status or anything but the expected JSON is no build facts.
     /// </summary>
     public Task<BuildInfo?> ReadBuildAsync(Uri baseAddress, string buildPath, CancellationToken cancellationToken) =>
-        ReadAsync(ProbeUrl.Combine(baseAddress, buildPath), BuildRead, cancellationToken);
+        ReadAsync(ProbeUrl.Combine(baseAddress, buildPath), NodeReads.BuildRead, cancellationToken);
 
     /// <summary>
     /// The build of the dashboard itself (<see cref="BuildInfo"/>): a file of the site the page is served from,
@@ -302,28 +305,28 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(pageAddress);
         ArgumentNullException.ThrowIfNull(buildPath);
-        return ReadAsync(ProbeUrl.ResolveRelative(pageAddress, buildPath), BuildRead, cancellationToken);
+        return ReadAsync(ProbeUrl.ResolveRelative(pageAddress, buildPath), NodeReads.BuildRead, cancellationToken);
     }
 
     /// <summary>The system's delivery facts (<see cref="DeliveryReport"/>), from the address the topology gives.</summary>
     public Task<DeliveryReport?> ReadDeliveryAsync(Uri address, CancellationToken cancellationToken) =>
-        ReadAsync(address, DeliveryRead, cancellationToken);
+        ReadAsync(address, NodeReads.DeliveryRead, cancellationToken);
 
     /// <summary>The work items the system's bots are handling (<see cref="WorkItemsReport"/>), from <c>workitems.json</c>.</summary>
     public Task<WorkItemsReport?> ReadWorkItemsAsync(Uri address, CancellationToken cancellationToken) =>
-        ReadAsync(address, WorkItemsRead, cancellationToken);
+        ReadAsync(address, NodeReads.WorkItemsRead, cancellationToken);
 
     /// <summary>What the system cost in Azure (<see cref="CostReport"/>), from the address the topology gives.</summary>
     public Task<CostReport?> ReadCostAsync(Uri address, CancellationToken cancellationToken) =>
-        ReadAsync(address, CostRead, cancellationToken);
+        ReadAsync(address, NodeReads.CostRead, cancellationToken);
 
     /// <summary>The system's deployments in flight (<see cref="DeploymentsReport"/>), from the address the topology gives.</summary>
     public Task<DeploymentsReport?> ReadDeploymentsAsync(Uri address, CancellationToken cancellationToken) =>
-        ReadAsync(address, DeploymentsRead, cancellationToken);
+        ReadAsync(address, NodeReads.DeploymentsRead, cancellationToken);
 
     /// <summary>What Resource Health said of the system's resources (<see cref="ResourceHealthReport"/>), from <c>containers.json</c>.</summary>
     public Task<ResourceHealthReport?> ReadResourceHealthAsync(Uri address, CancellationToken cancellationToken) =>
-        ReadAsync(address, ResourceHealthRead, cancellationToken);
+        ReadAsync(address, NodeReads.ResourceHealthRead, cancellationToken);
 
     /// <summary>
     /// The one read of an optional JSON answer, with the node's timeout: null whenever it cannot be read. No

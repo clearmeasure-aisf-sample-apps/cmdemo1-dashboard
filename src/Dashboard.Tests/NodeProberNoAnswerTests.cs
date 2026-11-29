@@ -62,6 +62,29 @@ public class NodeProberNoAnswerTests
             result.Detail);
     }
 
+    /// <summary>
+    /// A node and an opaque-only container app that both time out say the identical no-answer sentence: the node
+    /// check and the container-app path share one failure-clause-to-sentence mapping.
+    /// </summary>
+    [Fact]
+    public async Task ANodeAndAnOpaqueContainerAppThatTimeOutSayTheIdenticalSentence()
+    {
+        var nodeTime = NodeProberMother.Time();
+        var nodeProbe = NodeProberMother.Prober(new StubHandler((_, cancellationToken) => StubHandler.NeverAsync(cancellationToken)), nodeTime)
+            .ProbeAsync(NodeProberMother.ProbeWithoutVersion, CancellationToken.None);
+        await nodeTime.AwaitTimerAndAdvance(NodeProber.DefaultTimeout);
+        var node = await nodeProbe.WaitAsync(TimeSpan.FromSeconds(10));
+
+        var appProbe = NodeProberMother.Prober(new StubHandler((_, cancellationToken) => StubHandler.NeverAsync(cancellationToken)), _time)
+            .ProbeContainerAppAsync(NodeProberMother.Target, ContainerAppAskMode.Opaque, CancellationToken.None);
+        await _time.AwaitTimerAndAdvance(NodeProber.DefaultTimeout);
+        var app = await appProbe.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(HealthState.Unreachable, node.State);
+        Assert.Equal("No answer within 10 s.", node.Detail);
+        AssertNoAnswerShape(app, node.Detail!);
+    }
+
     /// <summary>True for a request the browser makes without reading the answer (fetch mode no-cors).</summary>
     private static bool NoCors(HttpRequestMessage request) => NodeProberMother.NoCors(request);
 

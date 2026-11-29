@@ -52,9 +52,7 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
         ProbeResult result;
         if (outcome.Failure is { } failure)
         {
-            result = ClassifyFailure(failure, Timeout) is ProbeFailureKind.Timeout
-                ? Unreachable(checkedAt, ProbeDefaults.NoAnswerSentence(Timeout))
-                : Unreachable(checkedAt, ProbeDefaults.NodeNotReadable);
+            result = UnreachableFromFailure(checkedAt, failure, Timeout);
         }
         else
         {
@@ -73,9 +71,21 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     /// the no-answer sentence (<see cref="ProbeDefaults.NoAnswerSentence" />) where the wait ended.
     /// </summary>
     private static string NoAnswerClause(string failure, TimeSpan timeout) =>
-        ClassifyFailure(failure, timeout) is ProbeFailureKind.NotReadable
-            ? ProbeDefaults.NothingAnswers
-            : ProbeDefaults.NoAnswerSentence(timeout);
+        FailureSentence(failure, timeout, ProbeDefaults.NothingAnswers);
+
+    /// <summary>
+    /// The one failure-clause-to-sentence mapping both failure paths share: the no-answer sentence
+    /// (<see cref="ProbeDefaults.NoAnswerSentence" />) where the wait ended, and the context's own
+    /// <paramref name="notReadableSentence" /> where the browser could not read an answer.
+    /// </summary>
+    private static string FailureSentence(string failure, TimeSpan timeout, string notReadableSentence) =>
+        ClassifyFailure(failure, timeout) is ProbeFailureKind.Timeout
+            ? ProbeDefaults.NoAnswerSentence(timeout)
+            : notReadableSentence;
+
+    /// <summary>The node's Unreachable result for a failed probe, its detail from <see cref="FailureSentence" /> with the node's not-readable words (<see cref="ProbeDefaults.NodeNotReadable" />).</summary>
+    private static ProbeResult UnreachableFromFailure(DateTimeOffset checkedAt, string failure, TimeSpan timeout) =>
+        Unreachable(checkedAt, FailureSentence(failure, timeout, ProbeDefaults.NodeNotReadable));
 
     /// <summary>Whole milliseconds since <paramref name="started" />, rounded the way <see cref="Math.Round(double)" /> rounds.</summary>
     private int Elapsed(long started) => (int)Math.Round(time.GetElapsedTime(started).TotalMilliseconds);

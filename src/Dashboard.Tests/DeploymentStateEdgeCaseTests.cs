@@ -31,7 +31,7 @@ public class DeploymentStateEdgeCaseTests
     [Fact]
     public void TheSevenDeploymentStatesAreTheWholeVocabularyInTheirDeclaredOrder()
     {
-        EnumVocabulary<DeploymentState>.AssertDeclared([DeploymentState.Unknown, DeploymentState.Queued, DeploymentState.Executing, DeploymentState.Waiting, DeploymentState.Succeeded, DeploymentState.Failed, DeploymentState.Canceled], [0, 1, 2, 3, 4, 5, 6], Words);
+        EnumVocabulary.AssertDeclared<DeploymentState>([DeploymentState.Unknown, DeploymentState.Queued, DeploymentState.Executing, DeploymentState.Waiting, DeploymentState.Succeeded, DeploymentState.Failed, DeploymentState.Canceled], [0, 1, 2, 3, 4, 5, 6], Words);
     }
 
     /// <summary>Each state on its own number and its own word, both ways round: the number is the one the name
@@ -61,10 +61,10 @@ public class DeploymentStateEdgeCaseTests
     [Fact]
     public void AnUnsetDeploymentStateIsUnknownAndNothingOutsideTheSevenIsAState()
     {
-        var outside = EnumVocabulary<DeploymentState>.OutsideOf(7);
+        var outside = EnumVocabulary.OutsideOf<DeploymentState>(7);
 
         Assert.Equal(DeploymentState.Unknown, default);
-        Assert.Equal(DeploymentState.Unknown, EnumVocabulary<DeploymentState>.Of(0));
+        Assert.Equal(DeploymentState.Unknown, EnumVocabulary.Of<DeploymentState>(0));
 
         Assert.True(Enum.IsDefined(DeploymentState.Unknown));
         Assert.True(Enum.IsDefined(DeploymentState.Canceled));
@@ -149,7 +149,7 @@ public class DeploymentStateEdgeCaseTests
     [Fact]
     public void ADeploymentStateTextIsTheStateItNamesOrTheRefusalsAreRefused()
     {
-        EnumVocabulary<DeploymentState>.AssertTextOf(
+        EnumVocabulary.AssertTextOf<DeploymentState>(
             ["Unknown", "Queued", "Executing", "Waiting", "Succeeded", "Failed", "Canceled"],
             ["", " ", "\t", "queued", "QUEUED", "Queued?", "waiting time", "Succeeded.", "4.0", "0x2", "cancelled"]);
     }
@@ -226,15 +226,15 @@ public class DeploymentStateEdgeCaseTests
 
         // The only instance member a state carries of its own is the storage the compiler gives every value type:
         // the <c>int</c> the enum is of, and nothing else.
-        var instance = EnumVocabulary<DeploymentState>.InstanceMembers;
+        var instance = EnumVocabulary.InstanceMembers<DeploymentState>();
         Assert.Single(instance);
         Assert.Equal("value__", instance[0].Name);
         Assert.Equal(typeof(int), Assert.IsAssignableFrom<FieldInfo>(instance[0]).FieldType);
 
-        var fields = EnumVocabulary<DeploymentState>.Literals;
+        var fields = EnumVocabulary.Literals<DeploymentState>();
 
         Assert.Equal(Words, fields.Select(field => field.Name));
-        Assert.Equal([0, 1, 2, 3, 4, 5, 6], EnumVocabulary<DeploymentState>.LiteralNumbers);
+        Assert.Equal([0, 1, 2, 3, 4, 5, 6], EnumVocabulary.LiteralNumbers<DeploymentState>());
         Assert.All(fields, field =>
         {
             Assert.Equal(type, field.FieldType);

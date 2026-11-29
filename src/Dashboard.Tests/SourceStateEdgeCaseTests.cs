@@ -60,7 +60,7 @@ public class SourceStateEdgeCaseTests
     [Fact]
     public void TheFiveSourceStatesAreTheWholeVocabularyInTheirDeclaredOrder()
     {
-        EnumVocabulary<SourceState>.AssertDeclared([SourceState.Pending, SourceState.Read, SourceState.Missing, SourceState.Unavailable, SourceState.Malformed], [0, 1, 2, 3, 4], ["Pending", "Read", "Missing", "Unavailable", "Malformed"]);
+        EnumVocabulary.AssertDeclared<SourceState>([SourceState.Pending, SourceState.Read, SourceState.Missing, SourceState.Unavailable, SourceState.Malformed], [0, 1, 2, 3, 4], ["Pending", "Read", "Missing", "Unavailable", "Malformed"]);
     }
 
     /// <summary>Each state on its own number and on its own word, both ways round: the number is the one the name
@@ -88,10 +88,10 @@ public class SourceStateEdgeCaseTests
     [Fact]
     public void AnUnsetSourceStateIsTheFirstOneAndNothingOutsideTheFiveIsAState()
     {
-        var outside = EnumVocabulary<SourceState>.OutsideOf(5);
+        var outside = EnumVocabulary.OutsideOf<SourceState>(5);
 
         Assert.Equal(SourceState.Pending, default);
-        Assert.Equal(SourceState.Pending, EnumVocabulary<SourceState>.Of(0));
+        Assert.Equal(SourceState.Pending, EnumVocabulary.Of<SourceState>(0));
 
         Assert.True(Enum.IsDefined(SourceState.Pending));
         Assert.True(Enum.IsDefined(SourceState.Malformed));
@@ -150,7 +150,7 @@ public class SourceStateEdgeCaseTests
     [Fact]
     public void TwoSourceStatesCombinedAreAnotherStateOrNoStateAtAll()
     {
-        Assert.False(EnumVocabulary<SourceState>.IsFlags);
+        Assert.False(EnumVocabulary.IsFlags<SourceState>());
 
         Assert.Equal(SourceState.Unavailable, SourceState.Read | SourceState.Missing);
         Assert.Equal(SourceState.Unavailable, SourceState.Missing | SourceState.Read);
@@ -177,7 +177,7 @@ public class SourceStateEdgeCaseTests
     [Fact]
     public void ASourceStateTextIsTheStateItNamesOrTheRefusalsAreRefused()
     {
-        EnumVocabulary<SourceState>.AssertTextOf(
+        EnumVocabulary.AssertTextOf<SourceState>(
             ["Pending", "Read", "Missing", "Unavailable", "Malformed"],
             [null!, "", " ", "\t", "read", "UNAVAILABLE", "Missing?", "2.0", "0x2", "None"]);
     }

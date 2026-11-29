@@ -33,7 +33,7 @@ public class CheckStateEdgeCaseTests
     [Fact]
     public void TheFourCheckStatesAreTheWholeVocabularyInTheirDeclaredOrder()
     {
-        EnumVocabulary<CheckState>.AssertDeclared([CheckState.Healthy, CheckState.Degraded, CheckState.Unhealthy, CheckState.Unknown], [0, 1, 2, 3], ["Healthy", "Degraded", "Unhealthy", "Unknown"]);
+        EnumVocabulary.AssertDeclared<CheckState>([CheckState.Healthy, CheckState.Degraded, CheckState.Unhealthy, CheckState.Unknown], [0, 1, 2, 3], ["Healthy", "Degraded", "Unhealthy", "Unknown"]);
     }
 
     /// <summary>Each state on its own number and its own word, both ways round: the number is the one the name
@@ -61,10 +61,10 @@ public class CheckStateEdgeCaseTests
     [Fact]
     public void AnUnsetCheckStateIsHealthyAndNothingOutsideTheFourIsAState()
     {
-        var outside = EnumVocabulary<CheckState>.OutsideOf(4);
+        var outside = EnumVocabulary.OutsideOf<CheckState>(4);
 
         Assert.Equal(CheckState.Healthy, default);
-        Assert.Equal(CheckState.Healthy, EnumVocabulary<CheckState>.Of(0));
+        Assert.Equal(CheckState.Healthy, EnumVocabulary.Of<CheckState>(0));
 
         Assert.True(Enum.IsDefined(CheckState.Healthy));
         Assert.True(Enum.IsDefined(CheckState.Unknown));
@@ -115,7 +115,7 @@ public class CheckStateEdgeCaseTests
     [Fact]
     public void TwoCheckStatesCombinedAreAnotherStateOrNoStateAtAll()
     {
-        Assert.False(EnumVocabulary<CheckState>.IsFlags);
+        Assert.False(EnumVocabulary.IsFlags<CheckState>());
 
         Assert.Equal(CheckState.Degraded, CheckState.Healthy | CheckState.Degraded);
         Assert.Equal(CheckState.Unknown, CheckState.Degraded | CheckState.Unhealthy);
@@ -146,7 +146,7 @@ public class CheckStateEdgeCaseTests
     [Fact]
     public void ACheckStateTextIsTheStateItNamesOrTheRefusalsAreRefused()
     {
-        EnumVocabulary<CheckState>.AssertTextOf(
+        EnumVocabulary.AssertTextOf<CheckState>(
             ["Healthy", "Degraded", "Unhealthy", "Unknown"],
             ["", " ", "\t", "healthy", "UNKNOWN", "Degraded?", "unhealthy state", "Healthy.", "1.0", "0x2", "paused"]);
     }
@@ -223,15 +223,15 @@ public class CheckStateEdgeCaseTests
 
         // The only instance member a state carries of its own is the storage the compiler gives every value type:
         // the <c>int</c> the enum is of, and nothing else.
-        var instance = EnumVocabulary<CheckState>.InstanceMembers;
+        var instance = EnumVocabulary.InstanceMembers<CheckState>();
         Assert.Single(instance);
         Assert.Equal("value__", instance[0].Name);
         Assert.Equal(typeof(int), Assert.IsAssignableFrom<FieldInfo>(instance[0]).FieldType);
 
-        var fields = EnumVocabulary<CheckState>.Literals;
+        var fields = EnumVocabulary.Literals<CheckState>();
 
         Assert.Equal(Words, fields.Select(field => field.Name));
-        Assert.Equal([0, 1, 2, 3], EnumVocabulary<CheckState>.LiteralNumbers);
+        Assert.Equal([0, 1, 2, 3], EnumVocabulary.LiteralNumbers<CheckState>());
         Assert.All(fields, field =>
         {
             Assert.Equal(type, field.FieldType);

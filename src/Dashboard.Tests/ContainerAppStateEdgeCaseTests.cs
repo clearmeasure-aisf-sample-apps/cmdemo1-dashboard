@@ -84,7 +84,7 @@ public class ContainerAppStateEdgeCaseTests
     [Fact]
     public void TheSixStatesAreTheWholeVocabularyInTheirDeclaredOrder()
     {
-        EnumVocabulary<ContainerAppState>.AssertDeclared([ContainerAppState.Probing, ContainerAppState.Waking, ContainerAppState.Responding, ContainerAppState.Healthy, ContainerAppState.Unhealthy, ContainerAppState.NotResponding], [0, 1, 2, 3, 4, 5], ["Probing", "Waking", "Responding", "Healthy", "Unhealthy", "NotResponding"]);
+        EnumVocabulary.AssertDeclared<ContainerAppState>([ContainerAppState.Probing, ContainerAppState.Waking, ContainerAppState.Responding, ContainerAppState.Healthy, ContainerAppState.Unhealthy, ContainerAppState.NotResponding], [0, 1, 2, 3, 4, 5], ["Probing", "Waking", "Responding", "Healthy", "Unhealthy", "NotResponding"]);
     }
 
     /// <summary>Each of the six states on its own number and on its own name, both ways round: the number is the one
@@ -115,10 +115,10 @@ public class ContainerAppStateEdgeCaseTests
     [Fact]
     public void AnUnsetStateIsTheFirstOneAndNothingOutsideTheSixIsAState()
     {
-        var outside = EnumVocabulary<ContainerAppState>.OutsideOf(6);
+        var outside = EnumVocabulary.OutsideOf<ContainerAppState>(6);
 
         Assert.Equal(ContainerAppState.Probing, default);
-        Assert.Equal(ContainerAppState.Probing, EnumVocabulary<ContainerAppState>.Of(0));
+        Assert.Equal(ContainerAppState.Probing, EnumVocabulary.Of<ContainerAppState>(0));
 
         Assert.True(Enum.IsDefined(ContainerAppState.Probing));
         Assert.True(Enum.IsDefined(ContainerAppState.NotResponding));
@@ -180,7 +180,7 @@ public class ContainerAppStateEdgeCaseTests
     [Fact]
     public void TwoStatesCombinedAreAnotherStateOrNoStateAtAll()
     {
-        Assert.False(EnumVocabulary<ContainerAppState>.IsFlags);
+        Assert.False(EnumVocabulary.IsFlags<ContainerAppState>());
 
         Assert.Equal(ContainerAppState.Healthy, ContainerAppState.Waking | ContainerAppState.Responding);
         Assert.Equal(ContainerAppState.Healthy, ContainerAppState.Responding | ContainerAppState.Waking);
@@ -218,7 +218,7 @@ public class ContainerAppStateEdgeCaseTests
     [Fact]
     public void AStateTextIsTheStateItNamesAndTheRefusalsAreRefused()
     {
-        EnumVocabulary<ContainerAppState>.AssertTextOf(
+        EnumVocabulary.AssertTextOf<ContainerAppState>(
             ["Probing", "Waking", "Responding", "Healthy", "Unhealthy", "NotResponding"],
             [null!, "", " ", "\t", "healthy", "NOTRESPONDING", "Probing?", "Not responding", "2.0", "0x2", "Answered"]);
     }

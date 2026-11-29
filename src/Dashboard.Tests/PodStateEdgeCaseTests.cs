@@ -48,7 +48,7 @@ public class PodStateEdgeCaseTests
     [Fact]
     public void TheFourStatesAreTheWholeVocabularyInTheirDeclaredOrder()
     {
-        EnumVocabulary<PodState>.AssertDeclared([PodState.Ready, PodState.Starting, PodState.Unhealthy, PodState.Finished], [0, 1, 2, 3], ["Ready", "Starting", "Unhealthy", "Finished"]);
+        EnumVocabulary.AssertDeclared<PodState>([PodState.Ready, PodState.Starting, PodState.Unhealthy, PodState.Finished], [0, 1, 2, 3], ["Ready", "Starting", "Unhealthy", "Finished"]);
     }
 
     /// <summary>Each state on its own number and on its own word, both ways round: the number is the one the name
@@ -75,10 +75,10 @@ public class PodStateEdgeCaseTests
     [Fact]
     public void AnUnsetStateIsTheFirstOneAndNothingOutsideTheFourIsAState()
     {
-        var outside = EnumVocabulary<PodState>.OutsideOf(4);
+        var outside = EnumVocabulary.OutsideOf<PodState>(4);
 
         Assert.Equal(PodState.Ready, default);
-        Assert.Equal(PodState.Ready, EnumVocabulary<PodState>.Of(0));
+        Assert.Equal(PodState.Ready, EnumVocabulary.Of<PodState>(0));
 
         Assert.True(Enum.IsDefined(PodState.Ready));
         Assert.True(Enum.IsDefined(PodState.Finished));
@@ -132,7 +132,7 @@ public class PodStateEdgeCaseTests
     [Fact]
     public void TwoStatesCombinedAreAnotherStateRatherThanASet()
     {
-        Assert.False(EnumVocabulary<PodState>.IsFlags);
+        Assert.False(EnumVocabulary.IsFlags<PodState>());
 
         Assert.Equal(PodState.Starting, PodState.Ready | PodState.Starting);
         Assert.Equal(PodState.Unhealthy, PodState.Unhealthy | PodState.Ready);
@@ -153,7 +153,7 @@ public class PodStateEdgeCaseTests
     [Fact]
     public void AStateTextIsTheStateItNamesAndTheRefusalsAreRefused()
     {
-        EnumVocabulary<PodState>.AssertTextOf(
+        EnumVocabulary.AssertTextOf<PodState>(
             ["Ready", "Starting", "Unhealthy", "Finished"],
             [null!, "", " ", "\t", "ready", "FINISHED", "Ready?", "2.0", "0x0", "One"]);
     }

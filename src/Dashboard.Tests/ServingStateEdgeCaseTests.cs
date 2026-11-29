@@ -43,11 +43,11 @@ public class ServingStateEdgeCaseTests
     [Fact]
     public void TheFiveServingStatesAreTheWholeVocabularyInTheirDeclaredOrder()
     {
-        Assert.Equal(Names, EnumVocabulary<ServingState>.Names);
-        Assert.Equal([0, 1, 2, 3, 4], EnumVocabulary<ServingState>.Numbers);
-        Assert.Equal(5, EnumVocabulary<ServingState>.Count);
-        Assert.Equal(typeof(int), EnumVocabulary<ServingState>.UnderlyingType);
-        Assert.False(EnumVocabulary<ServingState>.IsFlags);
+        Assert.Equal(Names, EnumVocabulary.Names<ServingState>());
+        Assert.Equal([0, 1, 2, 3, 4], EnumVocabulary.Numbers<ServingState>());
+        Assert.Equal(5, EnumVocabulary.Count<ServingState>());
+        Assert.Equal(typeof(int), EnumVocabulary.UnderlyingType<ServingState>());
+        Assert.False(EnumVocabulary.IsFlags<ServingState>());
 
         // The list of the values is a fresh array each time it is asked for, and the same five states in it.
         Assert.NotSame(Enum.GetValues<ServingState>(), Enum.GetValues<ServingState>());
@@ -80,10 +80,10 @@ public class ServingStateEdgeCaseTests
     [Fact]
     public void AnUnsetServingStateIsNoNodesAndNothingOutsideTheFiveIsAState()
     {
-        var outside = EnumVocabulary<ServingState>.OutsideOf(5);
+        var outside = EnumVocabulary.OutsideOf<ServingState>(5);
 
         Assert.Equal(ServingState.NoNodes, default);
-        Assert.Equal(ServingState.NoNodes, EnumVocabulary<ServingState>.Of(0));
+        Assert.Equal(ServingState.NoNodes, EnumVocabulary.Of<ServingState>(0));
 
         Assert.True(Enum.IsDefined(ServingState.NoNodes));
         Assert.True(Enum.IsDefined(ServingState.Down));
@@ -297,16 +297,16 @@ public class ServingStateEdgeCaseTests
 
         // The only instance member a state carries of its own is the storage the compiler gives every value type: the
         // <c>int</c> the enum is of, and nothing else.
-        var instance = EnumVocabulary<ServingState>.InstanceMembers;
+        var instance = EnumVocabulary.InstanceMembers<ServingState>();
 
         Assert.Single(instance);
         Assert.Equal("value__", instance[0].Name);
         Assert.Equal(typeof(int), Assert.IsAssignableFrom<FieldInfo>(instance[0]).FieldType);
 
-        var fields = EnumVocabulary<ServingState>.Literals;
+        var fields = EnumVocabulary.Literals<ServingState>();
 
         Assert.Equal(Names, fields.Select(field => field.Name));
-        Assert.Equal([0, 1, 2, 3, 4], EnumVocabulary<ServingState>.LiteralNumbers);
+        Assert.Equal([0, 1, 2, 3, 4], EnumVocabulary.LiteralNumbers<ServingState>());
         Assert.All(fields, field =>
         {
             Assert.Equal(type, field.FieldType);

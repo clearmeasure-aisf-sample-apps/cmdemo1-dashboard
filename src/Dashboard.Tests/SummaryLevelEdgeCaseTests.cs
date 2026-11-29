@@ -19,7 +19,7 @@ public class SummaryLevelEdgeCaseTests
     [Fact]
     public void TheFourSummaryLevelsAreTheWholeVocabularyInTheirDeclaredOrder()
     {
-        EnumVocabulary<SummaryLevel>.AssertDeclared([SummaryLevel.Empty, SummaryLevel.Pending, SummaryLevel.AllHealthy, SummaryLevel.Problems], [0, 1, 2, 3], ["Empty", "Pending", "AllHealthy", "Problems"]);
+        EnumVocabulary.AssertDeclared<SummaryLevel>([SummaryLevel.Empty, SummaryLevel.Pending, SummaryLevel.AllHealthy, SummaryLevel.Problems], [0, 1, 2, 3], ["Empty", "Pending", "AllHealthy", "Problems"]);
     }
 
     /// <summary>Each level on its own number and its own word, both ways round.</summary>
@@ -71,7 +71,7 @@ public class SummaryLevelEdgeCaseTests
     [Fact]
     public void ASummaryLevelTextIsTheLevelItNamesOrTheRefusalsAreRefused()
     {
-        EnumVocabulary<SummaryLevel>.AssertTextOf(
+        EnumVocabulary.AssertTextOf<SummaryLevel>(
             ["Empty", "Pending", "AllHealthy", "Problems"],
             ["", " ", "\t", "empty", "ALLHEALTHY", "Problem", "All healthy", "Pendi", "3.0", "0x3"]);
     }

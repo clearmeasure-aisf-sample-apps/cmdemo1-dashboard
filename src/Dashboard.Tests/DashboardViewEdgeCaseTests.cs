@@ -55,11 +55,11 @@ public class DashboardViewEdgeCaseTests
     [Fact]
     public void TheFourViewsAreTheWholeVocabularyInTheirDeclaredOrder()
     {
-        Assert.Equal(Words, EnumVocabulary<DashboardView>.Names);
-        Assert.Equal([0, 1, 2, 3], EnumVocabulary<DashboardView>.Numbers);
-        Assert.Equal(4, EnumVocabulary<DashboardView>.Count);
-        Assert.Equal(typeof(int), EnumVocabulary<DashboardView>.UnderlyingType);
-        Assert.False(EnumVocabulary<DashboardView>.IsFlags);
+        Assert.Equal(Words, EnumVocabulary.Names<DashboardView>());
+        Assert.Equal([0, 1, 2, 3], EnumVocabulary.Numbers<DashboardView>());
+        Assert.Equal(4, EnumVocabulary.Count<DashboardView>());
+        Assert.Equal(typeof(int), EnumVocabulary.UnderlyingType<DashboardView>());
+        Assert.False(EnumVocabulary.IsFlags<DashboardView>());
     }
 
     /// <summary>
@@ -99,10 +99,10 @@ public class DashboardViewEdgeCaseTests
     [Fact]
     public void TheUnsetViewIsHealthAndNothingOutsideTheFourIsAView()
     {
-        var outside = EnumVocabulary<DashboardView>.OutsideOf(4);
+        var outside = EnumVocabulary.OutsideOf<DashboardView>(4);
 
         Assert.Equal(DashboardView.Health, default);
-        Assert.Equal(DashboardView.Health, EnumVocabulary<DashboardView>.Of(0));
+        Assert.Equal(DashboardView.Health, EnumVocabulary.Of<DashboardView>(0));
         Assert.True(Enum.IsDefined(DashboardView.Health));
         Assert.True(Enum.IsDefined(DashboardView.WorkItems));
 
@@ -259,17 +259,17 @@ public class DashboardViewEdgeCaseTests
         Assert.True(type.IsSealed);
         Assert.False(type.IsPrimitive);
         Assert.Equal(TypeCode.Int32, DashboardView.Health.GetTypeCode());
-        Assert.False(EnumVocabulary<DashboardView>.IsFlags);
+        Assert.False(EnumVocabulary.IsFlags<DashboardView>());
 
-        var instance = EnumVocabulary<DashboardView>.InstanceMembers;
+        var instance = EnumVocabulary.InstanceMembers<DashboardView>();
         Assert.Single(instance);
         Assert.Equal("value__", instance[0].Name);
         Assert.Equal(typeof(int), Assert.IsAssignableFrom<FieldInfo>(instance[0]).FieldType);
 
-        var fields = EnumVocabulary<DashboardView>.Literals;
+        var fields = EnumVocabulary.Literals<DashboardView>();
 
         Assert.Equal(Words, fields.Select(field => field.Name));
-        Assert.Equal([0, 1, 2, 3], EnumVocabulary<DashboardView>.LiteralNumbers);
+        Assert.Equal([0, 1, 2, 3], EnumVocabulary.LiteralNumbers<DashboardView>());
         Assert.All(fields, field =>
         {
             Assert.Equal(type, field.FieldType);

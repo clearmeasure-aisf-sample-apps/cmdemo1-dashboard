@@ -23,7 +23,7 @@ public class EventLevelEdgeCaseTests
     [Fact]
     public void TheFourEventLevelsAreTheWholeVocabularyInTheirDeclaredOrder()
     {
-        EnumVocabulary<EventLevel>.AssertDeclared([EventLevel.Info, EventLevel.Good, EventLevel.Warning, EventLevel.Problem], [0, 1, 2, 3], ["Info", "Good", "Warning", "Problem"]);
+        EnumVocabulary.AssertDeclared<EventLevel>([EventLevel.Info, EventLevel.Good, EventLevel.Warning, EventLevel.Problem], [0, 1, 2, 3], ["Info", "Good", "Warning", "Problem"]);
     }
 
     /// <summary>Each level on its own number and its own word, both ways round.</summary>
@@ -46,10 +46,10 @@ public class EventLevelEdgeCaseTests
     [Fact]
     public void AnUnsetEventLevelIsInfoAndNothingOutsideTheFourIsALevel()
     {
-        var outside = EnumVocabulary<EventLevel>.OutsideOf(4);
+        var outside = EnumVocabulary.OutsideOf<EventLevel>(4);
 
         Assert.Equal(EventLevel.Info, default);
-        Assert.Equal(EventLevel.Info, EnumVocabulary<EventLevel>.Of(0));
+        Assert.Equal(EventLevel.Info, EnumVocabulary.Of<EventLevel>(0));
 
         Assert.True(Enum.IsDefined(EventLevel.Info));
         Assert.True(Enum.IsDefined(EventLevel.Problem));
@@ -120,7 +120,7 @@ public class EventLevelEdgeCaseTests
     [Fact]
     public void AnEventLevelTextIsTheLevelItNamesOrTheRefusalsAreRefused()
     {
-        EnumVocabulary<EventLevel>.AssertTextOf(
+        EnumVocabulary.AssertTextOf<EventLevel>(
             ["Info", "Good", "Warning", "Problem"],
             ["", " ", "\t", "info", "PROBLEM", "Problematic", "Good morning", "Warn", "3.0", "0x3"]);
     }

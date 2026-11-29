@@ -103,6 +103,43 @@ internal static class ProbeTransport
     }
 
     /// <summary>
+    /// The shared send with the classified answer and no probe wait: unlike <see cref="SendAsync" /> (which hands the
+    /// caller the raw <see cref="HttpResponseMessage" /> and the raw exceptions to interpret), this classifies the
+    /// answer into the <see cref="Outcome" /> - the status and, where the completion option read the body, the body -
+    /// or, where no answer was usable, the shared word for why (<see cref="ProbeDefaults.NoAnswer" /> or
+    /// <see cref="ProbeDefaults.NotReadable" />). It creates no <see cref="CancellationTokenSource" /> and takes no
+    /// <see cref="TimeProvider" />: the <paramref name="caller" /> token already carries the probe's wait - it is the
+    /// probe's linked token - so creating a second <see cref="TimeProvider" /> wait would add a second timeout to the
+    /// same node. No cancellation throws, whatever it is - the wait's or the caller's: it comes back as the shared no-
+    /// answer word, and a browser that cannot read an answer comes back as the shared not-readable word.
+    /// </summary>
+    static public async Task<Outcome> GetAsync(
+        HttpClient http,
+        Uri address,
+        HttpCompletionOption completion,
+        CancellationToken caller)
+    {
+        using var request = NewRequest(address);
+        try
+        {
+            using var response = await http.SendAsync(request, completion, caller);
+            var status = (int)response.StatusCode;
+            var body = completion == HttpCompletionOption.ResponseContentRead
+                ? await response.Content.ReadAsStringAsync(caller)
+                : null;
+            return new Outcome(status, body, null);
+        }
+        catch (OperationCanceledException)
+        {
+            return new Outcome(null, null, ProbeDefaults.NoAnswer);
+        }
+        catch (HttpRequestException)
+        {
+            return new Outcome(null, null, ProbeDefaults.NotReadable);
+        }
+    }
+
+    /// <summary>
     /// The shared send with the raw answer and no probe wait: unlike <see cref="GetAsync" /> (which classifies into
     /// the <see cref="Outcome" />), this hands the caller the raw <see cref="HttpResponseMessage" /> and the raw
     /// exceptions to interpret, so a caller needing a 404-versus-other split or the raw

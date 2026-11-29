@@ -179,31 +179,19 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     }
 
     /// <summary>
-    /// The version is a courtesy: when it cannot be read, the node has no version, not a failure.
-    /// Unwaited by design: the <paramref name="cancellationToken" /> is the probe's linked token (caller + probe
-    /// wait), so the version read shares the probe's one timeout; creating a second <see cref="TimeProvider" /> wait
-    /// here would add a second timeout to the same node. The shared no-store send
-    /// (<see cref="ProbeTransport.SendAsync"/>) is used for the request construction; the raw exceptions are
-    /// swallowed to null here rather than routed through <see cref="ProbeTransport.Outcome" /> because the version
-    /// is a courtesy: any failure, including the caller's own cancellation, is no version, not a throw.
+    /// The version is a courtesy read routed through <see cref="ProbeTransport.Outcome" />, like the other courtesy
+    /// reads: when it cannot be read, the node has no version, not a failure. Unwaited by design: the
+    /// <paramref name="cancellationToken" /> is the probe's linked token, so the version read shares the probe's one
+    /// timeout. Any failure, including the caller's own cancellation, is no version, not a throw; the caller's
+    /// cancellation still surfaces from <see cref="ProbeAsync" />'s <see cref="CancellationToken.ThrowIfCancellationRequested" />
+    /// after the version await.
     /// </summary>
     private async Task<string?> ReadVersionAsync(Uri address, CancellationToken cancellationToken)
     {
-        try
-        {
-            using var response = await ProbeTransport.SendAsync(http, address, HttpCompletionOption.ResponseContentRead, cancellationToken);
-            return response.IsSuccessStatusCode
-                ? VersionText.FromVersionResponse(await response.Content.ReadAsStringAsync(cancellationToken))
-                : null;
-        }
-        catch (OperationCanceledException)
-        {
-            return null;
-        }
-        catch (HttpRequestException)
-        {
-            return null;
-        }
+        var outcome = await ProbeTransport.GetAsync(http, address, HttpCompletionOption.ResponseContentRead, cancellationToken);
+        return outcome.Status is >= 200 and < 300 && outcome.Body is { } body
+            ? VersionText.FromVersionResponse(body)
+            : null;
     }
 
     /// <summary>

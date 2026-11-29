@@ -95,7 +95,7 @@ public class PinnedVersionsTests
         var request = Assert.Single(handler.Requests);
         Assert.Equal(HttpMethod.Get, request.Method);
         Assert.Equal(Address, request.RequestUri);
-        Assert.Equal("no-store", NodeProberTests.FetchOption(request, "cache"));
+        Assert.Equal("no-store", NodeProberMother.FetchOption(request, "cache"));
 
         // A request without headers of its own needs no CORS preflight.
         Assert.Empty(request.Headers);
@@ -260,7 +260,7 @@ public class PinnedVersionsTests
         var request = Assert.Single(handler.Requests);
         Assert.Equal(HttpMethod.Get, request.Method);
         Assert.Equal(Kustomization, request.RequestUri);
-        Assert.Equal("no-store", NodeProberTests.FetchOption(request, "cache"));
+        Assert.Equal("no-store", NodeProberMother.FetchOption(request, "cache"));
 
         // A request without headers of its own needs no CORS preflight.
         Assert.Empty(request.Headers);

@@ -31,11 +31,6 @@ public class ContainerAppProbeTests
         probe.Record(answer(at));
     }
 
-    /// <summary>True for a request the browser makes without reading the answer (fetch mode no-cors).</summary>
-    private static bool Unreadable(HttpRequestMessage request) =>
-        request.Options.TryGetValue(new HttpRequestOptionsKey<IDictionary<string, object>>("WebAssemblyFetchOptions"), out var options)
-        && options.TryGetValue("mode", out var mode) && Equals(mode, "no-cors");
-
     [Fact]
     public void BeforeTheFirstProbeTheAppIsBeingProbedAndDue()
     {
@@ -188,7 +183,7 @@ public class ContainerAppProbeTests
 
         Assert.Equal(("/_healthcheck", true, (int?)200, false, true), (answer.Path, answer.ReadsHealth, answer.StatusCode, answer.Opaque, answer.HealthyPayload));
         Assert.Equal([$"{App.AbsoluteUri}_healthcheck"], handler.RequestedUrls);
-        Assert.False(Unreadable(handler.Requests[0]));
+        Assert.False(NodeProberMother.NoCors(handler.Requests[0]));
     }
 
     [Fact]
@@ -210,24 +205,24 @@ public class ContainerAppProbeTests
     [Fact]
     public async Task AnAppThatRefusesThePagesOriginIsAskedAgainWithoutReadingAndAnswers()
     {
-        var handler = new StubHandler(request => Unreadable(request) ? StubHandler.Answer(HttpStatusCode.OK) : throw new HttpRequestException("TypeError: Failed to fetch"));
+        var handler = new StubHandler(request => NodeProberMother.NoCors(request) ? StubHandler.Answer(HttpStatusCode.OK) : throw new HttpRequestException("TypeError: Failed to fetch"));
 
         var answer = await new NodeProber(new HttpClient(handler), _time).ProbeContainerAppAsync(Declared, ContainerAppAskMode.Readable, CancellationToken.None);
 
         Assert.Equal(((int?)null, true, true), (answer.StatusCode, answer.Opaque, answer.Answered));
         Assert.Equal(2, handler.Requests.Count);
-        Assert.True(Unreadable(handler.Requests[1]));
+        Assert.True(NodeProberMother.NoCors(handler.Requests[1]));
     }
 
     [Fact]
     public async Task OnceRefusedItIsAskedWithoutReadingAtOnceWithOneRequest()
     {
-        var handler = new StubHandler(request => Unreadable(request) ? StubHandler.Answer(HttpStatusCode.OK) : throw new HttpRequestException("TypeError: Failed to fetch"));
+        var handler = new StubHandler(request => NodeProberMother.NoCors(request) ? StubHandler.Answer(HttpStatusCode.OK) : throw new HttpRequestException("TypeError: Failed to fetch"));
 
         var answer = await new NodeProber(new HttpClient(handler), _time).ProbeContainerAppAsync(Declared, ContainerAppAskMode.Opaque, CancellationToken.None);
 
         Assert.True(answer.Opaque);
-        Assert.True(Unreadable(Assert.Single(handler.Requests)));
+        Assert.True(NodeProberMother.NoCors(Assert.Single(handler.Requests)));
     }
 
     [Fact]

@@ -20,7 +20,8 @@ internal static class OptionalRead
 /// <summary>
 /// The specification of one courtesy read of an optional JSON answer: which HTTP statuses are worth reading
 /// (<see cref="Reads"/>) and how a read body becomes the result (<see cref="Parse"/>). Made by the two rules of
-/// <see cref="OptionalRead"/>.
+/// <see cref="OptionalRead"/>. <see cref="NodeProber"/> keeps one spec per endpoint it reads, each behind its own named
+/// read method (the one-per-endpoint rule documented on its specs).
 /// </summary>
 /// <remarks>
 /// <typeparamref name="T"/> is unconstrained: the spec only carries a status rule and a parse delegate, so it can carry

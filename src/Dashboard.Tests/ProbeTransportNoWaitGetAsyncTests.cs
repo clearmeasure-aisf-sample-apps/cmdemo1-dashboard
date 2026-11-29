@@ -38,12 +38,12 @@ public class ProbeTransportNoWaitGetAsyncTests
     /// <summary>
     /// The answer of one GET, read by the names the contract gives its parts on the abstract <see cref="ProbeTransport.Outcome" />:
     /// the <c>Status</c> (absent where no answer came - the <c>FailureOutcome</c> shape), the <c>Body</c> (absent where the
-    /// completion option did not read one) and the <c>Failure</c> (absent where an answer came - the <c>AnswerOutcome</c>
-    /// shape). The three read-only properties live on the abstract base record, so reading them on the base reference
-    /// reaches whichever concrete record the send produced.
+    /// completion option did not read one), the <c>Failure</c> clause (absent where an answer came - the <c>AnswerOutcome</c>
+    /// shape) and its <c>FailureKind</c>. The read-only properties live on the abstract base record, so reading them on
+    /// the base reference reaches whichever concrete record the send produced.
     /// </summary>
-    private static (int? Status, string? Body, string? Failure) Read(ProbeTransport.Outcome outcome)
-        => (outcome.Status, outcome.Body, outcome.Failure);
+    private static (int? Status, string? Body, string? Failure, ProbeTransport.FailureKind? FailureKind) Read(ProbeTransport.Outcome outcome)
+        => (outcome.Status, outcome.Body, outcome.Failure, outcome.FailureKind);
 
     /// <summary>A 200 answer, asked to read the body under <see cref="HttpCompletionOption.ResponseContentRead" />:
     /// the Outcome holds the status 200 and the body read, and no word for why - an answer is not a failure. No probe
@@ -54,11 +54,12 @@ public class ProbeTransportNoWaitGetAsyncTests
         using var http = new HttpClient(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.OK, "ok, the node is here")));
 
         var outcome = await GetAsyncNoWait(http, Address, HttpCompletionOption.ResponseContentRead, CancellationToken.None);
-        var (status, body, failure) = Read(outcome);
+        var (status, body, failure, failureKind) = Read(outcome);
 
         Assert.Equal(200, status);
         Assert.Equal("ok, the node is here", body);
         Assert.Null(failure);
+        Assert.Null(failureKind);
     }
 
     /// <summary>A non-success answer (503), asked to read the body: the Outcome still holds the status and the body,
@@ -69,11 +70,12 @@ public class ProbeTransportNoWaitGetAsyncTests
         using var http = new HttpClient(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.ServiceUnavailable, "the service is unavailable")));
 
         var outcome = await GetAsyncNoWait(http, Address, HttpCompletionOption.ResponseContentRead, CancellationToken.None);
-        var (status, body, failure) = Read(outcome);
+        var (status, body, failure, failureKind) = Read(outcome);
 
         Assert.Equal(503, status);
         Assert.Equal("the service is unavailable", body);
         Assert.Null(failure);
+        Assert.Null(failureKind);
     }
 
     /// <summary>A handler that throws <c>HttpRequestException</c>: the call does not throw and says the shared
@@ -84,11 +86,12 @@ public class ProbeTransportNoWaitGetAsyncTests
         using var http = new HttpClient(new StubHandler((_, _) => throw new HttpRequestException("the network failed")));
 
         var outcome = await GetAsyncNoWait(http, Address, HttpCompletionOption.ResponseContentRead, CancellationToken.None);
-        var (status, body, failure) = Read(outcome);
+        var (status, body, failure, failureKind) = Read(outcome);
 
         Assert.Null(status);
         Assert.Null(body);
         Assert.Equal(ProbeDefaults.NotReadable, failure);
+        Assert.Equal(ProbeTransport.FailureKind.NotReadable, failureKind);
     }
 
     /// <summary>The token cancelled - simulating the probe's linked token expiring: the call does not throw
@@ -104,11 +107,12 @@ public class ProbeTransportNoWaitGetAsyncTests
         linked.Cancel();
 
         var outcome = await task;
-        var (status, body, failure) = Read(outcome);
+        var (status, body, failure, failureKind) = Read(outcome);
 
         Assert.Null(status);
         Assert.Null(body);
         Assert.Equal(ProbeDefaults.NoAnswer, failure);
+        Assert.Equal(ProbeTransport.FailureKind.Timeout, failureKind);
     }
 
     /// <summary>The one request the send makes: a GET, and the browser fetch option the app passes is no-store - the

@@ -16,9 +16,9 @@ public class ProbeTransportEdgeCaseTests
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
     private static readonly Uri Address = new("https://node.example.net/");
 
-    /// <summary>Reads the one outcome once: the status, the body and the failure of <paramref name="outcome" />.</summary>
-    private static (int? Status, string? Body, string? Failure) Of(ProbeTransport.Outcome outcome) =>
-        (outcome.Status, outcome.Body, outcome.Failure);
+    /// <summary>Reads the one outcome once: the status, the body, the failure clause and its failure kind of <paramref name="outcome" />.</summary>
+    private static (int? Status, string? Body, string? Failure, ProbeTransport.FailureKind? FailureKind) Of(ProbeTransport.Outcome outcome) =>
+        (outcome.Status, outcome.Body, outcome.Failure, outcome.FailureKind);
 
     /// <summary>A GET that answers 200 says the status and the full body, and no word for why: an answer is not a failure.</summary>
     [Fact]
@@ -27,11 +27,12 @@ public class ProbeTransportEdgeCaseTests
         using var http = new HttpClient(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.OK, "ok, the node is here")));
 
         var outcome = await ProbeTransport.GetAsync(http, Address, Timeout, new SignallingTimeProvider(), new ProbeTransport.ProbeSendOptions(HttpCompletionOption.ResponseContentRead), CancellationToken.None);
-        var (status, body, failure) = Of(outcome);
+        var (status, body, failure, failureKind) = Of(outcome);
 
         Assert.Equal(200, status);
         Assert.Equal("ok, the node is here", body);
         Assert.Null(failure);
+        Assert.Null(failureKind);
     }
 
     /// <summary>A 404 answered with no body, asked headers-only: the status is surfaced, the body is absent, and no
@@ -42,11 +43,12 @@ public class ProbeTransportEdgeCaseTests
         using var http = new HttpClient(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.NotFound)));
 
         var outcome = await ProbeTransport.GetAsync(http, Address, Timeout, new SignallingTimeProvider(), new ProbeTransport.ProbeSendOptions(HttpCompletionOption.ResponseHeadersRead), CancellationToken.None);
-        var (status, body, failure) = Of(outcome);
+        var (status, body, failure, failureKind) = Of(outcome);
 
         Assert.Equal(404, status);
         Assert.Null(body);
         Assert.Null(failure);
+        Assert.Null(failureKind);
     }
 
     /// <summary>A 404 answered with a body, asked to read it: the status and the body are both surfaced, and no
@@ -57,11 +59,12 @@ public class ProbeTransportEdgeCaseTests
         using var http = new HttpClient(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.NotFound, "no such file")));
 
         var outcome = await ProbeTransport.GetAsync(http, Address, Timeout, new SignallingTimeProvider(), new ProbeTransport.ProbeSendOptions(HttpCompletionOption.ResponseContentRead), CancellationToken.None);
-        var (status, body, failure) = Of(outcome);
+        var (status, body, failure, failureKind) = Of(outcome);
 
         Assert.Equal(404, status);
         Assert.Equal("no such file", body);
         Assert.Null(failure);
+        Assert.Null(failureKind);
     }
 
     /// <summary>A handler that never answers, with the clock advanced past the wait: the call does not throw and
@@ -75,11 +78,12 @@ public class ProbeTransportEdgeCaseTests
         var task = ProbeTransport.GetAsync(http, Address, Timeout, time, new ProbeTransport.ProbeSendOptions(HttpCompletionOption.ResponseContentRead), CancellationToken.None);
         await time.AwaitTimerAndAdvance(Timeout);
         var outcome = await task;
-        var (status, body, failure) = Of(outcome);
+        var (status, body, failure, failureKind) = Of(outcome);
 
         Assert.Null(status);
         Assert.Null(body);
         Assert.Equal(ProbeDefaults.NoAnswerWithin(Timeout), failure);
+        Assert.Equal(ProbeTransport.FailureKind.Timeout, failureKind);
     }
 
     /// <summary>A handler that throws <c>HttpRequestException</c>: the call does not throw and says the shared
@@ -90,11 +94,12 @@ public class ProbeTransportEdgeCaseTests
         using var http = new HttpClient(new StubHandler((_, _) => throw new HttpRequestException("the network failed")));
 
         var outcome = await ProbeTransport.GetAsync(http, Address, Timeout, new SignallingTimeProvider(), new ProbeTransport.ProbeSendOptions(HttpCompletionOption.ResponseContentRead), CancellationToken.None);
-        var (status, body, failure) = Of(outcome);
+        var (status, body, failure, failureKind) = Of(outcome);
 
         Assert.Null(status);
         Assert.Null(body);
         Assert.Equal(ProbeDefaults.NotReadable, failure);
+        Assert.Equal(ProbeTransport.FailureKind.NotReadable, failureKind);
     }
 
     /// <summary>The caller's own cancellation is the one thing the call throws for: a caller that cancels gets the

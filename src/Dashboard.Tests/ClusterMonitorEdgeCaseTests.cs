@@ -23,9 +23,6 @@ namespace Dashboard.Tests;
 /// </summary>
 public class ClusterMonitorEdgeCaseTests
 {
-    private const string StatusUrl = "https://cluster.example.net/cluster.json";
-    private const string ServiceUrl = "https://raw.example.net/org/repo/cluster-status/aks.json";
-
     private readonly SignallingTimeProvider _time = new();
     private readonly EventLog _events = new();
 
@@ -54,14 +51,6 @@ public class ClusterMonitorEdgeCaseTests
 
     private static string Number(double? value) => value is { } number ? number.ToString(CultureInfo.InvariantCulture) : "null";
 
-    private static HttpResponseMessage Answer(HttpRequestMessage request, string? status, string? service) =>
-        request.RequestUri!.AbsoluteUri switch
-        {
-            StatusUrl => status is null ? StubHandler.Answer(HttpStatusCode.NotFound) : StubHandler.Answer(HttpStatusCode.OK, status),
-            ServiceUrl => service is null ? StubHandler.Answer(HttpStatusCode.NotFound) : StubHandler.Answer(HttpStatusCode.OK, service),
-            _ => StubHandler.Answer(HttpStatusCode.OK),
-        };
-
     // ----- the monitor at its making -----
 
     /// <summary>The monitor is asked for its info, and only for it: without one it is said so, naming the
@@ -74,7 +63,7 @@ public class ClusterMonitorEdgeCaseTests
 
         Assert.Equal("info", error.ParamName);
 
-        var info = new ClusterInfo("aks-demo", new Uri(StatusUrl), new Uri(ServiceUrl));
+        var info = new ClusterInfo("aks-demo", new Uri(ClusterFixture.StatusUrl), new Uri(ClusterFixture.ServiceUrl));
         var monitor = new ClusterMonitor(info, null!, null!, null!, null!);
 
         Assert.Same(info, monitor.Info);
@@ -90,8 +79,8 @@ public class ClusterMonitorEdgeCaseTests
     [Fact]
     public void TheReadingTheTopologyDoesNotNameStandsAbsentFromTheStart()
     {
-        var withStatus = Monitor(new ClusterInfo("aks-demo", new Uri(StatusUrl), null), new StubHandler(_ => StubHandler.Answer(HttpStatusCode.NotFound)));
-        var withService = Monitor(new ClusterInfo("aks-demo", null, new Uri(ServiceUrl)), new StubHandler(_ => StubHandler.Answer(HttpStatusCode.NotFound)));
+        var withStatus = Monitor(new ClusterInfo("aks-demo", new Uri(ClusterFixture.StatusUrl), null), new StubHandler(_ => StubHandler.Answer(HttpStatusCode.NotFound)));
+        var withService = Monitor(new ClusterInfo("aks-demo", null, new Uri(ClusterFixture.ServiceUrl)), new StubHandler(_ => StubHandler.Answer(HttpStatusCode.NotFound)));
         var withNeither = Monitor(new ClusterInfo("aks-demo"), new StubHandler(_ => StubHandler.Answer(HttpStatusCode.NotFound)));
 
         Assert.Null(withStatus.Service);
@@ -139,7 +128,7 @@ public class ClusterMonitorEdgeCaseTests
     public async Task ACheckTheCallerCancelsThrowsAndStandsWhereItStood()
     {
         var handler = new StubHandler((request, cancellation) => StubHandler.NeverAsync(cancellation));
-        var monitor = Monitor(new ClusterInfo("aks-demo", new Uri(StatusUrl), new Uri(ServiceUrl)), handler);
+        var monitor = Monitor(new ClusterInfo("aks-demo", new Uri(ClusterFixture.StatusUrl), new Uri(ClusterFixture.ServiceUrl)), handler);
         var changes = 0;
         monitor.Changed += () => Interlocked.Increment(ref changes);
 
@@ -162,7 +151,7 @@ public class ClusterMonitorEdgeCaseTests
     public async Task TheOneFileThatIsNamedRaisesChangedWithEveryReading()
     {
         string? status = Status();
-        var monitor = Monitor(new ClusterInfo("aks-demo", new Uri(StatusUrl), null), new StubHandler(request => Answer(request, status, null)));
+        var monitor = Monitor(new ClusterInfo("aks-demo", new Uri(ClusterFixture.StatusUrl), null), new StubHandler(request => ClusterFixture.Answer(request, status, null)));
         var changes = 0;
         monitor.Changed += () => Interlocked.Increment(ref changes);
 
@@ -189,12 +178,12 @@ public class ClusterMonitorEdgeCaseTests
         string? service = ClusterFixture.Sample("aks.json");
         var handler = new StubHandler(request =>
         {
-            bool isStatus = request.RequestUri!.AbsoluteUri == StatusUrl;
+            bool isStatus = request.RequestUri!.AbsoluteUri == ClusterFixture.StatusUrl;
             string? body = isStatus ? status : service;
             return body is null ? StubHandler.Answer(isStatus ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.InternalServerError)
                 : StubHandler.Answer(HttpStatusCode.OK, body);
         });
-        var monitor = Monitor(new ClusterInfo("aks-demo", new Uri(StatusUrl), new Uri(ServiceUrl)), handler);
+        var monitor = Monitor(new ClusterInfo("aks-demo", new Uri(ClusterFixture.StatusUrl), new Uri(ClusterFixture.ServiceUrl)), handler);
 
         await monitor.CheckAsync(CancellationToken.None);
         Assert.Equal(SourceState.Read, monitor.Status!.State);
@@ -220,7 +209,7 @@ public class ClusterMonitorEdgeCaseTests
     public async Task AnAnswerThatIsNotTheFileIsAReadingThatSaysWhy()
     {
         string body = "{}";
-        var monitor = Monitor(new ClusterInfo("aks-demo", new Uri(StatusUrl), null), new StubHandler(_ => StubHandler.Answer(HttpStatusCode.OK, body)));
+        var monitor = Monitor(new ClusterInfo("aks-demo", new Uri(ClusterFixture.StatusUrl), null), new StubHandler(_ => StubHandler.Answer(HttpStatusCode.OK, body)));
 
         await monitor.CheckAsync(CancellationToken.None);
         Assert.Equal(new SourceReading<ClusterStatus>(SourceState.Malformed, Detail: "the file has neither nodes nor namespaces"), monitor.Status);
@@ -242,7 +231,7 @@ public class ClusterMonitorEdgeCaseTests
     public async Task ACheckThatNamesNoEnvironmentSaysNoEnvironmentInItsEvents()
     {
         string? status = Status();
-        var monitor = Monitor(new ClusterInfo("aks-demo", new Uri(StatusUrl), null), new StubHandler(request => Answer(request, status, null)));
+        var monitor = Monitor(new ClusterInfo("aks-demo", new Uri(ClusterFixture.StatusUrl), null), new StubHandler(request => ClusterFixture.Answer(request, status, null)));
 
         await monitor.CheckAsync(CancellationToken.None);
         status = Status().Replace("\"restarts\": 7", "\"restarts\": 9", StringComparison.Ordinal);
@@ -262,7 +251,7 @@ public class ClusterMonitorEdgeCaseTests
     public async Task AStatusThatStopsBeingLiveLeavesAGapInTheSamples()
     {
         var status = Status();
-        var monitor = Monitor(new ClusterInfo("aks-demo", new Uri(StatusUrl), null), new StubHandler(request => Answer(request, status, null)));
+        var monitor = Monitor(new ClusterInfo("aks-demo", new Uri(ClusterFixture.StatusUrl), null), new StubHandler(request => ClusterFixture.Answer(request, status, null)));
 
         await monitor.CheckAsync(CancellationToken.None);
         _time.Advance(TimeSpan.FromSeconds(61));
@@ -281,7 +270,7 @@ public class ClusterMonitorEdgeCaseTests
     public async Task ANodeThatSaysNoCpuUsageIsNoPointOfTheCpuTrend()
     {
         string? status = OneNode(null, 2147483648);
-        var monitor = Monitor(new ClusterInfo("aks-demo", new Uri(StatusUrl), null), new StubHandler(request => Answer(request, status, null)));
+        var monitor = Monitor(new ClusterInfo("aks-demo", new Uri(ClusterFixture.StatusUrl), null), new StubHandler(request => ClusterFixture.Answer(request, status, null)));
 
         await monitor.CheckAsync(CancellationToken.None);
         status = OneNode(400, 2147483648);
@@ -301,7 +290,7 @@ public class ClusterMonitorEdgeCaseTests
     public async Task AUsageThatIsZeroIsAReadingInTheTrend()
     {
         string? status = OneNode(0, 2147483648);
-        var monitor = Monitor(new ClusterInfo("aks-demo", new Uri(StatusUrl), null), new StubHandler(request => Answer(request, status, null)));
+        var monitor = Monitor(new ClusterInfo("aks-demo", new Uri(ClusterFixture.StatusUrl), null), new StubHandler(request => ClusterFixture.Answer(request, status, null)));
 
         await monitor.CheckAsync(CancellationToken.None);
         status = OneNode(800, 2147483648);
@@ -319,7 +308,7 @@ public class ClusterMonitorEdgeCaseTests
     public async Task TheSamplesKeepOnlyTheTrendLengthOfReadings()
     {
         string? status = OneNode(50, 2147483648);
-        var monitor = Monitor(new ClusterInfo("aks-demo", new Uri(StatusUrl), null), new StubHandler(request => Answer(request, status, null)));
+        var monitor = Monitor(new ClusterInfo("aks-demo", new Uri(ClusterFixture.StatusUrl), null), new StubHandler(request => ClusterFixture.Answer(request, status, null)));
 
         await monitor.CheckAsync(CancellationToken.None);
         status = OneNode(100, 2147483648);

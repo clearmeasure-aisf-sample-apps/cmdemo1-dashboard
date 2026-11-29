@@ -23,23 +23,12 @@ namespace Dashboard.Tests;
 /// </summary>
 public class ClusterReaderEdgeCaseTests
 {
-    private const string StatusUrl = "https://cluster.example.net/cluster.json";
-    private const string ServiceUrl = "https://raw.example.net/org/repo/cluster-status/aks.json";
-
     private readonly SignallingTimeProvider _time = new();
 
     private static ClusterReader Reader(StubHandler handler, TimeProvider time, TimeSpan? timeout = null) =>
         timeout is { } limit
             ? new ClusterReader(new HttpClient(handler), time) { Timeout = limit }
             : new ClusterReader(new HttpClient(handler), time);
-
-    private static HttpResponseMessage Answer(HttpRequestMessage request, string? status, string? service) =>
-        request.RequestUri!.AbsoluteUri switch
-        {
-            StatusUrl => status is null ? StubHandler.Answer(HttpStatusCode.NotFound) : StubHandler.Answer(HttpStatusCode.OK, status),
-            ServiceUrl => service is null ? StubHandler.Answer(HttpStatusCode.NotFound) : StubHandler.Answer(HttpStatusCode.OK, service),
-            _ => StubHandler.Answer(HttpStatusCode.OK),
-        };
 
     // ----- the reader at its making
 
@@ -80,7 +69,7 @@ public class ClusterReaderEdgeCaseTests
         var handler = new StubHandler(_ => StubHandler.Answer(HttpStatusCode.NotFound));
         var reader = new ClusterReader(new HttpClient(handler), null!);
 
-        var error = await Assert.ThrowsAsync<ArgumentNullException>(() => reader.ReadStatusAsync(new Uri(StatusUrl), CancellationToken.None));
+        var error = await Assert.ThrowsAsync<ArgumentNullException>(() => reader.ReadStatusAsync(new Uri(ClusterFixture.StatusUrl), CancellationToken.None));
 
         Assert.Equal("timeProvider", error.ParamName);
         Assert.Empty(handler.RequestedUrls);
@@ -96,10 +85,10 @@ public class ClusterReaderEdgeCaseTests
     {
         string status = ClusterFixture.Sample("cluster.json");
         string service = ClusterFixture.Sample("aks.json");
-        var reader = Reader(new StubHandler(request => Answer(request, status, service)), _time, TimeSpan.FromMilliseconds(1));
+        var reader = Reader(new StubHandler(request => ClusterFixture.Answer(request, status, service)), _time, TimeSpan.FromMilliseconds(1));
 
-        Assert.Equal(SourceState.Read, (await reader.ReadStatusAsync(new Uri(StatusUrl), CancellationToken.None)).State);
-        Assert.Equal(SourceState.Read, (await reader.ReadServiceAsync(new Uri(ServiceUrl), CancellationToken.None)).State);
+        Assert.Equal(SourceState.Read, (await reader.ReadStatusAsync(new Uri(ClusterFixture.StatusUrl), CancellationToken.None)).State);
+        Assert.Equal(SourceState.Read, (await reader.ReadServiceAsync(new Uri(ClusterFixture.ServiceUrl), CancellationToken.None)).State);
     }
 
     /// <summary>The answer that takes longer than the timeout is Unavailable at the seconds the timeout says:
@@ -111,12 +100,12 @@ public class ClusterReaderEdgeCaseTests
         var never = new StubHandler((request, cancellation) => StubHandler.NeverAsync(cancellation));
 
         var atThree = Reader(never, _time, TimeSpan.FromSeconds(3));
-        var status = atThree.ReadStatusAsync(new Uri(StatusUrl), CancellationToken.None);
+        var status = atThree.ReadStatusAsync(new Uri(ClusterFixture.StatusUrl), CancellationToken.None);
         await _time.AwaitTimerAndAdvance(TimeSpan.FromSeconds(3));
         Assert.Equal(new SourceReading<ClusterStatus>(SourceState.Unavailable, Detail: "no answer within 3 s"), await status);
 
         var atOneAndHalf = Reader(never, _time, TimeSpan.FromSeconds(1.5));
-        var service = atOneAndHalf.ReadServiceAsync(new Uri(ServiceUrl), CancellationToken.None);
+        var service = atOneAndHalf.ReadServiceAsync(new Uri(ClusterFixture.ServiceUrl), CancellationToken.None);
         await _time.AwaitTimerAndAdvance(TimeSpan.FromSeconds(1.5));
 
         Assert.Equal(new SourceReading<AksService>(SourceState.Unavailable, Detail: "no answer within 2 s"), await service);
@@ -132,7 +121,7 @@ public class ClusterReaderEdgeCaseTests
     {
         var reader = Reader(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.OK, ClusterFixture.Sample("cluster.json"))), _time);
 
-        var reading = await reader.ReadStatusAsync(new Uri(StatusUrl), CancellationToken.None);
+        var reading = await reader.ReadStatusAsync(new Uri(ClusterFixture.StatusUrl), CancellationToken.None);
 
         Assert.Equal(SourceState.Read, reading.State);
         Assert.Null(reading.Detail);
@@ -155,7 +144,7 @@ public class ClusterReaderEdgeCaseTests
     {
         var reader = Reader(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.OK, """{ "nodes": [] }""")), _time);
 
-        var reading = await reader.ReadStatusAsync(new Uri(StatusUrl), CancellationToken.None);
+        var reading = await reader.ReadStatusAsync(new Uri(ClusterFixture.StatusUrl), CancellationToken.None);
 
         Assert.Equal(SourceState.Read, reading.State);
         Assert.Null(reading.Detail);
@@ -179,12 +168,12 @@ public class ClusterReaderEdgeCaseTests
 
         Assert.Equal(
             new SourceReading<ClusterStatus>(SourceState.Malformed, Detail: "the file does not contain a JSON object"),
-            await reader.ReadStatusAsync(new Uri(StatusUrl), CancellationToken.None));
+            await reader.ReadStatusAsync(new Uri(ClusterFixture.StatusUrl), CancellationToken.None));
 
         body = "  \n ";
         Assert.Equal(
             new SourceReading<ClusterStatus>(SourceState.Malformed, Detail: "the file is empty"),
-            await reader.ReadStatusAsync(new Uri(StatusUrl), CancellationToken.None));
+            await reader.ReadStatusAsync(new Uri(ClusterFixture.StatusUrl), CancellationToken.None));
     }
 
     // ----- the service, read with its facts -----
@@ -197,7 +186,7 @@ public class ClusterReaderEdgeCaseTests
     {
         var reader = Reader(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.OK, ClusterFixture.Sample("aks.json"))), _time);
 
-        var reading = await reader.ReadServiceAsync(new Uri(ServiceUrl), CancellationToken.None);
+        var reading = await reader.ReadServiceAsync(new Uri(ClusterFixture.ServiceUrl), CancellationToken.None);
 
         Assert.Equal(SourceState.Read, reading.State);
         Assert.Null(reading.Detail);
@@ -221,7 +210,7 @@ public class ClusterReaderEdgeCaseTests
     {
         var reader = Reader(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.OK, """{ "powerState": "Stopped" }""")), _time);
 
-        var reading = await reader.ReadServiceAsync(new Uri(ServiceUrl), CancellationToken.None);
+        var reading = await reader.ReadServiceAsync(new Uri(ClusterFixture.ServiceUrl), CancellationToken.None);
 
         Assert.Equal(SourceState.Read, reading.State);
         Assert.Null(reading.Detail);
@@ -248,18 +237,18 @@ public class ClusterReaderEdgeCaseTests
 
         Assert.Equal(
             new SourceReading<AksService>(SourceState.Malformed, Detail: "the file does not contain a JSON object"),
-            await reader.ReadServiceAsync(new Uri(ServiceUrl), CancellationToken.None));
+            await reader.ReadServiceAsync(new Uri(ClusterFixture.ServiceUrl), CancellationToken.None));
 
         body = """{ "name": "aks-cmdemo3" }""";
         Assert.Equal(
             new SourceReading<AksService>(SourceState.Malformed, Detail: "the file says nothing about the service: no availability, no powerState and no provisioningState"),
-            await reader.ReadServiceAsync(new Uri(ServiceUrl), CancellationToken.None));
+            await reader.ReadServiceAsync(new Uri(ClusterFixture.ServiceUrl), CancellationToken.None));
 
         body = "  \n ";
 
         Assert.Equal(
             new SourceReading<AksService>(SourceState.Malformed, Detail: "the file is empty"),
-            await reader.ReadServiceAsync(new Uri(ServiceUrl), CancellationToken.None));
+            await reader.ReadServiceAsync(new Uri(ClusterFixture.ServiceUrl), CancellationToken.None));
     }
 
     // ----- the address and the cancellation
@@ -292,16 +281,16 @@ public class ClusterReaderEdgeCaseTests
         var reader = Reader(never, _time);
 
         using var during = new CancellationTokenSource();
-        var status = reader.ReadStatusAsync(new Uri(StatusUrl), during.Token);
+        var status = reader.ReadStatusAsync(new Uri(ClusterFixture.StatusUrl), during.Token);
         await _time.TimerCreatedAsync();
         during.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => status);
 
         using var before = new CancellationTokenSource();
         before.Cancel();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => reader.ReadStatusAsync(new Uri(StatusUrl), before.Token));
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => reader.ReadServiceAsync(new Uri(ServiceUrl), before.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => reader.ReadStatusAsync(new Uri(ClusterFixture.StatusUrl), before.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => reader.ReadServiceAsync(new Uri(ClusterFixture.ServiceUrl), before.Token));
 
-        Assert.Equal([StatusUrl, StatusUrl, ServiceUrl], never.RequestedUrls);
+        Assert.Equal([ClusterFixture.StatusUrl, ClusterFixture.StatusUrl, ClusterFixture.ServiceUrl], never.RequestedUrls);
     }
 }

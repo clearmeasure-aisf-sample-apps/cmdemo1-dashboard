@@ -4,17 +4,14 @@ namespace Dashboard.Tests;
 
 public class ClusterMonitorTests
 {
-    private const string StatusUrl = "https://cluster.example.net/cluster.json";
-    private const string ServiceUrl = "https://raw.example.net/org/repo/cluster-status/aks.json";
-
-    private const string WithCluster = """
+    private const string WithCluster = $$"""
         {
           "system": { "slug": "demo", "name": "Demo" },
           "environments": [
             { "name": "tdd", "namespace": "cmdemo3-tdd", "deployables": [ { "name": "ui", "nodes": [ { "name": "tdd/ui", "url": "https://tdd.example.net" } ] } ] }
           ],
-          "cluster": { "name": "aks-demo", "statusUrl": "https://cluster.example.net/cluster.json",
-                       "serviceUrl": "https://raw.example.net/org/repo/cluster-status/aks.json" }
+          "cluster": { "name": "aks-demo", "statusUrl": "{{ClusterFixture.StatusUrl}}",
+                       "serviceUrl": "{{ClusterFixture.ServiceUrl}}" }
         }
         """;
 
@@ -38,12 +35,8 @@ public class ClusterMonitorTests
             .Replace("2026-10-06T20:15:30Z", TimeText.Iso(_time.GetUtcNow()), StringComparison.Ordinal);
 
     private static HttpResponseMessage Answer(HttpRequestMessage request, string? status, string? service) =>
-        request.RequestUri!.AbsoluteUri switch
-        {
-            StatusUrl => status is null ? StubHandler.Answer(HttpStatusCode.NotFound) : StubHandler.Answer(HttpStatusCode.OK, status),
-            ServiceUrl => service is null ? StubHandler.Answer(HttpStatusCode.NotFound) : StubHandler.Answer(HttpStatusCode.OK, service),
-            _ => StubHandler.Answer(HttpStatusCode.OK, request.RequestUri.AbsolutePath == "/_version" ? """{"version":"2.4.21"}""" : "Healthy"),
-        };
+        ClusterFixture.Answer(request, status, service,
+            request.RequestUri!.AbsolutePath == "/_version" ? """{"version":"2.4.21"}""" : "Healthy");
 
     private static IEnumerable<string> ClusterEvents(DashboardMonitor monitor) =>
         monitor.Events.Newest.Where(entry => entry.Kind == EventKind.Cluster).Select(entry => entry.Text);
@@ -59,8 +52,8 @@ public class ClusterMonitorTests
         await monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
         await monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
 
-        Assert.Equal(2, handler.RequestedUrls.Count(address => address == StatusUrl));
-        Assert.Equal(2, handler.RequestedUrls.Count(address => address == ServiceUrl));
+        Assert.Equal(2, handler.RequestedUrls.Count(address => address == ClusterFixture.StatusUrl));
+        Assert.Equal(2, handler.RequestedUrls.Count(address => address == ClusterFixture.ServiceUrl));
         Assert.All(
             handler.Requests.Where(request => request.RequestUri!.Host != "tdd.example.net"),
             request => Assert.Equal("no-store", NodeProberMother.FetchOption(request, "cache")));
@@ -93,13 +86,13 @@ public class ClusterMonitorTests
     public async Task AnAddressTheTopologyDoesNotNameIsNotRead()
     {
         var handler = new StubHandler(request => Answer(request, Status(), null));
-        var monitor = Monitor(handler, WithCluster.Replace(""" "serviceUrl": "https://raw.example.net/org/repo/cluster-status/aks.json" """.Trim(), "\"serviceUrl\": null", StringComparison.Ordinal));
+        var monitor = Monitor(handler, WithCluster.Replace($$""" "serviceUrl": "{{ClusterFixture.ServiceUrl}}" """.Trim(), "\"serviceUrl\": null", StringComparison.Ordinal));
 
         await monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
 
         Assert.Null(monitor.Cluster!.Service);
         Assert.Equal(SourceState.Read, monitor.Cluster.Status!.State);
-        Assert.DoesNotContain(ServiceUrl, handler.RequestedUrls);
+        Assert.DoesNotContain(ClusterFixture.ServiceUrl, handler.RequestedUrls);
     }
 
     [Fact]
@@ -120,8 +113,8 @@ public class ClusterMonitorTests
     {
         var handler = new StubHandler(request => request.RequestUri!.AbsoluteUri switch
         {
-            StatusUrl => throw new HttpRequestException("Failed to fetch"),
-            ServiceUrl => StubHandler.Answer(HttpStatusCode.OK, "<!DOCTYPE html>"),
+            ClusterFixture.StatusUrl => throw new HttpRequestException("Failed to fetch"),
+            ClusterFixture.ServiceUrl => StubHandler.Answer(HttpStatusCode.OK, "<!DOCTYPE html>"),
             _ => Answer(request, null, null),
         });
         var monitor = Monitor(handler);
@@ -138,18 +131,18 @@ public class ClusterMonitorTests
     public async Task AnotherStatusAndAnAnswerThatNeverComesAreUnavailable()
     {
         var reader = new ClusterReader(
-            new HttpClient(new StubHandler((request, cancellation) => request.RequestUri!.AbsoluteUri == StatusUrl
+            new HttpClient(new StubHandler((request, cancellation) => request.RequestUri!.AbsoluteUri == ClusterFixture.StatusUrl
                 ? StubHandler.NeverAsync(cancellation)
                 : Task.FromResult(StubHandler.Answer(HttpStatusCode.ServiceUnavailable)))),
             _time);
 
-        var status = reader.ReadStatusAsync(new Uri(StatusUrl), CancellationToken.None);
+        var status = reader.ReadStatusAsync(new Uri(ClusterFixture.StatusUrl), CancellationToken.None);
         await _time.AwaitTimerAndAdvance(NodeProber.DefaultTimeout);
 
         Assert.Equal(new SourceReading<ClusterStatus>(SourceState.Unavailable, Detail: "no answer within 10 s"), await status);
         Assert.Equal(
             new SourceReading<AksService>(SourceState.Unavailable, Detail: "the address answered HTTP 503"),
-            await reader.ReadServiceAsync(new Uri(ServiceUrl), CancellationToken.None));
+            await reader.ReadServiceAsync(new Uri(ClusterFixture.ServiceUrl), CancellationToken.None));
     }
 
     [Fact]

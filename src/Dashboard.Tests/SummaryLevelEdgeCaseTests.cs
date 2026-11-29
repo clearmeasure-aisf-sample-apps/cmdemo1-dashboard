@@ -124,19 +124,19 @@ public class SummaryLevelEdgeCaseTests
     /// healthy, healthy ones waiting on the rest, and a problem - a problem outranking a pending check - each on
     /// two nodes, and the same boundaries on the single node.</summary>
     [Theory]
-    [InlineData(0, 0, 0, SummaryLevel.Empty)]
-    [InlineData(2, 2, 0, SummaryLevel.AllHealthy)]
-    [InlineData(2, 1, 1, SummaryLevel.Pending)]
-    [InlineData(2, 1, 0, SummaryLevel.Problems)]
-    [InlineData(2, 0, 1, SummaryLevel.Problems)]
-    [InlineData(1, 1, 0, SummaryLevel.AllHealthy)]
-    [InlineData(1, 0, 1, SummaryLevel.Pending)]
-    [InlineData(1, 0, 0, SummaryLevel.Problems)]
-    public void TheLevelHealthSummaryTakesFromExactCounts(int total, int healthy, int pending, SummaryLevel level)
+    [InlineData(0, 0, 0, SummaryLevel.Empty, 0)]
+    [InlineData(2, 2, 0, SummaryLevel.AllHealthy, 0)]
+    [InlineData(2, 1, 1, SummaryLevel.Pending, 0)]
+    [InlineData(2, 1, 0, SummaryLevel.Problems, 1)]
+    [InlineData(2, 0, 1, SummaryLevel.Problems, 1)]
+    [InlineData(1, 1, 0, SummaryLevel.AllHealthy, 0)]
+    [InlineData(1, 0, 1, SummaryLevel.Pending, 0)]
+    [InlineData(1, 0, 0, SummaryLevel.Problems, 1)]
+    public void TheLevelHealthSummaryTakesFromExactCounts(int total, int healthy, int pending, SummaryLevel level, int expectedNotHealthy)
     {
         var summary = HealthSummary.Of(total, healthy, pending);
 
-        Assert.Equal(total - healthy - pending, summary.NotHealthy);
+        Assert.Equal(expectedNotHealthy, summary.NotHealthy);
         Assert.Equal(level, summary.Level);
     }
 

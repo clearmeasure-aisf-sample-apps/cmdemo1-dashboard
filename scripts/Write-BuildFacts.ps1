@@ -534,5 +534,6 @@ catch {
     exit 1
 }
 
+# The facts are already in the file the dashboard reads; the log keeps the SKIP/PASS/FAIL lines only, so a rerun of the
+# same scenario logs byte-identically (builtAt moves with the clock, the file is the record of the value it held).
 Write-LogLine "==> $OutputPath"
-Write-LogLine $json

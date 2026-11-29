@@ -40,7 +40,7 @@ public static class RuntimePayloadBuilder
     private const string NotProbed = "Not probed";
 
     /// <summary>The label of a neutral tile whose address is not known.</summary>
-    private const string NoAddress = "No address";
+    internal const string NoAddress = "No address";
 
     /// <summary>The muted line of a node tile whose clients are all probed for liveness only (<see cref="RuntimeDependencyTiles.OnlyProbesLiveness"/>).</summary>
     internal const string LivenessLine = "probe Liveness leaves it alone";
@@ -375,13 +375,13 @@ public static class RuntimePayloadBuilder
 
         if (entry is not null)
         {
-            return node.Kind == RuntimeNodeKind.FrontDoor ? FrontDoorTile(ctx, node, entry) : WebAppTile(ctx, node, entry, environment!);
+            return node.Kind == RuntimeNodeKind.FrontDoor ? RuntimeFrontDoorTiles.Tile(ctx, node, entry) : WebAppTile(ctx, node, entry, environment!);
         }
 
         return node.Kind switch
         {
             RuntimeNodeKind.StaticSite => UncheckedStaticSiteTile(ctx, node),
-            RuntimeNodeKind.FrontDoor when node.Url is null => UndeployedFrontDoorTile(node),
+            RuntimeNodeKind.FrontDoor when node.Url is null => RuntimeFrontDoorTiles.Undeployed(node),
             RuntimeNodeKind.WebApp or RuntimeNodeKind.FrontDoor => NotInTopologyTile(node),
             RuntimeNodeKind.Other when node.Url is { } url => OtherNodeTile(node, url),
             _ => UnprobedNodeTile(ctx, node),
@@ -399,13 +399,6 @@ public static class RuntimePayloadBuilder
         return UnprobedUnder(ctx, node, why, node.Url is null ? "its address is not in this deployment" : node.Url.Host);
     }
 
-    /// <summary>A Front Door endpoint the deployment found no address for: not deployed yet.</summary>
-    private static RuntimeTile UndeployedFrontDoorTile(RuntimeNode node) =>
-        NeutralTile(
-            node,
-            NoAddress,
-            "endpoint not deployed yet",
-            $"{node.Name}: the deployment found no such endpoint in the Front Door profile. Deploy the dashboard again once the environment has it.");
 
     /// <summary>A web app or Front Door endpoint whose address the loaded topology does not have: not checked.</summary>
     private static RuntimeTile NotInTopologyTile(RuntimeNode node) =>
@@ -535,8 +528,8 @@ public static class RuntimePayloadBuilder
     private static RuntimeTile WebAppTile(RuntimeTileContext ctx, RuntimeNode node, Entry entry, EnvironmentStatus environment)
     {
         var target = entry.Target;
-        var lines = new List<RuntimeTileLine> { VersionLine(target, entry.Deployable) };
-        if (PinnedLine(environment.AssessVersions(entry.Deployable), target) is { } pinned)
+        var lines = new List<RuntimeTileLine> { RuntimeFrontDoorTiles.VersionLine(target, entry.Deployable) };
+        if (RuntimeFrontDoorTiles.PinnedLine(environment.AssessVersions(entry.Deployable), target) is { } pinned)
         {
             lines.Add(pinned);
         }
@@ -554,7 +547,7 @@ public static class RuntimePayloadBuilder
             lines.Add(ChecksLine(detail));
         }
 
-        return Checked(ctx, node, target, lines, HealthDetailText.Failed(target.HealthDetail)) with
+        return RuntimeFrontDoorTiles.Checked(ctx, node, target, lines, HealthDetailText.Failed(target.HealthDetail)) with
         {
             Link = RuntimeTargetLink.To(target, LinkSet.LiveMetrics, node.Name),
             NameLink = RuntimeTargetLink.To(target, LinkSet.Portal, node.Name),
@@ -665,131 +658,12 @@ public static class RuntimePayloadBuilder
 
     private static string Errors(int errors) => Plural.Of(errors, "error");
 
-    private static RuntimeTile FrontDoorTile(RuntimeTileContext ctx, RuntimeNode node, Entry entry)
-    {
-        var assessment = entry.Assessment;
-        var lines = new List<RuntimeTileLine> { VersionLine(entry.Target, null) };
-        lines.Add(assessment.State switch
-        {
-            ServingState.Primary when assessment.Rotation is { } rotation => new RuntimeTileLine(
-                assessment.Serving.Count == rotation.Count
-                    ? string.Create(CultureInfo.InvariantCulture, $"rotates over {rotation.Count} regions")
-                    : string.Create(CultureInfo.InvariantCulture, $"rotates over {assessment.Serving.Count} of {rotation.Count} regions"),
-                RuntimeLineTone.Plain),
-            ServingState.Primary => new RuntimeTileLine($"routes to {assessment.Expected!.Label} (priority 1)", RuntimeLineTone.Plain),
-            ServingState.FailedOver => new RuntimeTileLine($"routes to {assessment.Expected!.Label} (failed over)", RuntimeLineTone.Serving),
-            ServingState.Down => new RuntimeTileLine("no healthy origin", RuntimeLineTone.Plain),
-            ServingState.NoNodes => new RuntimeTileLine("no origins in the topology", RuntimeLineTone.Muted),
-            _ => new RuntimeTileLine("origins being checked", RuntimeLineTone.Muted),
-        });
-        lines.Add(assessment.FrontDoor switch
-        {
-            FrontDoorAgreement.Agrees => new RuntimeTileLine("agrees with the web apps", RuntimeLineTone.Ok),
-            FrontDoorAgreement.Disagrees => new RuntimeTileLine("disagrees with the web apps", RuntimeLineTone.Warn),
-            _ => new RuntimeTileLine("being compared with the web apps", RuntimeLineTone.Muted),
-        });
-        return Checked(ctx, node, entry.Target, lines, assessment.FrontDoorText) with
-        {
-            NameLink = RuntimeTargetLink.To(entry.Target, LinkSet.FrontDoor, entry.Deployable.Info.Name),
-        };
-    }
-
-    private static RuntimeTile Checked(RuntimeTileContext ctx, RuntimeNode node, TargetStatus target, List<RuntimeTileLine> lines, string? note = null)
-    {
-        var last = target.Last;
-        var facts = last switch
-        {
-            null => "not checked yet",
-            { StatusCode: null } => ProbeDefaults.NoAnswer,
-            _ => HistoryText.ResultFacts(last, PartSeparator),
-        };
-
-        return new RuntimeTile(
-            node.Alias,
-            RuntimeStateMapping.StateOf(target.State),
-            HealthClassifier.Label(target.State),
-            facts,
-            lines,
-            HistoryWords(target),
-            CheckedTitle(ctx, node, target, note));
-    }
-
     /// <summary>
-    /// The title of a checked node: its name and state label, its address, when its health check last found it
-    /// (with the probe's own detail where it has one), what its recent history says, and the optional note the
-    /// caller appends (#2528).
+    /// Where a version leads: the release in Octopus Deploy, or else the commit of the build with that version.
+    /// Forwards to <see cref="RuntimeFrontDoorTiles.VersionLink" /> (#2557).
     /// </summary>
-    private static string CheckedTitle(RuntimeTileContext ctx, RuntimeNode node, TargetStatus target, string? note)
-    {
-        var last = target.Last;
-        var title = new List<string> { $"{node.Name}: {HealthClassifier.Label(target.State)}", target.Url.AbsoluteUri };
-        if (last is not null)
-        {
-            title.Add($"Last check {TimeText.Clock(last.CheckedAt, ctx.Zone)}{(last.Detail is { } detail ? $": {detail}" : string.Empty)}");
-        }
-
-        title.Add(HistoryText.Describe(target.History));
-        if (note is not null)
-        {
-            title.Add(note);
-        }
-
-        return string.Join('\n', title);
-    }
-
-    /// <summary>The state words of a checked node's recent history, one per result (#2528).</summary>
-    private static IReadOnlyList<string> HistoryWords(TargetStatus target) =>
-        [.. target.History.Select(result => RuntimeStateMapping.StateOf(result.State))];
-
-    /// <summary>
-    /// The version a node runs. A web app's version leads to its release in Octopus Deploy, or else to the commit its
-    /// build names for that version; a Front Door endpoint (no deployable given) answers with the version of whichever
-    /// node served, so its version is no link.
-    /// </summary>
-    private static RuntimeTileLine VersionLine(TargetStatus target, DeployableStatus? deployable)
-    {
-        if (target.Version is not { } version)
-        {
-            return new RuntimeTileLine("version not known", RuntimeLineTone.Muted);
-        }
-
-        return RuntimeTileLine.Of(RuntimeLineTone.Strong, [new RuntimeTextPart("version "), new RuntimeTextPart(version, deployable is null ? null : VersionLink(deployable, version))]);
-    }
-
-    /// <summary>Where a version leads: the release in Octopus Deploy, or else the commit of the build with that version.</summary>
-    public static RuntimeLink? VersionLink(DeployableStatus deployable, string version)
-    {
-        ArgumentNullException.ThrowIfNull(deployable);
-        if (LinkText.Release(deployable.Info.ProjectUrl, version) is { } release)
-        {
-            return RuntimeLink.To(release, LinkText.ReleaseTitle(deployable.Info.Name, version));
-        }
-
-        return deployable.Build is { CommitUrl: { } commit, Commit: { } sha } build && string.Equals(build.Version, version, StringComparison.OrdinalIgnoreCase)
-            ? RuntimeLink.To(commit, LinkText.CommitTitle(sha))
-            : null;
-    }
-
-    /// <summary>This node's part of the comparison with the version pinned in Git; null when nothing is pinned for the environment.</summary>
-    private static RuntimeTileLine? PinnedLine(VersionAssessment? versions, TargetStatus target)
-    {
-        if (versions is null)
-        {
-            return null;
-        }
-
-        var label = target.Label;
-        bool Has(IReadOnlyList<NodeVersion> nodes) => nodes.Any(node => node.Label == label);
-        return versions.State switch
-        {
-            VersionState.Pending => new RuntimeTileLine("reading the pinned version", RuntimeLineTone.Unknown),
-            VersionState.NotDeployed => new RuntimeTileLine("no pinned version", RuntimeLineTone.Unknown),
-            VersionState.PinnedUnknown => new RuntimeTileLine("pinned version not known", RuntimeLineTone.Unknown),
-            _ when Has(versions.Differing) => new RuntimeTileLine($"differs from pinned {versions.Pinned}", RuntimeLineTone.Differs),
-            _ when Has(versions.Matching) => new RuntimeTileLine($"pinned {versions.Pinned}: in sync", RuntimeLineTone.InSync),
-            _ => new RuntimeTileLine($"pinned {versions.Pinned}: not compared", RuntimeLineTone.Unknown),
-        };
-    }
+    public static RuntimeLink? VersionLink(DeployableStatus deployable, string version) =>
+        RuntimeFrontDoorTiles.VersionLink(deployable, version);
 
     /// <summary>
     /// The runtime view's update from the monitor's current state, as one value: the environment, the dashboard's

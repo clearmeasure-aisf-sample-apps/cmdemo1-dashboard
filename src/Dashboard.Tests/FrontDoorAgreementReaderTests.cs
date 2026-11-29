@@ -73,9 +73,9 @@ public class FrontDoorAgreementReaderTests
         _ => new ServingAssessment(ServingState.Primary, NodeHealths.Primary(Healthy, "westus3"), null, null),
     };
 
-    // The builder's Front Door tile is private, and its entry with it: the only road to the arm the public build
-    // never reaches runs through them, stood on the way the repo's other surface tests stand on private members.
-    private static readonly MethodInfo FrontDoorTile = typeof(RuntimePayloadBuilder).GetMethod("FrontDoorTile", BindingFlags.NonPublic | BindingFlags.Static)!;
+    // The Front Door tile is private to RuntimeFrontDoorTiles (#2557): the only road to the arm the public build
+    // never reaches runs through it, stood on the way the repo's other surface tests stand on private members.
+    private static readonly MethodInfo FrontDoorTile = typeof(RuntimeFrontDoorTiles).GetMethod(nameof(RuntimeFrontDoorTiles.Tile), BindingFlags.NonPublic | BindingFlags.Static)!;
     private static readonly Type Entry = typeof(RuntimePayloadBuilder).GetNestedType("Entry", BindingFlags.NonPublic)!;
     private static readonly Type RuntimeTileContextType = typeof(RuntimePayloadBuilder).GetNestedType("RuntimeTileContext", BindingFlags.NonPublic)!;
     private static readonly Type HealthSourceType = typeof(RuntimePayloadBuilder).GetNestedType("HealthSource", BindingFlags.NonPublic)!;

@@ -6,8 +6,9 @@ public static class EventText
     /// <summary>The word an event of the page itself is said to be at: <c>page</c>.</summary>
     private const string PageWord = "page";
 
-    /// <summary>The separator between the environment and the node of an event's place: <c>production · eu-west1</c>.</summary>
-    private const string Separator = " · ";
+    /// <summary>The separator between the environment and the node of an event's place: the runtime box's one separator,
+    /// <see cref="HourlyCheckText.PartSeparator" />, so the event's place never drifts from the box lines.</summary>
+    private const string Separator = HourlyCheckText.PartSeparator;
 
     /// <summary>The tooltip word of a <see cref="EventLevel.Good" /> mark: <c>Good news</c>.</summary>
     private const string GoodWord = "Good news";

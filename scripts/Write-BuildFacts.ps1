@@ -204,34 +204,6 @@ function Get-Integer {
     return [int]::Parse($Text, [System.Globalization.CultureInfo]::InvariantCulture)
 }
 
-# The shared scan-parse-fold: read every -Filter file under -Directory (sorted by FullName), parse each with
-# -Parser, and fold the non-null results into one accumulator with -Merger. -Parser takes a [System.IO.FileInfo]
-# and returns an object or $null (a $null is skipped); -Merger takes -Accumulator and -Item and folds one parsed
-# result into the accumulator in place. $null when -Directory does not exist or holds no matching file; otherwise
-# the accumulator.
-function Read-FilesInDirectory {
-    param(
-        [string]$Directory,
-        [string]$Filter,
-        [scriptblock]$Parser,
-        [scriptblock]$Merger
-    )
-
-    if (-not (Test-Path -LiteralPath $Directory -PathType Container)) { return $null }
-
-    $files = @(Get-ChildItem -LiteralPath $Directory -Recurse -File -Filter $Filter | Sort-Object -Property FullName)
-    if ($files.Count -eq 0) { return $null }
-
-    $accumulator = $null
-    foreach ($file in $files) {
-        $item = & $Parser $file
-        if ($null -eq $item) { continue }
-        $accumulator = & $Merger -Accumulator $accumulator -Item $item
-    }
-
-    return $accumulator
-}
-
 # The non-blank lines of a file: the lines that carry anything but white space.
 function Count-NonBlankLines {
     param([string]$Path, [regex]$NonBlankLine)
@@ -286,16 +258,17 @@ function Get-CodeFact {
 }
 
 function Read-TestResultFile {
-    param([System.IO.FileInfo]$File, [System.Xml.XmlDocument]$Document)
+    param([System.IO.FileInfo]$File)
 
+    $document = Read-XmlFile -Path $File.FullName
     $run = "/*[local-name()='TestRun']"
-    $counters = $Document.SelectSingleNode("$run/*[local-name()='ResultSummary']/*[local-name()='Counters']")
+    $counters = $document.SelectSingleNode("$run/*[local-name()='ResultSummary']/*[local-name()='Counters']")
     if ($null -eq $counters) { return $null }
 
     # The assembly the tests ran from names the run: a folder that holds two runs of it counts the later one.
-    $testMethod = $Document.SelectSingleNode("//*[local-name()='UnitTest']/*[local-name()='TestMethod']")
+    $testMethod = $document.SelectSingleNode("//*[local-name()='UnitTest']/*[local-name()='TestMethod']")
     $assembly = if ($null -ne $testMethod) { [System.IO.Path]::GetFileName($testMethod.GetAttribute('codeBase')) } else { '' }
-    $times = $Document.SelectSingleNode("$run/*[local-name()='Times']")
+    $times = $document.SelectSingleNode("$run/*[local-name()='Times']")
     $finished = [datetimeoffset]$File.LastWriteTimeUtc
     if ($null -ne $times -and $times.GetAttribute('finish')) {
         $finished = [datetimeoffset]::Parse($times.GetAttribute('finish'), [System.Globalization.CultureInfo]::InvariantCulture)
@@ -307,20 +280,18 @@ function Read-TestResultFile {
 function Get-TestFact {
     param([string]$Directory)
 
-    # The fold: one trx run into the per-assembly latest, the later run of an assembly winning.
-    $latest = Read-FilesInDirectory -Directory $Directory -Filter '*.trx' -Parser {
-        param([System.IO.FileInfo]$File)
-        Read-TestResultFile -File $File -Document (Read-XmlFile -Path $File.FullName)
-    } -Merger {
-        param($Accumulator, $Item)
-        if ($null -eq $Accumulator) { $Accumulator = @{} }
-        if (-not $Accumulator.ContainsKey($Item.assembly) -or $Item.finished -gt $Accumulator[$Item.assembly].finished) {
-            $Accumulator[$Item.assembly] = $Item
+    if (-not (Test-Path -LiteralPath $Directory -PathType Container)) { return $null }
+
+    $latest = @{}
+    foreach ($file in Get-ChildItem -LiteralPath $Directory -Recurse -File -Filter '*.trx' | Sort-Object -Property FullName) {
+        $result = Read-TestResultFile -File $file
+        if ($null -eq $result) { continue }
+        if (-not $latest.ContainsKey($result.assembly) -or $result.finished -gt $latest[$result.assembly].finished) {
+            $latest[$result.assembly] = $result
         }
-        return $Accumulator
     }
 
-    if ($null -eq $latest) { return $null }
+    if ($latest.Count -eq 0) { return $null }
 
     # The dashboard's tests are unit tests, all of them: no browser, no network, no database. The kinds an app
     # also has (integration, acceptance) are left out, not zero: the card then says "<n> unit" and claims no more.
@@ -355,13 +326,14 @@ function New-CoverageTotals {
 }
 
 function Merge-CoberturaClass {
-    param( $class, [object]$Totals, [regex]$GeneratedOrVendored )
+    param( $class, [object]$Totals )
 
     # The key is the file's parts as a value object, never a '|'-joined string: a class name that contains '|' is
     # one part, and it can no longer read as a different file/class pair.
     # What the build generates (the JSON source generator's files under obj/) is nobody's code to test.
+    # ($generatedOrVendored still rides in from script scope; passing it as a parameter is a later, optional step.)
     $fileName = $class.GetAttribute('filename').Replace('\', '/')
-    if ($GeneratedOrVendored.IsMatch($fileName)) { return }
+    if ($generatedOrVendored.IsMatch($fileName)) { return }
     $className = $class.GetAttribute('name')
 
     foreach ($line in $class.SelectNodes('lines/line')) {
@@ -387,32 +359,30 @@ function Merge-CoberturaClass {
 }
 
 function Merge-CoverageReport {
-    param( $Document, [object]$Totals, [regex]$GeneratedOrVendored )
+    param( [string]$Path, [object]$Totals )
 
     # One Cobertura file: walk its classes and fold their lines, branches, and complexity into the running totals.
-    foreach ($class in $Document.SelectNodes('//class')) {
-        Merge-CoberturaClass -class $class -Totals $Totals -GeneratedOrVendored $GeneratedOrVendored
+    $document = Read-XmlFile -Path $Path
+    foreach ($class in $document.SelectNodes('//class')) {
+        Merge-CoberturaClass -class $class -Totals $Totals
     }
 }
 
 function Read-CoberturaFile {
-    param([string]$Directory, [regex]$GeneratedOrVendored)
+    param([string]$Directory)
+
+    if (-not (Test-Path -LiteralPath $Directory -PathType Container)) { return $null }
+    $files = @(Get-ChildItem -LiteralPath $Directory -Recurse -File -Filter '*.cobertura.xml' | Sort-Object -Property FullName)
+    if ($files.Count -eq 0) { return $null }
 
     # The test run leaves the same report twice (the collector's file and the copy attached to the trx), and a
     # second test project would instrument the same assembly again. A line counts once, covered when any report
-    # hit it; of a line's branches, as many count as the report that covered most of them. The accumulator is the
-    # running totals (a New-CoverageTotals); Merge-CoverageReport folds each file's document into it.
-    $totals = Read-FilesInDirectory -Directory $Directory -Filter '*.cobertura.xml' -Parser {
-        param([System.IO.FileInfo]$File)
-        Read-XmlFile -Path $File.FullName
-    } -Merger {
-        param($Accumulator, $Item)
-        if ($null -eq $Accumulator) { $Accumulator = New-CoverageTotals }
-        Merge-CoverageReport -Document $Item -Totals $Accumulator -GeneratedOrVendored $GeneratedOrVendored
-        $Accumulator
-    }
+    # hit it; of a line's branches, as many count as the report that covered most of them.
+    $totals = New-CoverageTotals
 
-    if ($null -eq $totals) { return $null }
+    foreach ($file in $files) {
+        Merge-CoverageReport -Path $file.FullName -Totals $totals
+    }
 
     return @{
         lines           = $totals.LineHits.Count
@@ -443,44 +413,6 @@ function Get-ComplexityFact {
         max     = [int]$measured.Maximum
         methods = [int]$measured.Count
     }
-}
-
-# A section without its input is null in the file and a SKIP line in the log that says why; the build goes on.
-function Get-Section {
-    param([string]$Name, [string]$Missing, [scriptblock]$Read)
-
-    try {
-        $value = & $Read
-    }
-    catch {
-        if ($env:GITHUB_ACTIONS -eq 'true') {
-            Write-LogLine "::warning title=Build facts::The section '$Name' could not be read: $($_.Exception.Message)"
-        }
-
-        Write-LogLine "SKIP ${Name}: $($_.Exception.Message)"
-        return $null
-    }
-
-    if ($null -eq $value) {
-        Write-LogLine "SKIP ${Name}: $Missing"
-        return $null
-    }
-
-    Write-LogLine "PASS $Name"
-    return $value
-}
-
-# The same for a fact that is one text: null and a SKIP line when it is empty.
-function Get-Text {
-    param([string]$Name, [string]$Missing, [string]$Value)
-
-    if (-not $Value) {
-        Write-LogLine "SKIP ${Name}: $Missing"
-        return $null
-    }
-
-    Write-LogLine "PASS $Name"
-    return $Value
 }
 
 Write-LogLine '==> Build facts'
@@ -522,30 +454,76 @@ Write-LogLine '==> Sections'
 $github = if ($Repository) { "$($ServerUrl.TrimEnd('/'))/$Repository" } else { '' }
 $commitUrl = if ($github -and $Commit) { "$github/commit/$Commit" } else { '' }
 $buildUrl = if ($github -and $RunId) { "$github/actions/runs/$RunId" } else { '' }
-$cobertura = Get-Section -Name 'coverage reports' -Missing "no *.cobertura.xml under $CoveragePath (dotnet test --collect:`"XPlat Code Coverage`" writes it)" -Read {
-    Read-CoberturaFile -Directory $CoveragePath -GeneratedOrVendored $generatedOrVendored
+# One Cobertura merge, read once, feeds the coverage and the complexity sections: a report that is missing or
+# unreadable makes it null, with a line that says why; the sections that need it then skip, and the build goes on.
+$cobertura = $null
+$coberturaFailed = $false
+try {
+    $cobertura = Read-CoberturaFile -Directory $CoveragePath
 }
-$facts = [ordered]@{
-    version    = Get-Text -Name 'version' -Missing 'no -Version' -Value $Version
-    commit     = Get-Text -Name 'commit' -Missing 'no -Commit and no GITHUB_SHA' -Value $Commit
-    commitUrl  = Get-Text -Name 'commitUrl' -Missing 'no commit, or no -Repository and no GITHUB_REPOSITORY' -Value $commitUrl
-    builtAt    = $builtAtTime.UtcDateTime.ToString('yyyy-MM-ddTHH:mm:ssZ', [System.Globalization.CultureInfo]::InvariantCulture)
-    buildUrl   = Get-Text -Name 'buildUrl' -Missing 'no -RunId and no GITHUB_RUN_ID, or no -Repository and no GITHUB_REPOSITORY' -Value $buildUrl
-    code       = Get-Section -Name 'code' -Missing "no tracked file of a counted language under $RepoRoot" -Read {
+catch {
+    $coberturaFailed = $true
+    if ($env:GITHUB_ACTIONS -eq 'true') {
+        Write-LogLine "::warning title=Build facts::The section 'coverage reports' could not be read: $($_.Exception.Message)"
+    }
+
+    Write-LogLine "SKIP coverage reports: $($_.Exception.Message)"
+}
+if ($null -eq $cobertura) {
+    if (-not $coberturaFailed) {
+        Write-LogLine "SKIP coverage reports: no *.cobertura.xml under $CoveragePath (dotnet test --collect:`"XPlat Code Coverage`" writes it)"
+    }
+}
+else {
+    Write-LogLine 'PASS coverage reports'
+}
+
+# The facts, in the order they go into the file: each spec reads its value, and a value that is missing, empty, or
+# unreadable is null in the file and a SKIP line in the log that says why; the build goes on.
+$factSpecs = @(
+    [PSCustomObject]@{ name = 'version'; missing = 'no -Version'; read = { $Version } }
+    [PSCustomObject]@{ name = 'commit'; missing = 'no -Commit and no GITHUB_SHA'; read = { $Commit } }
+    [PSCustomObject]@{ name = 'commitUrl'; missing = 'no commit, or no -Repository and no GITHUB_REPOSITORY'; read = { $commitUrl } }
+    [PSCustomObject]@{ name = 'builtAt'; missing = 'builtAt is always present'; read = { $builtAtTime.UtcDateTime.ToString('yyyy-MM-ddTHH:mm:ssZ', [System.Globalization.CultureInfo]::InvariantCulture) } }
+    [PSCustomObject]@{ name = 'buildUrl'; missing = 'no -RunId and no GITHUB_RUN_ID, or no -Repository and no GITHUB_REPOSITORY'; read = { $buildUrl } }
+    [PSCustomObject]@{ name = 'code'; missing = "no tracked file of a counted language under $RepoRoot"; read = {
         Get-CodeFact -Root $RepoRoot -LanguageByExtension $languageByExtension -GeneratedOrVendored $generatedOrVendored -NonBlankLine $nonBlankLine
-    }
-    tests      = Get-Section -Name 'tests' -Missing "no *.trx under $TestResultsPath (dotnet test --logger trx writes it)" -Read {
+    } }
+    [PSCustomObject]@{ name = 'tests'; missing = "no *.trx under $TestResultsPath (dotnet test --logger trx writes it)"; read = {
         Get-TestFact -Directory $TestResultsPath
-    }
-    coverage   = Get-Section -Name 'coverage' -Missing 'no coverage report' -Read { Get-CoverageFact -Cobertura $cobertura }
-    complexity = Get-Section -Name 'complexity' -Missing 'no coverage report: coverlet writes the complexity of every method there' -Read {
+    } }
+    [PSCustomObject]@{ name = 'coverage'; missing = 'no coverage report'; read = { Get-CoverageFact -Cobertura $cobertura } }
+    [PSCustomObject]@{ name = 'complexity'; missing = 'no coverage report: coverlet writes the complexity of every method there'; read = {
         Get-ComplexityFact -Cobertura $cobertura
+    } }
+    [PSCustomObject]@{ name = 'crap'; missing = 'the build has no CRAP report and no threshold'; read = { $null } }
+    [PSCustomObject]@{ name = 'analysis'; missing = 'the build does not run Qodana'; read = { $null } }
+)
+
+$facts = [ordered]@{}
+foreach ($spec in $factSpecs) {
+    try {
+        $value = & $spec.read
     }
-    crap       = $null
-    analysis   = $null
+    catch {
+        if ($env:GITHUB_ACTIONS -eq 'true') {
+            Write-LogLine "::warning title=Build facts::The section '$($spec.name)' could not be read: $($_.Exception.Message)"
+        }
+
+        Write-LogLine "SKIP $($spec.name): $($_.Exception.Message)"
+        $facts[$spec.name] = $null
+        continue
+    }
+
+    if ($null -eq $value -or ($value -is [string] -and [string]::IsNullOrEmpty($value))) {
+        Write-LogLine "SKIP $($spec.name): $($spec.missing)"
+        $facts[$spec.name] = $null
+    }
+    else {
+        Write-LogLine "PASS $($spec.name)"
+        $facts[$spec.name] = $value
+    }
 }
-Write-LogLine 'SKIP crap: the build has no CRAP report and no threshold'
-Write-LogLine 'SKIP analysis: the build does not run Qodana'
 
 $json = $facts | ConvertTo-Json -Depth 8
 try {
@@ -556,5 +534,6 @@ catch {
     exit 1
 }
 
+# The facts are already in the file the dashboard reads; the log keeps the SKIP/PASS/FAIL lines only, so a rerun of the
+# same scenario logs byte-identically (builtAt moves with the clock, the file is the record of the value it held).
 Write-LogLine "==> $OutputPath"
-Write-LogLine $json

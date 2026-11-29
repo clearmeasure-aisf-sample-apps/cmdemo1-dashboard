@@ -1,3 +1,5 @@
+using System.Net;
+
 namespace Dashboard.Tests;
 
 /// <summary>
@@ -86,6 +88,33 @@ public sealed class RuntimePayloadBuilderEdgeCaseTests
 
         Assert.Empty(payload.Nodes);
         Assert.Null(payload.Names);
+    }
+
+    // ---------------------------------------------------------------- FromMonitor
+
+    [Fact]
+    public void FromMonitorReadsTheMonitorSourcesAndTheViewContextIntoOneUpdate()
+    {
+        var monitor = Optics.Monitor(
+            new StubHandler(_ => StubHandler.Answer(HttpStatusCode.OK, "Healthy")),
+            new SignallingTimeProvider());
+        var page = new Uri("https://dashboard.uat.example.net/");
+        var zone = TimeZoneInfo.Utc;
+        var now = new DateTimeOffset(2026, 10, 4, 21, 0, 0, TimeSpan.Zero);
+        var deployments = new List<DeploymentMark>();
+        Func<string, IReadOnlyList<ActivityLine>>? activity = null;
+
+        var update = RuntimePayloadBuilder.FromMonitor(monitor, null, page, zone, now, deployments, activity);
+
+        Assert.Null(update.Environment);
+        Assert.Equal(page, update.Page);
+        Assert.Equal(zone, update.Zone);
+        Assert.Same(deployments, update.Deployments);
+        Assert.Same(activity, update.Activity);
+        Assert.Equal(now, update.Now);
+        // The monitor has read nothing yet: its sources are null, and the update carries them as such.
+        Assert.Null(update.Delivery);
+        Assert.Null(update.Resources);
     }
 
     // ---------------------------------------------------------------- Deployables

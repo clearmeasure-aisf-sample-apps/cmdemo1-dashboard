@@ -85,7 +85,7 @@ public class ProcessVitalsTests
             [new RuntimeNode("app_ui_primary", RuntimeNodeKind.WebApp, "uat-west", new Uri("https://uat-west.example.net"), "ui", "primary", "westus3", "region_primary")],
             [],
             []);
-        return RuntimePayloadBuilder.Build(manifest, monitor.Environments[1], null, TimeZoneInfo.Utc).Nodes.Single();
+        return RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(monitor.Environments[1], null, TimeZoneInfo.Utc)).Nodes.Single();
     }
 
     private static (string Text, string Tone)[] Words(RuntimeTile tile) => [.. tile.Lines.Select(line => (line.Text, line.Tone))];
@@ -150,12 +150,7 @@ public class ProcessVitalsTests
             [new RuntimeNode("ca_ui", RuntimeNodeKind.ContainerApp, "ca-ui", new Uri("https://ca-ui.example.io"), "ui", HealthPath: "/_healthcheck")],
             [],
             []);
-        var tile = RuntimePayloadBuilder.Build(
-            manifest,
-            null,
-            null,
-            TimeZoneInfo.Utc,
-            containerApps: _ => new ContainerAppStatus(ContainerAppState.Healthy, new ContainerAppAnswer("/_healthcheck", true, 200, false, 40, Now))).Nodes.Single();
+        var tile = RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(null, null, TimeZoneInfo.Utc, ContainerApps: _ => new ContainerAppStatus(ContainerAppState.Healthy, new ContainerAppAnswer("/_healthcheck", true, 200, false, 40, Now)))).Nodes.Single();
 
         Assert.DoesNotContain(tile.Lines, line => line.Text.Contains("CPU", StringComparison.Ordinal) || line.Text.Contains("req/min", StringComparison.Ordinal));
     }

@@ -125,67 +125,72 @@ public static class RuntimePayloadBuilder
     /// <param name="Serves">True for a node the serving decision expects to serve: one node, or every healthy primary of a rotation.</param>
     internal sealed record Entry(DeployableStatus Deployable, TargetStatus Target, ServingAssessment Assessment, bool Serves);
 
-    /// <param name="manifest">The environment's manifest.</param>
-    /// <param name="environment">The monitor's environment of the same name; null when the topology has none.</param>
-    /// <param name="page">The dashboard's own address: the static site that serves it is "this page".</param>
-    /// <param name="zone">The viewer's time zone, for the tooltips.</param>
-    /// <param name="deployments">
-    /// What is marked as being deployed in the environment, with <see cref="Deployables"/> as the deployables a mark
-    /// may belong to; null without the file.
-    /// </param>
-    /// <param name="activity">
-    /// The activity lines of a deployable in the environment (<see cref="DeploymentActivity.OfNode"/>), by its name;
-    /// null without the file.
-    /// </param>
-    /// <param name="delivery">
-    /// The delivery facts, with what the hourly health reports found for each container app; null without the file.
-    /// </param>
-    /// <param name="now">The moment of the update, for the age of a report; null leaves the reports out.</param>
-    /// <param name="containerApps">What the page's probes saw of a container app; null before any probe.</param>
-    /// <param name="resources">What Resource Health said of the system's resources; null without it.</param>
-    /// <remarks>Forwards to <see cref="Build(RuntimeManifest, RuntimeUpdate)"/>; removed once the remaining callers move.</remarks>
-    public static RuntimePayload Build(
-        RuntimeManifest manifest,
-        EnvironmentStatus? environment,
-        Uri? page,
-        TimeZoneInfo zone,
-        IReadOnlyList<DeploymentMark>? deployments = null,
-        Func<string, IReadOnlyList<ActivityLine>>? activity = null,
-        DeliveryReport? delivery = null,
-        DateTimeOffset? now = null,
-        Func<ContainerAppTarget, ContainerAppStatus?>? containerApps = null,
-        ResourceHealthReport? resources = null)
-    {
-        return Build(manifest, new RuntimeUpdate(environment, page, zone, deployments, activity, delivery, now, containerApps, resources));
-    }
-
     /// <summary>
     /// The runtime payload from the monitor's current state: the same checks, serving decision and version
-    /// comparison the health view shows, mapped onto the diagram's elements by the manifest. The update carries
-    /// the environment, the dashboard's own address and the viewer's time zone, the moment of the update, and the
-    /// sources the monitor keeps.
+    /// comparison the health view shows, mapped onto the diagram's elements by the manifest. The update is the
+    /// monitor's state as one value (<see cref="RuntimeUpdate"/>).
     /// </summary>
+    /// <param name="manifest">The environment's manifest.</param>
+    /// <param name="update">The runtime view's update from the monitor's current state (<see cref="RuntimeUpdate"/>).</param>
     public static RuntimePayload Build(RuntimeManifest manifest, RuntimeUpdate update)
     {
         ArgumentNullException.ThrowIfNull(manifest);
         ArgumentNullException.ThrowIfNull(update);
         ArgumentNullException.ThrowIfNull(update.Zone, "zone");
+        var entries = Index(update.Environment);
+        var health = new HealthSource(update.Resources, update.Now, update.Zone);
+        var probed = Probes(manifest, update.ContainerApps);
+        var index = new RuntimeDiagramIndex<Entry>(manifest, node => Find(entries, node));
+        var hourly = update.Now is null ? null : update.Delivery?.ContainerAppsOf(manifest.Environment);
+        var tiles = Tiles(manifest, index, probed, update, health, hourly);
+        var reachable = ReachableRegions(manifest.Nodes, tiles);
+        var regions = Regions(manifest.Regions, index, reachable);
+        var edges = Edges(manifest.Edges, index, probed);
+        return new RuntimePayload(tiles, regions, edges, Names(manifest));
+    }
+
+    /// <summary>
+    /// The runtime view's update from the monitor's current state, as one value: the monitor's own sources (the
+    /// delivery facts, the container apps' probes and Resource Health) read off <paramref name="monitor"/>, with
+    /// the view's context - the environment, the dashboard's own address, the viewer's time zone and the moment of
+    /// the update - and the deployment marks and activity lines the view asks the monitor for.
+    /// </summary>
+    /// <param name="monitor">The page's monitor: the same checks the health view shows.</param>
+    /// <param name="environment">The monitor's environment of the same name; null when the topology has none.</param>
+    /// <param name="page">The dashboard's own address: the static site that serves it is "this page".</param>
+    /// <param name="zone">The viewer's time zone, for the tooltips.</param>
+    /// <param name="now">The moment of the update, for the age of a report; null leaves the reports out.</param>
+    /// <param name="deployments">What is marked as being deployed in the environment; null without the file.</param>
+    /// <param name="activity">The activity lines of a deployable in the environment, by its name; null without the file.</param>
+    public static RuntimeUpdate FromMonitor(
+        DashboardMonitor monitor,
+        EnvironmentStatus? environment,
+        Uri page,
+        TimeZoneInfo zone,
+        DateTimeOffset now,
+        IReadOnlyList<DeploymentMark>? deployments,
+        Func<string, IReadOnlyList<ActivityLine>>? activity) =>
+        new(environment, page, zone, deployments, activity, monitor.Delivery, now, monitor.ContainerAppStatusOf, monitor.ResourceHealth);
+
+    /// <summary>
+    /// One tile per node of the manifest that is no person: the node's own tile (<c>node.Kind</c> switch), with the
+    /// mark of what is being deployed to its deployable and the deployable's activity in words (<see cref="Deploying"/>),
+    /// and with where its name leads (<see cref="Named"/>).
+    /// </summary>
+    private static List<RuntimeTile> Tiles(
+        RuntimeManifest manifest,
+        RuntimeDiagramIndex<Entry> index,
+        Dictionary<string, ContainerAppStatus> probed,
+        RuntimeUpdate update,
+        HealthSource health,
+        IReadOnlyList<ContainerAppReports>? hourly)
+    {
         var environment = update.Environment;
         var page = update.Page;
         var zone = update.Zone;
-        var deployments = update.Deployments;
-        var activity = update.Activity;
-        var delivery = update.Delivery;
-        var now = update.Now;
         var containerApps = update.ContainerApps;
-        var resources = update.Resources;
-        var hourly = now is null ? null : delivery?.ContainerAppsOf(manifest.Environment);
-        var health = new HealthSource(resources, now, zone);
-        var probed = Probes(manifest, containerApps);
-        var entries = Index(environment);
-        var index = new RuntimeDiagramIndex<Entry>(manifest, node => Find(entries, node));
-
-        var tiles = manifest.Nodes
+        var now = update.Now;
+        return manifest.Nodes
             .Where(node => node.Kind != RuntimeNodeKind.Person)
             .Select(node => Named(
                 Deploying(
@@ -198,20 +203,31 @@ public static class RuntimePayloadBuilder
                         _ => Tile(node, index.Entry(node.Alias), environment, page, zone, health),
                     },
                     node,
-                    deployments,
-                    activity),
+                    update.Deployments,
+                    update.Activity),
                 node))
             .ToList();
-        var reachable = manifest.Nodes
+    }
+
+    /// <summary>
+    /// The regions whose database is reachable: a SQL node whose tile is healthy makes its region reachable, so the
+    /// region's mark can say so.
+    /// </summary>
+    private static HashSet<string?> ReachableRegions(IReadOnlyList<RuntimeNode> nodes, List<RuntimeTile> tiles) =>
+        nodes
             .Where(node => node.Kind == RuntimeNodeKind.Sql && tiles.Any(tile => tile.Alias == node.Alias && tile.State == Healthy))
             .Select(node => node.RegionAlias)
             .ToHashSet(StringComparer.Ordinal);
-        var regions = manifest.Regions
+
+    /// <summary>The region marks, one per region of the manifest, each with the link its name leads to.</summary>
+    private static List<RuntimeRegionMark> Regions(IReadOnlyList<RuntimeRegion> regions, RuntimeDiagramIndex<Entry> index, HashSet<string?> reachable) =>
+        regions
             .Select(region => RuntimeRegionMarks.Region(region, index, reachable.Contains(region.Alias)) with { NameLink = RuntimeBoxLink.Of(region) })
             .ToList();
-        var edges = manifest.Edges.Select(edge => RuntimeEdgeMarks.Edge(edge, index, probed)).ToList();
-        return new RuntimePayload(tiles, regions, edges, Names(manifest));
-    }
+
+    /// <summary>The edge marks, one per relationship of the manifest.</summary>
+    private static List<RuntimeEdgeMark> Edges(IReadOnlyList<RuntimeEdge> edges, RuntimeDiagramIndex<Entry> index, Dictionary<string, ContainerAppStatus> probed) =>
+        [.. edges.Select(edge => RuntimeEdgeMarks.Edge(edge, index, probed))];
 
     /// <summary>
     /// The tile with where its node's name leads: the link of the topology where it has one (a web app, a Front Door

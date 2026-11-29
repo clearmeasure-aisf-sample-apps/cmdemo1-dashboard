@@ -26,10 +26,10 @@ public class RuntimePayloadEdgeRegionTests
     private static readonly ProbeResult NoAnswer = new(HealthState.Unreachable, null, null, Now, null, "No answer within 10 s.");
 
     private static RuntimePayload Build(EnvironmentStatus? environment, string manifest = "uat") =>
-        RuntimePayloadBuilder.Build(Manifest(manifest), environment, Page, TimeZoneInfo.Utc);
+        RuntimePayloadBuilder.Build(Manifest(manifest), new RuntimePayloadBuilder.RuntimeUpdate(environment, Page, TimeZoneInfo.Utc));
 
     private static RuntimePayload Build(EnvironmentStatus? environment, RuntimeManifest manifest) =>
-        RuntimePayloadBuilder.Build(manifest, environment, Page, TimeZoneInfo.Utc);
+        RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(environment, Page, TimeZoneInfo.Utc));
 
     private static string Edge(RuntimePayload payload, string id) => payload.Edges.Single(edge => edge.Id == id).State;
     private static RuntimeEdgeMark EdgeMark(RuntimePayload payload, string id) => payload.Edges.Single(edge => edge.Id == id);
@@ -322,14 +322,9 @@ public class RuntimePayloadEdgeRegionTests
         edges.Add(new RuntimeEdge("ca_scorecard-to-sqldb", "ca_scorecard", "sqldb", RuntimeEdgeKind.Sql));
         manifest = manifest with { Edges = edges };
 
-        var payload = RuntimePayloadBuilder.Build(
-            manifest,
-            Environment("uat"),
-            Page,
-            TimeZoneInfo.Utc,
-            containerApps: _ => new ContainerAppStatus(
+        var payload = RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(Environment("uat"), Page, TimeZoneInfo.Utc, ContainerApps: _ => new ContainerAppStatus(
                 ContainerAppState.Healthy,
-                new ContainerAppAnswer("/_healthcheck", true, 200, false, 85, Now)));
+                new ContainerAppAnswer("/_healthcheck", true, 200, false, 85, Now))));
 
         var mark = EdgeMark(payload, "ca_scorecard-to-sqldb");
 

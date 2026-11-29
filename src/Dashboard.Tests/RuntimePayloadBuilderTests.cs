@@ -407,7 +407,7 @@ public class RuntimePayloadBuilderTests
         var activity = new ActivityLine(ActivityKind.Deployed, "1.0.3 reached uat 4 min ago", "demo-scorecard 1.0.3 reached uat 4 min ago");
 
         var tile = Tile(
-            RuntimePayloadBuilder.Build(WithContainerApp(), new RuntimePayloadBuilder.RuntimeUpdate(Uat(), Page, TimeZoneInfo.Utc, [], _ => [activity], Delivery(Reported("healthy", Now.AddMinutes(-5))), Now)),
+            RuntimePayloadBuilder.Build(WithContainerApp(), new RuntimePayloadBuilder.RuntimeUpdate(Uat(), Page, TimeZoneInfo.Utc, Deployments: [], Activity: _ => [activity], Delivery: Delivery(Reported("healthy", Now.AddMinutes(-5))), Now: Now)),
             "ca_scorecard");
 
         Assert.Equal(
@@ -855,7 +855,7 @@ public class RuntimePayloadBuilderTests
             { "project": "cmdemo2-ui", "environment": "tdd", "release": "2.4.44", "state": "queued", "since": "2026-10-04T21:59:00Z" }
             """);
 
-        var payload = RuntimePayloadBuilder.Build(Manifest("uat"), new RuntimePayloadBuilder.RuntimeUpdate(Uat(), Page, TimeZoneInfo.Utc, marks));
+        var payload = RuntimePayloadBuilder.Build(Manifest("uat"), new RuntimePayloadBuilder.RuntimeUpdate(Uat(), Page, TimeZoneInfo.Utc, Deployments: marks));
 
         // Every node the manifest draws for the deployable: its web apps and its Front Door endpoint.
         const string Sentence = "deploying cmdemo2-ui 2.4.43 to uat (3 min so far)";
@@ -877,7 +877,7 @@ public class RuntimePayloadBuilderTests
 
         // Without the file, and for an environment nothing is deployed to, no node carries a mark.
         Assert.All(Build(Uat()).Nodes, tile => Assert.Null(tile.Deployment));
-        Assert.All(RuntimePayloadBuilder.Build(Manifest("uat"), new RuntimePayloadBuilder.RuntimeUpdate(Uat(), Page, TimeZoneInfo.Utc, [])).Nodes, tile => Assert.Null(tile.Deployment));
+        Assert.All(RuntimePayloadBuilder.Build(Manifest("uat"), new RuntimePayloadBuilder.RuntimeUpdate(Uat(), Page, TimeZoneInfo.Utc, Deployments: [])).Nodes, tile => Assert.Null(tile.Deployment));
 
         using var json = JsonDocument.Parse(payload.ToJson());
         var drawn = json.RootElement.GetProperty("nodes").EnumerateArray().Single(node => node.GetProperty("alias").GetString() == "fd_ui").GetProperty("deployment");
@@ -893,7 +893,7 @@ public class RuntimePayloadBuilderTests
             { "project": "cmdemo2-ui", "environment": "uat", "release": "2.4.43", "state": "waiting", "since": "2026-10-04T21:59:30Z" }
             """);
 
-        var mark = Tile(RuntimePayloadBuilder.Build(Manifest("uat"), new RuntimePayloadBuilder.RuntimeUpdate(Uat(), Page, TimeZoneInfo.Utc, marks)), "app_ui_primary").Deployment;
+        var mark = Tile(RuntimePayloadBuilder.Build(Manifest("uat"), new RuntimePayloadBuilder.RuntimeUpdate(Uat(), Page, TimeZoneInfo.Utc, Deployments: marks)), "app_ui_primary").Deployment;
 
         // Without an address of the task the dot is no link.
         Assert.Equal(
@@ -909,7 +909,7 @@ public class RuntimePayloadBuilderTests
         var dashboard = Deploying(Manifest("uat"), "cmdemo2", """
             { "project": "cmdemo2-dashboard", "environment": "uat", "release": "1.0.8", "state": "succeeded", "since": "2026-10-04T21:50:00Z", "finished": "2026-10-04T21:58:00Z" }
             """);
-        var payload = RuntimePayloadBuilder.Build(Manifest("uat"), new RuntimePayloadBuilder.RuntimeUpdate(Uat(), Page, TimeZoneInfo.Utc, dashboard));
+        var payload = RuntimePayloadBuilder.Build(Manifest("uat"), new RuntimePayloadBuilder.RuntimeUpdate(Uat(), Page, TimeZoneInfo.Utc, Deployments: dashboard));
         Assert.Equal(new RuntimeDeployment("ended", "cmdemo2-dashboard 1.0.8 reached uat 2 min ago"), Tile(payload, "swa_dashboard").Deployment);
         Assert.All(CheckedAliases, alias => Assert.Null(Tile(payload, alias).Deployment));
 
@@ -926,7 +926,7 @@ public class RuntimePayloadBuilderTests
             []);
         var recorded = RuntimePayloadBuilder.Build(
             own,
-            new RuntimePayloadBuilder.RuntimeUpdate(null, Page, TimeZoneInfo.Utc, Deploying(own, ActivityLines.Slug, """{ "project": "demo-web", "environment": "prod", "release": "3.1.0", "state": "queued", "since": "2026-10-04T21:59:30Z" }""")));
+            new RuntimePayloadBuilder.RuntimeUpdate(null, Page, TimeZoneInfo.Utc, Deployments: Deploying(own, ActivityLines.Slug, """{ "project": "demo-web", "environment": "prod", "release": "3.1.0", "state": "queued", "since": "2026-10-04T21:59:30Z" }""")));
 
         Assert.Equal(new RuntimeDeployment("queued", "demo-web 3.1.0 is queued for prod (1 min so far)"), Tile(recorded, "site_web").Deployment);
         Assert.Equal("web-prod\ndemo-web 3.1.0 is queued for prod (1 min so far)", Tile(recorded, "site_web").Title);
@@ -948,7 +948,7 @@ public class RuntimePayloadBuilderTests
         Assert.All(marks, mark => Assert.Null(mark.Deployable));
 
         // No node is the system's, or a project's the diagram does not draw.
-        Assert.All(RuntimePayloadBuilder.Build(Manifest("uat"), new RuntimePayloadBuilder.RuntimeUpdate(Uat(), Page, TimeZoneInfo.Utc, marks)).Nodes, tile => Assert.Null(tile.Deployment));
+        Assert.All(RuntimePayloadBuilder.Build(Manifest("uat"), new RuntimePayloadBuilder.RuntimeUpdate(Uat(), Page, TimeZoneInfo.Utc, Deployments: marks)).Nodes, tile => Assert.Null(tile.Deployment));
     }
 
     [Fact]

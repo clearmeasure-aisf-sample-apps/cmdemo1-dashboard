@@ -67,7 +67,7 @@ public class RuntimeTileCharacterizationServingTests
         var nodes = environment.Deployables[0].Nodes.Select((node, index) => new RuntimeNode(
             $"app_{index}", RuntimeNodeKind.WebApp, $"uat-{index}", node.Url, "ui", node.Role, Regions[index], $"region_{index}"));
         var frontDoor = new RuntimeNode("fd_ui", RuntimeNodeKind.FrontDoor, "fd-uat", FrontDoorUrl, "ui");
-        return RuntimePayloadBuilder.Build(new RuntimeManifest("uat", [frontDoor, .. nodes], [], []), environment, null, TimeZoneInfo.Utc);
+        return RuntimePayloadBuilder.Build(new RuntimeManifest("uat", [frontDoor, .. nodes], [], []), new RuntimePayloadBuilder.RuntimeUpdate(environment, null, TimeZoneInfo.Utc));
     }
 
     private static RuntimeTile Tile(EnvironmentStatus environment, string alias) => Build(environment).Nodes.Single(tile => tile.Alias == alias);

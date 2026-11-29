@@ -196,7 +196,7 @@ public class TargetStatusLastIsTheHistoryTailTests
                 "2.4.21"));
         }
 
-        var payload = RuntimePayloadBuilder.Build(manifest, environment, Page, TimeZoneInfo.Utc);
+        var payload = RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(environment, Page, TimeZoneInfo.Utc));
 
         return (primary, payload.Nodes.Single(node => node.Alias == "app_ui_primary"));
     }

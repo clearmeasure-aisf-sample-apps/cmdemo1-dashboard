@@ -22,7 +22,7 @@ public class RuntimePayloadUnprobedNodeTests
             [],
             []);
 
-        var tile = RuntimePayloadBuilder.Build(manifest, null, Page, TimeZoneInfo.Utc).Nodes.Single(node => node.Alias == "thing");
+        var tile = RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(null, Page, TimeZoneInfo.Utc)).Nodes.Single(node => node.Alias == "thing");
 
         Assert.Equal(("neutral", "Not probed"), (tile.State, tile.Label));
         Assert.Empty(tile.Lines);
@@ -47,7 +47,7 @@ public class RuntimePayloadUnprobedNodeTests
             [],
             []);
 
-        var tile = RuntimePayloadBuilder.Build(manifest, null, Page, TimeZoneInfo.Utc).Nodes.Single(node => node.Alias == "thing");
+        var tile = RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(null, Page, TimeZoneInfo.Utc)).Nodes.Single(node => node.Alias == "thing");
 
         Assert.Equal(("neutral", label), (tile.State, tile.Label));
         Assert.Equal(new RuntimeTileLine(line, "muted"), Assert.Single(tile.Lines));

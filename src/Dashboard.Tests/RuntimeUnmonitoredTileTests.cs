@@ -111,7 +111,7 @@ public class RuntimeUnmonitoredTileTests
     {
         var parsed = RuntimeManifestParser.ParseManifest($$"""{ "environment": "uat", "nodes": [ {{node}} ], "edges": [] }""");
         Assert.True(parsed.IsValid);
-        var payload = RuntimePayloadBuilder.Build(parsed.Value!, null, Page, TimeZoneInfo.Utc, now: Now, resources: resources);
+        var payload = RuntimePayloadBuilder.Build(parsed.Value!, new RuntimePayloadBuilder.RuntimeUpdate(null, Page, TimeZoneInfo.Utc, Now: Now, Resources: resources));
         return Assert.Single(payload.Nodes);
     }
 

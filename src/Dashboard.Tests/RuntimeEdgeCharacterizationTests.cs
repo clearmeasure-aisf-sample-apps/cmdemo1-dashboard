@@ -57,7 +57,7 @@ public class RuntimeEdgeCharacterizationTests
         Assert.Equal(
             new RuntimeEdgeMark("app_ui_primary-to-sqldb", "active", "30", "calls/min", "app queries",
                 "app_ui_primary to the database. Carries the traffic. Last minute, counted by the web app: 30 SQL commands, p95 12 ms; its health checks query the database too."),
-            Edge(RuntimePayloadBuilder.Build(Manifest($"{Primary}, {Database}", """"{ "id": "app_ui_primary-to-sqldb", "from": "app_ui_primary", "to": "sqldb", "kind": "sql" }""""), system, Page, TimeZoneInfo.Utc), "app_ui_primary-to-sqldb"));
+            Edge(RuntimePayloadBuilder.Build(Manifest($"{Primary}, {Database}", """"{ "id": "app_ui_primary-to-sqldb", "from": "app_ui_primary", "to": "sqldb", "kind": "sql" }""""), new RuntimePayloadBuilder.RuntimeUpdate(system, Page, TimeZoneInfo.Utc)), "app_ui_primary-to-sqldb"));
     }
 
     /// <summary>One state of the page's probe per line of the container app's arrow to the database.</summary>
@@ -71,8 +71,7 @@ public class RuntimeEdgeCharacterizationTests
     public void TheContainerAppsArrowToTheDatabaseTakesTheStateOfThePagesProbe(ContainerAppState state, string word, string sentence)
     {
         var manifest = Manifest($"{Container}, {Database}", """"{ "id": "ca_ui-to-sqldb", "from": "ca_ui", "to": "sqldb", "kind": "sql" }"""");
-        var payload = RuntimePayloadBuilder.Build(manifest, null, Page, TimeZoneInfo.Utc,
-            containerApps: _ => new ContainerAppStatus(state, new ContainerAppAnswer("/_healthcheck", true, 200, false, 40, Now)));
+        var payload = RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(null, Page, TimeZoneInfo.Utc, ContainerApps: _ => new ContainerAppStatus(state, new ContainerAppAnswer("/_healthcheck", true, 200, false, 40, Now))));
 
         Assert.Equal(
             new RuntimeEdgeMark("ca_ui-to-sqldb", word, RuntimePayloadBuilder.NoNumber, "calls/min", null,
@@ -94,7 +93,7 @@ public class RuntimeEdgeCharacterizationTests
         Assert.Equal(
             new RuntimeEdgeMark("browser-to-fd_ui", "active", RuntimePayloadBuilder.NoNumber, "calls/min", null,
                 "The browser to fd_ui: Carries the traffic. Calls per minute: no origin reports them."),
-            Edge(RuntimePayloadBuilder.Build(manifest, system, Page, TimeZoneInfo.Utc), "browser-to-fd_ui"));
+            Edge(RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(system, Page, TimeZoneInfo.Utc)), "browser-to-fd_ui"));
     }
 
     /// <summary>The same arrow before the first check: being checked, and with no probe no telemetry to sum.</summary>
@@ -106,7 +105,7 @@ public class RuntimeEdgeCharacterizationTests
         Assert.Equal(
             new RuntimeEdgeMark("browser-to-fd_ui", "checking", RuntimePayloadBuilder.NoNumber, "calls/min", null,
                 "The browser to fd_ui: Being checked. Calls per minute: no origin reports them."),
-            Edge(RuntimePayloadBuilder.Build(manifest, System(WithFrontDoor), Page, TimeZoneInfo.Utc), "browser-to-fd_ui"));
+            Edge(RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(System(WithFrontDoor), Page, TimeZoneInfo.Utc)), "browser-to-fd_ui"));
     }
 
     /// <summary>A public arrow whose end is no node the monitor checks.</summary>
@@ -120,7 +119,7 @@ public class RuntimeEdgeCharacterizationTests
         Assert.Equal(
             new RuntimeEdgeMark("app_ui_primary-to-gone", "active", RuntimePayloadBuilder.NoNumber, "calls/min", null,
                 "The browser to gone: Carries the traffic. Calls per minute: the web app reports none."),
-            Edge(RuntimePayloadBuilder.Build(manifest, system, Page, TimeZoneInfo.Utc), "app_ui_primary-to-gone"));
+            Edge(RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(system, Page, TimeZoneInfo.Utc)), "app_ui_primary-to-gone"));
     }
 
     /// <summary>A dashboard the topology lists, before the first check has reached it: being checked.</summary>
@@ -131,7 +130,7 @@ public class RuntimeEdgeCharacterizationTests
 
         Assert.Equal(
             new RuntimeEdgeMark("browser-to-swa_dashboard", "checking", null, null, null, "The browser to uat/dashboard: Being checked."),
-            Edge(RuntimePayloadBuilder.Build(manifest, System(DashboardSite), Page, TimeZoneInfo.Utc), "browser-to-swa_dashboard"));
+            Edge(RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(System(DashboardSite), Page, TimeZoneInfo.Utc)), "browser-to-swa_dashboard"));
     }
 
 }

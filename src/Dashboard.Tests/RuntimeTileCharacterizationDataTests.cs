@@ -82,14 +82,14 @@ public class RuntimeTileCharacterizationDataTests
     };
 
     private static RuntimeTile Dependency(EnvironmentStatus environment, string? healthCheck = "LlmGateway") =>
-        RuntimePayloadBuilder.Build(WithDependency("dep_ui_LLM_gateway", "LLM gateway", healthCheck), environment, Page, TimeZoneInfo.Utc)
+        RuntimePayloadBuilder.Build(WithDependency("dep_ui_LLM_gateway", "LLM gateway", healthCheck), new RuntimePayloadBuilder.RuntimeUpdate(environment, Page, TimeZoneInfo.Utc))
             .Nodes.Single(tile => tile.Alias == "dep_ui_LLM_gateway");
 
     /// <summary>The database tile of the uat manifest, with its node and the environment's database link its name leads to.</summary>
     private static (RuntimeTile Tile, RuntimeNode Node, Uri? DatabaseLink) Database(EnvironmentStatus environment, Func<RuntimeManifest, RuntimeManifest>? manifest = null)
     {
         var node = Sample.Nodes.Single(n => n.Alias == "sqldb");
-        var built = RuntimePayloadBuilder.Build(manifest?.Invoke(Sample) ?? Sample, environment, Page, TimeZoneInfo.Utc);
+        var built = RuntimePayloadBuilder.Build(manifest?.Invoke(Sample) ?? Sample, new RuntimePayloadBuilder.RuntimeUpdate(environment, Page, TimeZoneInfo.Utc));
         return (built.Nodes.Single(n => n.Alias == "sqldb"), node, environment.Info.Links?[LinkSet.Database]);
     }
 
@@ -238,7 +238,7 @@ public class RuntimeTileCharacterizationDataTests
     [Fact]
     public void AContainerAppsHealthyHealthPathProbeSaysTheDatabaseIsReachableWithTheWholeTile()
     {
-        var tile = RuntimePayloadBuilder.Build(Shipped, null, Page, TimeZoneInfo.Utc, containerApps: _ => Probed(ContainerAppState.Healthy, 200, checkedAt: Now)).Nodes.Single(n => n.Alias == "sqldb");
+        var tile = RuntimePayloadBuilder.Build(Shipped, new RuntimePayloadBuilder.RuntimeUpdate(null, Page, TimeZoneInfo.Utc, ContainerApps: _ => Probed(ContainerAppState.Healthy, 200, checkedAt: Now))).Nodes.Single(n => n.Alias == "sqldb");
 
         Words(tile, "healthy", "Reachable", null, [("health check of ca-cmdemo1-uat-ui passed", "ok")]);
         Assert.Equal(
@@ -254,7 +254,7 @@ public class RuntimeTileCharacterizationDataTests
     [Fact]
     public void ContainerAppsThatAnswerWithoutAHealthCheckLeaveTheDatabaseNotProbedWithTheWholeTile()
     {
-        var tile = RuntimePayloadBuilder.Build(Shipped, null, Page, TimeZoneInfo.Utc, containerApps: _ => Probed(ContainerAppState.Responding, opaque: true)).Nodes.Single(n => n.Alias == "sqldb");
+        var tile = RuntimePayloadBuilder.Build(Shipped, new RuntimePayloadBuilder.RuntimeUpdate(null, Page, TimeZoneInfo.Utc, ContainerApps: _ => Probed(ContainerAppState.Responding, opaque: true))).Nodes.Single(n => n.Alias == "sqldb");
 
         Words(tile, "neutral", "Not probed", null, [("health check not read", "muted")]);
         Assert.Equal(
@@ -270,7 +270,7 @@ public class RuntimeTileCharacterizationDataTests
     [Fact]
     public void TheDatabaseNoContainerAppPassesIsNotConfirmedWithTheWholeTile()
     {
-        var tile = RuntimePayloadBuilder.Build(Shipped, null, Page, TimeZoneInfo.Utc, containerApps: _ => Probed(ContainerAppState.Unhealthy, 503)).Nodes.Single(n => n.Alias == "sqldb");
+        var tile = RuntimePayloadBuilder.Build(Shipped, new RuntimePayloadBuilder.RuntimeUpdate(null, Page, TimeZoneInfo.Utc, ContainerApps: _ => Probed(ContainerAppState.Unhealthy, 503))).Nodes.Single(n => n.Alias == "sqldb");
 
         Words(tile, "neutral", "Not confirmed", null, [("no health check of its apps passes", "muted")]);
         Assert.Equal(
@@ -287,7 +287,7 @@ public class RuntimeTileCharacterizationDataTests
     public void AContainerAppWithoutAAddressIsNotProbedWithTheWholeTile()
     {
         var app = new RuntimeNode("ca_internal", RuntimeNodeKind.ContainerApp, "ca-internal");
-        var tile = RuntimePayloadBuilder.Build(Sample with { Nodes = [.. Sample.Nodes, app] }, Uat(), Page, TimeZoneInfo.Utc).Nodes.Single(n => n.Alias == "ca_internal");
+        var tile = RuntimePayloadBuilder.Build(Sample with { Nodes = [.. Sample.Nodes, app] }, new RuntimePayloadBuilder.RuntimeUpdate(Uat(), Page, TimeZoneInfo.Utc)).Nodes.Single(n => n.Alias == "ca_internal");
 
         Words(tile, "neutral", "No address", null, [("no public address known", "muted")]);
         Assert.Equal("ca-internal: a container app without a public address this page knows: the browser cannot ask it.", tile.Title);
@@ -317,7 +317,7 @@ public class RuntimeTileCharacterizationDataTests
     public void AContainerAppThePageHasAskedTakesTheProbesStateWithTheWholeTile(ContainerAppState state, string drawn, string label, string facts, int? status, bool opaque, string tail)
     {
         var app = new RuntimeNode("ca_scorecard", RuntimeNodeKind.ContainerApp, "ca-demo-uat-scorecard", new Uri($"https://{ContainerHost}"), "scorecard");
-        var tile = RuntimePayloadBuilder.Build(Sample with { Nodes = [.. Sample.Nodes, app] }, Uat(), Page, TimeZoneInfo.Utc, containerApps: _ => Probed(state, status, opaque)).Nodes.Single(n => n.Alias == "ca_scorecard");
+        var tile = RuntimePayloadBuilder.Build(Sample with { Nodes = [.. Sample.Nodes, app] }, new RuntimePayloadBuilder.RuntimeUpdate(Uat(), Page, TimeZoneInfo.Utc, ContainerApps: _ => Probed(state, status, opaque))).Nodes.Single(n => n.Alias == "ca_scorecard");
 
         Words(tile, drawn, label, facts, [(ContainerHost, "muted")]);
         Assert.Equal(

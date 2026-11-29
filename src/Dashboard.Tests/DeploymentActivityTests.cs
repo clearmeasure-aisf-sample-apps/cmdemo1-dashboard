@@ -379,7 +379,7 @@ public class DeploymentActivityTests
             []);
         var marks = Report.Marks("prod", Slug, RuntimePayloadBuilder.Deployables(manifest), Now);
 
-        var payload = RuntimePayloadBuilder.Build(manifest, null, null, Utc, marks, deployable => DeploymentActivity.OfNode(Report, "prod", Slug, deployable, Now, Utc));
+        var payload = RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(null, null, Utc, Deployments: marks, Activity: deployable => DeploymentActivity.OfNode(Report, "prod", Slug, deployable, Now, Utc)));
         var tile = payload.Nodes.Single(node => node.Alias == "site_ui");
 
         // After the tile's own lines (here none), each a link to its task where the file has one; the tone is the kind.
@@ -404,7 +404,7 @@ public class DeploymentActivityTests
             tile.Title);
 
         // A deployable the file says nothing about, a dependency and the browser are as without the file.
-        var without = RuntimePayloadBuilder.Build(manifest, null, null, Utc);
+        var without = RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(null, null, Utc));
         Assert.All(Untouched, alias =>
         {
             var (before, after) = (without.Nodes.Single(node => node.Alias == alias), payload.Nodes.Single(node => node.Alias == alias));
@@ -425,7 +425,7 @@ public class DeploymentActivityTests
         var manifest = new RuntimeManifest("uat", [new RuntimeNode("site_ui", RuntimeNodeKind.Other, "ui-uat", null, "ui")], [], []);
         var report = Parse(recent: """{ "project": "demo-ui", "release": "2.4.43", "environment": "uat", "result": "failed", "finished": "2026-10-09T07:00:00Z" }""");
 
-        var tile = Assert.Single(RuntimePayloadBuilder.Build(manifest, null, null, Utc, [], deployable => DeploymentActivity.OfNode(report, "uat", Slug, deployable, Now, Utc)).Nodes);
+        var tile = Assert.Single(RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(null, null, Utc, Deployments: [], Activity: deployable => DeploymentActivity.OfNode(report, "uat", Slug, deployable, Now, Utc))).Nodes);
 
         Assert.Null(tile.Deployment);
         Assert.Equal(new RuntimeTileLine("2.4.43 failed 5 h ago", "failed"), Assert.Single(tile.Lines));
@@ -447,8 +447,8 @@ public class DeploymentActivityTests
 
             // Also where something is in flight (uat, prod): the dot, its title, and not a line more.
             Assert.Equal(
-                RuntimePayloadBuilder.Build(manifest, null, null, Utc, marks).ToJson(),
-                RuntimePayloadBuilder.Build(manifest, null, null, Utc, marks, deployable => DeploymentActivity.OfNode(older, environment, Slug, deployable, Now, Utc)).ToJson());
+                RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(null, null, Utc, Deployments: marks)).ToJson(),
+                RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(null, null, Utc, Deployments: marks, Activity: deployable => DeploymentActivity.OfNode(older, environment, Slug, deployable, Now, Utc))).ToJson());
         });
     }
 

@@ -59,7 +59,7 @@ public class CheckingWordOwnerTests
         var environment = new EnvironmentStatus(topology.Environments.Single(env => env.Name == "tdd"));
         var manifest = RuntimeManifestParser.ParseManifest(WebAppDiagram.Sample("tdd.json")).Value!;
 
-        var payload = RuntimePayloadBuilder.Build(manifest, environment, new Uri("http://localhost:5210/"), TimeZoneInfo.Utc);
+        var payload = RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(environment, new Uri("http://localhost:5210/"), TimeZoneInfo.Utc));
         var tile = payload.Nodes.Single(t => t.Alias == "sqldb");
 
         Assert.Equal(ClassifierWord("CheckingWord"), tile.Label);

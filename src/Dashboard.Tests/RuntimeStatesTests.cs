@@ -88,8 +88,8 @@ public sealed class RuntimeStatesTests
     [InlineData(HealthState.Pending, TileState.Checking)]
     public void AHealthStateHasItsTileStateAndTheWordIsThatStatesWord(HealthState health, TileState tile)
     {
-        Assert.Equal(tile, RuntimePayloadBuilder.TileStateOf(health));
-        Assert.Equal(tile.Word(), RuntimePayloadBuilder.StateOf(health));
+        Assert.Equal(tile, RuntimeStateMapping.TileStateOf(health));
+        Assert.Equal(tile.Word(), RuntimeStateMapping.StateOf(health));
     }
 
     [Theory]
@@ -101,16 +101,16 @@ public sealed class RuntimeStatesTests
     [InlineData(ContainerAppState.NotResponding, TileState.Unreachable)]
     public void AContainerAppsProbeHasItsTileStateAndTheWordIsThatStatesWord(ContainerAppState probe, TileState tile)
     {
-        Assert.Equal(tile, RuntimePayloadBuilder.TileStateOf(probe));
-        Assert.Equal(tile.Word(), RuntimePayloadBuilder.StateOf(probe));
+        Assert.Equal(tile, RuntimeStateMapping.TileStateOf(probe));
+        Assert.Equal(tile.Word(), RuntimeStateMapping.StateOf(probe));
     }
 
     [Fact]
     public void EveryHealthAndProbeStateHasATileStateAndAnUnnamedOneFailsLoud()
     {
-        Assert.All(Enum.GetValues<HealthState>(), state => Assert.True(Enum.IsDefined(RuntimePayloadBuilder.TileStateOf(state))));
-        Assert.All(Enum.GetValues<ContainerAppState>(), state => Assert.True(Enum.IsDefined(RuntimePayloadBuilder.TileStateOf(state))));
-        Assert.Throws<ArgumentOutOfRangeException>(() => RuntimePayloadBuilder.TileStateOf((HealthState)99));
-        Assert.Throws<ArgumentOutOfRangeException>(() => RuntimePayloadBuilder.TileStateOf((ContainerAppState)99));
+        Assert.All(Enum.GetValues<HealthState>(), state => Assert.True(Enum.IsDefined(RuntimeStateMapping.TileStateOf(state))));
+        Assert.All(Enum.GetValues<ContainerAppState>(), state => Assert.True(Enum.IsDefined(RuntimeStateMapping.TileStateOf(state))));
+        Assert.Throws<ArgumentOutOfRangeException>(() => RuntimeStateMapping.TileStateOf((HealthState)99));
+        Assert.Throws<ArgumentOutOfRangeException>(() => RuntimeStateMapping.TileStateOf((ContainerAppState)99));
     }
 }

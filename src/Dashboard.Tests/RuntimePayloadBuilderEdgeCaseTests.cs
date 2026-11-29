@@ -4,7 +4,7 @@ namespace Dashboard.Tests;
 /// Boundary, null/empty and fixed-value cases of <see cref="RuntimePayloadBuilder"/>'s public members that the other
 /// runtime payload tests do not pin: the exact values of its constants, its null guards, an empty manifest, and the
 /// edges of <see cref="RuntimePayloadBuilder.Deployables"/>, <see cref="RuntimePayloadBuilder.Watch"/> and
-/// <see cref="RuntimePayloadBuilder.MarkOf"/>.
+/// <see cref="RuntimeStateMapping.MarkOf"/>.
 /// </summary>
 public sealed class RuntimePayloadBuilderEdgeCaseTests
 {
@@ -57,7 +57,7 @@ public sealed class RuntimePayloadBuilderEdgeCaseTests
     [InlineData(4)]
     [InlineData(999)]
     public void AStateOutsideTheEnumIsMarkedUnknownAndNotRefused(int value) =>
-        Assert.Equal("unknown", RuntimePayloadBuilder.MarkOf((CheckState)value));
+        Assert.Equal("unknown", RuntimeStateMapping.MarkOf((CheckState)value));
 
     // ---------------------------------------------------------------- Build
 

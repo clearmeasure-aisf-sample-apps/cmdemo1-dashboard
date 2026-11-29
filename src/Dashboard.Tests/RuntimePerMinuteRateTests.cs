@@ -1,7 +1,7 @@
 namespace Dashboard.Tests;
 
 /// <summary>
-/// Pins the per-minute rates of <see cref="RuntimePayloadBuilder" /> ("{count} {noun}/min"): the calls unit of the
+/// Pins the per-minute rates of <see cref="RuntimePayloadBuilder" /> and <c>RuntimeWebAppTiles</c> ("{count} {noun}/min"): the calls unit of the
 /// edges, and the request and exception parts of a web app's tile, all read from one per-minute mark.
 /// </summary>
 public class RuntimePerMinuteRateTests

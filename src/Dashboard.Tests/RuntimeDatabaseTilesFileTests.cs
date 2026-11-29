@@ -59,7 +59,9 @@ public class RuntimeDatabaseTilesFileTests
             .Order(StringComparer.Ordinal);
 
         Assert.Equal(
-            ["BackgroundSql", "Entry", "LivenessLine", "Names", "NeutralTile", "NotConfirmed", "PerMinuteRate", "RuntimeTileContext", "UnprobedUnder", "WaitingTile", "WebApps"],
+            ["BackgroundSql", "Entry", "LivenessLine", "Names", "NeutralTile", "NotConfirmed", "RuntimeTileContext", "UnprobedUnder", "WaitingTile", "WebApps"],
             reaches);
+        // #2556: the per-minute rate of the queries moved with the web app tiles, and the database tiles ask them for it.
+        Assert.Contains("RuntimeWebAppTiles.PerMinuteRate(", DatabaseTiles, StringComparison.Ordinal);
     }
 }

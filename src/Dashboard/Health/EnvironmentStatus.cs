@@ -1,7 +1,7 @@
 namespace Dashboard.Health;
 
 /// <summary>An environment with the state of its deployables and the versions the deployments pinned for it in Git.</summary>
-public sealed class EnvironmentStatus
+public sealed class EnvironmentStatus : IPinMemory
 {
     public EnvironmentStatus(EnvironmentInfo info)
     {
@@ -28,9 +28,14 @@ public sealed class EnvironmentStatus
 
     /// <summary>
     /// The reading of the environment's <c>versions.json</c> of this round: what the page shows of it. A reading
-    /// that failed replaces what the page shows but not what the next reading is compared with.
+    /// that failed replaces what the page shows but not what the next reading is compared with. Never null: the
+    /// environment shows <see cref="PinnedVersions.Pending" /> or <see cref="PinnedVersions.NotTracked" /> from the
+    /// start, whatever the round reads afterwards.
     /// </summary>
     public PinnedVersions Pinned => _pin.Current!;
+
+    /// <inheritdoc cref="IPinMemory.LastGood" />
+    public PinnedVersions? LastGood => _pin.LastGood;
 
     /// <summary>True when a deployable of this environment has a node that runs another version than the pinned one.</summary>
     public bool VersionsDiffer => Deployables.Any(deployable => AssessVersions(deployable) is { Differs: true });
@@ -41,13 +46,19 @@ public sealed class EnvironmentStatus
     /// </summary>
     public PinnedVersions? LastReadPinned => _pin.LastGood;
 
-    public void Record(PinnedVersions pinned)
+    /// <inheritdoc cref="IPinMemory.Show(PinnedVersions)" />
+    public void Show(PinnedVersions pinned)
     {
         ArgumentNullException.ThrowIfNull(pinned);
         _pin.Show(pinned);
     }
 
-    public void RecordGoodPinned(PinnedVersions pinned) => _pin.Remember(pinned);
+    /// <inheritdoc cref="IPinMemory.Remember(PinnedVersions?)" />
+    public void Remember(PinnedVersions? pinned) => _pin.Remember(pinned);
+
+    public void Record(PinnedVersions pinned) => Show(pinned);
+
+    public void RecordGoodPinned(PinnedVersions pinned) => Remember(pinned);
 
     /// <summary>
     /// The pinned version of a deployable next to the versions its nodes run: from the deployable's own pin where the

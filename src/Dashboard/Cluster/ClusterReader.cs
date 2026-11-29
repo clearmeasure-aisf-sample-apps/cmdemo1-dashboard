@@ -51,34 +51,26 @@ public sealed class ClusterReader(HttpClient http, TimeProvider time)
     private async Task<SourceReading<T>> ReadAsync<T>(Uri address, Func<string?, Parsed<T>> parse, CancellationToken cancellationToken)
         where T : class
     {
-        using var timeout = new CancellationTokenSource(Timeout, time);
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
-        try
+        var outcome = await ProbeTransport.GetAsync(http, address, Timeout, time, HttpCompletionOption.ResponseContentRead, cancellationToken);
+        if (outcome.Failure is { } failure)
         {
-            using var request = NodeProber.NewRequest(address);
-            using var response = await http.SendAsync(request, linked.Token);
-            if (response.StatusCode == HttpStatusCode.NotFound)
-            {
-                return new SourceReading<T>(SourceState.Missing, Detail: "the address answered HTTP 404");
-            }
+            return new SourceReading<T>(SourceState.Unavailable, Detail: failure);
+        }
 
-            if (!response.IsSuccessStatusCode)
-            {
-                return new SourceReading<T>(SourceState.Unavailable, Detail: $"the address answered HTTP {(int)response.StatusCode}");
-            }
+        var status = outcome.Status!.Value;
+        if (status == (int)HttpStatusCode.NotFound)
+        {
+            return new SourceReading<T>(SourceState.Missing, Detail: "the address answered HTTP 404");
+        }
 
-            var parsed = parse(await response.Content.ReadAsStringAsync(linked.Token));
-            return parsed.Value is { } value
-                ? new SourceReading<T>(SourceState.Read, value)
-                : new SourceReading<T>(SourceState.Malformed, Detail: parsed.Problem);
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        if (status is < (int)HttpStatusCode.OK or >= (int)HttpStatusCode.MultipleChoices)
         {
-            return new SourceReading<T>(SourceState.Unavailable, Detail: ProbeDefaults.NoAnswerWithin(Timeout));
+            return new SourceReading<T>(SourceState.Unavailable, Detail: $"the address answered HTTP {status}");
         }
-        catch (HttpRequestException)
-        {
-            return new SourceReading<T>(SourceState.Unavailable, Detail: ProbeDefaults.NotReadable);
-        }
+
+        var parsed = parse(outcome.Body);
+        return parsed.Value is { } value
+            ? new SourceReading<T>(SourceState.Read, value)
+            : new SourceReading<T>(SourceState.Malformed, Detail: parsed.Problem);
     }
 }

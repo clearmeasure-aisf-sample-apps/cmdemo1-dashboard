@@ -167,28 +167,19 @@ public sealed class PinnedVersionsReader(HttpClient http, TimeProvider time)
 
     private async Task<PinnedVersions> ReadAsync(Uri address, Func<string, PinnedVersions> parse, CancellationToken cancellationToken)
     {
-        using var timeout = new CancellationTokenSource(Timeout, time);
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
-        try
+        var answer = await ProbeTransport.GetAsync(http, address, Timeout, time, HttpCompletionOption.ResponseContentRead, cancellationToken);
+        if (answer.Failure is { } failure)
         {
-            using var request = NodeProber.NewRequest(address);
-            using var response = await http.SendAsync(request, linked.Token);
-            if (response.StatusCode == HttpStatusCode.NotFound)
-            {
-                return PinnedVersions.Missing;
-            }
+            return PinnedVersions.Unavailable(failure);
+        }
 
-            return response.IsSuccessStatusCode
-                ? parse(await response.Content.ReadAsStringAsync(linked.Token))
-                : PinnedVersions.Unavailable($"the server answered HTTP {(int)response.StatusCode}");
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        if (answer.Status == (int)HttpStatusCode.NotFound)
         {
-            return PinnedVersions.Unavailable(ProbeDefaults.NoAnswerWithin(Timeout));
+            return PinnedVersions.Missing;
         }
-        catch (HttpRequestException)
-        {
-            return PinnedVersions.Unavailable(ProbeDefaults.NotReadable);
-        }
+
+        return answer.Status is >= 200 and < 300
+            ? parse(answer.Body!)
+            : PinnedVersions.Unavailable($"the server answered HTTP {answer.Status}");
     }
 }

@@ -22,30 +22,37 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
         CancellationToken cancellationToken)
     {
         var checkedAt = time.GetUtcNow();
-        using var timeout = new CancellationTokenSource(Timeout, time);
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
 
-        // The version is read at the same time as the probe, so a node costs one timeout at most.
-        var version = versionPath is null
-            ? Task.FromResult<string?>(null)
-            : ReadVersionAsync(ProbeUrl.Combine(baseAddress, versionPath), linked.Token);
+        // The version is read at the same time as the probe, so a node costs one timeout at most: it is started through
+        // the send's linked token, bound to the probe's own wait, and awaited once the probe has its outcome.
+        Task<string?> version = Task.FromResult<string?>(null);
+
+        var started = time.GetTimestamp();
+        var outcome = await ProbeTransport.GetAsync(
+            http,
+            ProbeUrl.Combine(baseAddress, probePath),
+            Timeout,
+            time,
+            HttpCompletionOption.ResponseHeadersRead,
+            configure: null,
+            onLinkedToken: linkedToken =>
+            {
+                if (versionPath is not null)
+                    version = ReadVersionAsync(ProbeUrl.Combine(baseAddress, versionPath), linkedToken);
+            },
+            caller: cancellationToken);
 
         ProbeResult result;
-        var started = time.GetTimestamp();
-        try
+        if (outcome.Failure is { } failure)
         {
-            using var request = NewRequest(ProbeUrl.Combine(baseAddress, probePath));
-            using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, linked.Token);
-            var status = (int)response.StatusCode;
+            result = failure == ProbeDefaults.NoAnswerWithin(Timeout)
+                ? Unreachable(checkedAt, NoAnswer)
+                : Unreachable(checkedAt, NodeNotReadable);
+        }
+        else
+        {
+            var status = outcome.Status!.Value;
             result = new ProbeResult(HealthClassifier.FromStatusCode(status), status, Elapsed(started), checkedAt);
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            result = Unreachable(checkedAt, NoAnswer);
-        }
-        catch (HttpRequestException)
-        {
-            result = Unreachable(checkedAt, NodeNotReadable);
         }
 
         var reported = await version;
@@ -105,48 +112,54 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
         var readsHealth = target.ReadsHealth(probe);
         var address = ProbeUrl.Combine(target.Url, path);
         var checkedAt = time.GetUtcNow();
-        using var timeout = new CancellationTokenSource(Timeout, time);
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
         var started = time.GetTimestamp();
-        try
+
+        if (!corsRefused)
         {
-            if (!corsRefused)
+            var readable = await ProbeTransport.GetAsync(
+                http,
+                address,
+                Timeout,
+                time,
+                HttpCompletionOption.ResponseContentRead,
+                caller: cancellationToken);
+
+            if (readable.Failure is not { } readFailure)
             {
-                try
-                {
-                    using var request = NewRequest(address);
-                    using var response = await http.SendAsync(request, linked.Token);
-                    var status = (int)response.StatusCode;
-                    var body = await response.Content.ReadAsStringAsync(linked.Token);
-                    return new ContainerAppAnswer(
-                        path,
-                        readsHealth,
-                        status,
-                        false,
-                        Elapsed(started),
-                        checkedAt,
-                        HealthyPayload: ContainerAppProbe.IsHealthyPayload(status, body));
-                }
-                catch (HttpRequestException)
-                {
-                    // Not readable: refused by CORS, or no answer at all. Asked without reading, the browser tells which.
-                    started = time.GetTimestamp();
-                }
+                return new ContainerAppAnswer(
+                    path,
+                    readsHealth,
+                    readable.Status!.Value,
+                    false,
+                    Elapsed(started),
+                    checkedAt,
+                    HealthyPayload: ContainerAppProbe.IsHealthyPayload(readable.Status.Value, readable.Body));
             }
 
-            using var unread = NewRequest(address);
-            unread.SetBrowserRequestMode(BrowserRequestMode.NoCors);
-            using var answer = await http.SendAsync(unread, HttpCompletionOption.ResponseHeadersRead, linked.Token);
-            return new ContainerAppAnswer(path, readsHealth, null, true, Elapsed(started), checkedAt);
+            if (readFailure != ProbeDefaults.NotReadable)
+            {
+                // The wait ended before any answer came.
+                return NoAnswerFrom(path, readsHealth, checkedAt, NoAnswer);
+            }
+
+            // Not readable: refused by CORS, or no answer at all. Asked without reading, the browser tells which.
+            started = time.GetTimestamp();
         }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            return NoAnswerFrom(path, readsHealth, checkedAt, NoAnswer);
-        }
-        catch (HttpRequestException)
-        {
-            return NoAnswerFrom(path, readsHealth, checkedAt, NothingAnswers);
-        }
+
+        var opaque = await ProbeTransport.GetAsync(
+            http,
+            address,
+            Timeout,
+            time,
+            HttpCompletionOption.ResponseHeadersRead,
+            configure: request => request.SetBrowserRequestMode(BrowserRequestMode.NoCors),
+            onLinkedToken: null,
+            caller: cancellationToken);
+
+        return opaque.Failure is { } failure
+            ? NoAnswerFrom(path, readsHealth, checkedAt,
+                  failure == ProbeDefaults.NotReadable ? NothingAnswers : NoAnswer)
+            : new ContainerAppAnswer(path, readsHealth, null, true, Elapsed(started), checkedAt);
     }
 
     /// <summary>The version is a courtesy: when it cannot be read, the node has no version, not a failure.</summary>
@@ -176,24 +189,17 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     /// </summary>
     public async Task<TelemetrySnapshot?> ReadTelemetryAsync(Uri baseAddress, string telemetryPath, CancellationToken cancellationToken)
     {
-        using var timeout = new CancellationTokenSource(Timeout, time);
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
-        try
-        {
-            using var request = NewRequest(ProbeUrl.Combine(baseAddress, telemetryPath));
-            using var response = await http.SendAsync(request, linked.Token);
-            return response.IsSuccessStatusCode
-                ? TelemetrySnapshot.Parse(await response.Content.ReadAsStringAsync(linked.Token), time.GetUtcNow())
-                : null;
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            return null;
-        }
-        catch (HttpRequestException)
-        {
-            return null;
-        }
+        var outcome = await ProbeTransport.GetAsync(
+            http,
+            ProbeUrl.Combine(baseAddress, telemetryPath),
+            Timeout,
+            time,
+            HttpCompletionOption.ResponseContentRead,
+            cancellationToken);
+
+        return outcome.Failure is null && outcome.Status is >= 200 and < 300
+            ? TelemetrySnapshot.Parse(outcome.Body!, time.GetUtcNow())
+            : null;
     }
 
     /// <summary>
@@ -203,22 +209,16 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     /// </summary>
     public async Task<HealthDetail?> ReadHealthDetailAsync(Uri baseAddress, string detailPath, CancellationToken cancellationToken)
     {
-        using var timeout = new CancellationTokenSource(Timeout, time);
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
-        try
-        {
-            using var request = NewRequest(ProbeUrl.Combine(baseAddress, detailPath));
-            using var response = await http.SendAsync(request, linked.Token);
-            return HealthDetail.Parse(await response.Content.ReadAsStringAsync(linked.Token), time.GetUtcNow());
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            return null;
-        }
-        catch (HttpRequestException)
-        {
-            return null;
-        }
+        var outcome = await ProbeTransport.GetAsync(
+            http,
+            ProbeUrl.Combine(baseAddress, detailPath),
+            Timeout,
+            time,
+            HttpCompletionOption.ResponseContentRead,
+            cancellationToken);
+
+        // A health check that fails answers 503 with the same JSON; the body is read whatever the status.
+        return outcome.Failure is null ? HealthDetail.Parse(outcome.Body, time.GetUtcNow()) : null;
     }
 
     /// <summary>
@@ -268,22 +268,17 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     private async Task<T?> ReadAsync<T>(Uri address, Func<string?, T?> parse, CancellationToken cancellationToken)
         where T : class
     {
-        using var timeout = new CancellationTokenSource(Timeout, time);
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
-        try
-        {
-            using var request = NewRequest(address);
-            using var response = await http.SendAsync(request, linked.Token);
-            return response.IsSuccessStatusCode ? parse(await response.Content.ReadAsStringAsync(linked.Token)) : null;
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            return null;
-        }
-        catch (HttpRequestException)
-        {
-            return null;
-        }
+        var outcome = await ProbeTransport.GetAsync(
+            http,
+            address,
+            Timeout,
+            time,
+            HttpCompletionOption.ResponseContentRead,
+            cancellationToken);
+
+        return outcome.Failure is null && outcome.Status is >= 200 and < 300
+            ? parse(outcome.Body)
+            : null;
     }
 
     /// <summary>A GET that the browser neither answers from its cache nor stores in it.</summary>

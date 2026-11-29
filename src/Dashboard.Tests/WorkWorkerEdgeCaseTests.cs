@@ -16,10 +16,7 @@ public class WorkWorkerEdgeCaseTests
     [Fact]
     public void TheThreeWorkersAreTheWholeVocabularyInTheirDeclaredOrder()
     {
-        Assert.Equal(["Unknown", "Bot", "Team"], Enum.GetNames<WorkWorker>());
-        Assert.Equal([0, 1, 2], Enum.GetValues<WorkWorker>().Select(worker => (int)worker));
-        Assert.Equal(typeof(int), Enum.GetUnderlyingType(typeof(WorkWorker)));
-        Assert.False(typeof(WorkWorker).IsDefined(typeof(FlagsAttribute), false));
+        EnumVocabulary.AssertDeclared<WorkWorker>([WorkWorker.Unknown, WorkWorker.Bot, WorkWorker.Team], [0, 1, 2], ["Unknown", "Bot", "Team"]);
     }
 
     /// <summary>Each worker on its own number and its own name, both ways round.</summary>
@@ -58,15 +55,22 @@ public class WorkWorkerEdgeCaseTests
     [Fact]
     public void TheWorkersAreApartAndSortByTheirNumber()
     {
+        WorkWorker[] workers = [WorkWorker.Unknown, WorkWorker.Bot, WorkWorker.Team];
+
+        Assert.All(workers, worker => Assert.Single(workers, other => other == worker));
+
         Assert.True(WorkWorker.Unknown < WorkWorker.Bot);
         Assert.True(WorkWorker.Bot < WorkWorker.Team);
+        Assert.False(WorkWorker.Team < WorkWorker.Bot);
+        Assert.Equal(1, WorkWorker.Team.CompareTo(WorkWorker.Unknown));
         Assert.Equal(-1, WorkWorker.Unknown.CompareTo(WorkWorker.Team));
         Assert.Equal(0, WorkWorker.Bot.CompareTo((object)WorkWorker.Bot));
         Assert.Equal(3, Enum.GetValues<WorkWorker>().Distinct().Count());
 
+        Assert.Equal((object)WorkWorker.Bot, (object)WorkWorker.Bot);
         Assert.False(WorkWorker.Bot.Equals(null));
-        Assert.NotEqual((object)WorkWorker.Bot, (object)1);
-        Assert.Equal(WorkWorker.Team.GetHashCode(), ((object)WorkWorker.Team).GetHashCode());
+        Assert.False(WorkWorker.Bot.Equals((object)1));
+        Assert.Equal(WorkWorker.Bot.GetHashCode(), ((object)WorkWorker.Bot).GetHashCode());
     }
 
     /// <summary>The enum's own names parse in their own case; the file's lower case only when case is ignored. Text

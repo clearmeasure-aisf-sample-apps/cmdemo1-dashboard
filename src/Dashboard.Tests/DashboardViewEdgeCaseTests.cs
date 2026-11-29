@@ -145,9 +145,10 @@ public class DashboardViewEdgeCaseTests
         Assert.False(DashboardView.Cluster.Equals((object)2));
         Assert.True(DashboardView.Cluster.Equals((object)DashboardView.Cluster));
 
-        Assert.Equal(4, Enum.GetValues<DashboardView>().Distinct().Count());
-        Assert.Equal(DashboardView.Health, Enum.GetValues<DashboardView>().Min());
-        Assert.Equal(DashboardView.WorkItems, Enum.GetValues<DashboardView>().Max());
+        var views = Enum.GetValues<DashboardView>();
+        Assert.Equal(views.Length, views.Distinct().Count());
+        Assert.Equal(DashboardView.Health, views.Min());
+        Assert.Equal(DashboardView.WorkItems, views.Max());
 
         Assert.True(DashboardView.Runtime.HasFlag(DashboardView.Health));
         Assert.True(DashboardView.Health.HasFlag(DashboardView.Health));

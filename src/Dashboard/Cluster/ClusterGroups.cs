@@ -142,15 +142,23 @@ public sealed record ClusterGroups(IReadOnlyList<NamespaceGroup> Environments, I
         ArgumentNullException.ThrowIfNull(environments);
         var index = EnvironmentIndex.Of(environments);
         return new ClusterGroups(
-            [.. index.Named.Select(environment =>
-                status.Namespaces.FirstOrDefault(space => new KubernetesNamespace(environment.Namespace).Is(space.Name)) is { } space
-                    ? NamespaceGroup.Of(space, environment, asOf)
-                    : new NamespaceGroup(environment.Namespace!, environment, false, [], []))],
-            [.. status.Namespaces
-                .Where(space => !index.Namespaces.Contains(space.Name))
-                .OrderBy(space => space.Name, StringComparer.OrdinalIgnoreCase)
-                .Select(space => NamespaceGroup.Of(space, null, asOf))]);
+            Environments: EnvironmentsOf(status, index, asOf),
+            Platform: PlatformOf(status, index, asOf));
     }
+
+    private static IReadOnlyList<NamespaceGroup> EnvironmentsOf(ClusterStatus status, EnvironmentIndex index, DateTimeOffset asOf) =>
+        [.. index.Named.Select(environment => For(environment, status, asOf))];
+
+    private static NamespaceGroup For(EnvironmentInfo environment, ClusterStatus status, DateTimeOffset asOf) =>
+        status.Namespaces.FirstOrDefault(space => new KubernetesNamespace(environment.Namespace).Is(space.Name)) is { } space
+            ? NamespaceGroup.Of(space, environment, asOf)
+            : new(Name: environment.Namespace!, Environment: environment, Found: false, Pods: [], Volumes: []);
+
+    private static IReadOnlyList<NamespaceGroup> PlatformOf(ClusterStatus status, EnvironmentIndex index, DateTimeOffset asOf) =>
+        [.. status.Namespaces
+            .Where(space => !index.Namespaces.Contains(space.Name))
+            .OrderBy(space => space.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(space => NamespaceGroup.Of(space, null, asOf))];
 }
 
 /// <summary>The sums of the cluster card.</summary>
@@ -179,16 +187,16 @@ public sealed record ClusterTotals(
         ArgumentNullException.ThrowIfNull(status);
         var states = status.Pods.Select(entry => PodRules.StateOf(entry.Pod, asOf)).ToList();
         return new ClusterTotals(
-            status.Nodes.Count(node => node.Ready),
-            status.Nodes.Count,
-            states.Count(state => state == PodState.Ready),
-            states.Count(state => state != PodState.Finished),
-            states.Count(state => state == PodState.Finished),
-            Sum(status.Nodes.Select(node => node.Cpu)),
-            Sum(status.Nodes.Select(node => node.Memory)),
-            Sums.Of(status.Nodes.Select(node => node.Pods)),
-            Sums.Of(status.Nodes.Select(node => node.PodCapacity)),
-            status.Pods.Sum(entry => entry.Pod.Restarts));
+            NodesReady: status.Nodes.Count(node => node.Ready),
+            Nodes: status.Nodes.Count,
+            PodsReady: states.Count(state => state == PodState.Ready),
+            Pods: states.Count(state => state != PodState.Finished),
+            PodsFinished: states.Count(state => state == PodState.Finished),
+            Cpu: Sum(status.Nodes.Select(node => node.Cpu)),
+            Memory: Sum(status.Nodes.Select(node => node.Memory)),
+            PodsOnNodes: Sums.Of(status.Nodes.Select(node => node.Pods)),
+            PodCapacity: Sums.Of(status.Nodes.Select(node => node.PodCapacity)),
+            Restarts: status.Pods.Sum(entry => entry.Pod.Restarts));
     }
 
     private static ResourceUse Sum(IEnumerable<ResourceUse> uses)

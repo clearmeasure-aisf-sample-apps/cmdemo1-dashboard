@@ -1,7 +1,7 @@
 namespace Dashboard.Tests;
 
 /// <summary>
-/// The two arms of the builder that share its private <c>UnprobedNodeTile</c>: a resource, and a node of a kind the
+/// The two arms of the builder that share the private <c>UnprobedNodeTile</c> of <c>RuntimeUncheckedTiles</c> (#2569): a resource, and a node of a kind the
 /// page does not check that has no address. Without Resource Health, both say "Not probed" under their name, no line.
 /// </summary>
 public class RuntimePayloadUnprobedNodeTests

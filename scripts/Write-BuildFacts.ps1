@@ -220,6 +220,41 @@ function Get-TestFact {
     }
 }
 
+function Merge-Into {
+    param(
+        $Dictionary,
+        $Key,
+        $Value,
+        [ValidateSet('Max', 'AnyTrue')][string]$Rule
+    )
+
+    # Fold one report's value into the running total under $Key: 'Max' keeps the larger of the known value and the
+    # new one, 'AnyTrue' marks the key true when any report's value was true. A key that is not there yet takes the
+    # new value as is, whatever the rule.
+    $known = $null
+    if (-not $Dictionary.TryGetValue($Key, [ref]$known)) { $Dictionary[$Key] = $Value; return }
+    switch ($Rule) {
+        'Max'     { if ($Value -gt $known) { $Dictionary[$Key] = $Value } }
+        'AnyTrue' { if ($Value -and -not $known) { $Dictionary[$Key] = $true } }
+    }
+}
+
+function Merge-DictionaryValue {
+    param($dictionary, $key, $value, [scriptblock]$policy)
+
+    # One TryGetValue and one assignment: when the key is not there yet the incoming value is stored as is,
+    # whatever the policy; when it is, the policy decides what to store from the known and the incoming value.
+    $known = $null
+    if ($dictionary.TryGetValue($key, [ref]$known)) { $value = & $policy -known $known -incoming $value }
+    $dictionary[$key] = $value
+}
+
+# The merge policies, each for one kind of value: max keeps the larger of the known and the incoming value, a
+# line's branch counts being the per-key maximum; first-or-true marks the key true when any value was true, a
+# line counting once, covered when any report hit it.
+$mergeMax = { param($known, $incoming) if ($incoming -gt $known) { $incoming } else { $known } }
+$mergeFirstOrTrue = { param($known, $incoming) if ($incoming) { $true } else { $known } }
+
 function Merge-CoberturaClass {
     param(
         $class,
@@ -237,24 +272,17 @@ function Merge-CoberturaClass {
     if ($generatedOrVendored.IsMatch($fileName)) { return }
     $className = $class.GetAttribute('name')
 
-    # Of a line's branches, as many count as the report that covered most of them: the per-key maximum.
-    $mergeMax = {
-        param($dictionary, $key, [int]$value)
-        $known = 0
-        if (-not $dictionary.TryGetValue($key, [ref]$known) -or $value -gt $known) { $dictionary[$key] = $value }
-    }
-
     foreach ($line in $class.SelectNodes('lines/line')) {
-        # A line counts once, covered when any report hit it.
+        # A line counts once, covered when any report hit it (first-or-true); of a line's branches, as many
+        # count as the report that covered most of them, the per-key maximum (max).
         $key = [System.Tuple[string, string, string]]::new($fileName, $className, $line.GetAttribute('number'))
         $hit = $line.GetAttribute('hits') -ne '0'
-        $known = $false
-        if (-not $lineHits.TryGetValue($key, [ref]$known) -or ($hit -and -not $known)) { $lineHits[$key] = $hit }
+        Merge-DictionaryValue -dictionary $lineHits -key $key -value $hit -policy $mergeFirstOrTrue
 
         $match = $conditions.Match($line.GetAttribute('condition-coverage'))
         if (-not $match.Success) { continue }
-        & $mergeMax $branchesCovered $key ([int]$match.Groups[1].Value)
-        & $mergeMax $branchesTotal $key ([int]$match.Groups[2].Value)
+        Merge-DictionaryValue -dictionary $branchesCovered -key $key -value ([int]$match.Groups[1].Value) -policy $mergeMax
+        Merge-DictionaryValue -dictionary $branchesTotal -key $key -value ([int]$match.Groups[2].Value) -policy $mergeMax
     }
 
     foreach ($method in $class.SelectNodes('methods/method')) {

@@ -6,13 +6,15 @@ namespace Dashboard.Tests;
 /// The new <c>ProbeTransport.SendAsync</c> send primitive: the raw <see cref="HttpResponseMessage" /> of the one
 /// shared no-store GET, handed back unclassified. Two overloads share one private core that builds the same
 /// request <see cref="ProbeTransportEdgeCaseTests" />'s <c>NewRequest</c> builds, links the wait to the caller's
-/// cancellation, sends, and returns the raw response for the caller to interpret.
+/// cancellation, sends, and returns the raw response for the caller to interpret. Both take the same options shape
+/// <see cref="ProbeTransportEdgeCaseTests" />'s <c>GetAsync</c> takes: the
+/// <see cref="ProbeTransport.ProbeSendOptions" /> whose <c>Completion</c> says whether the body is read.
 /// <list type="bullet">
 /// <item>The <em>timed</em> overload,
-/// <c>SendAsync(HttpClient, Uri, TimeSpan, TimeProvider, HttpCompletionOption, CancellationToken)</c>, links the
+/// <c>SendAsync(HttpClient, Uri, TimeSpan, TimeProvider, ProbeSendOptions, CancellationToken)</c>, links the
 /// probe's own wait to the caller's cancellation.</item>
 /// <item>The <em>untimed</em> overload,
-/// <c>SendAsync(HttpClient, Uri, HttpCompletionOption, CancellationToken)</c>, ties the send only to the caller's
+/// <c>SendAsync(HttpClient, Uri, ProbeSendOptions, CancellationToken)</c>, ties the send only to the caller's
 /// token - for callers with no probe wait of their own.</item>
 /// </list>
 /// Neither overload classifies: a probe timeout surfaces as an <see cref="OperationCanceledException" /> the caller
@@ -31,11 +33,12 @@ public class ProbeTransportSendAsyncTests
     private static readonly Uri Address = new("https://node.example.net/");
 
     /// <summary>
-    /// The timed overload: the address, the wait, the clock and the completion option named, the caller's
-    /// cancellation linked. The call's own task is awaited, and the raw <see cref="HttpResponseMessage" /> it holds
-    /// is what comes back. The caller's cancellation still throws out of the call, and a probe timeout (with the
-    /// caller not cancelled) also throws <see cref="OperationCanceledException" /> - the caller distinguishes the
-    /// two via <c>caller.IsCancellationRequested</c>.
+    /// The timed overload: the address, the wait, the clock and the completion option named through the
+    /// <see cref="ProbeTransport.ProbeSendOptions" />, the caller's cancellation linked. The call's own task is
+    /// awaited, and the raw <see cref="HttpResponseMessage" /> it holds is what comes back. The caller's
+    /// cancellation still throws out of the call, and a probe timeout (with the caller not cancelled) also throws
+    /// <see cref="OperationCanceledException" /> - the caller distinguishes the two via
+    /// <c>caller.IsCancellationRequested</c>.
     /// </summary>
     private static async Task<HttpResponseMessage> SendTimedAsync(
         HttpClient http,
@@ -45,12 +48,13 @@ public class ProbeTransportSendAsyncTests
         HttpCompletionOption completionOption,
         CancellationToken cancellationToken)
     {
-        return await ProbeTransport.SendAsync(http, address, timeout, time, completionOption, cancellationToken);
+        return await ProbeTransport.SendAsync(http, address, timeout, time, new ProbeTransport.ProbeSendOptions(completionOption), cancellationToken);
     }
 
     /// <summary>
-    /// The untimed overload: the address, the completion option named, the caller's cancellation tied in. The send
-    /// is bound only to the caller's token - no probe wait - so a caller cancellation throws
+    /// The untimed overload: the address, the completion option named through the
+    /// <see cref="ProbeTransport.ProbeSendOptions" />, the caller's cancellation tied in. The send is bound only
+    /// to the caller's token - no probe wait - so a caller cancellation throws
     /// <see cref="OperationCanceledException" /> and a browser read failure surfaces as the raw
     /// <see cref="HttpRequestException" />, but there is no probe timeout of its own to surface. The raw
     /// <see cref="HttpResponseMessage" /> is what comes back.
@@ -61,7 +65,7 @@ public class ProbeTransportSendAsyncTests
         HttpCompletionOption completionOption,
         CancellationToken cancellationToken)
     {
-        return await ProbeTransport.SendAsync(http, address, completionOption, cancellationToken);
+        return await ProbeTransport.SendAsync(http, address, new ProbeTransport.ProbeSendOptions(completionOption), cancellationToken);
     }
 
     // ── Timed overload ──────────────────────────────────────────────────────────────────────

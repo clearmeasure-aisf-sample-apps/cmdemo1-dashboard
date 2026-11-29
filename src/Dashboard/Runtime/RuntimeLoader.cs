@@ -73,7 +73,7 @@ public sealed class RuntimeLoader(HttpClient http, TimeProvider time)
                 address,
                 Timeout,
                 time,
-                HttpCompletionOption.ResponseContentRead,
+                new ProbeTransport.ProbeSendOptions(HttpCompletionOption.ResponseContentRead),
                 cancellationToken);
             if (response.StatusCode == HttpStatusCode.NotFound)
             {
@@ -169,7 +169,7 @@ public sealed class RuntimeLoader(HttpClient http, TimeProvider time)
             using var response = await ProbeTransport.SendAsync(
                 http,
                 address,
-                HttpCompletionOption.ResponseContentRead,
+                new ProbeTransport.ProbeSendOptions(HttpCompletionOption.ResponseContentRead),
                 cancellationToken);
             if (!response.IsSuccessStatusCode)
             {

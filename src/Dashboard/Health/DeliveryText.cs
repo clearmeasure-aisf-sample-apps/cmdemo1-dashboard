@@ -11,23 +11,9 @@ public static class AvailabilityText
     /// <summary>Said next to the numbers, so nobody reads them as monitoring.</summary>
     public const string Note = "Hourly checks by the pipeline, not continuous monitoring.";
 
-    /// <summary>The number of decimal places the percent is rounded to: one tenth of a percent.</summary>
-    private const int PercentDecimals = 1;
-
     /// <summary>What the percent says when the window holds no report: the dash, the answer the count no report
     /// stands behind is no share.</summary>
     private const string NoReports = "–";
-
-    /// <summary>
-    /// The display format of the percent: <c>0.#</c>, at most one decimal, none for a whole number. It must show
-    /// <see cref="PercentDecimals" /> decimal places - the rounding and the format agree on the one decimal the
-    /// percent says - and a whole number is said without the decimal that has nothing to say (<c>100 %</c>,
-    /// <c>99 %</c>, not <c>100.0 %</c> or <c>99.0 %</c>).
-    /// </summary>
-    private const string PercentFormat = "0.#";
-
-    /// <summary>What every percent word ends with: the <see cref="Dashboard.Shares.PercentSign" />, <c>95.8 %</c>.</summary>
-    private const string PercentSuffix = Dashboard.Shares.PercentSign;
 
     /// <summary>
     /// The highest percent said while a report failed: one tenth below the whole, so the rounding of a single
@@ -159,7 +145,9 @@ public static class AvailabilityText
     /// <summary>
     /// <c>95.8 %</c>, <c>100 %</c>: one decimal, and never 100 while a report failed (<c>99.9 %</c>) nor 0 while one
     /// passed (<c>0.1 %</c>). The share is cut by the <see cref="Dashboard.Shares" /> rule - the healthy over the
-    /// reports, then the scale - in the one order the dashboard's percents of a part of a whole are cut.
+    /// reports, then the scale - in the one order the dashboard's percents of a part of a whole are cut - rounded to
+    /// <see cref="Shares.TenthDecimals" /> so the clamps see the tenth the line says, and said by
+    /// <see cref="Shares.TenthPercent" />, which ends it with the <see cref="Shares.PercentSign" />.
     /// </summary>
     public static string Percent(HealthWindow window)
     {
@@ -169,10 +157,10 @@ public static class AvailabilityText
             return NoReports;
         }
 
-        var percent = Math.Round(Shares.Of(window.Healthy, window.Reports), PercentDecimals);
+        var percent = Math.Round(Shares.Of(window.Healthy, window.Reports), Shares.TenthDecimals);
         percent = window.Healthy < window.Reports ? Math.Min(percent, BelowWhole) : percent;
         percent = window.Healthy > 0 ? Math.Max(percent, AboveNothing) : percent;
-        return string.Create(CultureInfo.InvariantCulture, $"{percent.ToString(PercentFormat, CultureInfo.InvariantCulture)}{PercentSuffix}");
+        return Shares.TenthPercent(percent);
     }
 }
 

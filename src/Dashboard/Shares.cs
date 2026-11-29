@@ -11,9 +11,9 @@ namespace Dashboard;
 /// percent can say a different word cut in the other order; this one is chosen for the order the cluster's own
 /// share has always been cut in, and because the whole then brings the part down before the scale lifts it, so a part no double holds never overflows into the
 /// scale. The rule says the number. The two cards that round it to the even whole - the language bar and the
-/// cluster view - share its word too, <see cref="WholePercent" />; the cost estimate, away from zero, and the
-/// availability and rework lines, to a tenth, keep their own rounding, pinned beside their words
-/// (<see cref="CostText.EstimateShare" /> for the cost estimate).
+/// cluster view - share its word too, <see cref="WholePercent" />; the availability and rework lines, rounded half to
+/// the even tenth, share theirs, <see cref="TenthPercent" />; the cost
+/// estimate, away from zero, keeps its own rounding, pinned beside its words (<see cref="CostText.EstimateShare" />).
 /// </summary>
 internal static class Shares
 {
@@ -25,6 +25,15 @@ internal static class Shares
 
     /// <summary>The format of the whole number <see cref="WholePercent" /> writes after rounding: <c>63</c>.</summary>
     private const string WholeFormat = "0";
+
+    /// <summary>The number of decimal places <see cref="TenthPercent" /> rounds to: one tenth of a percent.</summary>
+    internal const int TenthDecimals = 1;
+
+    /// <summary>
+    /// The format of the number <see cref="TenthPercent" /> writes after rounding: at most one decimal, none for a
+    /// whole number - <c>95.8</c>, and <c>100</c>, not <c>100.0</c>.
+    /// </summary>
+    private const string TenthFormat = "0.#";
 
     /// <summary>
     /// The percent a part holds of a whole: <c>part / whole * <see cref="PercentScale" /></c> - the part over the
@@ -39,4 +48,12 @@ internal static class Shares
     /// </summary>
     internal static string WholePercent(double percent) =>
         Math.Round(percent).ToString(WholeFormat, CultureInfo.InvariantCulture) + PercentSign;
+
+    /// <summary>
+    /// A percent to a tenth: the one-decimal sibling of <see cref="WholePercent" />. Rounded half to the even tenth,
+    /// the way <see cref="Math.Round(double, int)" /> does, to <see cref="TenthDecimals" /> decimals, written without
+    /// a trailing zero in the invariant culture, and the <see cref="PercentSign" /> - <c>95.8 %</c>, <c>100 %</c>.
+    /// </summary>
+    internal static string TenthPercent(double percent) =>
+        Math.Round(percent, TenthDecimals).ToString(TenthFormat, CultureInfo.InvariantCulture) + PercentSign;
 }

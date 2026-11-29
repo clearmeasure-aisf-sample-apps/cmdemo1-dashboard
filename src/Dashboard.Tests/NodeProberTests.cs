@@ -165,6 +165,7 @@ public class NodeProberTests
 
     [Theory]
     [InlineData(HttpStatusCode.NotFound, """{"version":"9.9.9"}""")]
+    [InlineData(HttpStatusCode.MovedPermanently, """{"version":"9.9.9"}""")]
     [InlineData(HttpStatusCode.OK, "not json")]
     [InlineData(HttpStatusCode.OK, "")]
     public async Task AnUnreadableVersionDoesNotChangeTheHealth(HttpStatusCode versionStatus, string versionBody)

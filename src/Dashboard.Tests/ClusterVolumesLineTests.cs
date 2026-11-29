@@ -51,6 +51,20 @@ public class ClusterVolumesLineTests
     }
 
     /// <summary>
+    /// A claim with a phase but no capacity says the phase after the list separator: the name and the phase
+    /// are the two words of the list, joined with the same separator the rest of the cluster lines join their
+    /// words with.
+    /// </summary>
+    [Fact]
+    public void AClaimWithAPhaseButNoCapacitySaysThePhaseAfterTheListSeparator()
+    {
+        var phaseOnly = new ClusterVolume("data", null, "Bound");
+
+        Assert.Equal("data, Bound", ClusterText.Volume(phaseOnly));
+        Assert.Equal("data, Bound", ClusterText.Volumes([phaseOnly]));
+    }
+
+    /// <summary>
     /// Two claims are joined in the order they are given, with the separator the cluster lines join their
     /// parts with - the first claim whole on the left, the second whole on the right.
     /// </summary>

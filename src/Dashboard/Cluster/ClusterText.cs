@@ -90,6 +90,24 @@ public static class ClusterText
     /// <summary>The word a used amount is said against its whole: <c>258 of 512 MiB</c>.</summary>
     private const string OfWord = " of ";
 
+    /// <summary>The tail of a namespace summary line that says how many of its pods are ready: <c>ready</c>.</summary>
+    private const string ReadyTail = "ready";
+
+    /// <summary>The tail of a namespace summary line that says how many of its pods are finished: <c>finished</c>.</summary>
+    private const string FinishedTail = "finished";
+
+    /// <summary>The word a namespace summary line says before its memory total: <c>memory</c>.</summary>
+    private const string MemoryLead = "memory";
+
+    /// <summary>The word the platform summary line says before its namespace count: <c>Platform: </c>.</summary>
+    private const string PlatformLead = "Platform: ";
+
+    /// <summary>The noun the platform summary line says a single namespace by: <c>namespace</c>.</summary>
+    private const string NamespaceNoun = "namespace";
+
+    /// <summary>The tail of the platform summary line that says how many of its pods are ready: <c>pods ready</c>.</summary>
+    private const string PodsReadyTail = "pods ready";
+
     /// <summary>
     /// The cell a cluster table shows when the cluster file does not give that fact: the dashboard's one empty-cell
     /// mark, reading the one <see cref="TargetStatus.NotGiven" /> the whole dashboard stands on.
@@ -403,21 +421,21 @@ public static class ClusterText
     {
         ArgumentNullException.ThrowIfNull(group);
         var tally = new PodTally(group.Pods);
-        var parts = new List<string> { $"{Of(tally.Ready, tally.Total)} ready" };
+        var parts = new List<string> { $"{Of(tally.Ready, tally.Total)} {ReadyTail}" };
         if (tally.Finished > 0)
         {
-            parts.Add(string.Create(CultureInfo.InvariantCulture, $"{tally.Finished} finished"));
+            parts.Add(string.Create(CultureInfo.InvariantCulture, $"{tally.Finished} {FinishedTail}"));
         }
 
         parts.Add(Restarts(tally.Restarts));
         if (tally.CpuUsage is { } cpu)
         {
-            parts.Add($"CPU {Cpu(cpu)}");
+            parts.Add($"{CpuWord} {Cpu(cpu)}");
         }
 
         if (tally.MemoryUsage is { } memory)
         {
-            parts.Add($"memory {Memory(memory)}");
+            parts.Add($"{MemoryLead} {Memory(memory)}");
         }
 
         return string.Join(PartSeparator, parts);
@@ -428,9 +446,9 @@ public static class ClusterText
     {
         ArgumentNullException.ThrowIfNull(groups);
         var count = groups.Platform.Count;
-        var spaces = Plural.Of(count, "namespace");
+        var spaces = Plural.Of(count, NamespaceNoun);
         var tallies = groups.Platform.Select(space => new PodTally(space.Pods)).ToList();
-        return $"Platform: {spaces}, {Of(tallies.Sum(tally => tally.Ready), tallies.Sum(tally => tally.Total))} pods ready";
+        return $"{PlatformLead}{spaces}{ListSeparator}{Of(tallies.Sum(tally => tally.Ready), tallies.Sum(tally => tally.Total))} {PodsReadyTail}";
     }
 
     /// <summary>A volume claim: <c>data-db-0 8 GiB, Bound</c>.</summary>
@@ -438,7 +456,7 @@ public static class ClusterText
     {
         ArgumentNullException.ThrowIfNull(volume);
         var size = volume.Capacity is { } capacity ? $"{volume.Name} {Memory(capacity)}" : volume.Name;
-        return volume.Phase is { } phase ? $"{size}, {phase}" : size;
+        return volume.Phase is { } phase ? $"{size}{ListSeparator}{phase}" : size;
     }
 
     /// <summary>The line of a namespace's volume claims, joined in the order given: <c>data-db-0 8 GiB, Bound · logs 1 GiB</c>.</summary>

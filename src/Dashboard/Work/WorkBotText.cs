@@ -236,22 +236,9 @@ public static class WorkBotText
     public static bool Merged(WorkPullRequest pull) =>
         pull.MergedAt is not null || WorkItemsText.IsMerged(pull.State);
 
-    private static Dictionary<string, int> Wip(IReadOnlyList<WorkItem> items)
-    {
-        var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        foreach (var column in WorkColumns.Active)
-        {
-            counts[column] = items.Count(item => WorkColumns.Same(item.Identity.Column, column));
-        }
-
-        var unplaced = items.Count(item => WorkColumns.IsUnplaced(item.Identity.Column));
-        if (unplaced > 0)
-        {
-            counts[WorkColumns.Unplaced] = unplaced;
-        }
-
-        return counts;
-    }
+    /// <summary>The board's item-counted tally as <see cref="WorkItemsStats.WipByColumn"/>, matched however a column is cased.</summary>
+    private static Dictionary<string, int> Wip(IReadOnlyList<WorkItem> items) =>
+        WorkBoard.Counted(items).ToDictionary(row => row.Column, row => row.Count, StringComparer.OrdinalIgnoreCase);
 
     private static WorkDuration? Durations(IReadOnlyList<WorkItem> items, bool lead)
     {

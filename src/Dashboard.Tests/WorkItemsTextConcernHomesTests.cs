@@ -26,7 +26,7 @@ public class WorkItemsTextConcernHomesTests
 
     [Theory]
     [InlineData("WorkAudienceWords", new[] { "AudienceOf", "Hash", "Label", "WorkerLabel", "WorkerOf" })]
-    [InlineData("WorkBoard", new[] { "Active", "Entered", "RecentlyDone", "Wip" })]
+    [InlineData("WorkBoard", new[] { "Active", "Counted", "Entered", "RecentlyDone", "Wip" })]
     [InlineData("WorkMeasureText", new[] { "Duration", "Rework" })]
     [InlineData("WorkCostText", new[] { "Cost", "HasMeteredCost", "ItemCost" })]
     [InlineData("WorkWeekCharts", new[] { "BarHeight", "Chart", "LatestWeek", "MergedAndDeployed" })]

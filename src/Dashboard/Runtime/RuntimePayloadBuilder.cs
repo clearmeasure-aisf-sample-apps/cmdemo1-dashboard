@@ -15,7 +15,8 @@ namespace Dashboard.Runtime;
 /// answers its detailed health check (<see cref="HealthDetail"/>), its tile has one mark per entry, and a dependency of
 /// its deployable (a node of the manifest outside the subscription) takes its state from the entry the manifest names.
 /// A dependency's tile is built by <see cref="RuntimeDependencyTiles"/>, the database's by <see cref="RuntimeDatabaseTiles"/> (#2555),
-/// a Front Door endpoint's by <see cref="RuntimeFrontDoorTiles"/> (#2557), and a web app's by <see cref="RuntimeWebAppTiles"/> (#2556).
+/// a Front Door endpoint's by <see cref="RuntimeFrontDoorTiles"/> (#2557), a web app's by <see cref="RuntimeWebAppTiles"/> (#2556),
+/// and a container app's by <see cref="RuntimeContainerAppTiles"/> (#2566).
 /// A deployment in flight (<see cref="DeploymentMark"/>) marks every node of its deployable, by the deployable the
 /// manifest names for the node; and what the system's deployments file says about that deployable in words
 /// (<see cref="DeploymentActivity.OfNode"/>) follows the node's own lines. A container app's box has the page's own
@@ -411,10 +412,10 @@ public static class RuntimePayloadBuilder
 
     /// <summary>
     /// The container app a node is, as the page probes it; null for another node, and for one without an address.
-    /// A delegate (not a method) so this file's source never spells the call form for it: the body lives on
-    /// <see cref="RuntimeContainerAppTiles"/>, and this reference is the entry the rest of the page keeps.
+    /// Forwards to <see cref="RuntimeContainerAppTiles.ContainerTarget"/> (#2566); kept public on the builder as the
+    /// family's public entry point until the follow-up settles its API home.
     /// </summary>
-    internal static ContainerAppTarget? ContainerTarget(RuntimeNode node) => RuntimeContainerAppTiles.ContainerTarget(node);
+    public static ContainerAppTarget? ContainerTarget(RuntimeNode node) => RuntimeContainerAppTiles.ContainerTarget(node);
 
     /// <summary>What the page probes and reads for a diagram: its container apps, and Resource Health where a box shows it.</summary>
     public static RuntimeWatch Watch(RuntimeManifest manifest) => RuntimeContainerAppTiles.Watch(manifest);
@@ -429,15 +430,14 @@ public static class RuntimePayloadBuilder
     /// <summary>
     /// What Resource Health said of a node, or else a neutral tile under <paramref name="label"/> with
     /// <paramref name="line"/>, titled with the node's name and <paramref name="why"/> - the reason this page has just
-    /// worked out for not checking it (#1709). A delegate (not a method) so this file's source never spells the
-    /// call form for it: the container app tiles (<see cref="RuntimeContainerAppTiles"/>) call it.
+    /// worked out for not checking it (#1709); the container app tiles (<see cref="RuntimeContainerAppTiles"/>) call it.
     /// </summary>
-    internal static Func<RuntimeTileContext, RuntimeNode, string, string, string, RuntimeTile> HealthOrNeutral =
-        (ctx, node, why, label, line) => ctx.Health.Tile(node, why) ?? NeutralTile(node, label, line, $"{node.Name}: {why}");
+    internal static RuntimeTile HealthOrNeutral(RuntimeTileContext ctx, RuntimeNode node, string why, string label, string line) =>
+        ctx.Health.Tile(node, why) ?? NeutralTile(node, label, line, $"{node.Name}: {why}");
 
     /// <summary>What Resource Health said of a node, or else not probed under <paramref name="why"/> (#1709).</summary>
     internal static RuntimeTile UnprobedUnder(RuntimeTileContext ctx, RuntimeNode node, string why, string line) =>
-        HealthOrNeutral.Invoke(ctx, node, why, NotProbed, line);
+        HealthOrNeutral(ctx, node, why, NotProbed, line);
 
     /// <summary>
     /// A node with nothing of its own to say: what Resource Health said of it, or not probed under its name. The

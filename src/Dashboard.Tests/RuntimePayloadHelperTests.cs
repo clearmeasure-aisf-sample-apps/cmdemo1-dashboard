@@ -85,6 +85,19 @@ public class RuntimePayloadHelperTests
     public void WithoutANodeThereIsNoTarget() =>
         Assert.Throws<ArgumentNullException>(() => RuntimeContainerAppTiles.ContainerTarget(null!));
 
+    /// <summary>
+    /// The builder's own public entry point for the probe target delegates to the container app tiles: the same
+    /// node that the tiles read as a target is read the same way through the builder.
+    /// </summary>
+    [Fact]
+    public void TheBuilderSaysTheSameTargetAsTheContainerAppTilesDo()
+    {
+        var throughTiles = RuntimeContainerAppTiles.ContainerTarget(Node());
+        var throughBuilder = RuntimePayloadBuilder.ContainerTarget(Node());
+
+        Assert.Equal(throughTiles, throughBuilder);
+    }
+
     // ---------------------------------------------------------------- MarkOf
 
     /// <summary>

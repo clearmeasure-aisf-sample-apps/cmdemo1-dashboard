@@ -1,7 +1,7 @@
 namespace Dashboard.Tests;
 
 /// <summary>
-/// #2526: the container-app tile and its helpers live in <c>Runtime/RuntimeContainerAppTiles.cs</c>, and
+/// #2566 (slice of #2526): the container-app tile and its helpers live in <c>Runtime/RuntimeContainerAppTiles.cs</c>, and
 /// <c>RuntimePayloadBuilder</c> keeps the tiles and the regions and asks <c>RuntimeContainerAppTiles.Tile</c> for each
 /// container-app node. The source-scan guards below pin that the builder holds no second copy for them to miss, and
 /// that the container-app tiles reach the builder's shared words only through <c>RuntimePayloadBuilder.&lt;member&gt;</c>.
@@ -23,7 +23,6 @@ public class RuntimeContainerAppTilesFileTests
     public static TheoryData<string> MovedMembers =>
     [
         "ContainerAppTile(",
-        "HealthOrNeutral(",
         "NoAddress(",
     ];
 
@@ -66,6 +65,7 @@ public class RuntimeContainerAppTilesFileTests
         Assert.True(builder.Length > 10_000, "only a few characters read from the builder: the guard is checking nothing");
         Assert.Equal(1, MarkupGuards.CountOccurrences(builder, "RuntimeContainerAppTiles.ContainerTarget("));
         Assert.Equal(1, MarkupGuards.CountOccurrences(builder, "RuntimeContainerAppTiles.Watch("));
+        Assert.Equal(1, MarkupGuards.CountOccurrences(builder, "RuntimeContainerAppTiles.Probes("));
     }
 
     [Fact]

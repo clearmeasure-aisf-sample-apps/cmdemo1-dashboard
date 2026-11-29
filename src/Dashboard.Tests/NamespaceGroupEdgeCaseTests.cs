@@ -25,12 +25,15 @@ namespace Dashboard.Tests;
 /// </para>
 /// <para>
 /// Nothing here reaches the network and nothing asks a clock what time it is: the state of every row is one the test
-/// hands the <see cref="PodRow" /> itself, so <c>PodRules.StateOf</c> is never consulted and no age enters. The two
-/// members that do the ordering and the adding - <c>NamespaceGroup.Of</c> and <c>NamespaceGroup.Sum</c> - are
-/// internal to an app that declares no <c>InternalsVisibleTo</c> (as <c>Dashboard.Tests.csproj</c> notes of
-/// <c>JsonRead</c>), so they are pinned through what the page can reach: <see cref="ClusterGroups.Of" /> for the
-/// order of the rows, and the two usage sums for the adding. The cluster card reaches the same internal sum through
-/// <c>ClusterTotals.Of</c> and <c>ClusterSample.Of</c>, which <see cref="ClusterGroupsTests" /> holds.
+/// hands the <see cref="PodRow" /> itself, so <c>PodRules.StateOf</c> is never consulted and no age enters. The one
+/// member that does the ordering - <c>NamespaceGroup.Of</c> - is internal to an app that declares no
+/// <c>InternalsVisibleTo</c> (as <c>Dashboard.Tests.csproj</c> notes of <c>JsonRead</c>), so it is pinned through
+/// what the page can reach: <see cref="ClusterGroups.Of" /> for the order of the rows. The adding is public: each of
+/// the seven counts and sums is read off a <see cref="PodTally" /> of the group's rows, which <see cref="PodTallyTests" />
+/// holds directly, and <see cref="PodTally" /> in turn adds the two usages with the shared <c>Sums</c> rule that
+/// <c>SumsTests</c> pins - the tests compile <c>Sums.cs</c> in themselves, so they assert against the source the app
+/// runs. The cluster card reaches the same adding through <c>ClusterTotals.Of</c> and <c>ClusterSample.Of</c>, which
+/// <see cref="ClusterGroupsTests" /> holds.
 /// </para>
 /// </summary>
 public class NamespaceGroupEdgeCaseTests

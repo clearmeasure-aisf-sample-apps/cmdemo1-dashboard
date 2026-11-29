@@ -18,7 +18,7 @@ public class TopologyLoaderTests
         Assert.Equal("Demo", result.Topology!.System.Name);
         var request = Assert.Single(handler.Requests);
         Assert.Equal("https://dashboard.example.net/topology.json", request.RequestUri!.ToString());
-        Assert.Equal("no-store", NodeProberTests.FetchOption(request, "cache"));
+        Assert.Equal("no-store", NodeProberMother.FetchOption(request, "cache"));
     }
 
     [Fact]

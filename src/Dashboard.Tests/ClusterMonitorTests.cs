@@ -63,7 +63,7 @@ public class ClusterMonitorTests
         Assert.Equal(2, handler.RequestedUrls.Count(address => address == ServiceUrl));
         Assert.All(
             handler.Requests.Where(request => request.RequestUri!.Host != "tdd.example.net"),
-            request => Assert.Equal("no-store", NodeProberTests.FetchOption(request, "cache")));
+            request => Assert.Equal("no-store", NodeProberMother.FetchOption(request, "cache")));
         Assert.Equal(SourceState.Read, monitor.Cluster.Status!.State);
         Assert.Equal(6, monitor.Cluster.Status.Value!.Pods.Count());
         Assert.Equal("Available", monitor.Cluster.Service!.Value!.Availability!.State);

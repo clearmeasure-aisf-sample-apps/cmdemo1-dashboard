@@ -223,28 +223,30 @@ function Get-TestFact {
 function Merge-CoberturaClass {
     param(
         $class,
-        [System.Collections.Generic.Dictionary[string, bool]]$lineHits,
-        [System.Collections.Generic.Dictionary[string, int]]$branchesCovered,
-        [System.Collections.Generic.Dictionary[string, int]]$branchesTotal,
-        [System.Collections.Generic.Dictionary[string, int]]$complexity,
+        [System.Collections.Generic.Dictionary[[System.Tuple[string, string, string]], bool]]$lineHits,
+        [System.Collections.Generic.Dictionary[[System.Tuple[string, string, string]], int]]$branchesCovered,
+        [System.Collections.Generic.Dictionary[[System.Tuple[string, string, string]], int]]$branchesTotal,
+        [System.Collections.Generic.Dictionary[[System.Tuple[string, string, string, string]], int]]$complexity,
         [regex]$conditions
     )
 
+    # The key is the file's parts as a tuple, never a '|'-joined string: a class name that contains '|' is one
+    # part, and it can no longer read as a different file/class pair.
     # What the build generates (the JSON source generator's files under obj/) is nobody's code to test.
     $fileName = $class.GetAttribute('filename').Replace('\', '/')
     if ($generatedOrVendored.IsMatch($fileName)) { return }
-    $classKey = "$fileName|$($class.GetAttribute('name'))"
+    $className = $class.GetAttribute('name')
 
     # Of a line's branches, as many count as the report that covered most of them: the per-key maximum.
     $mergeMax = {
-        param($dictionary, [string]$key, [int]$value)
+        param($dictionary, $key, [int]$value)
         $known = 0
         if (-not $dictionary.TryGetValue($key, [ref]$known) -or $value -gt $known) { $dictionary[$key] = $value }
     }
 
     foreach ($line in $class.SelectNodes('lines/line')) {
         # A line counts once, covered when any report hit it.
-        $key = "$classKey|$($line.GetAttribute('number'))"
+        $key = [System.Tuple[string, string, string]]::new($fileName, $className, $line.GetAttribute('number'))
         $hit = $line.GetAttribute('hits') -ne '0'
         $known = $false
         if (-not $lineHits.TryGetValue($key, [ref]$known) -or ($hit -and -not $known)) { $lineHits[$key] = $hit }
@@ -258,17 +260,17 @@ function Merge-CoberturaClass {
     foreach ($method in $class.SelectNodes('methods/method')) {
         $value = $method.GetAttribute('complexity')
         if (-not $value) { continue }
-        $complexity["$classKey|$($method.GetAttribute('name'))|$($method.GetAttribute('signature'))"] = [int](Get-Number -Text $value)
+        $complexity[[System.Tuple[string, string, string, string]]::new($fileName, $className, $method.GetAttribute('name'), $method.GetAttribute('signature'))] = [int](Get-Number -Text $value)
     }
 }
 
 function Merge-CoverageReport {
     param(
         [string]$Path,
-        [System.Collections.Generic.Dictionary[string, bool]]$lineHits,
-        [System.Collections.Generic.Dictionary[string, int]]$branchesCovered,
-        [System.Collections.Generic.Dictionary[string, int]]$branchesTotal,
-        [System.Collections.Generic.Dictionary[string, int]]$complexity,
+        [System.Collections.Generic.Dictionary[[System.Tuple[string, string, string]], bool]]$lineHits,
+        [System.Collections.Generic.Dictionary[[System.Tuple[string, string, string]], int]]$branchesCovered,
+        [System.Collections.Generic.Dictionary[[System.Tuple[string, string, string]], int]]$branchesTotal,
+        [System.Collections.Generic.Dictionary[[System.Tuple[string, string, string, string]], int]]$complexity,
         [regex]$conditions
     )
 
@@ -289,10 +291,10 @@ function Read-CoberturaFile {
     # The test run leaves the same report twice (the collector's file and the copy attached to the trx), and a
     # second test project would instrument the same assembly again. A line counts once, covered when any report
     # hit it; of a line's branches, as many count as the report that covered most of them.
-    $lineHits = [System.Collections.Generic.Dictionary[string, bool]]::new()
-    $branchesCovered = [System.Collections.Generic.Dictionary[string, int]]::new()
-    $branchesTotal = [System.Collections.Generic.Dictionary[string, int]]::new()
-    $complexity = [System.Collections.Generic.Dictionary[string, int]]::new()
+    $lineHits = [System.Collections.Generic.Dictionary[[System.Tuple[string, string, string]], bool]]::new()
+    $branchesCovered = [System.Collections.Generic.Dictionary[[System.Tuple[string, string, string]], int]]::new()
+    $branchesTotal = [System.Collections.Generic.Dictionary[[System.Tuple[string, string, string]], int]]::new()
+    $complexity = [System.Collections.Generic.Dictionary[[System.Tuple[string, string, string, string]], int]]::new()
     $conditions = [regex]::new('\((\d+)/(\d+)\)')
 
     foreach ($file in $files) {

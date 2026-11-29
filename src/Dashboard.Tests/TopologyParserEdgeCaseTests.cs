@@ -241,6 +241,35 @@ public class TopologyParserEdgeCaseTests
     public void ADeployableWithoutANameIsCalledApp(string name) =>
         Assert.Equal("app", Deployable($$"""{ "name": {{name}} }""").Name);
 
+    /// <summary>The name a deployable does not give itself is the record's own constant: the word of a deployable nobody
+    /// named, read from <see cref="DeployableInfo.DefaultName" /> rather than a word the parser types by hand.</summary>
+    [Theory]
+    [MemberData(nameof(Nothing))]
+    public void ADeployableWithoutANameGetsTheRecordDefaultName(string name) =>
+        Assert.Equal(DeployableInfo.DefaultName, Deployable($$"""{ "name": {{name}} }""").Name);
+
+    /// <summary>A deployable with no name at all (the member not there) gets the record's default name, the same as a
+    /// name of a non-string shape does.</summary>
+    [Fact]
+    public void ADeployableWithNoNameMemberGetsTheRecordDefaultName() =>
+        Assert.Equal(DeployableInfo.DefaultName, Deployable("""{ "frontDoor": "https://fd.example.net" }""").Name);
+
+    /// <summary>The build path is read from the one word the parser names, on both a <c>system.dashboard</c> and a
+    /// deployable: the word is written once, and both reads stand on it.</summary>
+    [Fact]
+    public void TheBuildPathIsReadFromBothTheDashboardAndTheDeployable()
+    {
+        var topology = Valid("""
+            {
+              "system": { "dashboard": { "name": "dashboard", "buildPath": "/build-facts.json" } },
+              "environments": [ { "name": "tdd", "deployables": [ { "name": "ui", "buildPath": "/_build" } ] } ]
+            }
+            """);
+
+        Assert.Equal("/build-facts.json", topology.System.Dashboard!.BuildPath);
+        Assert.Equal("/_build", topology.Environments[0].Deployables[0].BuildPath);
+    }
+
     [Fact]
     public void TheNameOfADeployableIsReadWithoutItsSpaces() =>
         Assert.Equal("ui", Deployable("""{ "name": "  ui  " }""").Name);

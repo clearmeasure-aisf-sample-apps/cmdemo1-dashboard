@@ -53,6 +53,15 @@ public class HealthPathsOwnerTests
         Assert.Equal(HealthPaths.DefaultHealthPath, target.PathFor(ProbeKind.Liveness));
     }
 
+    /// <summary>The name a deployable gets when the topology names none is the record's own constant, the word the
+    /// page has always shown for a deployable nobody named.</summary>
+    [Fact]
+    public void TheDeployablesDefaultNameIsTheAppWord()
+    {
+        Assert.Equal("app", DeployableInfo.DefaultName);
+        Assert.False(string.IsNullOrWhiteSpace(DeployableInfo.DefaultName));
+    }
+
     /// <summary>The owner is one static class with the one constant and nothing else to call: a second path added
     /// to it is a change the tests see here.</summary>
     [Fact]

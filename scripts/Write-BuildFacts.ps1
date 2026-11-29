@@ -138,6 +138,23 @@ class MethodKey {
     }
 }
 
+# Named, unit-carrying facts of one Cobertura merge, replacing the mixed hashtable Read-CoberturaFile used to return.
+class CoberturaFacts {
+    [int]$Lines
+    [int]$LinesCovered
+    [int]$Branches
+    [int]$BranchesCovered
+    [int[]]$MethodComplexities
+
+    CoberturaFacts([int]$lines, [int]$linesCovered, [int]$branches, [int]$branchesCovered, [int[]]$methodComplexities) {
+        $this.Lines = $lines
+        $this.LinesCovered = $linesCovered
+        $this.Branches = $branches
+        $this.BranchesCovered = $branchesCovered
+        $this.MethodComplexities = $methodComplexities
+    }
+}
+
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
@@ -388,30 +405,29 @@ function Read-CoberturaFile {
         Merge-CoverageReport -Path $file.FullName -Totals $totals
     }
 
-    return @{
-        lines           = $totals.LineHits.Count
-        linesCovered    = @($totals.LineHits.Values | Where-Object { $_ }).Count
-        branches        = [int]($totals.BranchesTotal.Values | Measure-Object -Sum).Sum
-        branchesCovered = [int]($totals.BranchesCovered.Values | Measure-Object -Sum).Sum
-        complexity      = @($totals.Complexity.Values)
-    }
+    return [CoberturaFacts]::new(
+        $totals.LineHits.Count,
+        @($totals.LineHits.Values | Where-Object { $_ }).Count,
+        [int]($totals.BranchesTotal.Values | Measure-Object -Sum).Sum,
+        [int]($totals.BranchesCovered.Values | Measure-Object -Sum).Sum,
+        @($totals.Complexity.Values))
 }
 
 function Get-CoverageFact {
     param($Cobertura)
 
-    if ($null -eq $Cobertura -or $Cobertura.lines -eq 0) { return $null }
+    if ($null -eq $Cobertura -or $Cobertura.Lines -eq 0) { return $null }
     return [ordered]@{
-        linePercent   = [Math]::Round(100.0 * $Cobertura.linesCovered / $Cobertura.lines, 1)
-        branchPercent = if ($Cobertura.branches -gt 0) { [Math]::Round(100.0 * $Cobertura.branchesCovered / $Cobertura.branches, 1) } else { $null }
+        linePercent   = [Math]::Round(100.0 * $Cobertura.LinesCovered / $Cobertura.Lines, 1)
+        branchPercent = if ($Cobertura.Branches -gt 0) { [Math]::Round(100.0 * $Cobertura.BranchesCovered / $Cobertura.Branches, 1) } else { $null }
     }
 }
 
 function Get-ComplexityFact {
     param($Cobertura)
 
-    if ($null -eq $Cobertura -or $Cobertura.complexity.Count -eq 0) { return $null }
-    $measured = $Cobertura.complexity | Measure-Object -Average -Maximum
+    if ($null -eq $Cobertura -or $Cobertura.MethodComplexities.Count -eq 0) { return $null }
+    $measured = $Cobertura.MethodComplexities | Measure-Object -Average -Maximum
     return [ordered]@{
         average = [Math]::Round([double]$measured.Average, 1)
         max     = [int]$measured.Maximum

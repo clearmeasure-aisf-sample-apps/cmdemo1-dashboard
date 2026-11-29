@@ -6,8 +6,6 @@ public class NodeProberTests
 {
     private readonly SignallingTimeProvider _time = NodeProberMother.Time();
 
-    private static bool IsVersion(HttpRequestMessage request) => request.RequestUri!.AbsolutePath == "/_version";
-
     // ---------------------------------------------------------------- ProbeTarget value object
 
     [Fact]
@@ -44,7 +42,7 @@ public class NodeProberTests
     public async Task ProbeAsyncProbesBaseAddressPlusProbePathAndReadsVersionFromBaseAddressPlusVersionPath()
     {
         var handler = new StubHandler(request =>
-            IsVersion(request) ? StubHandler.Answer(HttpStatusCode.OK, """{"version":"2.4.21+sha"}""")
+            NodeProberMother.IsVersion(request) ? StubHandler.Answer(HttpStatusCode.OK, """{"version":"2.4.21+sha"}""")
                                : StubHandler.Answer(HttpStatusCode.OK));
 
         var result = await NodeProberMother.Prober(handler, _time)
@@ -62,7 +60,7 @@ public class NodeProberTests
     {
         var handler = new StubHandler(request =>
         {
-            if (!IsVersion(request))
+            if (!NodeProberMother.IsVersion(request))
             {
                 _time.Advance(TimeSpan.FromMilliseconds(42));
             }
@@ -171,7 +169,7 @@ public class NodeProberTests
     public async Task AnUnreadableVersionDoesNotChangeTheHealth(HttpStatusCode versionStatus, string versionBody)
     {
         var handler = new StubHandler(request =>
-            IsVersion(request) ? StubHandler.Answer(versionStatus, versionBody) : StubHandler.Answer(HttpStatusCode.OK));
+            NodeProberMother.IsVersion(request) ? StubHandler.Answer(versionStatus, versionBody) : StubHandler.Answer(HttpStatusCode.OK));
 
         var result = await NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.Probe, CancellationToken.None);
 
@@ -183,7 +181,7 @@ public class NodeProberTests
     public async Task AFailingVersionEndpointDoesNotChangeTheHealth()
     {
         var handler = new StubHandler(request =>
-            IsVersion(request) ? throw new HttpRequestException("blocked") : StubHandler.Answer(HttpStatusCode.OK));
+            NodeProberMother.IsVersion(request) ? throw new HttpRequestException("blocked") : StubHandler.Answer(HttpStatusCode.OK));
 
         var result = await NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.Probe, CancellationToken.None);
 
@@ -194,7 +192,7 @@ public class NodeProberTests
     [Fact]
     public async Task AnUnhealthyNodeStillReportsItsVersion()
     {
-        var handler = new StubHandler(request => IsVersion(request)
+        var handler = new StubHandler(request => NodeProberMother.IsVersion(request)
             ? StubHandler.Answer(HttpStatusCode.OK, """{"version":"2.4.21+sha"}""")
             : StubHandler.Answer(HttpStatusCode.ServiceUnavailable));
 

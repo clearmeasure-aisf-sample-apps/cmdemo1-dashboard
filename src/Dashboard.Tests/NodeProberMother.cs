@@ -72,4 +72,7 @@ public static class NodeProberMother
 
     /// <summary>True for a request the browser makes without reading the answer (fetch mode no-cors).</summary>
     internal static bool NoCors(HttpRequestMessage request) => Equals(NodeProberTests.FetchOption(request, "mode"), "no-cors");
+
+    /// <summary>True for the version endpoint of a probe request: the <c>/_version</c> absolute path.</summary>
+    public static bool IsVersion(HttpRequestMessage request) => request.RequestUri!.AbsolutePath == "/_version";
 }

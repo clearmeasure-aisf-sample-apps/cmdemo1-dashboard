@@ -13,9 +13,6 @@ public class NodeProberSendWrapperTests
 {
     private readonly SignallingTimeProvider _time = NodeProberMother.Time();
 
-    /// <summary>True for the version endpoint of the probe.</summary>
-    private static bool IsVersion(HttpRequestMessage request) => request.RequestUri!.AbsolutePath == "/_version";
-
     /// <summary>
     /// A node that answers 200 and reads its version: the same outcome words the existing tests pin - the healthy
     /// state, the status, the read version and no word for why.
@@ -23,7 +20,7 @@ public class NodeProberSendWrapperTests
     [Fact]
     public async Task TheProbeStillSaysTheOutcomeWordsItAlwaysSaid()
     {
-        var handler = new StubHandler(request => IsVersion(request)
+        var handler = new StubHandler(request => NodeProberMother.IsVersion(request)
             ? StubHandler.Answer(HttpStatusCode.OK, """{"version":"2.4.21+0a1b2c3"}""")
             : StubHandler.Answer(HttpStatusCode.OK));
 

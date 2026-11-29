@@ -73,9 +73,6 @@ public static class RuntimePayloadBuilder
     /// <summary>The label of the static site that serves this very dashboard.</summary>
     private const string ThisPage = "This page";
 
-    /// <summary>The label of a tile waiting for the health checks that tell its state; the state word it rides with is the lowercase <see cref="Checking"/> at the JSON boundary, which is why this name carries the suffix.</summary>
-    private const string CheckingLabel = "Checking";
-
     /// <summary>The label of a tile a passing health check reached; the browser itself calls neither the database nor a dependency.</summary>
     private const string Reachable = "Reachable";
 
@@ -730,8 +727,12 @@ public static class RuntimePayloadBuilder
         health.Tile(node, string.Empty) ?? NotProbedTile(node, string.Empty, node.Name);
 
     /// <summary>A tile still waiting for the health checks of the apps that use the node; <paramref name="users"/> names those apps (<see cref="WebApps"/>, <see cref="ContainerApps"/>).</summary>
-    private static RuntimeTile WaitingTile(RuntimeNode node, string users) =>
-        new(node.Alias, TileState.Checking.Word(), CheckingLabel, null, [new RuntimeTileLine("waiting for the health checks", RuntimeLineTone.Muted)], null, $"{node.Name}: waiting for the health checks of the {users} that use it.");
+    private static RuntimeTile WaitingTile(RuntimeNode node, string users)
+    {
+        // The label is the dashboard's pending badge word, owned by HealthClassifier; the lowercase state word
+        // "checking" is a different word, at the JSON boundary, from TileState.Checking.Word().
+        return new(node.Alias, TileState.Checking.Word(), HealthClassifier.CheckingWord, null, [new RuntimeTileLine("waiting for the health checks", RuntimeLineTone.Muted)], null, $"{node.Name}: waiting for the health checks of the {users} that use it.");
+    }
 
     /// <summary>No app this page checks uses the database.</summary>
     private static RuntimeTile DatabaseUnprobed(RuntimeNode node, HealthSource health)

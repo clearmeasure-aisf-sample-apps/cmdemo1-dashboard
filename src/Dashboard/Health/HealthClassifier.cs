@@ -4,8 +4,8 @@ public static class HealthClassifier
 {
     private const int Ok = 200;
 
-    /// <summary>The word for <see cref="HealthState.Pending" /> on a badge.</summary>
-    private const string CheckingWord = "Checking";
+    /// <summary>The dashboard's badge word for <see cref="HealthState.Pending" />, a reading still pending: the single copy; the cluster card and the runtime diagram's waiting tile read it from here.</summary>
+    internal const string CheckingWord = "Checking";
 
     /// <summary>The dashboard's badge word for <see cref="HealthState.Healthy" />: the single copy; the detailed-health and container-app badges read it from here.</summary>
     internal const string HealthyWord = "Healthy";

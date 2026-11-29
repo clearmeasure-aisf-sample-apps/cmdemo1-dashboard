@@ -121,9 +121,6 @@ public sealed record ClusterAssessment(ClusterState State, string Label, string 
     // on the cluster view, and both say these words; the const name carries the suffix because the private methods
     // that build the other copy of each word keep the plain name (Unreadable, Stopped).
 
-    /// <summary>The headline the cluster card and the AKS service card both say while their reading is still pending.</summary>
-    private const string CheckingHeadline = "Checking";
-
     /// <summary>The headline the cluster card says when the status file is unreadable and the AKS service card says when its facts are malformed.</summary>
     private const string UnreadableHeadline = "Unreadable";
 
@@ -176,7 +173,7 @@ public sealed record ClusterAssessment(ClusterState State, string Label, string 
         switch (LivenessOf(reading, now))
         {
             case ClusterLiveness.Pending:
-                return new ClusterAssessment(ClusterState.Checking, CheckingHeadline, "Reading the cluster's status file");
+                return new ClusterAssessment(ClusterState.Checking, HealthClassifier.CheckingWord, "Reading the cluster's status file");
             case ClusterLiveness.Unreadable:
                 return Unreadable(reading, service, now, zone);
             case ClusterLiveness.Silent when service is { State: SourceState.Read, Value: { IsStopped: true } stopped }:
@@ -243,7 +240,7 @@ public sealed record ClusterAssessment(ClusterState State, string Label, string 
         var problems = Problems(status, asOf);
         if (problems.Count > 0)
         {
-            return new ClusterAssessment(ClusterState.Unhealthy, "Unhealthy", Named(problems));
+            return new ClusterAssessment(ClusterState.Unhealthy, HealthClassifier.UnhealthyWord, Named(problems));
         }
 
         var starting = status.Pods
@@ -252,7 +249,7 @@ public sealed record ClusterAssessment(ClusterState State, string Label, string 
             .ToList();
         return starting.Count switch
         {
-            0 => new ClusterAssessment(ClusterState.Healthy, "Healthy", "Every node is ready and under no pressure, and every pod is ready"),
+            0 => new ClusterAssessment(ClusterState.Healthy, HealthClassifier.HealthyWord, "Every node is ready and under no pressure, and every pod is ready"),
             var count => new ClusterAssessment(
                 ClusterState.Checking,
                 "Starting",
@@ -278,7 +275,7 @@ public sealed record ClusterAssessment(ClusterState State, string Label, string 
         const string Again = "The page reads them again with every check.";
         return reading.State switch
         {
-            SourceState.Pending => new ClusterAssessment(ClusterState.Checking, CheckingHeadline, "Reading Azure's facts about the AKS service"),
+            SourceState.Pending => new ClusterAssessment(ClusterState.Checking, HealthClassifier.CheckingWord, "Reading Azure's facts about the AKS service"),
             SourceState.Missing => new ClusterAssessment(
                 ClusterState.Neutral,
                 "Not published",

@@ -78,10 +78,19 @@ public class RuntimePayloadLabelVocabularyTests
     /// (<c>= HealthDetailText.NotKnown;</c>, #2055). The owner-init form is only valid for the word the owner holds,
     /// so the check is word-specific.
     /// </summary>
-    private static bool IsDeclaration(string line, string word) =>
-        !IsComment(line) && line.TrimStart().StartsWith("private const string", StringComparison.Ordinal)
-        && (line.Contains($"= \"{word}\";", StringComparison.Ordinal)
-            || (word == "Not known" && line.Contains("NotKnown = HealthDetailText.NotKnown;", StringComparison.Ordinal)));
+    private static bool IsDeclaration(string line, string word)
+    {
+        // "Checking" is owned by HealthClassifier (CheckingWord, #2423), not by a const of this file: its one home
+        // here is the waiting-tile line that reads it from the owner.
+        if (word == "Checking")
+        {
+            return line.Contains("HealthClassifier.CheckingWord", StringComparison.Ordinal) && !IsComment(line);
+        }
+
+        return !IsComment(line) && line.TrimStart().StartsWith("private const string", StringComparison.Ordinal)
+            && (line.Contains($"= \"{word}\";", StringComparison.Ordinal)
+                || (word == "Not known" && line.Contains("NotKnown = HealthDetailText.NotKnown;", StringComparison.Ordinal)));
+    }
 
     /// <summary>A line that says nothing to the compiler: it is allowed to quote a label word while it explains it.</summary>
     private static bool IsComment(string line) => line.TrimStart().StartsWith("//", StringComparison.Ordinal);

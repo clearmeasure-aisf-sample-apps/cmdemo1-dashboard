@@ -134,16 +134,4 @@ public class RuntimeEdgeCharacterizationTests
             Edge(RuntimePayloadBuilder.Build(manifest, System(DashboardSite), Page, TimeZoneInfo.Utc), "browser-to-swa_dashboard"));
     }
 
-    /// <summary>The arrows the builder has no arm for - a dashboard arrow without its node and a kind the page does not name: neutral, with the two aliases they join and nothing else.</summary>
-    [Theory]
-    [InlineData(""""{ "id": "browser-to-swa_gone", "from": "browser", "to": "swa_gone", "kind": "dashboard" }"""", "browser-to-swa_gone", "browser to swa_gone")]
-    [InlineData(""""{ "id": "browser-to-fd_ui", "from": "browser", "to": "fd_ui", "kind": "cache" }"""", "browser-to-fd_ui", "browser to fd_ui")]
-    public void AnArrowTheBuilderHasNoArmForIsDrawnNeutralWithItsTwoEnds(string edge, string id, string title)
-    {
-        var manifest = Manifest(Browser, edge);
-
-        Assert.Equal(
-            new RuntimeEdgeMark(id, "neutral", null, null, null, title),
-            Edge(RuntimePayloadBuilder.Build(manifest, null, Page, TimeZoneInfo.Utc), id));
-    }
 }

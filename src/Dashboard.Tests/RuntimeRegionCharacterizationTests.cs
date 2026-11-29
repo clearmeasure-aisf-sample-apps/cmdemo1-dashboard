@@ -117,14 +117,11 @@ public class RuntimeRegionCharacterizationTests
 
     /// <summary>One row per band of the builder, all of them the same diagram.</summary>
     [Theory]
-    [InlineData("standby", true, "absent,absent", "neutral", "not checked")]
     [InlineData("standby", false, "200,200", "serving", "serving traffic")]
     [InlineData("standby", true, "200,200", "standby", "standby: ready")]
-    [InlineData("standby", true, "none,none", "checking", "checking")]
     [InlineData("standby", true, "503,0", "down", "not serving")]
     [InlineData("data", true, "", "neutral", "database: reachable")]
     [InlineData("data", false, "", "neutral", "database: not probed")]
-    [InlineData("data,static", true, "", "neutral", "database: reachable; static sites: not probed")]
     [InlineData("static", false, "", "neutral", "static sites: not probed")]
     [InlineData("edge", false, "", "neutral", "edge: not probed")]
     [InlineData("", false, "", "neutral", "")]

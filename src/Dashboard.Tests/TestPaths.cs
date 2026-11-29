@@ -15,4 +15,20 @@ internal static class TestPaths
         Assert.NotNull(directory);
         return directory.FullName;
     }
+
+    /// <summary>The file names of the files under <c>src/Dashboard</c> of the repository (or under <paramref name="src" />
+    /// when given) whose extension is one of <paramref name="extensions"/>, that say <paramref name="needle"/> on a line
+    /// that is not a <c>///</c> doc-comment line; files under an <c>obj/</c> or a <c>bin/</c> directory are excluded.</summary>
+    internal static List<string> FilesSaying(string needle, string? src = null, params string[] extensions)
+    {
+        var root = src ?? Path.Combine(RepoRoot(), "src", "Dashboard");
+        return Directory.EnumerateFiles(root, "*.*", SearchOption.AllDirectories)
+            .Where(file => extensions.Contains(Path.GetExtension(file).TrimStart('.'), StringComparer.Ordinal))
+            .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                && !file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            .Where(file => File.ReadLines(file).Any(line => !line.TrimStart().StartsWith("///", StringComparison.Ordinal)
+                && line.Contains(needle, StringComparison.Ordinal)))
+            .Select(file => Path.GetFileName(file)!)
+            .ToList();
+    }
 }

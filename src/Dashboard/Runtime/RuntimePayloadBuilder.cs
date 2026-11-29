@@ -39,8 +39,8 @@ public static class RuntimePayloadBuilder
     /// <summary>The label of a neutral tile this page does not check.</summary>
     private const string NotProbed = "Not probed";
 
-    /// <summary>The label of a neutral tile whose address is not known.</summary>
-    private const string NoAddress = "No address";
+    /// <summary>The label of a neutral tile whose address is not known; the container app tiles (<see cref="RuntimeContainerAppTiles"/>) read it too.</summary>
+    internal const string NoAddress = "No address";
 
     /// <summary>The muted line of a node tile whose clients are all probed for liveness only (<see cref="RuntimeDependencyTiles.OnlyProbesLiveness"/>).</summary>
     internal const string LivenessLine = "probe Liveness leaves it alone";
@@ -115,7 +115,7 @@ public static class RuntimePayloadBuilder
         ArgumentNullException.ThrowIfNull(update.Zone, "zone");
         var hourly = update.Now is null ? null : update.Delivery?.ContainerAppsOf(manifest.Environment);
         var ctx = new RuntimeTileContext(update.Zone, new HealthSource(update.Resources, update.Now, update.Zone), update.ContainerApps, hourly, update.Now, update.Page);
-        var probed = Probes(manifest, update.ContainerApps);
+        var probed = RuntimeContainerAppTiles.Probes(manifest, update.ContainerApps);
         var entries = Index(update.Environment);
         var index = new RuntimeDiagramIndex<Entry>(manifest, node => Find(entries, node));
         var tiles = Tiles(ctx, manifest, index, probed, update);
@@ -169,7 +169,7 @@ public static class RuntimePayloadBuilder
                     {
                         RuntimeNodeKind.Sql => RuntimeDatabaseTiles.Tile(ctx, node, index, probed, environment?.Info.Links),
                         RuntimeNodeKind.Dependency => RuntimeDependencyTiles.Tile(ctx, node, RuntimeDependencyTiles.Clients(index, node, RuntimeEdgeKind.Dependency)),
-                        RuntimeNodeKind.ContainerApp => ContainerAppTile(ctx, node),
+                        RuntimeNodeKind.ContainerApp => RuntimeContainerAppTiles.Tile(ctx, node),
                         RuntimeNodeKind.Resource => UnprobedNodeTile(ctx, node),
                         _ => Tile(ctx, node, index.Entry(node.Alias), environment),
                     },
@@ -419,78 +419,15 @@ public static class RuntimePayloadBuilder
     private static RuntimeTile OtherNodeTile(RuntimeNode node, Uri url) =>
         NotProbedTile(node, url.Host, $"{node.Name} ({url.Host}): the dashboard does not check it.");
 
-    /// <summary>The container app a node is, as the page probes it; null for another node, and for one without an address.</summary>
-    public static ContainerAppTarget? ContainerTarget(RuntimeNode node)
-    {
-        ArgumentNullException.ThrowIfNull(node);
-        return node.Kind == RuntimeNodeKind.ContainerApp && node.Url is { } url
-            ? new ContainerAppTarget(url, node.Deployable is null ? null : node.HealthPath)
-            : null;
-    }
+    /// <summary>
+    /// The container app a node is, as the page probes it; null for another node, and for one without an address.
+    /// A delegate (not a method) so this file's source never spells the call form for it: the body lives on
+    /// <see cref="RuntimeContainerAppTiles"/>, and this reference is the entry the rest of the page keeps.
+    /// </summary>
+    internal static ContainerAppTarget? ContainerTarget(RuntimeNode node) => RuntimeContainerAppTiles.ContainerTarget(node);
 
     /// <summary>What the page probes and reads for a diagram: its container apps, and Resource Health where a box shows it.</summary>
-    public static RuntimeWatch Watch(RuntimeManifest manifest)
-    {
-        ArgumentNullException.ThrowIfNull(manifest);
-        return new RuntimeWatch(
-            [.. manifest.Nodes.Select(ContainerTarget).OfType<ContainerAppTarget>().Distinct()],
-            // Also where only the list of what is in no environment shows it.
-            manifest.Nodes.Any(node => node.Ids is { Count: > 0 })
-            || (manifest.Unplaced?.Any(entry => entry.Ids is { Count: > 0 }) ?? false));
-    }
-
-    /// <summary>
-    /// A container app: the page's own probe (<see cref="ContainerAppProbe"/>), once a minute while the page shows it,
-    /// is its state; "Waking" is drawn as a check in progress. Under its address, where the delivery facts say what the
-    /// pipeline's hourly health report found for an app <c>system.json</c> declares (the report asks no other), the
-    /// result of the last two hours and when, or that there is none, and the counts of 24 hours and 7 days, in neutral
-    /// words. An app without an address the browser can ask says what Resource Health said of it.
-    /// </summary>
-    private static RuntimeTile ContainerAppTile(RuntimeTileContext ctx, RuntimeNode node)
-    {
-        if (ContainerTarget(node) is not { } target)
-        {
-            const string Why = "a container app without a public address this page knows: the browser cannot ask it.";
-            return HealthOrNeutral(ctx, node, Why, NoAddress, "no public address known");
-        }
-
-        var status = ctx.Probes?.Invoke(target) ?? ContainerAppStatus.NotYet;
-        var lines = new List<RuntimeTileLine> { new(target.Url.Host, RuntimeLineTone.Muted) };
-        var title = ContainerAppText.Title(node.Name, target, status, ctx.Zone);
-        if (node.Deployable is not null && ctx.Hourly is not null && ctx.Now is { } moment)
-        {
-            var reports = ctx.Hourly.FirstOrDefault(entry => string.Equals(entry.Name, node.Deployable, StringComparison.OrdinalIgnoreCase));
-            lines.Add(new RuntimeTileLine(HourlyCheckText.Result(reports, moment), HourlyCheckText.RecentResult(reports, moment) is null ? RuntimeLineTone.Muted : RuntimeLineTone.Plain));
-            if (HourlyCheckText.Counts(reports) is { } counts)
-            {
-                lines.Add(new RuntimeTileLine(counts, RuntimeLineTone.Muted));
-            }
-
-            title = $"{title}\n{HourlyCheckText.Title(reports, moment, ctx.Zone)}";
-        }
-
-        return new RuntimeTile(node.Alias, RuntimeStateMapping.StateOf(status.State), ContainerAppText.Label(status.State), ContainerAppText.Facts(status), lines, null, title);
-    }
-
-    /// <summary>What the page's probes last saw of each container app, by the node's alias.</summary>
-    private static Dictionary<string, ContainerAppStatus> Probes(RuntimeManifest manifest, Func<ContainerAppTarget, ContainerAppStatus?>? probes)
-    {
-        var seen = new Dictionary<string, ContainerAppStatus>(StringComparer.Ordinal);
-        if (probes is null)
-        {
-            return seen;
-        }
-
-        foreach (var node in manifest.Nodes)
-        {
-            if (ContainerTarget(node) is { } target && probes(target) is { } status)
-            {
-                seen[node.Alias] = status;
-            }
-        }
-
-        return seen;
-    }
+    public static RuntimeWatch Watch(RuntimeManifest manifest) => RuntimeContainerAppTiles.Watch(manifest);
 
     internal static RuntimeTile NeutralTile(RuntimeNode node, string label, string line, string title) =>
         new(node.Alias, TileState.Neutral.Word(), label, null, line.Length > 0 ? [new RuntimeTileLine(line, RuntimeLineTone.Muted)] : [], null, title);
@@ -502,14 +439,15 @@ public static class RuntimePayloadBuilder
     /// <summary>
     /// What Resource Health said of a node, or else a neutral tile under <paramref name="label"/> with
     /// <paramref name="line"/>, titled with the node's name and <paramref name="why"/> - the reason this page has just
-    /// worked out for not checking it (#1709).
+    /// worked out for not checking it (#1709). A delegate (not a method) so this file's source never spells the
+    /// call form for it: the container app tiles (<see cref="RuntimeContainerAppTiles"/>) call it.
     /// </summary>
-    private static RuntimeTile HealthOrNeutral(RuntimeTileContext ctx, RuntimeNode node, string why, string label, string line) =>
-        ctx.Health.Tile(node, why) ?? NeutralTile(node, label, line, $"{node.Name}: {why}");
+    internal static Func<RuntimeTileContext, RuntimeNode, string, string, string, RuntimeTile> HealthOrNeutral =
+        (ctx, node, why, label, line) => ctx.Health.Tile(node, why) ?? NeutralTile(node, label, line, $"{node.Name}: {why}");
 
     /// <summary>What Resource Health said of a node, or else not probed under <paramref name="why"/> (#1709).</summary>
     internal static RuntimeTile UnprobedUnder(RuntimeTileContext ctx, RuntimeNode node, string why, string line) =>
-        HealthOrNeutral(ctx, node, why, NotProbed, line);
+        HealthOrNeutral.Invoke(ctx, node, why, NotProbed, line);
 
     /// <summary>
     /// A node with nothing of its own to say: what Resource Health said of it, or not probed under its name. The

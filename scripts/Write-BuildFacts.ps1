@@ -262,6 +262,23 @@ function Merge-CoberturaClass {
     }
 }
 
+function Merge-CoverageReport {
+    param(
+        [string]$Path,
+        [System.Collections.Generic.Dictionary[string, bool]]$lineHits,
+        [System.Collections.Generic.Dictionary[string, int]]$branchesCovered,
+        [System.Collections.Generic.Dictionary[string, int]]$branchesTotal,
+        [System.Collections.Generic.Dictionary[string, int]]$complexity,
+        [regex]$conditions
+    )
+
+    # One Cobertura file: walk its classes and fold their lines, branches, and complexity into the running totals.
+    $document = Read-XmlFile -Path $Path
+    foreach ($class in $document.SelectNodes('//class')) {
+        Merge-CoberturaClass -class $class -lineHits $lineHits -branchesCovered $branchesCovered -branchesTotal $branchesTotal -complexity $complexity -conditions $conditions
+    }
+}
+
 function Read-CoberturaFile {
     param([string]$Directory)
 
@@ -279,10 +296,7 @@ function Read-CoberturaFile {
     $conditions = [regex]::new('\((\d+)/(\d+)\)')
 
     foreach ($file in $files) {
-        $document = Read-XmlFile -Path $file.FullName
-        foreach ($class in $document.SelectNodes('//class')) {
-            Merge-CoberturaClass -class $class -lineHits $lineHits -branchesCovered $branchesCovered -branchesTotal $branchesTotal -complexity $complexity -conditions $conditions
-        }
+        Merge-CoverageReport -Path $file.FullName -lineHits $lineHits -branchesCovered $branchesCovered -branchesTotal $branchesTotal -complexity $complexity -conditions $conditions
     }
 
     return @{

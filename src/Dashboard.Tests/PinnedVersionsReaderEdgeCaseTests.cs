@@ -59,22 +59,22 @@ public class PinnedVersionsReaderEdgeCaseTests
         Assert.Equal(ProbeWait.SharedWait(), reader.Timeout);
     }
 
-    /// <summary>The reader made with no clock throws no error at its making and asks no clock: the shared send takes
-    /// the clock as optional, falling back to the system clock for the probe's own wait, so the read proceeds and the
-    /// browser is asked - a 404 stands Missing, not a throw, for the pin and the Kustomize read alike.</summary>
+    /// <summary>The reader made with no clock throws no error at its making: the error stands where the reader
+    /// asks the clock for its timeout, the reading, naming the argument it was made without - and the browser is
+    /// never asked, for the timeout is asked before the request is made.</summary>
     [Fact]
-    public async Task AReaderMadeWithNoClockReadsWithTheSystemClockAndAsksTheBrowser()
+    public async Task AReaderMadeWithNoClockThrowsOnlyWhereItAsksTheClock()
     {
         var handler = new StubHandler(_ => StubHandler.Answer(HttpStatusCode.NotFound));
         var reader = new PinnedVersionsReader(new HttpClient(handler), null!);
 
-        var pinned = await reader.ReadAsync(Address, CancellationToken.None);
-        Assert.Equal(PinnedVersionsState.Missing, pinned.State);
+        var error = await Assert.ThrowsAsync<ArgumentNullException>(() => reader.ReadAsync(Address, CancellationToken.None));
 
-        var kustomization = await reader.ReadKustomizationAsync(Address, "ui", CancellationToken.None);
-        Assert.Equal(PinnedVersionsState.Missing, kustomization.State);
+        Assert.Equal("timeProvider", error.ParamName);
+        Assert.Empty(handler.RequestedUrls);
 
-        Assert.Equal([Address.ToString(), Address.ToString()], handler.RequestedUrls);
+        await Assert.ThrowsAsync<ArgumentNullException>(() => reader.ReadKustomizationAsync(Address, "ui", CancellationToken.None));
+        Assert.Empty(handler.RequestedUrls);
     }
 
     // ----- the timeout

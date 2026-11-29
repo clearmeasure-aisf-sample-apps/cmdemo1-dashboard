@@ -44,15 +44,15 @@ internal static class ProbeTransport
     /// </summary>
     static public async Task<ProbeTransport.Outcome> GetAsync(HttpClient http, ProbeRequest request, TimeProvider? time, CancellationToken caller)
     {
-        using var requestMessage = NewRequest(request.Address);
-        request.Configure?.Invoke(requestMessage);
+        ValidateWait(request);
+        using var requestMessage = BuildRequest(request.Address, request.Configure);
         if (request.NoWait)
         {
             return await ReadOutcomeAsync(http, requestMessage, request.Completion, _ => ProbeDefaults.NoAnswer, caller);
         }
 
         var timeout = request.Timeout ?? throw new ArgumentException("A timed probe needs a timeout.", nameof(request));
-        using var linked = LinkTimeout(caller, timeout, time ?? TimeProvider.System);
+        using var linked = LinkTimeout(caller, timeout, time);
         request.OnLinkedToken?.Invoke(linked.Token);
         return await ReadOutcomeAsync(http, requestMessage, request.Completion,
             oce => caller.IsCancellationRequested
@@ -72,15 +72,27 @@ internal static class ProbeTransport
     /// </summary>
     static public async Task<HttpResponseMessage> SendAsync(HttpClient http, ProbeRequest request, TimeProvider? time, CancellationToken caller)
     {
+        ValidateWait(request);
         if (request.NoWait)
         {
             return await SendCoreAsync(http, request.Address, request.Completion, request.Configure, caller);
         }
 
         var timeout = request.Timeout ?? throw new ArgumentException("A timed probe needs a timeout.", nameof(request));
-        using var linked = LinkTimeout(caller, timeout, time ?? TimeProvider.System);
+        using var linked = LinkTimeout(caller, timeout, time);
         request.OnLinkedToken?.Invoke(linked.Token);
         return await SendCoreAsync(http, request.Address, request.Completion, request.Configure, linked.Token);
+    }
+
+    /// <summary>
+    /// The impossible-combination guard of the wait: a no-wait send takes no probe wait, so a <see cref="ProbeRequest.Timeout" />
+    /// set with <see cref="ProbeRequest.NoWait" /> is a contradiction and is thrown at the entry point rather than
+    /// silently ignored.
+    /// </summary>
+    private static void ValidateWait(ProbeRequest request)
+    {
+        if (request.NoWait && request.Timeout is not null)
+            throw new ArgumentException("A no-wait probe takes no timeout.", nameof(request));
     }
 
     /// <summary>A GET that the browser neither answers from its cache nor stores in it.</summary>
@@ -88,6 +100,17 @@ internal static class ProbeTransport
     {
         var request = new HttpRequestMessage(HttpMethod.Get, address);
         request.SetBrowserRequestCache(BrowserRequestCache.NoStore);
+        return request;
+    }
+
+    /// <summary>
+    /// The one no-store request the shared sends build: the no-store GET (<see cref="NewRequest" />), shaped by
+    /// <paramref name="configure" /> where one was given.
+    /// </summary>
+    internal static HttpRequestMessage BuildRequest(Uri address, Action<HttpRequestMessage>? configure)
+    {
+        var request = NewRequest(address);
+        configure?.Invoke(request);
         return request;
     }
 
@@ -105,8 +128,7 @@ internal static class ProbeTransport
         Action<HttpRequestMessage>? configure,
         CancellationToken token)
     {
-        using var request = NewRequest(address);
-        configure?.Invoke(request);
+        using var request = BuildRequest(address, configure);
         return await http.SendAsync(request, completion, token);
     }
 
@@ -151,9 +173,11 @@ internal static class ProbeTransport
     /// on; the returned wait is disposed by its own <c>using</c>.
     /// </summary>
 #pragma warning disable CA1068 // The shared waits take the caller's token first, so the helper keeps the same order.
-    private static LinkedWait LinkTimeout(CancellationToken caller, TimeSpan timeout, TimeProvider time)
+    private static LinkedWait LinkTimeout(CancellationToken caller, TimeSpan timeout, TimeProvider? time)
     {
-        var timeoutCts = new CancellationTokenSource(timeout, time);
+        // A null clock is no clock for the timed send: the wait's own source throws
+        // ArgumentNullException (ParamName "timeProvider") where it asks the clock, before the browser is asked.
+        var timeoutCts = new CancellationTokenSource(timeout, time!);
         var linked = CancellationTokenSource.CreateLinkedTokenSource(caller, timeoutCts.Token);
         return new LinkedWait(linked, timeoutCts);
     }

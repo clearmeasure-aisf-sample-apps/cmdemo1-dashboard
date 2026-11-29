@@ -60,19 +60,19 @@ public class ClusterReaderEdgeCaseTests
         Assert.Equal(ProbeWait.SharedWait(), reader.Timeout);
     }
 
-    /// <summary>The reader made with no clock throws no error at its making and asks no clock: the shared send takes
-    /// the clock as optional, falling back to the system clock for the probe's own wait, so the read proceeds and the
-    /// browser is asked - a 404 stands Missing, not a throw.</summary>
+    /// <summary>The reader made with no clock throws no error at its making: the error stands where the reader
+    /// asks the clock for its timeout, the reading, naming the argument it was made without - and the browser is
+    /// never asked, for the timeout is asked before the request is made.</summary>
     [Fact]
-    public async Task AReaderMadeWithNoClockReadsWithTheSystemClockAndAsksTheBrowser()
+    public async Task AReaderMadeWithNoClockThrowsOnlyWhereItAsksTheClock()
     {
         var handler = new StubHandler(_ => StubHandler.Answer(HttpStatusCode.NotFound));
         var reader = new ClusterReader(new HttpClient(handler), null!);
 
-        var reading = await reader.ReadStatusAsync(new Uri(ClusterFixture.StatusUrl), CancellationToken.None);
+        var error = await Assert.ThrowsAsync<ArgumentNullException>(() => reader.ReadStatusAsync(new Uri(ClusterFixture.StatusUrl), CancellationToken.None));
 
-        Assert.Equal(SourceState.Missing, reading.State);
-        Assert.Equal([ClusterFixture.StatusUrl], handler.RequestedUrls);
+        Assert.Equal("timeProvider", error.ParamName);
+        Assert.Empty(handler.RequestedUrls);
     }
 
     // ----- the timeout

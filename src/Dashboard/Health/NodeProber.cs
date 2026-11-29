@@ -24,7 +24,6 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
 
         var started = time.GetTimestamp();
         var outcome = await SendAsync(
-            target.ReadAddress,
             new ProbeTransport.ProbeRequest(target.ReadAddress,
                 Completion: HttpCompletionOption.ResponseHeadersRead,
                 OnLinkedToken: linkedToken => deferredVersion.Start(linkedToken)),
@@ -109,7 +108,6 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     private async Task<ContainerAppAnswer> ProbeReadableThenOpaque(ContainerAppAsk ask, long started, CancellationToken caller)
     {
         var readable = await SendAsync(
-            ask.Address,
             new ProbeTransport.ProbeRequest(ask.Address, Completion: HttpCompletionOption.ResponseContentRead),
             caller: caller);
 
@@ -150,7 +148,6 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     private async Task<ContainerAppAnswer> ProbeOpaqueOnly(ContainerAppAsk ask, long started, CancellationToken caller)
     {
         var opaque = await SendAsync(
-            ask.Address,
             new ProbeTransport.ProbeRequest(ask.Address,
                 Completion: HttpCompletionOption.ResponseHeadersRead,
                 Configure: request => request.SetBrowserRequestMode(BrowserRequestMode.NoCors)),
@@ -182,7 +179,6 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
 
     /// <summary>The shared send with the node's own wait: the instance <c>http</c>, <see cref="Timeout" /> and <c>time</c> bound once, so the callers' requests carry no timeout of their own.</summary>
     private Task<ProbeTransport.Outcome> SendAsync(
-        Uri address,
         ProbeTransport.ProbeRequest request,
         CancellationToken caller) =>
         ProbeTransport.GetAsync(http, request with { Timeout = Timeout }, time, caller);
@@ -343,7 +339,7 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
         if (address is null)
             return default;
 
-        var outcome = await SendAsync(address, new ProbeTransport.ProbeRequest(address, Completion: HttpCompletionOption.ResponseContentRead), caller: cancellationToken);
+        var outcome = await SendAsync(new ProbeTransport.ProbeRequest(address, Completion: HttpCompletionOption.ResponseContentRead), caller: cancellationToken);
 
         return ParseRead(outcome, spec);
     }

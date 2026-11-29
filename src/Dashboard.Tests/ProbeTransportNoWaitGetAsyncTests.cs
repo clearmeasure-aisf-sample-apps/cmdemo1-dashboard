@@ -5,8 +5,9 @@ namespace Dashboard.Tests;
 
 /// <summary>
 /// The new <c>ProbeTransport.GetAsync</c> no-wait overload: the shared no-store GET with no probe wait, handed
-/// back classified into the <see cref="Outcome" />. Unlike the timed overload, there is no <see cref="TimeProvider" />
-/// and no probe wait - the caller's token already carries the wait it holds, the probe's linked token, so a
+/// back classified into the <see cref="Outcome" />. Unlike the timed overload, no <see cref="TimeProvider" />
+/// is taken (a null is passed) and there is no probe wait - the caller's token already carries the wait it holds, the
+/// probe's linked token, so a
 /// cancellation of that token - the probe's own wait expiring - comes back as the shared no-answer word
 /// (<see cref="ProbeDefaults.NoAnswer" />), not a throw. The answer comes back as the <see cref="ProbeTransport.Outcome" />
 /// record hierarchy: the <see cref="ProbeTransport.Outcome.AnswerOutcome" /> - the status and, where the completion

@@ -4,10 +4,7 @@ namespace Dashboard.Tests;
 
 public class NodeProberTests
 {
-    private static readonly Uri Node = new("https://app-demo-tdd-ui.azurewebsites.net");
-    private readonly SignallingTimeProvider _time = new();
-
-    private NodeProber Prober(StubHandler handler) => new(new HttpClient(handler), _time);
+    private readonly SignallingTimeProvider _time = NodeProberMother.Time();
 
     private static bool IsVersion(HttpRequestMessage request) => request.RequestUri!.AbsolutePath == "/_version";
 
@@ -25,7 +22,7 @@ public class NodeProberTests
         });
         var started = _time.GetUtcNow();
 
-        var result = await Prober(handler).ProbeAsync(Node, "/_healthcheck", "/_version", CancellationToken.None);
+        var result = await NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.Node, "/_healthcheck", "/_version", CancellationToken.None);
 
         Assert.Equal(HealthState.Healthy, result.State);
         Assert.Equal(200, result.StatusCode);
@@ -45,7 +42,7 @@ public class NodeProberTests
     {
         var handler = new StubHandler(_ => StubHandler.Answer(status));
 
-        var result = await Prober(handler).ProbeAsync(Node, "/_healthcheck", null, CancellationToken.None);
+        var result = await NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.Node, "/_healthcheck", null, CancellationToken.None);
 
         Assert.Equal(HealthState.Unhealthy, result.State);
         Assert.Equal((int)status, result.StatusCode);
@@ -57,7 +54,7 @@ public class NodeProberTests
     {
         var handler = new StubHandler(_ => throw new HttpRequestException("TypeError: Failed to fetch"));
 
-        var result = await Prober(handler).ProbeAsync(Node, "/_healthcheck", "/_version", CancellationToken.None);
+        var result = await NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.Node, "/_healthcheck", "/_version", CancellationToken.None);
 
         Assert.Equal(HealthState.Unreachable, result.State);
         Assert.Null(result.StatusCode);
@@ -71,7 +68,7 @@ public class NodeProberTests
     {
         var handler = new StubHandler((_, cancellationToken) => StubHandler.NeverAsync(cancellationToken));
 
-        var probe = Prober(handler).ProbeAsync(Node, "/_healthcheck", "/_version", CancellationToken.None);
+        var probe = NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.Node, "/_healthcheck", "/_version", CancellationToken.None);
         _time.Advance(TimeSpan.FromSeconds(9));
         Assert.False(probe.IsCompleted);
         _time.Advance(TimeSpan.FromSeconds(1));
@@ -90,7 +87,7 @@ public class NodeProberTests
     public void TheDefaultTimeoutStandsAtTheSharedProbeWait()
     {
         Assert.Equal(ProbeWait.SharedWait(), NodeProber.DefaultTimeout);
-        Assert.Equal(ProbeWait.SharedWait(), Prober(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.NotFound))).Timeout);
+        Assert.Equal(ProbeWait.SharedWait(), NodeProberMother.Prober(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.NotFound)), _time).Timeout);
     }
 
     [Fact]
@@ -99,7 +96,7 @@ public class NodeProberTests
         var handler = new StubHandler((_, cancellationToken) => StubHandler.NeverAsync(cancellationToken));
         var prober = new NodeProber(new HttpClient(handler), _time) { Timeout = TimeSpan.FromSeconds(2) };
 
-        var probe = prober.ProbeAsync(Node, "/_healthcheck", null, CancellationToken.None);
+        var probe = prober.ProbeAsync(NodeProberMother.Node, "/_healthcheck", null, CancellationToken.None);
         _time.Advance(TimeSpan.FromSeconds(2));
 
         Assert.Equal("No answer within 2 s.", (await probe).Detail);
@@ -111,7 +108,7 @@ public class NodeProberTests
         var handler = new StubHandler((_, cancellationToken) => StubHandler.NeverAsync(cancellationToken));
         using var cancellation = new CancellationTokenSource();
 
-        var probe = Prober(handler).ProbeAsync(Node, "/_healthcheck", "/_version", cancellation.Token);
+        var probe = NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.Node, "/_healthcheck", "/_version", cancellation.Token);
         await cancellation.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => probe);
@@ -126,7 +123,7 @@ public class NodeProberTests
         var handler = new StubHandler(request =>
             IsVersion(request) ? StubHandler.Answer(versionStatus, versionBody) : StubHandler.Answer(HttpStatusCode.OK));
 
-        var result = await Prober(handler).ProbeAsync(Node, "/_healthcheck", "/_version", CancellationToken.None);
+        var result = await NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.Node, "/_healthcheck", "/_version", CancellationToken.None);
 
         Assert.Equal(HealthState.Healthy, result.State);
         Assert.Null(result.Version);
@@ -138,7 +135,7 @@ public class NodeProberTests
         var handler = new StubHandler(request =>
             IsVersion(request) ? throw new HttpRequestException("blocked") : StubHandler.Answer(HttpStatusCode.OK));
 
-        var result = await Prober(handler).ProbeAsync(Node, "/_healthcheck", "/_version", CancellationToken.None);
+        var result = await NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.Node, "/_healthcheck", "/_version", CancellationToken.None);
 
         Assert.Equal(HealthState.Healthy, result.State);
         Assert.Null(result.Version);
@@ -151,7 +148,7 @@ public class NodeProberTests
             ? StubHandler.Answer(HttpStatusCode.OK, """{"version":"2.4.21+sha"}""")
             : StubHandler.Answer(HttpStatusCode.ServiceUnavailable));
 
-        var result = await Prober(handler).ProbeAsync(Node, "/_healthcheck", "/_version", CancellationToken.None);
+        var result = await NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.Node, "/_healthcheck", "/_version", CancellationToken.None);
 
         Assert.Equal(HealthState.Unhealthy, result.State);
         Assert.Equal("2.4.21", result.Version);
@@ -162,7 +159,7 @@ public class NodeProberTests
     {
         var handler = new StubHandler(_ => StubHandler.Answer(HttpStatusCode.OK));
 
-        await Prober(handler).ProbeAsync(Node, "/alive", "/_version", CancellationToken.None);
+        await NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.Node, "/alive", "/_version", CancellationToken.None);
 
         Assert.Equal(
             ["https://app-demo-tdd-ui.azurewebsites.net/_version", "https://app-demo-tdd-ui.azurewebsites.net/alive"],
@@ -179,7 +176,7 @@ public class NodeProberTests
     {
         var handler = new StubHandler(_ => StubHandler.Answer(HttpStatusCode.OK));
 
-        var result = await Prober(handler).ProbeAsync(Node, "/_healthcheck", null, CancellationToken.None);
+        var result = await NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.Node, "/_healthcheck", null, CancellationToken.None);
 
         Assert.Equal("https://app-demo-tdd-ui.azurewebsites.net/_healthcheck", Assert.Single(handler.RequestedUrls));
         Assert.Null(result.Version);
@@ -217,7 +214,7 @@ public class NodeProberTests
     {
         var handler = new StubHandler(_ => StubHandler.Answer(HttpStatusCode.ServiceUnavailable, HealthDetailJson));
 
-        var detail = await Prober(handler).ReadHealthDetailAsync(Node, "/_healthcheck/detailed", CancellationToken.None);
+        var detail = await NodeProberMother.Prober(handler, _time).ReadHealthDetailAsync(NodeProberMother.Node, "/_healthcheck/detailed", CancellationToken.None);
 
         Assert.NotNull(detail);
         Assert.Equal(2, detail.Entries.Count);
@@ -231,7 +228,7 @@ public class NodeProberTests
     {
         var handler = new StubHandler(_ => StubHandler.Answer(HttpStatusCode.ServiceUnavailable, TelemetryJson));
 
-        Assert.Null(await Prober(handler).ReadTelemetryAsync(Node, "/_telemetry", CancellationToken.None));
+        Assert.Null(await NodeProberMother.Prober(handler, _time).ReadTelemetryAsync(NodeProberMother.Node, "/_telemetry", CancellationToken.None));
     }
 
     // ---------------------------------------------------------------- #1142: the dashboard's own build file, read from its own address
@@ -250,7 +247,7 @@ public class NodeProberTests
     {
         var handler = new StubHandler(_ => StubHandler.Answer(HttpStatusCode.OK, OwnFacts));
 
-        var build = await Prober(handler).ReadOwnBuildAsync(new Uri(Optics.Page), buildPath, CancellationToken.None);
+        var build = await NodeProberMother.Prober(handler, _time).ReadOwnBuildAsync(new Uri(Optics.Page), buildPath, CancellationToken.None);
 
         Assert.Equal("https://dashboard.example.net/build-facts.json", Asked(handler));
         Assert.NotNull(build);
@@ -265,7 +262,7 @@ public class NodeProberTests
     {
         var handler = new StubHandler(_ => StubHandler.Answer(HttpStatusCode.OK, OwnFacts));
 
-        var build = await Prober(handler).ReadOwnBuildAsync(new Uri("https://dashboard.example.net/dash/"), buildPath, CancellationToken.None);
+        var build = await NodeProberMother.Prober(handler, _time).ReadOwnBuildAsync(new Uri("https://dashboard.example.net/dash/"), buildPath, CancellationToken.None);
 
         Assert.Equal("https://dashboard.example.net/dash/build-facts.json", Asked(handler));
         Assert.NotNull(build);
@@ -280,7 +277,7 @@ public class NodeProberTests
     {
         var handler = new StubHandler(_ => StubHandler.Answer(HttpStatusCode.OK, OwnFacts));
 
-        var build = await Prober(handler).ReadOwnBuildAsync(new Uri(Optics.Page), buildPath, CancellationToken.None);
+        var build = await NodeProberMother.Prober(handler, _time).ReadOwnBuildAsync(new Uri(Optics.Page), buildPath, CancellationToken.None);
 
         Assert.Null(build);
         Assert.Empty(handler.Requests);
@@ -292,7 +289,7 @@ public class NodeProberTests
         var handler = new StubHandler(_ => StubHandler.Answer(HttpStatusCode.OK, OwnFacts));
 
         var refused = await Assert.ThrowsAsync<ArgumentNullException>(
-            () => Prober(handler).ReadOwnBuildAsync(new Uri(Optics.Page), null!, CancellationToken.None));
+            () => NodeProberMother.Prober(handler, _time).ReadOwnBuildAsync(new Uri(Optics.Page), null!, CancellationToken.None));
 
         Assert.Equal("buildPath", refused.ParamName);
         Assert.Empty(handler.Requests);
@@ -304,7 +301,7 @@ public class NodeProberTests
         var handler = new StubHandler(_ => StubHandler.Answer(HttpStatusCode.OK, OwnFacts));
 
         var refused = await Assert.ThrowsAsync<ArgumentNullException>(
-            () => Prober(handler).ReadOwnBuildAsync(null!, "/build-facts.json", CancellationToken.None));
+            () => NodeProberMother.Prober(handler, _time).ReadOwnBuildAsync(null!, "/build-facts.json", CancellationToken.None));
 
         Assert.Equal("pageAddress", refused.ParamName);
         Assert.Empty(handler.Requests);
@@ -315,7 +312,7 @@ public class NodeProberTests
     {
         var handler = new StubHandler(_ => StubHandler.Answer(HttpStatusCode.OK, OwnFacts));
 
-        await Prober(handler).ReadOwnBuildAsync(new Uri(Optics.Page), "/build-facts.json", CancellationToken.None);
+        await NodeProberMother.Prober(handler, _time).ReadOwnBuildAsync(new Uri(Optics.Page), "/build-facts.json", CancellationToken.None);
 
         var request = Assert.Single(handler.Requests);
         Assert.Equal(HttpMethod.Get, request.Method);
@@ -330,7 +327,7 @@ public class NodeProberTests
     {
         var handler = new StubHandler(_ => StubHandler.Answer(status, body));
 
-        Assert.Null(await Prober(handler).ReadOwnBuildAsync(new Uri(Optics.Page), "/build-facts.json", CancellationToken.None));
+        Assert.Null(await NodeProberMother.Prober(handler, _time).ReadOwnBuildAsync(new Uri(Optics.Page), "/build-facts.json", CancellationToken.None));
     }
 
     [Fact]
@@ -342,7 +339,7 @@ public class NodeProberTests
         var handler = new StubHandler(_ => StubHandler.Answer(HttpStatusCode.OK, OwnFacts));
 
         var refused = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
-            () => Prober(handler).ReadOwnBuildAsync(new Uri("/dash/", UriKind.Relative), "/build-facts.json", CancellationToken.None));
+            () => NodeProberMother.Prober(handler, _time).ReadOwnBuildAsync(new Uri("/dash/", UriKind.Relative), "/build-facts.json", CancellationToken.None));
 
         Assert.Equal("baseUri", refused.ParamName);
         Assert.Empty(handler.Requests);

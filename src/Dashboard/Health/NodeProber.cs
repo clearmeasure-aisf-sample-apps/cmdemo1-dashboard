@@ -6,6 +6,26 @@ namespace Dashboard.Health;
 /// <summary>Checks one endpoint: calls its probe path, classifies the answer and reads the app version.</summary>
 public sealed class NodeProber(HttpClient http, TimeProvider time)
 {
+    /// <summary>The kind of a probe failure: the wait ended first, or the browser could not read an answer.</summary>
+    private enum ProbeFailureKind
+    {
+        /// <summary>The probe's own wait ended before any answer came.</summary>
+        Timeout,
+        /// <summary>The browser could not read an answer (network or CORS).</summary>
+        NotReadable,
+    }
+
+    /// <summary>
+    /// The one classifier every unusable answer goes through: maps the shared failure clause
+    /// (<see cref="ProbeTransport.Outcome.Failure" />) to its kind — the probe's own wait ended first
+    /// (<see cref="ProbeFailureKind.Timeout" />) or the browser could not read one
+    /// (<see cref="ProbeFailureKind.NotReadable" />). Each context keeps its own words for the two kinds.
+    /// </summary>
+    private static ProbeFailureKind ClassifyFailure(string failure, TimeSpan timeout) =>
+        failure == ProbeDefaults.NoAnswerWithin(timeout)
+            ? ProbeFailureKind.Timeout
+            : ProbeFailureKind.NotReadable;
+
     /// <summary>The shared probe default (<see cref="ProbeDefaults.DefaultTimeout" />).</summary>
     public static readonly TimeSpan DefaultTimeout = ProbeDefaults.DefaultTimeout;
 
@@ -40,7 +60,7 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
         ProbeResult result;
         if (outcome.Failure is { } failure)
         {
-            result = failure == ProbeDefaults.NoAnswerWithin(Timeout)
+            result = ClassifyFailure(failure, Timeout) is ProbeFailureKind.Timeout
                 ? Unreachable(checkedAt, ProbeDefaults.NoAnswerSentence(Timeout))
                 : Unreachable(checkedAt, ProbeDefaults.NodeNotReadable);
         }
@@ -128,7 +148,7 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
         return readable.Failure switch
         {
             null => ReadAnswered(ask, started, readable),
-            var failure when failure == ProbeDefaults.NotReadable => await ReAskOpaque(ask, caller),
+            var failure when ClassifyFailure(failure, Timeout) is ProbeFailureKind.NotReadable => await ReAskOpaque(ask, caller),
             _ => TimedOut(ask),
         };
     }
@@ -173,7 +193,7 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
 
         if (opaque.Failure is not { } failure)
             return ask.Opaque(Elapsed(started));
-        var notReadable = failure == ProbeDefaults.NotReadable;
+        var notReadable = ClassifyFailure(failure, Timeout) is ProbeFailureKind.NotReadable;
         return ask.NoAnswer(notReadable ? ProbeDefaults.NothingAnswers : ProbeDefaults.NoAnswerSentence(Timeout));
     }
 
@@ -197,31 +217,19 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     }
 
     /// <summary>
-    /// The version is a courtesy: when it cannot be read, the node has no version, not a failure.
-    /// Unwaited by design: the <paramref name="cancellationToken" /> is the probe's linked token (caller + probe
-    /// wait), so the version read shares the probe's one timeout; creating a second <see cref="TimeProvider" /> wait
-    /// here would add a second timeout to the same node. The shared no-store send
-    /// (<see cref="ProbeTransport.SendAsync"/>) is used for the request construction; the raw exceptions are
-    /// swallowed to null here rather than routed through <see cref="ProbeTransport.Outcome" /> because the version
-    /// is a courtesy: any failure, including the caller's own cancellation, is no version, not a throw.
+    /// The version is a courtesy read routed through <see cref="ProbeTransport.Outcome" />, like the other courtesy
+    /// reads: when it cannot be read, the node has no version, not a failure. Unwaited by design: the
+    /// <paramref name="cancellationToken" /> is the probe's linked token, so the version read shares the probe's one
+    /// timeout. Any failure, including the caller's own cancellation, is no version, not a throw; the caller's
+    /// cancellation still surfaces from <see cref="ProbeAsync" />'s <see cref="CancellationToken.ThrowIfCancellationRequested" />
+    /// after the version await.
     /// </summary>
     private async Task<string?> ReadVersionAsync(Uri address, CancellationToken cancellationToken)
     {
-        try
-        {
-            using var response = await ProbeTransport.SendAsync(http, address, HttpCompletionOption.ResponseContentRead, cancellationToken);
-            return response.IsSuccessStatusCode
-                ? VersionText.FromVersionResponse(await response.Content.ReadAsStringAsync(cancellationToken))
-                : null;
-        }
-        catch (OperationCanceledException)
-        {
-            return null;
-        }
-        catch (HttpRequestException)
-        {
-            return null;
-        }
+        var outcome = await ProbeTransport.GetAsync(http, address, HttpCompletionOption.ResponseContentRead, cancellationToken);
+        return outcome.Status is >= 200 and < 300 && outcome.Body is { } body
+            ? VersionText.FromVersionResponse(body)
+            : null;
     }
 
     /// <summary>Telemetry: status-gated (only a 2xx answer is read).</summary>

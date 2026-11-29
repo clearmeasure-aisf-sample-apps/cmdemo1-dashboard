@@ -65,21 +65,13 @@ public class RuntimeDependencyTilesFileTests
         // The dependency tiles read the shared tile vocabulary from RuntimeTileShared, and read the builder's entry
         // type and its shared description length (the description length stays public on the builder), never one of
         // its private helpers.
-        var shared = System.Text.RegularExpressions.Regex.Matches(dependencyTiles, @"RuntimeTileShared\.(\w+)")
-            .Select(match => match.Groups[1].Value)
-            .Distinct(StringComparer.Ordinal)
-            .Order(StringComparer.Ordinal);
         Assert.Equal(
             ["LivenessLine", "Names", "NeutralTile", "NotConfirmed", "NotProbedTile", "WaitingTile", "WebApps"],
-            shared);
+            RuntimeTileSources.SharedMembers(dependencyTiles, "RuntimeTileShared"));
 
-        var reaches = System.Text.RegularExpressions.Regex.Matches(dependencyTiles, @"RuntimePayloadBuilder\.(\w+)")
-            .Select(match => match.Groups[1].Value)
-            .Distinct(StringComparer.Ordinal)
-            .Order(StringComparer.Ordinal);
         Assert.Equal(
             ["DescriptionLength", "Entry", "RuntimeTileContext"],
-            reaches);
+            RuntimeTileSources.SharedMembers(dependencyTiles, "RuntimePayloadBuilder"));
         Assert.Equal(36, RuntimePayloadBuilder.DescriptionLength);
     }
 }

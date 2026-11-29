@@ -35,4 +35,16 @@ internal static class RuntimeTileSources
 
     /// <summary>The text of every tile source, one file after another.</summary>
     public static string AllText() => string.Join("\n", Files.Select(Text));
+
+    /// <summary>
+    /// The qualified members a tile source reaches through one shared type: the distinct, ordered names after
+    /// <c>qualifier</c>'s <c>.</c> in <paramref name="sourceText"/> (for example the members reached through
+    /// <c>RuntimeTileShared</c> or <c>RuntimePayloadBuilder</c>), the shape every reach guard derives (#2699).
+    /// </summary>
+    public static IReadOnlyList<string> SharedMembers(string sourceText, string qualifier) =>
+        System.Text.RegularExpressions.Regex.Matches(sourceText, $"{qualifier}\\.(\\w+)")
+            .Select(match => match.Groups[1].Value)
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal)
+            .ToList();
 }

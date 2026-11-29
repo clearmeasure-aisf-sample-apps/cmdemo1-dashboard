@@ -12,12 +12,7 @@ namespace Dashboard.Tests;
 /// </summary>
 public class NodeProberNoAnswerTests
 {
-    private static readonly Uri Node = new("https://app-demo-tdd-ui.azurewebsites.net");
-    private static readonly Uri App = new("https://ca-demo-tdd-ui.graybush-1.southcentralus.azurecontainerapps.io");
-    private static readonly ContainerAppTarget Target = new(App, "/_healthcheck");
-    private readonly SignallingTimeProvider _time = new();
-
-    private NodeProber Prober(StubHandler handler) => new(new HttpClient(handler), _time);
+    private readonly SignallingTimeProvider _time = NodeProberMother.Time();
 
     /// <summary>
     /// A container app whose handler throws <see cref="HttpRequestException" /> on both the read and the no-cors
@@ -28,7 +23,7 @@ public class NodeProberNoAnswerTests
     {
         var handler = new StubHandler(_ => throw new HttpRequestException("TypeError: Failed to fetch"));
 
-        var answer = await Prober(handler).ProbeContainerAppAsync(Target, ProbeKind.Health, ContainerAppAskMode.Readable, CancellationToken.None);
+        var answer = await NodeProberMother.Prober(handler, _time).ProbeContainerAppAsync(NodeProberMother.Target, ProbeKind.Health, ContainerAppAskMode.Readable, CancellationToken.None);
 
         Assert.Null(answer.StatusCode);
         Assert.False(answer.Opaque);
@@ -45,7 +40,7 @@ public class NodeProberNoAnswerTests
     {
         var handler = new StubHandler((_, cancellationToken) => StubHandler.NeverAsync(cancellationToken));
 
-        var probe = Prober(handler).ProbeContainerAppAsync(Target, ProbeKind.Health, ContainerAppAskMode.Readable, CancellationToken.None);
+        var probe = NodeProberMother.Prober(handler, _time).ProbeContainerAppAsync(NodeProberMother.Target, ProbeKind.Health, ContainerAppAskMode.Readable, CancellationToken.None);
         await _time.TimerCreatedAsync();
         _time.Advance(NodeProber.DefaultTimeout);
         var answer = await probe.WaitAsync(TimeSpan.FromSeconds(10));
@@ -65,7 +60,7 @@ public class NodeProberNoAnswerTests
     {
         var handler = new StubHandler(_ => throw new HttpRequestException("TypeError: Failed to fetch"));
 
-        var result = await Prober(handler).ProbeAsync(Node, "/_healthcheck", null, CancellationToken.None);
+        var result = await NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.Node, "/_healthcheck", null, CancellationToken.None);
 
         Assert.Equal(HealthState.Unreachable, result.State);
         Assert.Null(result.StatusCode);
@@ -90,7 +85,7 @@ public class NodeProberNoAnswerTests
     {
         var handler = new StubHandler(_ => StubHandler.Answer(HttpStatusCode.OK, "Healthy"));
 
-        var answer = await Prober(handler).ProbeContainerAppAsync(Target, ProbeKind.Health, ContainerAppAskMode.Readable, CancellationToken.None);
+        var answer = await NodeProberMother.Prober(handler, _time).ProbeContainerAppAsync(NodeProberMother.Target, ProbeKind.Health, ContainerAppAskMode.Readable, CancellationToken.None);
 
         Assert.Single(handler.Requests);
         Assert.False(answer.Opaque);
@@ -114,7 +109,7 @@ public class NodeProberNoAnswerTests
                 : StubHandler.Answer(HttpStatusCode.OK);
         });
 
-        var answer = await Prober(handler).ProbeContainerAppAsync(Target, ProbeKind.Health, ContainerAppAskMode.Readable, CancellationToken.None);
+        var answer = await NodeProberMother.Prober(handler, _time).ProbeContainerAppAsync(NodeProberMother.Target, ProbeKind.Health, ContainerAppAskMode.Readable, CancellationToken.None);
 
         Assert.True(handler.Requests.Count == 2);
         Assert.True(answer.Opaque);
@@ -131,7 +126,7 @@ public class NodeProberNoAnswerTests
     {
         var handler = new StubHandler(_ => StubHandler.Answer(HttpStatusCode.OK, "Healthy"));
 
-        var answer = await Prober(handler).ProbeContainerAppAsync(Target, ProbeKind.Health, ContainerAppAskMode.Opaque, CancellationToken.None);
+        var answer = await NodeProberMother.Prober(handler, _time).ProbeContainerAppAsync(NodeProberMother.Target, ProbeKind.Health, ContainerAppAskMode.Opaque, CancellationToken.None);
 
         Assert.Single(handler.Requests);
         Assert.True(answer.Opaque);

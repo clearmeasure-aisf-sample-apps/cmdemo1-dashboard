@@ -40,11 +40,11 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     {
         var checkedAt = time.GetUtcNow();
 
-        var deferredVersion = new DeferredTask<string?>(linkedToken => StartVersionRead(target.BaseAddress, target.VersionPath, linkedToken));
+        var deferredVersion = new DeferredTask<string?>(linkedToken => StartVersionRead(target, linkedToken));
 
         var started = time.GetTimestamp();
         var outcome = await SendAsync(
-            ProbeUrl.Combine(target.BaseAddress, target.ProbePath),
+            target.ReadAddress,
             new ProbeTransport.ProbeSendOptions(HttpCompletionOption.ResponseHeadersRead,
                 OnLinkedToken: linkedToken => deferredVersion.Start(linkedToken)),
             caller: cancellationToken);
@@ -197,14 +197,14 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     /// failure. Any failure, including the caller's own cancellation, is no version, not a throw; the caller's
     /// cancellation still surfaces from <see cref="ProbeAsync" />'s
     /// <see cref="CancellationToken.ThrowIfCancellationRequested" /> after the version await. Nothing is sent when
-    /// <paramref name="versionPath" /> is null.
+    /// the target has no version path (<see cref="ProbeTarget.VersionAddress" /> is null).
     /// </summary>
-    private async Task<string?> StartVersionRead(Uri baseAddress, string? versionPath, CancellationToken linkedToken)
+    private async Task<string?> StartVersionRead(ProbeTarget target, CancellationToken linkedToken)
     {
-        if (versionPath is null)
+        if (target.VersionAddress is null)
             return null;
 
-        return (await ReadOnLinkedToken(ProbeUrl.Combine(baseAddress, versionPath), VersionRead, linkedToken))?.Value;
+        return (await ReadOnLinkedToken(target.VersionAddress, VersionRead, linkedToken))?.Value;
     }
 
     /// <summary>A one-shot deferred task: the factory runs at most once, and the produced task is readable after <see cref="Start" />.</summary>
@@ -272,7 +272,7 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     /// other report reads: only a 2xx answer is read.
     /// </summary>
     public Task<TelemetrySnapshot?> ReadTelemetryAsync(ProbeTarget target, CancellationToken cancellationToken) =>
-        ReadAsync(ProbeUrl.Combine(target.BaseAddress, target.ProbePath), TelemetryRead, cancellationToken);
+        ReadAsync(target.ReadAddress, TelemetryRead, cancellationToken);
 
     /// <summary>
     /// The entries of a node's detailed health check (<see cref="HealthDetail"/>). A courtesy like the telemetry: no
@@ -281,14 +281,14 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     /// 503 with the same JSON, and that answer is the one worth reading.
     /// </summary>
     public Task<HealthDetail?> ReadHealthDetailAsync(ProbeTarget target, CancellationToken cancellationToken) =>
-        ReadAsync(ProbeUrl.Combine(target.BaseAddress, target.ProbePath), HealthDetailRead, cancellationToken);
+        ReadAsync(target.ReadAddress, HealthDetailRead, cancellationToken);
 
     /// <summary>
     /// The build a node runs (<see cref="BuildInfo"/>), from its build endpoint. A courtesy like the telemetry: no
     /// answer, another status or anything but the expected JSON is no build facts.
     /// </summary>
     public Task<BuildInfo?> ReadBuildAsync(ProbeTarget target, CancellationToken cancellationToken) =>
-        ReadAsync(ProbeUrl.Combine(target.BaseAddress, target.ProbePath), BuildRead, cancellationToken);
+        ReadAsync(target.ReadAddress, BuildRead, cancellationToken);
 
     /// <summary>
     /// The build of the dashboard itself (<see cref="BuildInfo"/>): a file of the site the page is served from,

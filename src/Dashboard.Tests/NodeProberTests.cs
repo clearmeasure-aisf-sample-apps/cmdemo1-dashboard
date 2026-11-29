@@ -13,8 +13,8 @@ public class NodeProberTests
     [Fact]
     public void ProbeTargetEqualityIsByBaseAddressProbePathAndVersionPath()
     {
-        var left = new ProbeTarget(NodeProberMother.Node, "/_healthcheck", "/_version");
-        var right = new ProbeTarget(NodeProberMother.Node, "/_healthcheck", "/_version");
+        var left = NodeProberMother.Probe;
+        var right = NodeProberMother.Probe;
 
         Assert.Equal(left, right);
     }
@@ -24,7 +24,7 @@ public class NodeProberTests
     [InlineData("/_version")]
     public void ProbeTargetEqualityChangesWithAnyOfItsThreeParts(string? versionPath)
     {
-        var target = new ProbeTarget(NodeProberMother.Node, "/_healthcheck", versionPath);
+        var target = versionPath is null ? NodeProberMother.ProbeWithoutVersion : NodeProberMother.Probe;
 
         Assert.NotEqual(target, target with { BaseAddress = new Uri("https://elsewhere.example") });
         Assert.NotEqual(target, target with { ProbePath = "/alive" });
@@ -246,7 +246,7 @@ public class NodeProberTests
     {
         var handler = new StubHandler(_ => StubHandler.Answer(HttpStatusCode.ServiceUnavailable, NodeProberMother.HealthDetailJson));
 
-        var detail = await NodeProberMother.Prober(handler, _time).ReadHealthDetailAsync(new ProbeTarget(NodeProberMother.Node, "/_healthcheck/detailed"), CancellationToken.None);
+        var detail = await NodeProberMother.Prober(handler, _time).ReadHealthDetailAsync(NodeProberMother.HealthDetail, CancellationToken.None);
 
         Assert.NotNull(detail);
         Assert.Equal(2, detail.Entries.Count);
@@ -260,7 +260,7 @@ public class NodeProberTests
     {
         var handler = new StubHandler(_ => StubHandler.Answer(HttpStatusCode.ServiceUnavailable, NodeProberMother.TelemetryJson));
 
-        Assert.Null(await NodeProberMother.Prober(handler, _time).ReadTelemetryAsync(new ProbeTarget(NodeProberMother.Node, "/_telemetry"), CancellationToken.None));
+        Assert.Null(await NodeProberMother.Prober(handler, _time).ReadTelemetryAsync(NodeProberMother.Telemetry, CancellationToken.None));
     }
 
     // ---------------------------------------------------------------- #1142: the dashboard's own build file, read from its own address

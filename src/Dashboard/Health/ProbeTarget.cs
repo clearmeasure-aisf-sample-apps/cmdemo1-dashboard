@@ -5,4 +5,7 @@ public sealed record ProbeTarget(Uri BaseAddress, string ProbePath, string? Vers
 {
     /// <summary>The version's address, resolved the way the probe's is; null without a version path.</summary>
     public Uri? VersionAddress => VersionPath is null ? null : ProbeUrl.Combine(BaseAddress, VersionPath);
+
+    /// <summary>The probe's read address: its base address joined with its probe path.</summary>
+    public Uri ReadAddress => ProbeUrl.Combine(BaseAddress, ProbePath);
 }

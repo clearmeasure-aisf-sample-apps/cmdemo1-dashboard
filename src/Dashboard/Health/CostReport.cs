@@ -276,8 +276,9 @@ public static class CostText
     /// <summary>The format of every day of a cost: the <c>asOf</c> of the file, and every date the page prints.</summary>
     public const string DayFormat = "yyyy-MM-dd";
 
-    /// <summary>The separator of the parts of a cost line: <c> · </c>, the one <see cref="Work.WorkMeasureText" /> names the same.</summary>
-    private const string PartSeparator = " · ";
+    /// <summary>The separator of the parts of a cost line: <c> · </c>. The value is read from its owner,
+    /// <see cref="Work.WorkMeasureText.PartSeparator" />, so the cost line never drifts from the measure line.</summary>
+    private const string PartSeparator = Work.WorkMeasureText.PartSeparator;
 
     /// <summary>The separator of the services of a cost's <see cref="Services"/>: <c>SQL Database $0.97, Azure Container Apps $0.62</c>.</summary>
     private const string ServiceSeparator = ", ";

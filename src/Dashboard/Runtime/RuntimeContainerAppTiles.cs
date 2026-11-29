@@ -2,6 +2,12 @@ using Dashboard.Health;
 
 namespace Dashboard.Runtime;
 
+/// <summary>
+/// The tile of a container app: the page's own probe of it (<see cref="ContainerAppProbe"/>) and, under its address,
+/// what the pipeline's hourly health report last found there (<see cref="HourlyCheckText"/>) (#2569, after #2526). It
+/// also keeps what the page's probes last saw of each container app (<see cref="Probes"/>), which the database tiles
+/// and the edge marks read. It builds on the builder's tile words and helpers of <see cref="RuntimePayloadBuilder"/>.
+/// </summary>
 internal static class RuntimeContainerAppTiles
 {
     /// <summary>The container app a node is, as the page probes it; null for another node, and for one without an address.</summary>
@@ -36,7 +42,7 @@ internal static class RuntimeContainerAppTiles
         if (ContainerTarget(node) is not { } target)
         {
             const string Why = "a container app without a public address this page knows: the browser cannot ask it.";
-            return RuntimePayloadBuilder.HealthOrNeutral(ctx, node, Why, NoAddress(), "no public address known");
+            return RuntimePayloadBuilder.HealthOrNeutral(ctx, node, Why, RuntimePayloadBuilder.NoAddress, "no public address known");
         }
 
         var status = ctx.Probes?.Invoke(target) ?? ContainerAppStatus.NotYet;
@@ -56,13 +62,6 @@ internal static class RuntimeContainerAppTiles
 
         return new RuntimeTile(node.Alias, RuntimeStateMapping.StateOf(status.State), ContainerAppText.Label(status.State), ContainerAppText.Facts(status), lines, null, title);
     }
-
-    /// <summary>
-    /// The label of a container app tile the browser cannot address: the builder's own shared word
-    /// (<see cref="RuntimePayloadBuilder.NoAddress"/>), read through a name this file owns so the tile's no-address
-    /// exit spells its own call and never a second copy of the word.
-    /// </summary>
-    private static string NoAddress() => RuntimePayloadBuilder.NoAddress;
 
     /// <summary>What the page's probes last saw of each container app, by the node's alias.</summary>
     internal static Dictionary<string, ContainerAppStatus> Probes(RuntimeManifest manifest, Func<ContainerAppTarget, ContainerAppStatus?>? probes)

@@ -231,6 +231,24 @@ public class DependencyTests
         Assert.StartsWith("LLM gateway: by the health check of app-cmdemo2-uat-ui (last 22:00:00). The browser does not call it. LlmGateway: ", gateway.Title, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// #2568: a reading taken before the web app's first probe answers carries the time its detailed health check was
+    /// read, so the title's clock comes from that read instead of a probe the app has not had yet.
+    /// </summary>
+    [Fact]
+    public void AnEntryReadBeforeTheFirstProbeIsTimedByTheReadOfItsDetailedHealthCheck()
+    {
+        var uat = new EnvironmentStatus(SampleTopology.Environments.Single(environment => environment.Name == "uat"));
+        var ui = uat.Deployables[0];
+        ui.Nodes[0].RecordHealthDetail(HealthDetailTests.Detail(("API", "Healthy"), ("LlmGateway", "Degraded")) with { ReadAt = Now.AddMinutes(-5) });
+
+        var gateway = Tile(Build(uat), Gateway);
+
+        Assert.Equal(("unhealthy", "Degraded"), (gateway.State, gateway.Label));
+        Assert.Equal(new RuntimeTileLine("LlmGateway says degraded", "warn"), Assert.Single(gateway.Lines));
+        Assert.StartsWith("LLM gateway: by the health check of app-cmdemo2-uat-ui (last 21:55:00). The browser does not call it. LlmGateway: ", gateway.Title, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void OneWebAppThatReachesItIsEnoughAndTheLineNamesTheOneThatDoesNot()
     {

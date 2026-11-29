@@ -16,7 +16,8 @@ namespace Dashboard.Runtime;
 /// its deployable (a node of the manifest outside the subscription) takes its state from the entry the manifest names.
 /// A dependency's tile is built by <see cref="RuntimeDependencyTiles"/>, the database's by <see cref="RuntimeDatabaseTiles"/> (#2555),
 /// a Front Door endpoint's by <see cref="RuntimeFrontDoorTiles"/> (#2557), a web app's by <see cref="RuntimeWebAppTiles"/> (#2556),
-/// and a container app's by <see cref="RuntimeContainerAppTiles"/> (#2566).
+/// a container app's by <see cref="RuntimeContainerAppTiles"/>, and a node no check speaks for (a resource among them) by
+/// <see cref="RuntimeUncheckedTiles"/> (#2569).
 /// A deployment in flight (<see cref="DeploymentMark"/>) marks every node of its deployable, by the deployable the
 /// manifest names for the node; and what the system's deployments file says about that deployable in words
 /// (<see cref="DeploymentActivity.OfNode"/>) follows the node's own lines. A container app's box has the page's own
@@ -40,7 +41,7 @@ public static class RuntimePayloadBuilder
     /// <summary>The label of a neutral tile this page does not check.</summary>
     private const string NotProbed = "Not probed";
 
-    /// <summary>The label of a neutral tile whose address is not known; the container app tiles (<see cref="RuntimeContainerAppTiles"/>) read it too.</summary>
+    /// <summary>The label of a neutral tile whose address is not known.</summary>
     internal const string NoAddress = "No address";
 
     /// <summary>The muted line of a node tile whose clients are all probed for liveness only (<see cref="RuntimeDependencyTiles.OnlyProbesLiveness"/>).</summary>
@@ -62,7 +63,7 @@ public static class RuntimePayloadBuilder
     internal const string NotConfirmed = "Not confirmed";
 
     /// <summary>The label of a neutral tile for an address the topology this page loaded does not name, so no check runs against it.</summary>
-    private const string NotChecked = "Not checked";
+    internal const string NotChecked = "Not checked";
 
     /// <summary>The label of the static site that serves this very dashboard.</summary>
     private const string ThisPage = "This page";
@@ -168,7 +169,7 @@ public static class RuntimePayloadBuilder
                         RuntimeNodeKind.Sql => RuntimeDatabaseTiles.Tile(ctx, node, index, probed, environment?.Info.Links),
                         RuntimeNodeKind.Dependency => RuntimeDependencyTiles.Tile(ctx, node, RuntimeDependencyTiles.Clients(index, node, RuntimeEdgeKind.Dependency)),
                         RuntimeNodeKind.ContainerApp => RuntimeContainerAppTiles.Tile(ctx, node),
-                        RuntimeNodeKind.Resource => UnprobedNodeTile(ctx, node),
+                        RuntimeNodeKind.Resource => Tile(ctx, node, null, environment),
                         _ => Tile(ctx, node, index.Entry(node.Alias), environment),
                     },
                     node,
@@ -376,45 +377,10 @@ public static class RuntimePayloadBuilder
             return node.Kind == RuntimeNodeKind.FrontDoor ? RuntimeFrontDoorTiles.Tile(ctx, node, entry) : RuntimeWebAppTiles.Tile(ctx, node, entry, environment!);
         }
 
-        return node.Kind switch
-        {
-            RuntimeNodeKind.StaticSite => UncheckedStaticSiteTile(ctx, node),
-            RuntimeNodeKind.FrontDoor when node.Url is null => RuntimeFrontDoorTiles.Undeployed(node),
-            RuntimeNodeKind.WebApp or RuntimeNodeKind.FrontDoor => NotInTopologyTile(node),
-            RuntimeNodeKind.Other when node.Url is { } url => OtherNodeTile(node, url),
-            _ => UnprobedNodeTile(ctx, node),
-        };
+        return RuntimeUncheckedTiles.Tile(ctx, node);
     }
 
-    /// <summary>
-    /// The static site of the environment that is not this page: what Resource Health said of it, or not probed with
-    /// its host (or why it has none). One reason, said in the same words on both sides, with the host in brackets
-    /// where the node has one.
-    /// </summary>
-    private static RuntimeTile UncheckedStaticSiteTile(RuntimeTileContext ctx, RuntimeNode node)
-    {
-        var why = $"the dashboard of this environment{(node.Url is null ? string.Empty : $" ({node.Url.Host})")}. This page does not check it.";
-        return UnprobedUnder(ctx, node, why, node.Url is null ? "its address is not in this deployment" : node.Url.Host);
-    }
-
-
-    /// <summary>A web app or Front Door endpoint whose address the loaded topology does not have: not checked.</summary>
-    private static RuntimeTile NotInTopologyTile(RuntimeNode node) =>
-        NeutralTile(
-            node,
-            NotChecked,
-            "not in topology.json",
-            $"{node.Name}: the topology this page loaded has no such address, so it is not checked. Reload the topology, or deploy the dashboard again.");
-
-    /// <summary>A kind this page does not know, with an address: drawn with it, never probed.</summary>
-    private static RuntimeTile OtherNodeTile(RuntimeNode node, Uri url) =>
-        NotProbedTile(node, url.Host, $"{node.Name} ({url.Host}): the dashboard does not check it.");
-
-    /// <summary>
-    /// The container app a node is, as the page probes it; null for another node, and for one without an address.
-    /// Forwards to <see cref="RuntimeContainerAppTiles.ContainerTarget"/> (#2566); kept public on the builder as the
-    /// family's public entry point until the follow-up settles its API home.
-    /// </summary>
+    /// <summary>The container app a node is, as the page probes it; null for another node, and for one without an address.</summary>
     public static ContainerAppTarget? ContainerTarget(RuntimeNode node) => RuntimeContainerAppTiles.ContainerTarget(node);
 
     /// <summary>What the page probes and reads for a diagram: its container apps, and Resource Health where a box shows it.</summary>
@@ -430,7 +396,7 @@ public static class RuntimePayloadBuilder
     /// <summary>
     /// What Resource Health said of a node, or else a neutral tile under <paramref name="label"/> with
     /// <paramref name="line"/>, titled with the node's name and <paramref name="why"/> - the reason this page has just
-    /// worked out for not checking it (#1709); the container app tiles (<see cref="RuntimeContainerAppTiles"/>) call it.
+    /// worked out for not checking it (#1709).
     /// </summary>
     internal static RuntimeTile HealthOrNeutral(RuntimeTileContext ctx, RuntimeNode node, string why, string label, string line) =>
         ctx.Health.Tile(node, why) ?? NeutralTile(node, label, line, $"{node.Name}: {why}");
@@ -438,13 +404,6 @@ public static class RuntimePayloadBuilder
     /// <summary>What Resource Health said of a node, or else not probed under <paramref name="why"/> (#1709).</summary>
     internal static RuntimeTile UnprobedUnder(RuntimeTileContext ctx, RuntimeNode node, string why, string line) =>
         HealthOrNeutral(ctx, node, why, NotProbed, line);
-
-    /// <summary>
-    /// A node with nothing of its own to say: what Resource Health said of it, or not probed under its name. The
-    /// reason-free case of <see cref="UnprobedUnder"/>, kept apart because its title is the bare name, with no reason.
-    /// </summary>
-    private static RuntimeTile UnprobedNodeTile(RuntimeTileContext ctx, RuntimeNode node) =>
-        ctx.Health.Tile(node, string.Empty) ?? NotProbedTile(node, string.Empty, node.Name);
 
     /// <summary>A tile still waiting for the health checks of the apps that use the node; <paramref name="users"/> names those apps (<see cref="WebApps"/>, and the database tiles' container apps).</summary>
     internal static RuntimeTile WaitingTile(RuntimeNode node, string users)

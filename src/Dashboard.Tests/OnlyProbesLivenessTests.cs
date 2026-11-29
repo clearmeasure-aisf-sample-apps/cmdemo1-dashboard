@@ -57,7 +57,11 @@ public class OnlyProbesLivenessTests
         var builder = File.ReadAllText(MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimePayloadBuilder.cs")));
         var dependencyTiles = File.ReadAllText(MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimeDependencyTiles.cs")));
         var databaseTiles = File.ReadAllText(MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimeDatabaseTiles.cs")));
-        var source = builder + "\n" + dependencyTiles + "\n" + databaseTiles;
+        // #2569: every tile family file is read (RuntimeTileSources), so a copy of the question in a newly moved family is counted too.
+        var source = RuntimeTileSources.AllText();
+        Assert.Contains(builder, source, StringComparison.Ordinal);
+        Assert.Contains(dependencyTiles, source, StringComparison.Ordinal);
+        Assert.Contains(databaseTiles, source, StringComparison.Ordinal);
 
         Assert.Equal(1, Count(source, "Last is { Probe: ProbeKind.Liveness }"));
         // Both arms still ask it: the dependency's tile in RuntimeDependencyTiles, the database's (RuntimeDatabaseTiles) through the dependency tiles.

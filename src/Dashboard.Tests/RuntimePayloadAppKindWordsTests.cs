@@ -4,7 +4,7 @@ namespace Dashboard.Tests;
 /// The nouns naming which apps a tile waits for or was reached through (#1708): <c>WaitingTile</c> and
 /// <c>PassedLine</c> in <c>RuntimePayloadBuilder</c> say the same pair, "web apps" and "container apps", so each is
 /// named once (<c>WebApps</c>, <c>ContainerApps</c>) and no call site of either helper writes it as a literal again.
-/// The call sites span <c>RuntimePayloadBuilder.cs</c>, <c>RuntimeDependencyTiles.cs</c> and <c>RuntimeDatabaseTiles.cs</c>, so the guard reads all three.
+/// The call sites span <c>RuntimePayloadBuilder.cs</c> and its tile family files (<see cref="RuntimeTileSources"/>), so the guard reads them all.
 /// </summary>
 public class RuntimePayloadAppKindWordsTests
 {
@@ -47,13 +47,6 @@ public class RuntimePayloadAppKindWordsTests
         Assert.Empty(offenders);
     }
 
-    /// <summary>The union of the lines of the builder and the dependency tiles, so the guard sees every helper call site.</summary>
-    private static string[] BuilderSource =>
-    [
-        .. File.ReadAllLines(MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimePayloadBuilder.cs"))),
-        .. File.ReadAllLines(MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimeDependencyTiles.cs"))),
-        .. File.ReadAllLines(MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimeDatabaseTiles.cs"))),
-        .. File.ReadAllLines(MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimeFrontDoorTiles.cs"))),
-        .. File.ReadAllLines(MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimeWebAppTiles.cs"))),
-    ];
+    /// <summary>The union of the lines of the builder and every tile family (<see cref="RuntimeTileSources"/>), so the guard sees every helper call site.</summary>
+    private static string[] BuilderSource => RuntimeTileSources.Lines();
 }

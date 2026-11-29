@@ -47,5 +47,10 @@ public sealed class RuntimeLineToneTests
         Assert.DoesNotMatch(@"""(muted|plain|ok|warn|strong|insync|differs)""", frontDoorTiles);
         var webAppTiles = File.ReadAllText(MarkupGuards.SourcePath("Runtime/RuntimeWebAppTiles.cs"));
         Assert.DoesNotMatch(@"""(muted|plain|ok|warn|strong|insync|differs)""", webAppTiles);
+        var containerAppTiles = File.ReadAllText(MarkupGuards.SourcePath("Runtime/RuntimeContainerAppTiles.cs"));
+        Assert.DoesNotMatch(@"""(muted|plain|ok|warn|strong|insync|differs)""", containerAppTiles);
+        var uncheckedTiles = File.ReadAllText(MarkupGuards.SourcePath("Runtime/RuntimeUncheckedTiles.cs"));
+        Assert.DoesNotMatch(@"""(muted|plain|ok|warn|strong|insync|differs)""", uncheckedTiles);
+        Assert.All(RuntimeTileSources.Files, file => Assert.DoesNotMatch(@"""(muted|plain|ok|warn|strong|insync|differs)""", RuntimeTileSources.Text(file)));
     }
 }

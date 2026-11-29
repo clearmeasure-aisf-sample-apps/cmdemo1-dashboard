@@ -24,6 +24,21 @@ public class RuntimeDependencyTilesFileTests
         Assert.Matches(@"static RuntimeTile Tile\(RuntimePayloadBuilder\.RuntimeTileContext ctx, RuntimeNode node, List<RuntimePayloadBuilder\.Entry> clients\)", dependencyTiles);
     }
 
+    /// <summary>
+    /// #2568: a found reading is one record struct projected in one pass, so the entry and the read of the detailed
+    /// health check it came from are never null and the tile needs no null-forgiving operator; the title sentence
+    /// stays written once, in ReadTitle.
+    /// </summary>
+    [Fact]
+    public void AFoundReadingIsOneRecordStructAndTheTileForgivesNoNull()
+    {
+        var dependencyTiles = DependencyTiles;
+
+        Assert.Equal(1, MarkupGuards.CountOccurrences(dependencyTiles, "private readonly record struct DependencyReading(TargetStatus Target, HealthDetail Detail, HealthCheckEntry Check)"));
+        Assert.DoesNotMatch(@"[\w\)\]]!(\.|\)|;|,)", dependencyTiles);
+        Assert.Equal(1, MarkupGuards.CountOccurrences(dependencyTiles, "by the health check of"));
+    }
+
     [Fact]
     public void TheBuilderAsksTheDependencyTilesExactlyOnce()
     {

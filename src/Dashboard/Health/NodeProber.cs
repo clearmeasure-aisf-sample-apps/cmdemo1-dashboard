@@ -97,7 +97,7 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     /// still could not read one (<paramref name="failure" /> classifies as <see cref="ProbeFailureKind.NotReadable" />), and
     /// the no-answer sentence (<see cref="ProbeDefaults.NoAnswerSentence" />) where the wait ended.
     /// </summary>
-    private static string NoAnswerDetail(string failure, TimeSpan timeout) =>
+    private static string NoAnswerClause(string failure, TimeSpan timeout) =>
         ClassifyFailure(failure, timeout) is ProbeFailureKind.NotReadable
             ? ProbeDefaults.NothingAnswers
             : ProbeDefaults.NoAnswerSentence(timeout);
@@ -193,7 +193,7 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
             caller: caller);
 
         return opaque.Failure is { } failure
-            ? ask.NoAnswer(NoAnswerDetail(failure, Timeout))
+            ? ask.NoAnswer(NoAnswerClause(failure, Timeout))
             : ask.Opaque(Elapsed(started));
     }
 

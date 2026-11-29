@@ -66,7 +66,7 @@ public class EnumVocabularyTests
         EnumVocabulary.AssertWholeVocabulary<Three>([Three.First, Three.Second, Three.Third], ["First", "Second", "Third"], Three.First);
         EnumVocabulary.AssertUnderlyingTypeAndNotFlags<Three>();
         EnumVocabulary.AssertNothingOutsideTheVocabularyIsDefined<Three>(Three.First, Three.Third);
-        EnumVocabulary.AssertSaysItsOwnNumberOutsideTheVocabulary<Three>();
+        EnumVocabulary.AssertSaysItsOwnNumberOutsideTheVocabulary<Three>(Three.First, Three.Third);
     }
 
     // ----- the whole vocabulary -----
@@ -76,6 +76,15 @@ public class EnumVocabularyTests
     {
         var failure = Assert.ThrowsAny<XunitException>(() =>
             EnumVocabulary.AssertWholeVocabulary<Three>([Three.First, Three.Second], ["First", "Second"], Three.First));
+
+        Assert.Contains(nameof(Three), failure.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ANameMismatchFailsAndNamesTheEnum()
+    {
+        var failure = Assert.ThrowsAny<XunitException>(() =>
+            EnumVocabulary.AssertWholeVocabulary<Three>([Three.First, Three.Second, Three.Third], ["First", "WRONG", "Third"], Three.First));
 
         Assert.Contains(nameof(Three), failure.Message, StringComparison.Ordinal);
     }
@@ -172,7 +181,35 @@ public class EnumVocabularyTests
         // The top of int is defined, so it is not "outside"; the helper does not step past it into an overflow.
         Assert.ThrowsAny<XunitException>(() =>
             EnumVocabulary.AssertNothingOutsideTheVocabularyIsDefined<ReachesTheTop>(ReachesTheTop.Top, ReachesTheTop.Top));
-        Assert.ThrowsAny<XunitException>(EnumVocabulary.AssertSaysItsOwnNumberOutsideTheVocabulary<ReachesTheTop>);
+        Assert.ThrowsAny<XunitException>(() =>
+            EnumVocabulary.AssertSaysItsOwnNumberOutsideTheVocabulary<ReachesTheTop>(ReachesTheTop.Top, ReachesTheTop.Top));
+    }
+
+    // ----- unset + nothing outside -----
+
+    [Fact]
+    public void AnUnsetValueWithNothingOutsidePasses()
+    {
+        EnumVocabulary.AssertUnsetIsFirstAndNothingOutsideIsDefined<Three>(Three.First, Three.Third, 3);
+    }
+
+    [Fact]
+    public void AWrongUnsetValueFailsAndNamesTheEnum()
+    {
+        var failure = Assert.ThrowsAny<XunitException>(() =>
+            EnumVocabulary.AssertUnsetIsFirstAndNothingOutsideIsDefined<Three>(Three.Second, Three.Third, 3));
+
+        Assert.Contains(nameof(Three), failure.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ACountThatMakesAboveDefinedFailsAndNamesTheEnum()
+    {
+        // Handed 2, the value standing on it is Third, defined; Above is no longer outside.
+        var failure = Assert.ThrowsAny<XunitException>(() =>
+            EnumVocabulary.AssertUnsetIsFirstAndNothingOutsideIsDefined<Three>(Three.First, Three.Third, 2));
+
+        Assert.Contains(nameof(Three), failure.Message, StringComparison.Ordinal);
     }
 
     // ----- a value outside says its own number -----
@@ -180,7 +217,8 @@ public class EnumVocabularyTests
     [Fact]
     public void AnEnumThatNamesTheTopOfIntDoesNotSayItsNumberThere()
     {
-        var failure = Assert.ThrowsAny<XunitException>(EnumVocabulary.AssertSaysItsOwnNumberOutsideTheVocabulary<ReachesTheTop>);
+        var failure = Assert.ThrowsAny<XunitException>(() =>
+            EnumVocabulary.AssertSaysItsOwnNumberOutsideTheVocabulary<ReachesTheTop>(ReachesTheTop.Top, ReachesTheTop.Top));
 
         Assert.Contains(nameof(ReachesTheTop), failure.Message, StringComparison.Ordinal);
     }

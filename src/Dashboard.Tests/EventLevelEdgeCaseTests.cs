@@ -44,26 +44,7 @@ public class EventLevelEdgeCaseTests
     [Fact]
     public void AnUnsetEventLevelIsInfoAndNothingOutsideTheFourIsALevel()
     {
-        var outside = EnumVocabulary.OutsideOf<EventLevel>(4);
-
-        Assert.Equal(EventLevel.Info, default);
-        Assert.Equal(EventLevel.Info, EnumVocabulary.Of<EventLevel>(0));
-
-        Assert.True(Enum.IsDefined(EventLevel.Info));
-        Assert.True(Enum.IsDefined(EventLevel.Problem));
-        Assert.False(Enum.IsDefined(outside.Below));
-        Assert.False(Enum.IsDefined(outside.Above));
-        Assert.False(Enum.IsDefined(outside.Lowest));
-        Assert.False(Enum.IsDefined(outside.Highest));
-
-        Assert.Null(Enum.GetName(outside.Above));
-        Assert.Null(Enum.GetName(outside.Below));
-        Assert.Null(Enum.GetName(outside.Lowest));
-        Assert.Null(Enum.GetName(outside.Highest));
-        Assert.Equal("4", outside.Above.ToString());
-        Assert.Equal("-1", outside.Below.ToString());
-        Assert.Equal("-2147483648", outside.Lowest.ToString());
-        Assert.Equal("2147483647", outside.Highest.ToString());
+        EnumVocabulary.AssertUnsetIsFirstAndNothingOutsideIsDefined<EventLevel>(EventLevel.Info, EventLevel.Problem, 4);
     }
 
     /// <summary>The four levels are apart from one another and sort by their numbers, as the declaration orders

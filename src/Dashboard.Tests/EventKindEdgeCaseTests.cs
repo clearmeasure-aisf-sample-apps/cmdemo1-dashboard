@@ -48,26 +48,7 @@ public class EventKindEdgeCaseTests
     [Fact]
     public void AnUnsetEventKindIsHealthAndNothingOutsideTheEightIsAKind()
     {
-        var outside = EnumVocabulary.OutsideOf<EventKind>(8);
-
-        Assert.Equal(EventKind.Health, default);
-        Assert.Equal(EventKind.Health, EnumVocabulary.Of<EventKind>(0));
-
-        Assert.True(Enum.IsDefined(EventKind.Health));
-        Assert.True(Enum.IsDefined(EventKind.Cluster));
-        Assert.False(Enum.IsDefined(outside.Below));
-        Assert.False(Enum.IsDefined(outside.Above));
-        Assert.False(Enum.IsDefined(outside.Lowest));
-        Assert.False(Enum.IsDefined(outside.Highest));
-
-        Assert.Null(Enum.GetName(outside.Above));
-        Assert.Null(Enum.GetName(outside.Below));
-        Assert.Null(Enum.GetName(outside.Lowest));
-        Assert.Null(Enum.GetName(outside.Highest));
-        Assert.Equal("8", outside.Above.ToString());
-        Assert.Equal("-1", outside.Below.ToString());
-        Assert.Equal("-2147483648", outside.Lowest.ToString());
-        Assert.Equal("2147483647", outside.Highest.ToString());
+        EnumVocabulary.AssertUnsetIsFirstAndNothingOutsideIsDefined<EventKind>(EventKind.Health, EventKind.Cluster, 8);
     }
 
     /// <summary>The eight kinds are apart from one another and sort by their numbers, as the declaration orders

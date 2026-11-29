@@ -75,26 +75,7 @@ public class PodStateEdgeCaseTests
     [Fact]
     public void AnUnsetStateIsTheFirstOneAndNothingOutsideTheFourIsAState()
     {
-        var outside = EnumVocabulary.OutsideOf<PodState>(4);
-
-        Assert.Equal(PodState.Ready, default);
-        Assert.Equal(PodState.Ready, EnumVocabulary.Of<PodState>(0));
-
-        Assert.True(Enum.IsDefined(PodState.Ready));
-        Assert.True(Enum.IsDefined(PodState.Finished));
-        Assert.False(Enum.IsDefined(outside.Below));
-        Assert.False(Enum.IsDefined(outside.Above));
-        Assert.False(Enum.IsDefined(outside.Lowest));
-        Assert.False(Enum.IsDefined(outside.Highest));
-
-        Assert.Null(Enum.GetName(outside.Above));
-        Assert.Null(Enum.GetName(outside.Below));
-        Assert.Null(Enum.GetName(outside.Lowest));
-        Assert.Null(Enum.GetName(outside.Highest));
-        Assert.Equal("4", outside.Above.ToString());
-        Assert.Equal("-1", outside.Below.ToString());
-        Assert.Equal("-2147483648", outside.Lowest.ToString());
-        Assert.Equal("2147483647", outside.Highest.ToString());
+        EnumVocabulary.AssertUnsetIsFirstAndNothingOutsideIsDefined<PodState>(PodState.Ready, PodState.Finished, 4);
     }
 
     /// <summary>The four states apart from one another - each is the state of one pod alone, and each is equal to

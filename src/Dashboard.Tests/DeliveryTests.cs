@@ -216,7 +216,7 @@ public class DeliveryTests
         const string Path = "/org/demo-system/status/delivery.json";
 
         await monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
-        Assert.Equal("2.4.14", monitor.Delivery!.Find("uat", "ui")!.Version);
+        Assert.Equal("2.4.14", monitor.Reads.Delivery!.Find("uat", "ui")!.Version);
         Assert.Equal("tdd", monitor.FirstEnvironment);
 
         for (var round = 0; round < 9; round++)
@@ -241,7 +241,7 @@ public class DeliveryTests
 
         await monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
 
-        Assert.Null(monitor.Delivery);
+        Assert.Null(monitor.Reads.Delivery);
         Assert.Equal("All 4 nodes healthy", monitor.Summary.Text);
     }
 
@@ -258,7 +258,7 @@ public class DeliveryTests
         await monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
 
         Assert.Equal(2, Optics.Count(handler, "/org/demo-system/status/delivery.json"));
-        Assert.Equal(Report.Generated, monitor.Delivery!.Generated);
+        Assert.Equal(Report.Generated, monitor.Reads.Delivery!.Generated);
     }
 
     [Fact]
@@ -269,7 +269,7 @@ public class DeliveryTests
 
         await monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
 
-        Assert.Null(monitor.Delivery);
+        Assert.Null(monitor.Reads.Delivery);
         Assert.DoesNotContain(handler.Requests, request => request.RequestUri!.Host == "raw.example.net");
     }
 }

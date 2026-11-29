@@ -71,14 +71,14 @@ public class DashboardBuildTests
     {
         var handler = new StubHandler(request => Optics.OwnSite(request) ? StubHandler.Answer(HttpStatusCode.OK, Facts) : Optics.Answer(request));
         var monitor = Monitor(handler);
-        Assert.Null(monitor.DashboardBuild);
+        Assert.Null(monitor.Reads.DashboardBuild);
 
         await monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
         _time.Advance(TimeSpan.FromHours(1));
         await monitor.CheckAllAsync(ProbeKind.Liveness, CancellationToken.None);
 
         Assert.Equal([$"{Optics.Page}build-facts.json"], handler.RequestedUrls.Where(url => url.StartsWith(Optics.Page, StringComparison.Ordinal)));
-        var build = monitor.DashboardBuild!;
+        var build = monitor.Reads.DashboardBuild!;
         Assert.Equal(("1.0.57", "5c0ffee"), (build.Version, BuildText.ShortCommit(build.Commit!)));
         Assert.Equal("20,100 lines in 160 files", BuildText.Size(build.Code!));
         Assert.Equal("760 unit", BuildText.Tests(build.Tests!));
@@ -102,7 +102,7 @@ public class DashboardBuildTests
         _time.Advance(TimeSpan.FromSeconds(30));
         await monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
         Assert.Equal(1, Asked());
-        Assert.Null(monitor.DashboardBuild);
+        Assert.Null(monitor.Reads.DashboardBuild);
         Assert.All(monitor.Targets, target => Assert.Equal(HealthState.Healthy, target.State));
 
         published = true;
@@ -112,7 +112,7 @@ public class DashboardBuildTests
         await monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
 
         Assert.Equal(2, Asked());
-        Assert.Equal("1.0.57", monitor.DashboardBuild!.Version);
+        Assert.Equal("1.0.57", monitor.Reads.DashboardBuild!.Version);
     }
 
     [Fact]
@@ -124,7 +124,7 @@ public class DashboardBuildTests
 
         await monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
 
-        Assert.Null(monitor.DashboardBuild);
+        Assert.Null(monitor.Reads.DashboardBuild);
     }
 
     [Fact]
@@ -135,7 +135,7 @@ public class DashboardBuildTests
 
         await monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
 
-        Assert.Null(monitor.DashboardBuild);
+        Assert.Null(monitor.Reads.DashboardBuild);
         Assert.DoesNotContain(handler.Requests, Optics.OwnSite);
     }
 
@@ -154,7 +154,7 @@ public class DashboardBuildTests
 
         Assert.DoesNotContain(handler.RequestedUrls, url => url.StartsWith("https://other.example.net", StringComparison.Ordinal));
         Assert.Equal(asked is null ? [] : [asked], handler.RequestedUrls.Where(url => url.StartsWith(Optics.Page, StringComparison.Ordinal)));
-        Assert.Equal(asked is not null, monitor.DashboardBuild is not null);
+        Assert.Equal(asked is not null, monitor.Reads.DashboardBuild is not null);
     }
 
     [Fact]

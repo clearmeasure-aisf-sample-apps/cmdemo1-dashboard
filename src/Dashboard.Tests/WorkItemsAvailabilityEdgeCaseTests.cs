@@ -672,7 +672,7 @@ public class WorkItemsAvailabilityEdgeCaseTests
 
         Assert.Equal(1, CountOccurrences(text, "WorkItemsText.Availability("));
         Assert.Contains("var availability = WorkItemsText.Availability(", text, StringComparison.Ordinal);
-        Assert.Contains("var report = Monitor.WorkItems;", text, StringComparison.Ordinal);
+        Assert.Contains("var report = Monitor.Reads.WorkItemsRead.Report;", text, StringComparison.Ordinal);
         Assert.Contains("""@if (availability != WorkItemsAvailability.Ready || report is null)""", text, StringComparison.Ordinal);
         Assert.Equal(1, CountOccurrences(text, "WorkItemsText.Unavailable("));
         Assert.Contains("""<p class="empty" role="status">@WorkItemsText.Unavailable(availability)</p>""", text, StringComparison.Ordinal);

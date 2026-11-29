@@ -275,8 +275,8 @@ public class WorkItemsTests
 
         await monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
 
-        Assert.True(monitor.WorkItemsAsked);
-        Assert.Null(monitor.WorkItems);
+        Assert.True(monitor.Reads.WorkItemsRead.Asked);
+        Assert.Null(monitor.Reads.WorkItemsRead.Report);
         Assert.Equal(1, Optics.Count(handler, Path));
 
         for (var round = 0; round < 9; round++)
@@ -303,12 +303,12 @@ public class WorkItemsTests
 
         await monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
 
-        Assert.True(monitor.WorkItemsAsked);
-        Assert.Null(monitor.WorkItems);
+        Assert.True(monitor.Reads.WorkItemsRead.Asked);
+        Assert.Null(monitor.Reads.WorkItemsRead.Report);
         Assert.Equal("All 4 nodes healthy", monitor.Summary.Text);
-        Assert.Equal(WorkItemsText.NotPublished, WorkItemsText.Unavailable(WorkItemsText.Availability(true, monitor.WorkItemsAsked, monitor.WorkItems)));
-        Assert.Equal(new WorkItemsRead(HasAddress: true, Asked: true, Report: null), monitor.WorkItemsRead);
-        Assert.Equal(WorkItemsText.NotPublished, WorkItemsText.Unavailable(WorkItemsText.Availability(monitor.WorkItemsRead)));
+        Assert.Equal(WorkItemsText.NotPublished, WorkItemsText.Unavailable(WorkItemsText.Availability(true, monitor.Reads.WorkItemsRead.Asked, monitor.Reads.WorkItemsRead.Report)));
+        Assert.Equal(new WorkItemsRead(HasAddress: true, Asked: true, Report: null), monitor.Reads.WorkItemsRead);
+        Assert.Equal(WorkItemsText.NotPublished, WorkItemsText.Unavailable(WorkItemsText.Availability(monitor.Reads.WorkItemsRead)));
     }
 
     [Fact]
@@ -333,13 +333,13 @@ public class WorkItemsTests
         var monitor = Optics.Monitor(handler, time);
 
         await monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
-        Assert.Equal(7, Assert.Single(monitor.WorkItems!.Items).Identity.Number);
+        Assert.Equal(7, Assert.Single(monitor.Reads.WorkItemsRead.Report!.Items).Identity.Number);
 
         offline = true;
         time.Advance(DashboardMonitor.DeliveryInterval);
         await monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
 
-        Assert.Equal(7, Assert.Single(monitor.WorkItems.Items).Identity.Number);
+        Assert.Equal(7, Assert.Single(monitor.Reads.WorkItemsRead.Report.Items).Identity.Number);
         Assert.Equal(2, Optics.Count(handler, "/org/demo-system/status/workitems.json"));
     }
 
@@ -351,12 +351,12 @@ public class WorkItemsTests
 
         await monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
 
-        Assert.False(monitor.WorkItemsAsked);
-        Assert.Null(monitor.WorkItems);
+        Assert.False(monitor.Reads.WorkItemsRead.Asked);
+        Assert.Null(monitor.Reads.WorkItemsRead.Report);
         Assert.DoesNotContain(handler.Requests, request => request.RequestUri!.AbsolutePath.EndsWith(WorkItemsReport.FileName, StringComparison.Ordinal));
-        Assert.Equal(WorkItemsAvailability.NoAddress, WorkItemsText.Availability(monitor.Topology.System.WorkItemsUrl is not null, monitor.WorkItemsAsked, monitor.WorkItems));
-        Assert.Equal(new WorkItemsRead(HasAddress: false, Asked: false, Report: null), monitor.WorkItemsRead);
-        Assert.Equal(WorkItemsAvailability.NoAddress, WorkItemsText.Availability(monitor.WorkItemsRead));
+        Assert.Equal(WorkItemsAvailability.NoAddress, WorkItemsText.Availability(monitor.Topology.System.WorkItemsUrl is not null, monitor.Reads.WorkItemsRead.Asked, monitor.Reads.WorkItemsRead.Report));
+        Assert.Equal(new WorkItemsRead(HasAddress: false, Asked: false, Report: null), monitor.Reads.WorkItemsRead);
+        Assert.Equal(WorkItemsAvailability.NoAddress, WorkItemsText.Availability(monitor.Reads.WorkItemsRead));
     }
 
     [Fact]

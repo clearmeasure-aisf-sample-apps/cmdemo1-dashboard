@@ -469,7 +469,7 @@ public class TargetTileClusterCardEnvironmentDeliveryTests
         // without the delivery facts (or with none left over) it renders nothing, and it has no status region
         // or empty-state paragraph to say so.
         Assert.Contains(
-            "var others = Monitor.Delivery?.Others(Environment.Name, Environment.Deployables.Select(deployable => deployable.Info.Name)) ?? [];",
+            "var others = Monitor.Reads.Delivery?.Others(Environment.Name, Environment.Deployables.Select(deployable => deployable.Info.Name)) ?? [];",
             text,
             StringComparison.Ordinal);
         Assert.Contains("@if (others.Count > 0)", text, StringComparison.Ordinal);
@@ -514,7 +514,7 @@ public class TargetTileClusterCardEnvironmentDeliveryTests
 
         Assert.Contains(""""<DeliveryCard @key="entry.Name" Entry="entry" Environment="@Environment.Name" First="@Monitor.FirstEnvironment"""", text, StringComparison.Ordinal);
         Assert.Contains(""""Context="@DeliveryText.Context(entry.Name, Environment.Name)" IdPrefix="@($"{IdPrefix}-other-{index++}")"""", text, StringComparison.Ordinal);
-        Assert.Contains("""Zone="Zone" Now="Now" Changed="Monitor.Delivery?.Generated" Carries="@WorkItemsText.Carries(Monitor.WorkItems, entry.Version)" />""", text, StringComparison.Ordinal);
+        Assert.Contains("""Zone="Zone" Now="Now" Changed="Monitor.Reads.Delivery?.Generated" Carries="@WorkItemsText.Carries(Monitor.Reads.WorkItemsRead.Report, entry.Version)" />""", text, StringComparison.Ordinal);
 
         // The work items a release carries, in numbers, and nothing for a version the file does not name.
         var workItems = WorkItemsReport.Parse(WorkItems)!;

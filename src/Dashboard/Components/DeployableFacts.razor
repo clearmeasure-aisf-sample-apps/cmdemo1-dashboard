@@ -2,7 +2,7 @@
    got there (from the delivery facts). Either card is there only when its source answered; without both, nothing. *@
 @{
     var build = Deployable.Build;
-    var delivery = Monitor.Delivery?.Find(Environment.Name, Deployable.Info.Name);
+    var delivery = Monitor.Reads.Delivery?.Find(Environment.Name, Deployable.Info.Name);
     var context = DeliveryText.Context(Deployable.Info.Name, Environment.Name);
 }
 @if (build is not null || delivery is not null)
@@ -14,7 +14,7 @@
         }
         @if (delivery is not null)
         {
-            <DeliveryCard Entry="delivery" Environment="@Environment.Name" First="@Monitor.FirstEnvironment" Context="@context" IdPrefix="@IdPrefix" Zone="Zone" Now="Now" Changed="Monitor.Delivery?.Generated" Carries="@WorkItemsText.Carries(Monitor.WorkItems, delivery.Version)" />
+            <DeliveryCard Entry="delivery" Environment="@Environment.Name" First="@Monitor.FirstEnvironment" Context="@context" IdPrefix="@IdPrefix" Zone="Zone" Now="Now" Changed="Monitor.Reads.Delivery?.Generated" Carries="@WorkItemsText.Carries(Monitor.Reads.WorkItemsRead.Report, delivery.Version)" />
         }
     </div>
 }

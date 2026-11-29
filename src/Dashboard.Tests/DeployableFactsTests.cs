@@ -91,7 +91,7 @@ public class DeployableFactsTests
 
         // The three reads the row decides on: its node's build, the file's entry for it, and the one context of both.
         Assert.Contains("var build = Deployable.Build;", text, StringComparison.Ordinal);
-        Assert.Contains("var delivery = Monitor.Delivery?.Find(Environment.Name, Deployable.Info.Name);", text, StringComparison.Ordinal);
+        Assert.Contains("var delivery = Monitor.Reads.Delivery?.Find(Environment.Name, Deployable.Info.Name);", text, StringComparison.Ordinal);
         Assert.Contains("var context = DeliveryText.Context(Deployable.Info.Name, Environment.Name);", text, StringComparison.Ordinal);
 
         var guard = text.IndexOf("@if (build is not null || delivery is not null)", StringComparison.Ordinal);
@@ -116,7 +116,7 @@ public class DeployableFactsTests
             text,
             StringComparison.Ordinal);
         Assert.Contains(
-            """<DeliveryCard Entry="delivery" Environment="@Environment.Name" First="@Monitor.FirstEnvironment" Context="@context" IdPrefix="@IdPrefix" Zone="Zone" Now="Now" Changed="Monitor.Delivery?.Generated" Carries="@WorkItemsText.Carries(Monitor.WorkItems, delivery.Version)" />""",
+            """<DeliveryCard Entry="delivery" Environment="@Environment.Name" First="@Monitor.FirstEnvironment" Context="@context" IdPrefix="@IdPrefix" Zone="Zone" Now="Now" Changed="Monitor.Reads.Delivery?.Generated" Carries="@WorkItemsText.Carries(Monitor.Reads.WorkItemsRead.Report, delivery.Version)" />""",
             text,
             StringComparison.Ordinal);
 
@@ -168,13 +168,13 @@ public class DeployableFactsTests
 
         var (environment, deployable) = UatUi(monitor);
         var build = deployable.Build!;
-        var delivery = monitor.Delivery!.Find(environment.Name, deployable.Info.Name)!;
+        var delivery = monitor.Reads.Delivery!.Find(environment.Name, deployable.Info.Name)!;
 
         // What the row is told, from the two sources it reads.
         Assert.Equal("ui in uat", DeliveryText.Context(deployable.Info.Name, environment.Name));
         Assert.Equal("tdd", monitor.FirstEnvironment);
-        Assert.Equal(new DateTimeOffset(2026, 10, 4, 21, 0, 0, TimeSpan.Zero), monitor.Delivery!.Generated);
-        Assert.Equal("carries #12, #15", WorkItemsText.Carries(monitor.WorkItems, delivery.Version));
+        Assert.Equal(new DateTimeOffset(2026, 10, 4, 21, 0, 0, TimeSpan.Zero), monitor.Reads.Delivery!.Generated);
+        Assert.Equal("carries #12, #15", WorkItemsText.Carries(monitor.Reads.WorkItemsRead.Report, delivery.Version));
 
         // The code card: what the node said about its build, every line the node measured.
         Assert.Equal("2.4.15", build.Version);
@@ -198,7 +198,7 @@ public class DeployableFactsTests
         Assert.Equal("5.2 h", DeliveryText.LeadTime(delivery.LeadTimeHours!.Value));
 
         // What the delivery card titles its heading with: the moment the file changed, in the viewer's zone.
-        Assert.Equal("2026-10-04 21:00 +00:00", TimeText.DateAndTime(monitor.Delivery!.Generated!.Value, TimeZoneInfo.Utc));
+        Assert.Equal("2026-10-04 21:00 +00:00", TimeText.DateAndTime(monitor.Reads.Delivery!.Generated!.Value, TimeZoneInfo.Utc));
 
         // "Last by a person" outlives the automatic sign-off of the deployment shown, and says its own reason.
         Assert.Equal("cm-ai-ops", delivery.SignedOffBy);
@@ -218,8 +218,8 @@ public class DeployableFactsTests
         // The same deployable in the two environments: the node's own build answer, and each environment's entry.
         var (tdd, tddUi) = TddUi(monitor);
         var (uat, uatUi) = UatUi(monitor);
-        var inTdd = monitor.Delivery!.Find(tdd.Name, tddUi.Info.Name)!;
-        var inUat = monitor.Delivery!.Find(uat.Name, uatUi.Info.Name)!;
+        var inTdd = monitor.Reads.Delivery!.Find(tdd.Name, tddUi.Info.Name)!;
+        var inUat = monitor.Reads.Delivery!.Find(uat.Name, uatUi.Info.Name)!;
 
         Assert.Equal("2.4.15", tddUi.Build!.Version);
         Assert.Equal("2.4.15", uatUi.Build!.Version);
@@ -268,13 +268,13 @@ public class DeployableFactsTests
         var deployable = Assert.Single(environment.Deployables);
 
         Assert.NotNull(deployable.Build);
-        Assert.Null(monitor.Delivery!.Find(environment.Name, deployable.Info.Name));
+        Assert.Null(monitor.Reads.Delivery!.Find(environment.Name, deployable.Info.Name));
         Assert.Equal("1.0.2", deployable.Build!.Version);
         Assert.Equal("api in tdd", DeliveryText.Context(deployable.Info.Name, environment.Name));
 
         // The file's entry for another deployable is nobody's here: the lookup is by both names.
-        Assert.Null(monitor.Delivery!.Find(environment.Name, "api"));
-        Assert.Equal("9.9.9", monitor.Delivery!.Find(environment.Name, "other")!.Version);
+        Assert.Null(monitor.Reads.Delivery!.Find(environment.Name, "api"));
+        Assert.Equal("9.9.9", monitor.Reads.Delivery!.Find(environment.Name, "other")!.Version);
     }
 
     [Fact]
@@ -293,7 +293,7 @@ public class DeployableFactsTests
         var environment = Assert.Single(monitor.Environments);
         var deployable = Assert.Single(environment.Deployables);
         var build = deployable.Build!;
-        var delivery = monitor.Delivery!.Find(environment.Name, deployable.Info.Name)!;
+        var delivery = monitor.Reads.Delivery!.Find(environment.Name, deployable.Info.Name)!;
 
         // The row stands: both reads gave something. The code card has its one line and no fact of its own.
         Assert.NotNull(build);
@@ -312,13 +312,13 @@ public class DeployableFactsTests
 
         // The delivery card has its heading and nothing under it: no deployment, no sign-off, no comparison, no note.
         Assert.Equal(new DeliveryEntry("api", null, null, null, null, null, null, null, null, null, null, null), delivery);
-        Assert.Null(monitor.Delivery!.Generated);
+        Assert.Null(monitor.Reads.Delivery!.Generated);
         Assert.Null(DeliveryText.Behind(delivery.Behind, environment.Name, monitor.FirstEnvironment));
         Assert.Null(delivery.LeadTimeHours);
         Assert.Null(DeliveryText.Frequency(delivery));
-        Assert.Null(WorkItemsText.Carries(monitor.WorkItems, delivery.Version));
-        Assert.True(monitor.WorkItemsAsked);
-        Assert.Null(monitor.WorkItems);
+        Assert.Null(WorkItemsText.Carries(monitor.Reads.WorkItemsRead.Report, delivery.Version));
+        Assert.True(monitor.Reads.WorkItemsRead.Asked);
+        Assert.Null(monitor.Reads.WorkItemsRead.Report);
     }
 
     [Fact]
@@ -333,8 +333,8 @@ public class DeployableFactsTests
 
         // The row's own condition, with both of its reads empty.
         Assert.Null(deployable.Build);
-        Assert.Null(monitor.Delivery);
-        Assert.False(deployable.Build is not null || monitor.Delivery?.Find(environment.Name, deployable.Info.Name) is not null);
+        Assert.Null(monitor.Reads.Delivery);
+        Assert.False(deployable.Build is not null || monitor.Reads.Delivery?.Find(environment.Name, deployable.Info.Name) is not null);
 
         // Nothing was asked either: no build endpoint for the node, and no file addressed by the topology.
         Assert.Equal(0, Optics.Count(handler, "/_build"));
@@ -423,7 +423,7 @@ public class DashboardCodeTests
         var text = File.ReadAllText(DashboardCodeComponent());
 
         var guard = text.IndexOf(
-            "@if (Monitor.Topology.System.Dashboard is { } dashboard && Monitor.DashboardBuild is { } build)",
+            "@if (Monitor.Topology.System.Dashboard is { } dashboard && Monitor.Reads.DashboardBuild is { } build)",
             StringComparison.Ordinal);
         Assert.True(guard >= 0);
         // Before the guard the file has only its comment: nothing to render when either part is missing.
@@ -481,7 +481,7 @@ public class DashboardCodeTests
     {
         var monitor = await ReadAsync(Facts);
         var dashboard = monitor.Topology.System.Dashboard!;
-        var build = monitor.DashboardBuild!;
+        var build = monitor.Reads.DashboardBuild!;
 
         // The heading row: the dashboard's own name, called "this page" beside it.
         Assert.Equal(new DashboardInfo("dashboard", FactsPath), dashboard);
@@ -514,7 +514,7 @@ public class DashboardCodeTests
     public async Task WithTheLeastItsFileCanSayTheSectionStandsAndTheCardHasOneLine()
     {
         var monitor = await ReadAsync("""{ "version": "1.0.2" }""");
-        var build = monitor.DashboardBuild!;
+        var build = monitor.Reads.DashboardBuild!;
 
         Assert.NotNull(monitor.Topology.System.Dashboard);
         Assert.Equal("1.0.2", build.Version);
@@ -541,7 +541,7 @@ public class DashboardCodeTests
         await monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
 
         Assert.Null(monitor.Topology.System.Dashboard);
-        Assert.Null(monitor.DashboardBuild);
+        Assert.Null(monitor.Reads.DashboardBuild);
         Assert.DoesNotContain(handler.Requests, Optics.OwnSite);
 
         // The apps' rows are untouched: each deployable still has the build its node reported.
@@ -561,14 +561,14 @@ public class DashboardCodeTests
 
         // The guard's first read is there and its second is not: nothing renders, although the apps' cards do.
         Assert.NotNull(monitor.Topology.System.Dashboard);
-        Assert.Null(monitor.DashboardBuild);
+        Assert.Null(monitor.Reads.DashboardBuild);
         Assert.Equal(1, handler.Requests.Count(Optics.OwnSite));
 
         _time.Advance(DashboardMonitor.DashboardBuildRetry);
         await monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
 
         Assert.Equal(2, handler.Requests.Count(Optics.OwnSite));
-        Assert.Null(monitor.DashboardBuild);
+        Assert.Null(monitor.Reads.DashboardBuild);
 
         // The deployables' own rows are unaffected: their builds come from their nodes, not from this file.
         Assert.All(

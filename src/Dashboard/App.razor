@@ -46,7 +46,7 @@
                 </span>
             </p>
             @* What the system cost in Azure, under every view: a day old, and there only with the cost file. *@
-            @if (_monitor?.Cost is { System: { } systemTotal } systemCost)
+            @if (_monitor?.Reads.Cost is { System: { } systemTotal } systemCost)
             {
                 <CostLine Report="systemCost" Amounts="systemTotal" Label="Cost of the system" Now="Time.GetUtcNow()" />
             }
@@ -146,13 +146,13 @@
                     @* What is being deployed to the environment, first, then a deployment freeze and the last deployment that
                        ended: there only with the deployments file, and while it names any. *@
                     <DeploymentMarks Marks="deploying" Activity="monitor.EnvironmentActivity(environment.Name, deploying, Time.GetUtcNow(), Zone)"
-                                     Label="@($"Deployments to {environment.Name}")" Generated="monitor.Deployments?.Generated" Zone="Zone" />
-                    @if (monitor.Cost is { } environmentCost && environmentCost.Find(environment.Name) is { } spent)
+                                     Label="@($"Deployments to {environment.Name}")" Generated="monitor.Reads.Deployments?.Generated" Zone="Zone" />
+                    @if (monitor.Reads.Cost is { } environmentCost && environmentCost.Find(environment.Name) is { } spent)
                     {
                         <CostLine Report="environmentCost" Amounts="spent.Amounts" Services="spent.TopServices" Estimate="spent.Estimate" Now="Time.GetUtcNow()" />
                     }
                     @* What the pipeline's hourly health reports found: there only when the delivery facts have it. *@
-                    @if (monitor.Delivery is { } delivered && delivered.HealthOf(environment.Name) is { } reports)
+                    @if (monitor.Reads.Delivery is { } delivered && delivered.HealthOf(environment.Name) is { } reports)
                     {
                         <AvailabilityLine Reports="reports" Changed="delivered.Generated" Zone="Zone" Now="Time.GetUtcNow()" />
                     }

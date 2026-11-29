@@ -1,37 +1,25 @@
 using System.Net;
-using System.Reflection;
+using Dashboard.Health;
 
 namespace Dashboard.Tests;
 
 /// <summary>
 /// The shared probe default: the ten seconds that <see cref="NodeProber" />, <see cref="PinnedVersionsReader" /> and
-/// <see cref="ClusterReader" /> all wait by default. The class that holds it, <c>ProbeDefaults</c>, is internal to an
-/// app that declares no <c>InternalsVisibleTo</c>, so the test finds it by name in the namespace where it lives.
+/// <see cref="ClusterReader" /> all wait by default. <c>ProbeDefaults</c> is internal, but the app declares
+/// <c>InternalsVisibleTo</c> for the test assembly, so the tests reference <see cref="ProbeDefaults" /> directly.
 /// </summary>
 public class ProbeDefaultsEdgeCaseTests
 {
-    private static TimeSpan SharedDefault()
-    {
-        var type = typeof(NodeProber).Assembly.GetType("Dashboard.Health.ProbeDefaults", throwOnError: true)!;
-        Assert.False(type.IsPublic);
-        Assert.True(type.IsAbstract && type.IsSealed, "ProbeDefaults is a static class.");
-
-        var field = type.GetField("DefaultTimeout", BindingFlags.Public | BindingFlags.Static)!;
-        Assert.NotNull(field);
-        Assert.True(field.IsInitOnly);
-        return (TimeSpan)field.GetValue(null)!;
-    }
-
     [Fact]
     public void TheSharedDefaultIsTenSeconds()
     {
-        Assert.Equal(TimeSpan.FromSeconds(10), SharedDefault());
+        Assert.Equal(TimeSpan.FromSeconds(10), ProbeDefaults.DefaultTimeout);
     }
 
     [Fact]
     public void TheNodeProberAndBothReadersDefaultToTheSharedValue()
     {
-        var shared = SharedDefault();
+        var shared = ProbeDefaults.DefaultTimeout;
         var time = new SignallingTimeProvider();
         using var http = new HttpClient(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.NotFound)));
 
@@ -39,27 +27,6 @@ public class ProbeDefaultsEdgeCaseTests
         Assert.Equal(shared, new NodeProber(http, time).Timeout);
         Assert.Equal(shared, new PinnedVersionsReader(http, time).Timeout);
         Assert.Equal(shared, new ClusterReader(http, time).Timeout);
-    }
-
-    /// <summary>The internal <c>Dashboard.Health.ProbeDefaults</c>, reached by reflection under its own name, so the
-    /// tests below write <c>ProbeDefaults.NoAnswerWithin(...)</c> as the app does.</summary>
-    private static class ProbeDefaults
-    {
-        public static string NoAnswerWithin(TimeSpan timeout)
-        {
-            var type = typeof(NodeProber).Assembly.GetType("Dashboard.Health.ProbeDefaults", throwOnError: true)!;
-            var method = type.GetMethod("NoAnswerWithin", BindingFlags.Public | BindingFlags.Static, [typeof(TimeSpan)]);
-            Assert.NotNull(method);
-            return (string)method.Invoke(null, [timeout])!;
-        }
-
-        public static string NoAnswerSentence(TimeSpan timeout)
-        {
-            var type = typeof(NodeProber).Assembly.GetType("Dashboard.Health.ProbeDefaults", throwOnError: true)!;
-            var method = type.GetMethod("NoAnswerSentence", BindingFlags.Public | BindingFlags.Static, [typeof(TimeSpan)]);
-            Assert.NotNull(method);
-            return (string)method.Invoke(null, [timeout])!;
-        }
     }
 
     /// <summary>The sentence form of the timeout clause is the clause itself, capitalised and full-stopped, so a tile

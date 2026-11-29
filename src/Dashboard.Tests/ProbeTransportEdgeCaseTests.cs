@@ -7,7 +7,7 @@ namespace Dashboard.Tests;
 /// completion option reads it, the full body - or says, in the shared words, why no answer was usable. The app
 /// declares <c>InternalsVisibleTo</c> for the test assembly, so the tests reach <c>ProbeTransport</c> and
 /// <c>ProbeDefaults</c> in <see cref="Dashboard.Health" /> directly: they call <c>ProbeTransport.GetAsync</c>,
-/// deconstruct the returned <c>ProbeTransport.Outcome</c> into the status, body and failure, and write
+/// read the returned <c>ProbeTransport.Outcome</c>'s <c>Status</c>, <c>Body</c> and <c>Failure</c> properties, and write
 /// <c>ProbeDefaults.NoAnswerWithin(...)</c> and <c>ProbeDefaults.NotReadable</c> as the app does.
 /// </summary>
 public class ProbeTransportEdgeCaseTests
@@ -22,7 +22,9 @@ public class ProbeTransportEdgeCaseTests
         using var http = new HttpClient(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.OK, "ok, the node is here")));
 
         var outcome = await ProbeTransport.GetAsync(http, Address, Timeout, new SignallingTimeProvider(), HttpCompletionOption.ResponseContentRead, CancellationToken.None);
-        var (status, body, failure) = outcome;
+        var status = outcome.Status;
+        var body = outcome.Body;
+        var failure = outcome.Failure;
 
         Assert.Equal(200, status);
         Assert.Equal("ok, the node is here", body);
@@ -37,7 +39,9 @@ public class ProbeTransportEdgeCaseTests
         using var http = new HttpClient(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.NotFound)));
 
         var outcome = await ProbeTransport.GetAsync(http, Address, Timeout, new SignallingTimeProvider(), HttpCompletionOption.ResponseHeadersRead, CancellationToken.None);
-        var (status, body, failure) = outcome;
+        var status = outcome.Status;
+        var body = outcome.Body;
+        var failure = outcome.Failure;
 
         Assert.Equal(404, status);
         Assert.Null(body);
@@ -52,7 +56,9 @@ public class ProbeTransportEdgeCaseTests
         using var http = new HttpClient(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.NotFound, "no such file")));
 
         var outcome = await ProbeTransport.GetAsync(http, Address, Timeout, new SignallingTimeProvider(), HttpCompletionOption.ResponseContentRead, CancellationToken.None);
-        var (status, body, failure) = outcome;
+        var status = outcome.Status;
+        var body = outcome.Body;
+        var failure = outcome.Failure;
 
         Assert.Equal(404, status);
         Assert.Equal("no such file", body);
@@ -71,7 +77,9 @@ public class ProbeTransportEdgeCaseTests
         await time.TimerCreatedAsync();
         time.Advance(Timeout);
         var outcome = await task;
-        var (status, body, failure) = outcome;
+        var status = outcome.Status;
+        var body = outcome.Body;
+        var failure = outcome.Failure;
 
         Assert.Null(status);
         Assert.Null(body);
@@ -86,7 +94,9 @@ public class ProbeTransportEdgeCaseTests
         using var http = new HttpClient(new StubHandler((_, _) => throw new HttpRequestException("the network failed")));
 
         var outcome = await ProbeTransport.GetAsync(http, Address, Timeout, new SignallingTimeProvider(), HttpCompletionOption.ResponseContentRead, CancellationToken.None);
-        var (status, body, failure) = outcome;
+        var status = outcome.Status;
+        var body = outcome.Body;
+        var failure = outcome.Failure;
 
         Assert.Null(status);
         Assert.Null(body);

@@ -164,6 +164,9 @@ internal static class ProbeTransport
         /// <summary>The clause saying why no answer was usable (absent where an answer came).</summary>
         public string? Failure => failure?.Clause;
 
+        /// <summary>The three exposed properties as a deconstruction: the status, the body and the failure.</summary>
+        public void Deconstruct(out int? status, out string? body, out string? failure) => (status, body, failure) = (Status, Body, Failure);
+
         /// <summary>
         /// The answer shape: a non-null <paramref name="status" /> and an optional <paramref name="body" />
         /// (absent where the completion option did not read one). No failure.

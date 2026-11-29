@@ -4,8 +4,8 @@ namespace Dashboard.Tests;
 /// #2569 (after #2526): the container app tile family lives in <c>Runtime/RuntimeContainerAppTiles.cs</c>, and
 /// <c>RuntimePayloadBuilder</c> asks <c>RuntimeContainerAppTiles.Tile</c> for each container app and
 /// <c>RuntimeContainerAppTiles.Probes</c> once for what the probes saw. The source-scan guards below pin that the
-/// builder holds none of the moved members, and that the container app tiles reach the builder only through its shared
-/// tile words and helpers.
+/// builder holds none of the moved members, and that the container app tiles reach the shared tile vocabulary through
+/// <c>RuntimeTileShared</c> and the shared tile context through <c>RuntimePayloadBuilder</c>.
 /// </summary>
 public class RuntimeContainerAppTilesFileTests
 {
@@ -62,13 +62,22 @@ public class RuntimeContainerAppTilesFileTests
     [Fact]
     public void TheContainerAppTilesReachOnlyTheBuildersSharedMembers()
     {
+        var shared = System.Text.RegularExpressions.Regex.Matches(ContainerAppTiles, @"RuntimeTileShared\.(\w+)")
+            .Select(match => match.Groups[1].Value)
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal);
+
+        Assert.Equal(
+            ["HealthOrNeutral", "NoAddress"],
+            shared);
+
         var reaches = System.Text.RegularExpressions.Regex.Matches(ContainerAppTiles, @"RuntimePayloadBuilder\.(\w+)")
             .Select(match => match.Groups[1].Value)
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal);
 
         Assert.Equal(
-            ["HealthOrNeutral", "NoAddress", "RuntimeTileContext"],
+            ["RuntimeTileContext"],
             reaches);
     }
 }

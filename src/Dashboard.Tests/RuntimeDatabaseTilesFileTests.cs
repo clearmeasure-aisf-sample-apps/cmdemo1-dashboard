@@ -3,8 +3,8 @@ namespace Dashboard.Tests;
 /// <summary>
 /// #2555 (slice 2 of #2526): the database tile family lives in <c>Runtime/RuntimeDatabaseTiles.cs</c>, and
 /// <c>RuntimePayloadBuilder</c> asks <c>RuntimeDatabaseTiles.Tile</c> for each SQL node. The source-scan guards below
-/// pin that the builder holds none of the moved members, and that the database tiles reach the builder only through
-/// its shared tile words and helpers.
+/// pin that the builder holds none of the moved members, and that the database tiles reach the shared tile
+/// vocabulary through <c>RuntimeTileShared</c> and the two shared types through <c>RuntimePayloadBuilder</c>.
 /// </summary>
 public class RuntimeDatabaseTilesFileTests
 {
@@ -53,13 +53,22 @@ public class RuntimeDatabaseTilesFileTests
     [Fact]
     public void TheDatabaseTilesReachOnlyTheBuildersSharedMembers()
     {
+        var shared = System.Text.RegularExpressions.Regex.Matches(DatabaseTiles, @"RuntimeTileShared\.(\w+)")
+            .Select(match => match.Groups[1].Value)
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal);
+
+        Assert.Equal(
+            ["BackgroundSql", "LivenessLine", "Names", "NeutralTile", "NotConfirmed", "UnprobedUnder", "WaitingTile", "WebApps"],
+            shared);
+
         var reaches = System.Text.RegularExpressions.Regex.Matches(DatabaseTiles, @"RuntimePayloadBuilder\.(\w+)")
             .Select(match => match.Groups[1].Value)
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal);
 
         Assert.Equal(
-            ["BackgroundSql", "Entry", "LivenessLine", "Names", "NeutralTile", "NotConfirmed", "RuntimeTileContext", "UnprobedUnder", "WaitingTile", "WebApps"],
+            ["Entry", "RuntimeTileContext"],
             reaches);
         // #2556: the per-minute rate of the queries moved with the web app tiles, and the database tiles ask them for it.
         Assert.Contains("RuntimeWebAppTiles.PerMinuteRate(", DatabaseTiles, StringComparison.Ordinal);

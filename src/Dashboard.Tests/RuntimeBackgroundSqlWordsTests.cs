@@ -4,7 +4,7 @@ namespace Dashboard.Tests;
 
 /// <summary>
 /// What the background SQL commands are (#2125): "in the background (mostly the message bus polling the database)"
-/// has one home, <see cref="RuntimePayloadBuilder.BackgroundSql" />, and the app-to-database edge, the database tile
+/// has one home, <see cref="RuntimeTileShared.BackgroundSql" />, and the app-to-database edge, the database tile
 /// and the web-app tile's SQL tooltip all say it from there.
 /// </summary>
 public class RuntimeBackgroundSqlWordsTests
@@ -32,7 +32,7 @@ public class RuntimeBackgroundSqlWordsTests
 
     [Fact]
     public void TheBackgroundSqlWordsAreTheOnesTheTilesHaveAlwaysSaid() =>
-        Assert.Equal("in the background (mostly the message bus polling the database)", RuntimePayloadBuilder.BackgroundSql);
+        Assert.Equal("in the background (mostly the message bus polling the database)", RuntimeTileShared.BackgroundSql);
 
     [Fact]
     public void TheDatabaseTileAndTheAppToDatabaseEdgeSayTheSharedBackgroundSqlWords()
@@ -42,8 +42,8 @@ public class RuntimeBackgroundSqlWordsTests
         var database = payload.Nodes.Single(tile => tile.Alias == "sqldb");
         var edge = payload.Edges.Single(mark => mark.Id == "app_ui_primary-to-sqldb");
 
-        Assert.Contains($"5 {RuntimePayloadBuilder.BackgroundSql}.", database.Title, StringComparison.Ordinal);
-        Assert.Contains($"5 {RuntimePayloadBuilder.BackgroundSql},", edge.Title, StringComparison.Ordinal);
+        Assert.Contains($"5 {RuntimeTileShared.BackgroundSql}.", database.Title, StringComparison.Ordinal);
+        Assert.Contains($"5 {RuntimeTileShared.BackgroundSql},", edge.Title, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -51,7 +51,7 @@ public class RuntimeBackgroundSqlWordsTests
     {
         var source = MarkupGuards.ComponentText("TargetTile");
 
-        Assert.Contains("{RuntimePayloadBuilder.BackgroundSql}", source, StringComparison.Ordinal);
+        Assert.Contains("{RuntimeTileShared.BackgroundSql}", source, StringComparison.Ordinal);
         Assert.DoesNotContain("mostly the message bus polling the database", source, StringComparison.Ordinal);
     }
 }

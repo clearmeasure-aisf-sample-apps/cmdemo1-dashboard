@@ -54,7 +54,14 @@ public class RuntimeUncheckedTilesFileTests
             .Order(StringComparer.Ordinal);
 
         Assert.Equal(
-            ["NeutralTile", "NotChecked", "NotProbedTile", "RuntimeTileContext", "UnprobedUnder"],
+            ["NotChecked", "RuntimeTileContext"],
             reaches);
+
+        var shared = System.Text.RegularExpressions.Regex.Matches(UncheckedTiles, @"RuntimeTileShared\.(\w+)")
+            .Select(match => match.Groups[1].Value)
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal);
+
+        Assert.Equal(["NeutralTile", "NotProbedTile", "UnprobedUnder"], shared);
     }
 }

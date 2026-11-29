@@ -68,9 +68,7 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     {
         if (outcome.Failure is { } failure)
         {
-            return ClassifyFailure(failure, Timeout) is ProbeFailureKind.Timeout
-                ? Unreachable(checkedAt, ProbeDefaults.NoAnswerSentence(Timeout))
-                : Unreachable(checkedAt, ProbeDefaults.NodeNotReadable);
+            return Unreachable(checkedAt, FailureSentence(failure, Timeout, ProbeDefaults.NodeNotReadable));
         }
 
         var status = outcome.Status!.Value;
@@ -78,14 +76,16 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     }
 
     /// <summary>
-    /// The failure sentence of the opaque-only ask: the <see cref="ProbeDefaults.NothingAnswers" /> word where the browser
-    /// still could not read one (<paramref name="failure" /> classifies as <see cref="ProbeFailureKind.NotReadable" />), and
-    /// the no-answer sentence (<see cref="ProbeDefaults.NoAnswerSentence" />) where the wait ended.
+    /// The one failure-clause-to-sentence mapping both probe paths share: the no-answer sentence
+    /// (<see cref="ProbeDefaults.NoAnswerSentence" />) where <paramref name="failure" /> classifies as
+    /// <see cref="ProbeFailureKind.Timeout" />, and the context's own <paramref name="notReadableSentence" />
+    /// (<see cref="ProbeDefaults.NodeNotReadable" /> for a node, <see cref="ProbeDefaults.NothingAnswers" /> for the
+    /// opaque container-app ask) where it classifies as <see cref="ProbeFailureKind.NotReadable" />.
     /// </summary>
-    private static string NoAnswerClause(string failure, TimeSpan timeout) =>
-        ClassifyFailure(failure, timeout) is ProbeFailureKind.NotReadable
-            ? ProbeDefaults.NothingAnswers
-            : ProbeDefaults.NoAnswerSentence(timeout);
+    private static string FailureSentence(string failure, TimeSpan timeout, string notReadableSentence) =>
+        ClassifyFailure(failure, timeout) is ProbeFailureKind.Timeout
+            ? ProbeDefaults.NoAnswerSentence(timeout)
+            : notReadableSentence;
 
     /// <summary>Whole milliseconds since <paramref name="started" />, rounded the way <see cref="Math.Round(double)" /> rounds.</summary>
     private int Elapsed(long started) => (int)Math.Round(time.GetElapsedTime(started).TotalMilliseconds);
@@ -161,7 +161,7 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
             caller: caller);
 
         return opaque.Failure is { } failure
-            ? ask.NoAnswer(NoAnswerClause(failure, Timeout))
+            ? ask.NoAnswer(FailureSentence(failure, Timeout, ProbeDefaults.NothingAnswers))
             : ask.Opaque(Elapsed(started));
     }
 

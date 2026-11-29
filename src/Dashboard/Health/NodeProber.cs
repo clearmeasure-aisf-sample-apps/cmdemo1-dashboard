@@ -47,11 +47,8 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
         var version = new DeferredVersionRead(this, versionPath is null ? null : ProbeUrl.Combine(baseAddress, versionPath));
 
         var started = time.GetTimestamp();
-        var outcome = await ProbeTransport.GetAsync(
-            http,
+        var outcome = await SendAsync(
             ProbeUrl.Combine(baseAddress, probePath),
-            Timeout,
-            time,
             HttpCompletionOption.ResponseHeadersRead,
             configure: null,
             onLinkedToken: linkedToken => version.Start(linkedToken),
@@ -145,11 +142,8 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     /// </summary>
     private async Task<ContainerAppAnswer> ProbeReadableThenOpaque(ContainerAppAsk ask, long started, CancellationToken caller)
     {
-        var readable = await ProbeTransport.GetAsync(
-            http,
+        var readable = await SendAsync(
             ask.Address,
-            Timeout,
-            time,
             HttpCompletionOption.ResponseContentRead,
             configure: null,
             onLinkedToken: null,
@@ -182,11 +176,8 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     /// </summary>
     private async Task<ContainerAppAnswer> ProbeOpaqueOnly(ContainerAppAsk ask, long started, CancellationToken caller)
     {
-        var opaque = await ProbeTransport.GetAsync(
-            http,
+        var opaque = await SendAsync(
             ask.Address,
-            Timeout,
-            time,
             HttpCompletionOption.ResponseHeadersRead,
             configure: request => request.SetBrowserRequestMode(BrowserRequestMode.NoCors),
             onLinkedToken: null,
@@ -215,6 +206,15 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
         public ContainerAppAnswer NoAnswer(string detail) =>
             new(Path, ReadsHealth, StatusCode: null, Opaque: false, LatencyMs: null, CheckedAt, Detail: detail);
     }
+
+    /// <summary>The shared send with the node's own wait: the instance <c>http</c>, <see cref="Timeout" /> and <c>time</c> bound once.</summary>
+    private Task<ProbeTransport.Outcome> SendAsync(
+        Uri address,
+        HttpCompletionOption completion,
+        Action<HttpRequestMessage>? configure,
+        Action<CancellationToken>? onLinkedToken,
+        CancellationToken caller) =>
+        ProbeTransport.GetAsync(http, address, Timeout, time, completion, configure, onLinkedToken, caller);
 
     /// <summary>
     /// The version is a courtesy read routed through <see cref="ProbeTransport.Outcome" />, like the other courtesy
@@ -336,13 +336,7 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
         if (address is null)
             return null;
 
-        var outcome = await ProbeTransport.GetAsync(
-            http,
-            address,
-            Timeout,
-            time,
-            HttpCompletionOption.ResponseContentRead,
-            cancellationToken);
+        var outcome = await SendAsync(address, HttpCompletionOption.ResponseContentRead, configure: null, onLinkedToken: null, caller: cancellationToken);
 
         return outcome.Failure is null && outcome.Status is { } status && spec.Reads(status)
             ? spec.Parse(outcome.Body, time.GetUtcNow())

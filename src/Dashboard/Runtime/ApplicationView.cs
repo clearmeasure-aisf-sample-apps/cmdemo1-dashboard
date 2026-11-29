@@ -162,6 +162,12 @@ public static class ApplicationText
     private const string NameMarks = "-_";
     private const string VersionMarks = "._+-";
 
+    /// <summary>The word the view says of how the artifact starts, in <see cref="KindLine" /> and in the alternative text.</summary>
+    private const string ProcessWord = "process";
+
+    /// <summary>The word the view says of the entry assembly, in the alternative text.</summary>
+    private const string EntryWord = "entry";
+
     /// <summary>A deployable's name as the address takes it: letters, digits, <c>-</c> and <c>_</c>.</summary>
     public static bool IsName(string? deployable) => IsWord(deployable, LongestName, NameMarks);
 
@@ -295,10 +301,10 @@ public static class ApplicationText
         var count = architecture.Assemblies.Count;
         if (count == 0)
         {
-            return WithTail(EmptyLead(deployable, version), "process", architecture.Process);
+            return WithTail(EmptyLead(deployable, version), ProcessWord, architecture.Process);
         }
 
-        return WithTail(CountedLead(deployable, version, Plural.Of(count, "assembly", "assemblies")), "entry", architecture.Entry);
+        return WithTail(CountedLead(deployable, version, Plural.Of(count, "assembly", "assemblies")), EntryWord, architecture.Entry);
     }
 
     /// <summary>The lead of the no-assemblies alternative text: <c>Architecture of ui 1.0.42: no assemblies</c>.</summary>
@@ -317,15 +323,18 @@ public static class ApplicationText
     private static string WithTail(string lead, string word, string? value) =>
         value is null ? lead : $"{lead}, {word} {value}";
 
+    /// <summary>The clause the kind line says of how the artifact starts: <c>process: dotnet Ui.Server.dll</c>.</summary>
+    private static string ProcessClause(string process) => $"{ProcessWord}: {process}";
+
     /// <summary>What the artifact is and how it starts: <c>container image, process: dotnet Ui.Server.dll</c>; null when the file says neither.</summary>
     public static string? KindLine(ApplicationArchitecture architecture)
     {
         ArgumentNullException.ThrowIfNull(architecture);
         return (architecture.Kind, architecture.Process) switch
         {
-            ({ } kind, { } process) => $"{kind}, process: {process}",
+            ({ } kind, { } process) => $"{kind}, {ProcessClause(process)}",
             ({ } kind, null) => kind,
-            (null, { } process) => $"process: {process}",
+            (null, { } process) => ProcessClause(process),
             _ => null,
         };
     }

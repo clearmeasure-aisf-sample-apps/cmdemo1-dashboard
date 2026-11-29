@@ -392,6 +392,12 @@ public sealed record WorkThroughput(string Agent, int? Merged, int? DeployedProd
     /// <summary>The file's word for a bot's name, both in a throughput row and on an item.</summary>
     internal const string AgentWord = "agent";
 
+    /// <summary>An older word for the bot's name in a throughput row, read only when <see cref="AgentWord" /> is absent and before <see cref="IdentityWord" />.</summary>
+    internal const string NameWord = "name";
+
+    /// <summary>An alternate word for the bot's name in a throughput row, read only when <see cref="AgentWord" /> and <see cref="NameWord" /> are absent.</summary>
+    internal const string IdentityWord = "identity";
+
     internal static WorkThroughput? Read(JsonElement element)
     {
         if (element.ValueKind != JsonValueKind.Object)
@@ -399,7 +405,7 @@ public sealed record WorkThroughput(string Agent, int? Merged, int? DeployedProd
             return null;
         }
 
-        var name = JsonRead.Text(element, AgentWord) ?? JsonRead.Text(element, "name") ?? JsonRead.Text(element, "identity");
+        var name = JsonRead.Text(element, AgentWord) ?? JsonRead.Text(element, NameWord) ?? JsonRead.Text(element, IdentityWord);
         var merged = JsonRead.Count(element, MergedWord);
         var deployed = JsonRead.Count(element, DeployedProdWord);
         return ReadParts.Said(name, merged, deployed) ? new WorkThroughput(name ?? Unnamed, merged, deployed) : null;
@@ -437,9 +443,12 @@ public sealed record WorkNote(string? Text, Uri? Url, DateTimeOffset? At, string
     /// <summary>The file's word both for a note's words (the older form) and for an item's comment section.</summary>
     internal const string CommentWord = "comment";
 
+    /// <summary>The file's last word for a note's words, read only when <see cref="TextWord" /> and <see cref="CommentWord" /> are absent.</summary>
+    internal const string SummaryWord = "summary";
+
     internal static WorkNote? Read(JsonElement? section)
     {
-        var text = JsonRead.Text(section, TextWord) ?? JsonRead.Text(section, CommentWord) ?? JsonRead.Text(section, "summary");
+        var text = JsonRead.Text(section, TextWord) ?? JsonRead.Text(section, CommentWord) ?? JsonRead.Text(section, SummaryWord);
         var url = JsonRead.Address(section, UrlWord);
         var at = JsonRead.Time(section, AtWord);
         return ReadParts.Said(text, url, at) ? new WorkNote(text, url, at) : null;

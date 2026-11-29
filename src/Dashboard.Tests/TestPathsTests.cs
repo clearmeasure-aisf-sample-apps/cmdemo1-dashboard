@@ -12,4 +12,34 @@ public class TestPathsTests
         Assert.True(File.Exists(Path.Combine(root, "Dashboard.sln")));
         Assert.True(Directory.Exists(Path.Combine(root, "src", "Dashboard.Tests")));
     }
+
+    /// <summary><see cref="TestPaths.FilesSaying" /> names the files that say the needle on a code line: a file under
+    /// an <c>obj/</c> or a <c>bin/</c> directory, and a file that says it only on a <c>///</c> doc-comment line, are
+    /// both left out.</summary>
+    [Fact]
+    public void FilesSayingExcludesObjAndBinAndSkipsDocCommentLines()
+    {
+        var root = Directory.CreateTempSubdirectory("testpaths-").FullName;
+
+        try
+        {
+            File.WriteAllText(Path.Combine(root, "SaysIt.cs"), "var words = \"needle words\";\n");
+            File.WriteAllText(Path.Combine(root, "DocOnly.cs"), "/// needle words\n");
+            File.WriteAllText(Path.Combine(root, "notes.txt"), "needle words\n");
+
+            var obj = Path.Combine(root, "obj");
+            Directory.CreateDirectory(obj);
+            File.WriteAllText(Path.Combine(obj, "InObj.cs"), "var words = \"needle words\";\n");
+
+            var bin = Path.Combine(root, "bin");
+            Directory.CreateDirectory(bin);
+            File.WriteAllText(Path.Combine(bin, "InBin.cs"), "var words = \"needle words\";\n");
+
+            Assert.Equal(["SaysIt.cs"], TestPaths.FilesSaying("needle words", root, "cs"));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
 }

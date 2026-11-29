@@ -139,6 +139,12 @@ function Read-XmlFile {
     }
 }
 
+function Get-Integer {
+    param([string]$Text)
+
+    return [int]::Parse($Text, [System.Globalization.CultureInfo]::InvariantCulture)
+}
+
 function Get-CodeFact {
     param([string]$Root)
 
@@ -188,7 +194,7 @@ function Read-TestResultFile {
         $finished = [datetimeoffset]::Parse($times.GetAttribute('finish'), [System.Globalization.CultureInfo]::InvariantCulture)
     }
 
-    return @{ assembly = $assembly; finished = $finished; passed = [int]$counters.GetAttribute('passed') }
+    return @{ assembly = $assembly; finished = $finished; passed = Get-Integer -Text $counters.GetAttribute('passed') }
 }
 
 function Get-TestFact {
@@ -253,19 +259,19 @@ function Merge-CoberturaClass {
         # A line counts once, covered when any report hit it (first-or-true); of a line's branches, as many
         # count as the report that covered most of them, the per-key maximum (max).
         $key = [System.Tuple[string, string, string]]::new($fileName, $className, $line.GetAttribute('number'))
-        $hit = $line.GetAttribute('hits') -ne '0'
+        $hit = (Get-Integer -Text $line.GetAttribute('hits')) -gt 0
         Merge-DictionaryValue -dictionary $Totals.LineHits -key $key -value $hit -policy $mergeFirstOrTrue
 
         $match = $conditions.Match($line.GetAttribute('condition-coverage'))
         if (-not $match.Success) { continue }
-        Merge-DictionaryValue -dictionary $Totals.BranchesCovered -key $key -value ([int]$match.Groups[1].Value) -policy $mergeMax
-        Merge-DictionaryValue -dictionary $Totals.BranchesTotal -key $key -value ([int]$match.Groups[2].Value) -policy $mergeMax
+        Merge-DictionaryValue -dictionary $Totals.BranchesCovered -key $key -value (Get-Integer -Text $match.Groups[1].Value) -policy $mergeMax
+        Merge-DictionaryValue -dictionary $Totals.BranchesTotal -key $key -value (Get-Integer -Text $match.Groups[2].Value) -policy $mergeMax
     }
 
     foreach ($method in $class.SelectNodes('methods/method')) {
         $value = $method.GetAttribute('complexity')
         if (-not $value) { continue }
-        $Totals.Complexity[[System.Tuple[string, string, string, string]]::new($fileName, $className, $method.GetAttribute('name'), $method.GetAttribute('signature'))] = [int]$value
+        $Totals.Complexity[[System.Tuple[string, string, string, string]]::new($fileName, $className, $method.GetAttribute('name'), $method.GetAttribute('signature'))] = Get-Integer -Text $value
     }
 }
 

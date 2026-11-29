@@ -100,7 +100,7 @@ public class SummaryLevelDocumentationGuardTests
     /// over; the body ends at the brace that closes the enum.</summary>
     private static List<Member> Members()
     {
-        var lines = File.ReadAllLines(Path.Combine(RepoRoot(), "src", "Dashboard", "Health", "HealthSummary.cs"));
+        var lines = File.ReadAllLines(Path.Combine(TestPaths.RepoRoot(), "src", "Dashboard", "Health", "HealthSummary.cs"));
 
         var declared = Array.FindIndex(lines, line => line.Contains("enum SummaryLevel", StringComparison.Ordinal));
         Assert.True(declared >= 0, "no enum SummaryLevel was found to read the comments of");
@@ -146,17 +146,4 @@ public class SummaryLevelDocumentationGuardTests
         return members;
     }
 
-    /// <summary>The walk up from the test's own bin to the solution, the route
-    /// <see cref="TargetStatusFactoryTests" /> walks to reach the source of the file it guards.</summary>
-    private static string RepoRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Dashboard.sln")))
-        {
-            directory = directory.Parent;
-        }
-
-        Assert.NotNull(directory);
-        return directory.FullName;
-    }
 }

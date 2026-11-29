@@ -1,8 +1,9 @@
+#!/usr/bin/env pwsh
 #Requires -Version 7.4
 
 <#
 .SYNOPSIS
-  Writes build-facts.json: what the dashboard answers at /build-facts.json about the build it runs.
+  Writes build-facts.json.
 
 .DESCRIPTION
   The Build workflow calls this after it has published the site and written version.json, and the file lands next to
@@ -84,6 +85,8 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
+$PSNativeCommandArgumentPassing = 'Standard'
+$ProgressPreference = 'SilentlyContinue'
 
 # Languages counted as code, by file extension.
 $languageByExtension = @{

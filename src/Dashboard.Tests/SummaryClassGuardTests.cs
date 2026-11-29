@@ -20,14 +20,14 @@ public partial class SummaryClassGuardTests
     [InlineData("AllHealthy", "allhealthy")]
     [InlineData("Problems", "problems")]
     public void EachLevelByItsMemberNameGivesItsClassWord(string member, string word) =>
-        Assert.Equal(word, SummaryWords.CssClass(Enum.Parse<SummaryLevel>(member)));
+        Assert.Equal(word, SummaryWords.CssClass(ARepresentativeSummaryFor(Enum.Parse<SummaryLevel>(member))));
 
     /// <summary>Every level has a word, the words are distinct, and each is a plain lowercase CSS identifier, so
     /// <c>summary--&lt;word&gt;</c> is always a valid class name and no two levels share a style.</summary>
     [Fact]
     public void EveryLevelHasADistinctLowercaseClassWord()
     {
-        var words = Enum.GetValues<SummaryLevel>().Select(SummaryWords.CssClass).ToArray();
+        var words = Enum.GetValues<SummaryLevel>().Select(level => SummaryWords.CssClass(ARepresentativeSummaryFor(level))).ToArray();
 
         Assert.Equal(words.Length, words.Distinct(StringComparer.Ordinal).Count());
         Assert.All(words, word => Assert.Matches(ClassWord(), word));
@@ -40,7 +40,7 @@ public partial class SummaryClassGuardTests
     {
         var app = MarkupGuards.AppText();
 
-        Assert.Equal(1, MarkupGuards.CountOccurrences(app, "class=\"summary summary--@SummaryWords.CssClass(Summary.Level)\""));
+        Assert.Equal(1, MarkupGuards.CountOccurrences(app, "class=\"summary summary--@SummaryWords.CssClass(Summary)\""));
         Assert.Equal(1, MarkupGuards.CountOccurrences(app, "\"summary " + Modifier));
         Assert.DoesNotContain("Level.ToString()", app, StringComparison.Ordinal);
     }
@@ -52,12 +52,22 @@ public partial class SummaryClassGuardTests
     public void EverySummaryModifierTheStyleSheetNamesIsAWordThePageEmits()
     {
         var css = File.ReadAllText(MarkupGuards.SourcePath(Path.Combine("wwwroot", "css", "app.css")));
-        var emitted = Enum.GetValues<SummaryLevel>().Select(level => Modifier + SummaryWords.CssClass(level)).ToHashSet(StringComparer.Ordinal);
+        var emitted = Enum.GetValues<SummaryLevel>().Select(level => Modifier + SummaryWords.CssClass(ARepresentativeSummaryFor(level))).ToHashSet(StringComparer.Ordinal);
 
         Assert.Contains(".summary {", css, StringComparison.Ordinal);
         var styled = StyledModifier().Matches(css).Select(match => match.Groups[1].Value).ToArray();
         Assert.All(styled, modifier => Assert.Contains(modifier, emitted));
     }
+
+    // One validated summary that lands on each level, so the level->word tie is read through a real HealthSummary.
+    private static HealthSummary ARepresentativeSummaryFor(SummaryLevel level) => level switch
+    {
+        SummaryLevel.Empty => HealthSummary.Of(0, 0, 0),
+        SummaryLevel.Pending => HealthSummary.Of(1, 0, 1),
+        SummaryLevel.AllHealthy => HealthSummary.Of(1, 1, 0),
+        SummaryLevel.Problems => HealthSummary.Of(2, 1, 0),
+        _ => throw new ArgumentOutOfRangeException(nameof(level), level, null),
+    };
 
     [GeneratedRegex("^[a-z][a-z0-9-]*$")]
     private static partial Regex ClassWord();

@@ -50,7 +50,7 @@ internal static class RuntimeRegionMarks
         }
 
         return apps.Any(entry => entry.Target.State == HealthState.Pending)
-            ? new RuntimeRegionMark(alias, RegionState.Checking.Word(), RuntimeStateMapping.Checking)
+            ? new RuntimeRegionMark(alias, RegionState.Checking.Word(), RuntimeStateWords.Checking)
             : new RuntimeRegionMark(alias, RegionState.Down.Word(), RuntimePayloadBuilder.NotServing);
     }
 }

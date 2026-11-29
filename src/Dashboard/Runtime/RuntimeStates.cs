@@ -44,10 +44,16 @@ public enum RegionState
 
 /// <summary>
 /// The words of the tile, edge, and region states at the JSON boundary, the words <c>js/runtime.js</c> draws by: one
-/// arm per state so a new state fails the build, and a value the enum does not name fails loud.
+/// arm per state so a new state fails the build, and a value the enum does not name fails loud. Single owner of every
+/// state word the payload carries; the enums' <c>Word()</c> extensions map only onto this class.
 /// </summary>
 public static class RuntimeStateWords
 {
+    public const string Healthy = "healthy";
+    public const string Unhealthy = "unhealthy";
+    public const string Unreachable = "unreachable";
+    public const string Checking = "checking";
+    public const string Neutral = "neutral";
     public const string Active = "active";
     public const string Idle = "idle";
     public const string Down = "down";
@@ -66,11 +72,11 @@ public static class RuntimeStateWords
     /// <summary>The word of a tile's state, as the payload carries it.</summary>
     public static string Word(this TileState state) => state switch
     {
-        TileState.Healthy => RuntimeStateMapping.Healthy,
-        TileState.Unhealthy => RuntimeStateMapping.Unhealthy,
-        TileState.Unreachable => RuntimeStateMapping.Unreachable,
-        TileState.Checking => RuntimeStateMapping.Checking,
-        TileState.Neutral => RuntimeStateMapping.Neutral,
+        TileState.Healthy => Healthy,
+        TileState.Unhealthy => Unhealthy,
+        TileState.Unreachable => Unreachable,
+        TileState.Checking => Checking,
+        TileState.Neutral => Neutral,
         _ => throw new ArgumentOutOfRangeException(nameof(state), state, null),
     };
 
@@ -80,8 +86,8 @@ public static class RuntimeStateWords
         EdgeState.Active => Active,
         EdgeState.Idle => Idle,
         EdgeState.Down => Down,
-        EdgeState.Checking => RuntimeStateMapping.Checking,
-        EdgeState.Neutral => RuntimeStateMapping.Neutral,
+        EdgeState.Checking => Checking,
+        EdgeState.Neutral => Neutral,
         _ => throw new ArgumentOutOfRangeException(nameof(state), state, null),
     };
 
@@ -91,8 +97,8 @@ public static class RuntimeStateWords
         RegionState.Serving => Serving,
         RegionState.Standby => Standby,
         RegionState.Down => Down,
-        RegionState.Checking => RuntimeStateMapping.Checking,
-        RegionState.Neutral => RuntimeStateMapping.Neutral,
+        RegionState.Checking => Checking,
+        RegionState.Neutral => Neutral,
         _ => throw new ArgumentOutOfRangeException(nameof(state), state, null),
     };
 

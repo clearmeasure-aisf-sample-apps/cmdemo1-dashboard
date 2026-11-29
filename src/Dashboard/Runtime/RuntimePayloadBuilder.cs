@@ -205,7 +205,7 @@ public static class RuntimePayloadBuilder
     /// </summary>
     private static HashSet<string?> ReachableRegions(IReadOnlyList<RuntimeNode> nodes, List<RuntimeTile> tiles) =>
         nodes
-            .Where(node => node.Kind == RuntimeNodeKind.Sql && tiles.Any(tile => tile.Alias == node.Alias && tile.State == RuntimeStateMapping.Healthy))
+            .Where(node => node.Kind == RuntimeNodeKind.Sql && tiles.Any(tile => tile.Alias == node.Alias && tile.State == RuntimeStateWords.Healthy))
             .Select(node => node.RegionAlias)
             .ToHashSet(StringComparer.Ordinal);
 
@@ -907,7 +907,7 @@ public static class RuntimePayloadBuilder
     /// </summary>
     private static RuntimeTileLine SingleNodeLine(TargetStatus target, bool serves) =>
         serves ? new RuntimeTileLine(ServesTraffic, RuntimeLineTone.Serving)
-        : target.State == HealthState.Pending ? new RuntimeTileLine(RuntimeStateMapping.Checking, RuntimeLineTone.Muted)
+        : target.State == HealthState.Pending ? new RuntimeTileLine(RuntimeStateWords.Checking, RuntimeLineTone.Muted)
         : new RuntimeTileLine(NotServing, RuntimeLineTone.Plain);
 
     /// <summary>A count of the last minute with its noun and the <see cref="PerMinute" /> mark, as in "120 req" per minute.</summary>

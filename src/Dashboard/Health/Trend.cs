@@ -51,7 +51,7 @@ public sealed record Trend(IReadOnlyList<double> Points, string Title)
 
     /// <summary>Where the last reading is in that box: the dot that marks "now".</summary>
     public (double X, double Y) Last(double width, double height, double inset = 1) =>
-        (Math.Round(width - inset, CoordinateDigits), Math.Round(YOf(Points[^1], height, inset), CoordinateDigits));
+        (Rounded(width - inset), Rounded(YOf(Points[^1], height, inset)));
 
     /// <summary>
     /// The SVG y of a point in a box of the given height: 0 is the bottom of the box and 1 the top, with the line kept
@@ -88,4 +88,10 @@ public sealed record Trend(IReadOnlyList<double> Points, string Title)
     private const string CoordinateFormat = "0.##";
 
     private static string Coordinate(double value) => value.ToString(CoordinateFormat, CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// The dot's half of the rule that <see cref="Coordinate"/> writes for the polyline: rounds an SVG coordinate
+    /// to <see cref="CoordinateDigits"/> decimals, so the dot and the line end agree.
+    /// </summary>
+    private static double Rounded(double value) => Math.Round(value, CoordinateDigits);
 }

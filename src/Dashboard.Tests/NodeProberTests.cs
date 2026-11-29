@@ -215,7 +215,7 @@ public class NodeProberTests
         Assert.All(handler.Requests, request =>
         {
             Assert.Equal(HttpMethod.Get, request.Method);
-            Assert.Equal("no-store", FetchOption(request, "cache"));
+            Assert.Equal("no-store", NodeProberMother.FetchOption(request, "cache"));
         });
     }
 
@@ -229,13 +229,6 @@ public class NodeProberTests
         Assert.Equal("https://app-demo-tdd-ui.azurewebsites.net/_healthcheck", Assert.Single(handler.RequestedUrls));
         Assert.Null(result.Version);
     }
-
-    /// <summary>The option Blazor's browser HTTP handler passes to <c>fetch</c>.</summary>
-    internal static object? FetchOption(HttpRequestMessage request, string name) =>
-        request.Options.TryGetValue(new HttpRequestOptionsKey<IDictionary<string, object>>("WebAssemblyFetchOptions"), out var options)
-        && options.TryGetValue(name, out var value)
-            ? value
-            : null;
 
     // ---------------------------------------------------------------- the report reads: health detail whatever the status, telemetry on 2xx only
 
@@ -343,7 +336,7 @@ public class NodeProberTests
 
         var request = Assert.Single(handler.Requests);
         Assert.Equal(HttpMethod.Get, request.Method);
-        Assert.Equal("no-store", FetchOption(request, "cache"));
+        Assert.Equal("no-store", NodeProberMother.FetchOption(request, "cache"));
     }
 
     [Theory]

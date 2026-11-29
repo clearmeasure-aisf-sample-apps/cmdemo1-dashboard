@@ -89,7 +89,7 @@ public class ProbeTransportNoWaitGetAsyncTests
     }
 
     /// <summary>The one request the send makes: a GET, and the browser fetch option the app passes is no-store - the
-    /// same option <see cref="NodeProberTests" />'s <c>FetchOption</c> checks of the probe's requests. No probe wait
+    /// same option <see cref="NodeProberMother" />'s <c>FetchOption</c> checks of the probe's requests. No probe wait
     /// is involved.</summary>
     [Fact]
     public async Task TheRequestIsTheNoStoreGet()
@@ -102,7 +102,7 @@ public class ProbeTransportNoWaitGetAsyncTests
         Assert.All(handler.Requests, request =>
         {
             Assert.Equal(HttpMethod.Get, request.Method);
-            Assert.Equal("no-store", NodeProberTests.FetchOption(request, "cache"));
+            Assert.Equal("no-store", NodeProberMother.FetchOption(request, "cache"));
         });
     }
 }

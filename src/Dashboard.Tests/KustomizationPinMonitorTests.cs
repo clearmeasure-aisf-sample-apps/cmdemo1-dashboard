@@ -115,7 +115,7 @@ public class KustomizationPinMonitorTests
         Assert.All(handler.Requests.Where(IsPin), request =>
         {
             Assert.Equal(HttpMethod.Get, request.Method);
-            Assert.Equal("no-store", NodeProberTests.FetchOption(request, "cache"));
+            Assert.Equal("no-store", NodeProberMother.FetchOption(request, "cache"));
             Assert.Empty(request.Headers);
         });
     }

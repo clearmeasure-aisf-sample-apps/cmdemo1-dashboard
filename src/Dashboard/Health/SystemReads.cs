@@ -8,8 +8,6 @@ namespace Dashboard.Health;
 /// </summary>
 public sealed record SystemReads(
     DeliveryReport? Delivery,
-    WorkItemsReport? WorkItems,
-    bool WorkItemsAsked,
     WorkItemsRead WorkItemsRead,
     CostReport? Cost,
     DeploymentsReport? Deployments,

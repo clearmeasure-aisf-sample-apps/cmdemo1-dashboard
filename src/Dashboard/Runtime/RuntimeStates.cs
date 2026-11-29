@@ -66,11 +66,11 @@ public static class RuntimeStateWords
     /// <summary>The word of a tile's state, as the payload carries it.</summary>
     public static string Word(this TileState state) => state switch
     {
-        TileState.Healthy => RuntimePayloadBuilder.Healthy,
-        TileState.Unhealthy => RuntimePayloadBuilder.Unhealthy,
-        TileState.Unreachable => RuntimePayloadBuilder.Unreachable,
-        TileState.Checking => RuntimePayloadBuilder.Checking,
-        TileState.Neutral => RuntimePayloadBuilder.Neutral,
+        TileState.Healthy => RuntimeStateMapping.Healthy,
+        TileState.Unhealthy => RuntimeStateMapping.Unhealthy,
+        TileState.Unreachable => RuntimeStateMapping.Unreachable,
+        TileState.Checking => RuntimeStateMapping.Checking,
+        TileState.Neutral => RuntimeStateMapping.Neutral,
         _ => throw new ArgumentOutOfRangeException(nameof(state), state, null),
     };
 
@@ -80,8 +80,8 @@ public static class RuntimeStateWords
         EdgeState.Active => Active,
         EdgeState.Idle => Idle,
         EdgeState.Down => Down,
-        EdgeState.Checking => RuntimePayloadBuilder.Checking,
-        EdgeState.Neutral => RuntimePayloadBuilder.Neutral,
+        EdgeState.Checking => RuntimeStateMapping.Checking,
+        EdgeState.Neutral => RuntimeStateMapping.Neutral,
         _ => throw new ArgumentOutOfRangeException(nameof(state), state, null),
     };
 
@@ -91,8 +91,8 @@ public static class RuntimeStateWords
         RegionState.Serving => Serving,
         RegionState.Standby => Standby,
         RegionState.Down => Down,
-        RegionState.Checking => RuntimePayloadBuilder.Checking,
-        RegionState.Neutral => RuntimePayloadBuilder.Neutral,
+        RegionState.Checking => RuntimeStateMapping.Checking,
+        RegionState.Neutral => RuntimeStateMapping.Neutral,
         _ => throw new ArgumentOutOfRangeException(nameof(state), state, null),
     };
 

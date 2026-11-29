@@ -187,7 +187,7 @@ public class FrontDoorAgreementReaderTests
         ui.Nodes[0].Record(ProbeResults.Of(Healthy, "2.4.21", Now));
         ui.Nodes[1].Record(ProbeResults.Of(Healthy, "2.4.21", Now));
 
-        var tile = RuntimePayloadBuilder.Build(Manifest, uat, null, TimeZoneInfo.Utc).Nodes.Single(node => node.Alias == "fd_ui");
+        var tile = RuntimePayloadBuilder.Build(Manifest, new RuntimePayloadBuilder.RuntimeUpdate(uat, null, TimeZoneInfo.Utc)).Nodes.Single(node => node.Alias == "fd_ui");
 
         Assert.Equal(new RuntimeTileLine("disagrees with the web apps", RuntimeLineTone.Warn), tile.Lines[^1]);
         Assert.EndsWith("\nFront Door disagrees: it is unreachable although westus3 is healthy.", tile.Title, StringComparison.Ordinal);
@@ -203,7 +203,7 @@ public class FrontDoorAgreementReaderTests
         ui.Nodes[0].Record(ProbeResults.Of(Healthy, "2.4.21", Now));
         ui.Nodes[1].Record(ProbeResults.Of(Healthy, "2.4.21", Now));
 
-        var tile = RuntimePayloadBuilder.Build(Manifest, uat, null, TimeZoneInfo.Utc).Nodes.Single(node => node.Alias == "fd_ui");
+        var tile = RuntimePayloadBuilder.Build(Manifest, new RuntimePayloadBuilder.RuntimeUpdate(uat, null, TimeZoneInfo.Utc)).Nodes.Single(node => node.Alias == "fd_ui");
 
         Assert.Equal(new RuntimeTileLine("being compared with the web apps", RuntimeLineTone.Muted), tile.Lines[^1]);
         Assert.EndsWith("\nFront Door is being checked.", tile.Title, StringComparison.Ordinal);

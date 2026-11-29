@@ -58,7 +58,7 @@ public class DependencyTests
     }
 
     private static RuntimePayload Build(EnvironmentStatus? environment, RuntimeManifest? manifest = null) =>
-        RuntimePayloadBuilder.Build(manifest ?? OneDependency, environment, Page, TimeZoneInfo.Utc);
+        RuntimePayloadBuilder.Build(manifest ?? OneDependency, new RuntimePayloadBuilder.RuntimeUpdate(environment, Page, TimeZoneInfo.Utc));
 
     private static RuntimeTile Tile(RuntimePayload payload, string alias) => payload.Nodes.Single(tile => tile.Alias == alias);
 
@@ -92,7 +92,7 @@ public class DependencyTests
     {
         var uat = Uat(primary: null, standby: null);
 
-        var payload = RuntimePayloadBuilder.Build(Sample, uat, Page, TimeZoneInfo.Utc);
+        var payload = RuntimePayloadBuilder.Build(Sample, new RuntimePayloadBuilder.RuntimeUpdate(uat, Page, TimeZoneInfo.Utc));
 
         Assert.DoesNotContain(payload.Nodes, tile => tile.Alias.StartsWith("dep_", StringComparison.Ordinal));
         Assert.All(payload.Nodes.SelectMany(tile => tile.Lines), line => Assert.Null(line.Marks));

@@ -141,7 +141,7 @@ public class TrendTests
                 ManifestEdges.Between("fd_ui", "app_ui_primary", RuntimeEdgeKind.Origin, 1),
                 ManifestEdges.Between("app_ui_primary", "sqldb", RuntimeEdgeKind.Sql),
             ]);
-        RuntimePayload Payload() => RuntimePayloadBuilder.Build(manifest, monitor.Environments[1], null, TimeZoneInfo.Utc);
+        RuntimePayload Payload() => RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(monitor.Environments[1], null, TimeZoneInfo.Utc));
 
         await monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
         var first = Payload();

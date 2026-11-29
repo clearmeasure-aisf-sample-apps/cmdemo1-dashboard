@@ -7,7 +7,7 @@ namespace Dashboard.Tests;
 /// The runtime and work helpers are static methods: the markup and the other tests call most of them by name, and
 /// the rest stood untested, so that a change to a line nobody reads would go unseen. The methods no other test
 /// called are <see cref="RuntimeBoxLink.Of" /> (a frame, a region, a node), <see cref="WorkItemsText.Number" /> and
-/// <see cref="RuntimePayloadBuilder.StateOf" /> (a health state, a container app's probe); the tests above call
+/// <see cref="RuntimeStateMapping.StateOf" /> (a health state, a container app's probe); the tests above call
 /// them by name with the real values they turn into, and the guard below reads every public static method of
 /// <c>src/Dashboard/Runtime</c> and <c>src/Dashboard/Work</c> and refuses one that no file of
 /// <c>src/Dashboard.Tests</c> calls by name, so the next helper added cannot go untested the way they did. The
@@ -233,10 +233,10 @@ public class RuntimeWorkHelperCoverageTests
     [Fact]
     public void TheWordOfAHealthStateIsTheWordThePayloadCarries()
     {
-        Assert.Equal("checking", RuntimePayloadBuilder.StateOf(HealthState.Pending));
-        Assert.Equal("healthy", RuntimePayloadBuilder.StateOf(HealthState.Healthy));
-        Assert.Equal("unhealthy", RuntimePayloadBuilder.StateOf(HealthState.Unhealthy));
-        Assert.Equal("unreachable", RuntimePayloadBuilder.StateOf(HealthState.Unreachable));
+        Assert.Equal("checking", RuntimeStateMapping.StateOf(HealthState.Pending));
+        Assert.Equal("healthy", RuntimeStateMapping.StateOf(HealthState.Healthy));
+        Assert.Equal("unhealthy", RuntimeStateMapping.StateOf(HealthState.Unhealthy));
+        Assert.Equal("unreachable", RuntimeStateMapping.StateOf(HealthState.Unreachable));
     }
 
     /// <summary>Every state of a container app's probe has its word as the payload carries it: answering is as
@@ -245,12 +245,12 @@ public class RuntimeWorkHelperCoverageTests
     [Fact]
     public void TheWordOfAContainerAppStateIsTheWordThePayloadCarries()
     {
-        Assert.Equal("checking", RuntimePayloadBuilder.StateOf(ContainerAppState.Probing));
-        Assert.Equal("checking", RuntimePayloadBuilder.StateOf(ContainerAppState.Waking));
-        Assert.Equal("healthy", RuntimePayloadBuilder.StateOf(ContainerAppState.Responding));
-        Assert.Equal("healthy", RuntimePayloadBuilder.StateOf(ContainerAppState.Healthy));
-        Assert.Equal("unhealthy", RuntimePayloadBuilder.StateOf(ContainerAppState.Unhealthy));
-        Assert.Equal("unreachable", RuntimePayloadBuilder.StateOf(ContainerAppState.NotResponding));
+        Assert.Equal("checking", RuntimeStateMapping.StateOf(ContainerAppState.Probing));
+        Assert.Equal("checking", RuntimeStateMapping.StateOf(ContainerAppState.Waking));
+        Assert.Equal("healthy", RuntimeStateMapping.StateOf(ContainerAppState.Responding));
+        Assert.Equal("healthy", RuntimeStateMapping.StateOf(ContainerAppState.Healthy));
+        Assert.Equal("unhealthy", RuntimeStateMapping.StateOf(ContainerAppState.Unhealthy));
+        Assert.Equal("unreachable", RuntimeStateMapping.StateOf(ContainerAppState.NotResponding));
     }
 
     /// <summary>
@@ -318,7 +318,7 @@ public class RuntimeWorkHelperCoverageTests
     /// across both directories today, and the tests that call them number well over a hundred files. A scan that
     /// reaches far fewer read the wrong place, and the clean verdict above would mean nothing; the floors are set
     /// well below those counts, so the day the app gains a helper the test still says what it reads. The guard
-    /// reads the methods this file calls - <c>RuntimeBoxLink.Of</c>, <c>RuntimePayloadBuilder.StateOf</c>,
+    /// reads the methods this file calls - <c>RuntimeBoxLink.Of</c>, <c>RuntimeStateMapping.StateOf</c>,
     /// <c>WorkItemsText.Number</c> - and it reads the properties and fields the helpers wear past.
     /// </summary>
     [Fact]
@@ -334,7 +334,7 @@ public class RuntimeWorkHelperCoverageTests
         Assert.Contains(files, file => file.StartsWith("Runtime/", StringComparison.Ordinal));
         Assert.Contains(files, file => file.StartsWith("Work/", StringComparison.Ordinal));
         Assert.Contains(methods, method => method.File.Equals("Runtime/RuntimeBoxLink.cs", StringComparison.Ordinal) && method.Name == "Of");
-        Assert.Contains(methods, method => method.File.Equals("Runtime/RuntimePayloadBuilder.cs", StringComparison.Ordinal) && method.Name == "StateOf");
+        Assert.Contains(methods, method => method.File.Equals("Runtime/RuntimeStateMapping.cs", StringComparison.Ordinal) && method.Name == "StateOf");
         Assert.Contains(methods, method => method.File.Equals("Work/WorkItemsText.cs", StringComparison.Ordinal) && method.Name == "Number");
         Assert.Contains(methods, method => method.File.Equals("Work/WorkBotText.cs", StringComparison.Ordinal) && method.Name == "FromItems");
         Assert.Contains(methods, method => method.File.Equals("Runtime/RuntimeManifestParser.cs", StringComparison.Ordinal) && method.Name == "ParseIndex");
@@ -631,7 +631,7 @@ public class RuntimeWorkHelperCoverageTests
         // reached nothing would agree with nothing and say nothing.
         Assert.NotEmpty(shared);
         Assert.Contains("RuntimeBoxLink.Of", shared);
-        Assert.Contains("RuntimePayloadBuilder.StateOf", shared);
+        Assert.Contains("RuntimeStateMapping.StateOf", shared);
         Assert.Contains("WorkItemsText.Number", shared);
     }
 }

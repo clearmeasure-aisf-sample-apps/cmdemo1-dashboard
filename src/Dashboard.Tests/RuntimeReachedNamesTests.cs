@@ -80,7 +80,7 @@ public class RuntimeReachedNamesTests
         var manifest = DependencyManifest();
         var environment = WebAppsEnvironment();
 
-        var payload = RuntimePayloadBuilder.Build(manifest, environment, null, TimeZoneInfo.Utc);
+        var payload = RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(environment, null, TimeZoneInfo.Utc));
 
         var tile = payload.Nodes.Single(tile => tile.Alias == "dep");
         Assert.Contains("app1, app2", tile.Title, StringComparison.Ordinal);
@@ -91,7 +91,7 @@ public class RuntimeReachedNamesTests
     {
         var manifest = ContainerAppsDatabaseManifest("ca-one", "ca-two");
 
-        var payload = RuntimePayloadBuilder.Build(manifest, null, null, TimeZoneInfo.Utc, containerApps: ProbesFor("ca-one", "ca-two"));
+        var payload = RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(null, null, TimeZoneInfo.Utc, ContainerApps: ProbesFor("ca-one", "ca-two")));
 
         var tile = payload.Nodes.Single(tile => tile.Alias == "sqldb");
         Assert.Contains("ca-one, ca-two", tile.Title, StringComparison.Ordinal);
@@ -102,7 +102,7 @@ public class RuntimeReachedNamesTests
     {
         var manifest = ContainerAppsDatabaseManifest("ca-one");
 
-        var payload = RuntimePayloadBuilder.Build(manifest, null, null, TimeZoneInfo.Utc, containerApps: ProbesFor("ca-one"));
+        var payload = RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(null, null, TimeZoneInfo.Utc, ContainerApps: ProbesFor("ca-one")));
 
         var tile = payload.Nodes.Single(tile => tile.Alias == "sqldb");
         Assert.Contains("ca-one", tile.Title, StringComparison.Ordinal);

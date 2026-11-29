@@ -16,7 +16,7 @@ public class RuntimeBoxLinkTests
         RuntimeManifestParser.ParseManifest(RuntimeManifestParserTests.Sample($"{environment}.json")).Value!;
 
     private static RuntimePayload Payload(RuntimeManifest manifest) =>
-        RuntimePayloadBuilder.Build(manifest, null, null, TimeZoneInfo.Utc);
+        RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(null, null, TimeZoneInfo.Utc));
 
     [Fact]
     public void TheSampleManifestListsEveryFrameThatIsNoRegionWithItsLink()

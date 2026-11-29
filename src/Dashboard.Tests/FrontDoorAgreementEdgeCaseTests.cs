@@ -203,9 +203,10 @@ public class FrontDoorAgreementEdgeCaseTests
     [Fact]
     public void TheFourAgreementsAreApartFromOneAnotherAndSortByTheirNumber()
     {
-        FrontDoorAgreement[] agreements = [FrontDoorAgreement.NotPresent, FrontDoorAgreement.Pending, FrontDoorAgreement.Agrees, FrontDoorAgreement.Disagrees];
+        var agreements = Enum.GetValues<FrontDoorAgreement>();
 
-        Assert.All(agreements, agreement => Assert.Single(agreements, other => other == agreement));
+        Assert.Equal(agreements.Length, agreements.Distinct().Count());
+        Assert.Equal(agreements, agreements.Order());
 
         Assert.True(FrontDoorAgreement.NotPresent < FrontDoorAgreement.Pending);
         Assert.True(FrontDoorAgreement.Pending < FrontDoorAgreement.Agrees);
@@ -220,7 +221,7 @@ public class FrontDoorAgreementEdgeCaseTests
         Assert.False(FrontDoorAgreement.Agrees.Equals(null));
         Assert.False(FrontDoorAgreement.Agrees.Equals("Agrees"));
         Assert.False(FrontDoorAgreement.Agrees.Equals(HealthState.Healthy));
-        Assert.NotEqual((object)FrontDoorAgreement.Agrees, (object)2);
+        Assert.False(FrontDoorAgreement.Agrees.Equals((object)2));
         Assert.Equal(FrontDoorAgreement.Agrees.GetHashCode(), ((object)FrontDoorAgreement.Agrees).GetHashCode());
         Assert.Equal(FrontDoorAgreement.Agrees.GetHashCode(), ((FrontDoorAgreement)2).GetHashCode());
     }

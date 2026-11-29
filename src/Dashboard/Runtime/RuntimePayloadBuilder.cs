@@ -25,12 +25,6 @@ namespace Dashboard.Runtime;
 /// </summary>
 public static class RuntimePayloadBuilder
 {
-    public const string Healthy = "healthy";
-    public const string Unhealthy = "unhealthy";
-    public const string Unreachable = "unreachable";
-    public const string Checking = "checking";
-    public const string Neutral = "neutral";
-
     /// <summary>The number line's placeholder where no web app reports its calls.</summary>
     public const string NoNumber = "–";
     public const string CallsUnit = "calls" + PerMinute;
@@ -59,9 +53,8 @@ public static class RuntimePayloadBuilder
     // and "Available" from Resource Health (ResourceHealthText.Label), each named in its own file. The facts of a
     // tile's last check say the same silence, owned by ProbeDefaults.NoAnswer (#2455), beside the timeout form
     // ProbeDefaults.NoAnswerWithin. The lowercase words of a region mark (Region) and the state words at the JSON
-    // boundary (RuntimeStateWords) are other vocabularies still, deliberately kept apart. The check-mark words a
-// detailed health check's entry carries (MarkOf) now live on RuntimeStateWords too, beside the tile, edge and region
-// words.
+    // boundary (RuntimeStateWords) are other vocabularies still, deliberately kept apart. The state-word mappings
+    // (StateOf, TileStateOf, MarkOf) live on RuntimeStateMapping.
 
     /// <summary>The label of a neutral tile whose state the detailed health checks of the apps that use it do not tell: no entry of that name, no answer, or an entry that knows nothing. Owned by <see cref="Dashboard.Health.HealthDetailText.NotKnown" /> so this page and the health-check words cannot drift (#2055).</summary>
     private const string NotKnown = HealthDetailText.NotKnown;
@@ -127,45 +120,67 @@ public static class RuntimePayloadBuilder
     /// <param name="Serves">True for a node the serving decision expects to serve: one node, or every healthy primary of a rotation.</param>
     internal sealed record Entry(DeployableStatus Deployable, TargetStatus Target, ServingAssessment Assessment, bool Serves);
 
+    /// <summary>
+    /// The runtime payload from the monitor's current state: the same checks, serving decision and version
+    /// comparison the health view shows, mapped onto the diagram's elements by the manifest. The update is the
+    /// monitor's state as one value (<see cref="RuntimeUpdate"/>).
+    /// </summary>
     /// <param name="manifest">The environment's manifest.</param>
+    /// <param name="update">The runtime view's update from the monitor's current state (<see cref="RuntimeUpdate"/>).</param>
+    public static RuntimePayload Build(RuntimeManifest manifest, RuntimeUpdate update)
+    {
+        ArgumentNullException.ThrowIfNull(manifest);
+        ArgumentNullException.ThrowIfNull(update);
+        ArgumentNullException.ThrowIfNull(update.Zone, "zone");
+        var hourly = update.Now is null ? null : update.Delivery?.ContainerAppsOf(manifest.Environment);
+        var ctx = new RuntimeTileContext(update.Zone, new HealthSource(update.Resources, update.Now, update.Zone), update.ContainerApps, hourly, update.Now, update.Page);
+        var probed = Probes(manifest, update.ContainerApps);
+        var entries = Index(update.Environment);
+        var index = new RuntimeDiagramIndex<Entry>(manifest, node => Find(entries, node));
+        var tiles = Tiles(ctx, manifest, index, probed, update);
+        var reachable = ReachableRegions(manifest.Nodes, tiles);
+        var regions = Regions(manifest.Regions, index, reachable);
+        var edges = Edges(manifest.Edges, index, probed);
+        return new RuntimePayload(tiles, regions, edges, Names(manifest));
+    }
+
+    /// <summary>
+    /// The runtime view's update from the monitor's current state, as one value: the monitor's own sources (the
+    /// delivery facts, the container apps' probes and Resource Health) read off <paramref name="monitor"/>, with
+    /// the view's context - the environment, the dashboard's own address, the viewer's time zone and the moment of
+    /// the update - and the deployment marks and activity lines the view asks the monitor for.
+    /// </summary>
+    /// <param name="monitor">The page's monitor: the same checks the health view shows.</param>
     /// <param name="environment">The monitor's environment of the same name; null when the topology has none.</param>
     /// <param name="page">The dashboard's own address: the static site that serves it is "this page".</param>
     /// <param name="zone">The viewer's time zone, for the tooltips.</param>
-    /// <param name="deployments">
-    /// What is marked as being deployed in the environment, with <see cref="Deployables"/> as the deployables a mark
-    /// may belong to; null without the file.
-    /// </param>
-    /// <param name="activity">
-    /// The activity lines of a deployable in the environment (<see cref="DeploymentActivity.OfNode"/>), by its name;
-    /// null without the file.
-    /// </param>
-    /// <param name="delivery">
-    /// The delivery facts, with what the hourly health reports found for each container app; null without the file.
-    /// </param>
     /// <param name="now">The moment of the update, for the age of a report; null leaves the reports out.</param>
-    /// <param name="containerApps">What the page's probes saw of a container app; null before any probe.</param>
-    /// <param name="resources">What Resource Health said of the system's resources; null without it.</param>
-    public static RuntimePayload Build(
-        RuntimeManifest manifest,
+    /// <param name="deployments">What is marked as being deployed in the environment; null without the file.</param>
+    /// <param name="activity">The activity lines of a deployable in the environment, by its name; null without the file.</param>
+    public static RuntimeUpdate FromMonitor(
+        DashboardMonitor monitor,
         EnvironmentStatus? environment,
-        Uri? page,
+        Uri page,
         TimeZoneInfo zone,
-        IReadOnlyList<DeploymentMark>? deployments = null,
-        Func<string, IReadOnlyList<ActivityLine>>? activity = null,
-        DeliveryReport? delivery = null,
-        DateTimeOffset? now = null,
-        Func<ContainerAppTarget, ContainerAppStatus?>? containerApps = null,
-        ResourceHealthReport? resources = null)
-    {
-        ArgumentNullException.ThrowIfNull(manifest);
-        ArgumentNullException.ThrowIfNull(zone);
-        var hourly = now is null ? null : delivery?.ContainerAppsOf(manifest.Environment);
-        var ctx = new RuntimeTileContext(zone, new HealthSource(resources, now, zone), containerApps, hourly, now, page);
-        var probed = Probes(manifest, containerApps);
-        var entries = Index(environment);
-        var index = new RuntimeDiagramIndex<Entry>(manifest, node => Find(entries, node));
+        DateTimeOffset now,
+        IReadOnlyList<DeploymentMark>? deployments,
+        Func<string, IReadOnlyList<ActivityLine>>? activity) =>
+        new(environment, page, zone, deployments, activity, monitor.Delivery, now, monitor.ContainerAppStatusOf, monitor.ResourceHealth);
 
-        var tiles = manifest.Nodes
+    /// <summary>
+    /// One tile per node of the manifest that is no person: the node's own tile (<c>node.Kind</c> switch), with the
+    /// mark of what is being deployed to its deployable and the deployable's activity in words (<see cref="Deploying"/>),
+    /// and with where its name leads (<see cref="Named"/>).
+    /// </summary>
+    private static List<RuntimeTile> Tiles(
+        RuntimeTileContext ctx,
+        RuntimeManifest manifest,
+        RuntimeDiagramIndex<Entry> index,
+        Dictionary<string, ContainerAppStatus> probed,
+        RuntimeUpdate update)
+    {
+        var environment = update.Environment;
+        return manifest.Nodes
             .Where(node => node.Kind != RuntimeNodeKind.Person)
             .Select(node => Named(
                 Deploying(
@@ -178,20 +193,31 @@ public static class RuntimePayloadBuilder
                         _ => Tile(ctx, node, index.Entry(node.Alias), environment),
                     },
                     node,
-                    deployments,
-                    activity),
+                    update.Deployments,
+                    update.Activity),
                 node))
             .ToList();
-        var reachable = manifest.Nodes
-            .Where(node => node.Kind == RuntimeNodeKind.Sql && tiles.Any(tile => tile.Alias == node.Alias && tile.State == Healthy))
+    }
+
+    /// <summary>
+    /// The regions whose database is reachable: a SQL node whose tile is healthy makes its region reachable, so the
+    /// region's mark can say so.
+    /// </summary>
+    private static HashSet<string?> ReachableRegions(IReadOnlyList<RuntimeNode> nodes, List<RuntimeTile> tiles) =>
+        nodes
+            .Where(node => node.Kind == RuntimeNodeKind.Sql && tiles.Any(tile => tile.Alias == node.Alias && tile.State == RuntimeStateMapping.Healthy))
             .Select(node => node.RegionAlias)
             .ToHashSet(StringComparer.Ordinal);
-        var regions = manifest.Regions
+
+    /// <summary>The region marks, one per region of the manifest, each with the link its name leads to.</summary>
+    private static List<RuntimeRegionMark> Regions(IReadOnlyList<RuntimeRegion> regions, RuntimeDiagramIndex<Entry> index, HashSet<string?> reachable) =>
+        regions
             .Select(region => RuntimeRegionMarks.Region(region, index, reachable.Contains(region.Alias)) with { NameLink = RuntimeBoxLink.Of(region) })
             .ToList();
-        var edges = manifest.Edges.Select(edge => RuntimeEdgeMarks.Edge(edge, index, probed)).ToList();
-        return new RuntimePayload(tiles, regions, edges, Names(manifest));
-    }
+
+    /// <summary>The edge marks, one per relationship of the manifest.</summary>
+    private static List<RuntimeEdgeMark> Edges(IReadOnlyList<RuntimeEdge> edges, RuntimeDiagramIndex<Entry> index, Dictionary<string, ContainerAppStatus> probed) =>
+        [.. edges.Select(edge => RuntimeEdgeMarks.Edge(edge, index, probed))];
 
     /// <summary>
     /// The tile with where its node's name leads: the link of the topology where it has one (a web app, a Front Door
@@ -299,19 +325,6 @@ public static class RuntimePayloadBuilder
     /// </summary>
     private static RuntimeTileLine ActivityLineOf(ActivityLine line) =>
         RuntimeTileLine.Of(line.Kind, [new RuntimeTextPart(line.Text, RuntimeLink.To(line.Url, $"{line.Title}\n{DeploymentText.TaskTitle}"))]);
-
-    /// <summary>The state word of a health state, as the payload carries it, one arm per state so a new state fails the build.</summary>
-    public static string StateOf(HealthState state) => TileStateOf(state).Word();
-
-    /// <summary>The tile state of a health state, one arm per state so a new state fails the build.</summary>
-    public static TileState TileStateOf(HealthState state) => state switch
-    {
-        HealthState.Healthy => TileState.Healthy,
-        HealthState.Unhealthy => TileState.Unhealthy,
-        HealthState.Unreachable => TileState.Unreachable,
-        HealthState.Pending => TileState.Checking,
-        _ => throw new ArgumentOutOfRangeException(nameof(state), state, null),
-    };
 
     private static List<Entry> Index(EnvironmentStatus? environment)
     {
@@ -445,22 +458,6 @@ public static class RuntimePayloadBuilder
             || (manifest.Unplaced?.Any(entry => entry.Ids is { Count: > 0 }) ?? false));
     }
 
-    /// <summary>The state word of a container app's probe, one arm per state so a new state fails the build: the
-    /// colours of the other states, none of its own.</summary>
-    public static string StateOf(ContainerAppState state) => TileStateOf(state).Word();
-
-    /// <summary>The tile state of a container app's probe, one arm per state so a new state fails the build.</summary>
-    public static TileState TileStateOf(ContainerAppState state) => state switch
-    {
-        ContainerAppState.Probing => TileState.Checking,
-        ContainerAppState.Waking => TileState.Checking,
-        ContainerAppState.Healthy => TileState.Healthy,
-        ContainerAppState.Responding => TileState.Healthy,
-        ContainerAppState.Unhealthy => TileState.Unhealthy,
-        ContainerAppState.NotResponding => TileState.Unreachable,
-        _ => throw new ArgumentOutOfRangeException(nameof(state), state, null),
-    };
-
     /// <summary>
     /// A container app: the page's own probe (<see cref="ContainerAppProbe"/>), once a minute while the page shows it,
     /// is its state; "Waking" is drawn as a check in progress. Under its address, where the delivery facts say what the
@@ -491,7 +488,7 @@ public static class RuntimePayloadBuilder
             title = $"{title}\n{HourlyCheckText.Title(reports, moment, ctx.Zone)}";
         }
 
-        return new RuntimeTile(node.Alias, StateOf(status.State), ContainerAppText.Label(status.State), ContainerAppText.Facts(status), lines, null, title);
+        return new RuntimeTile(node.Alias, RuntimeStateMapping.StateOf(status.State), ContainerAppText.Label(status.State), ContainerAppText.Facts(status), lines, null, title);
     }
 
     /// <summary>What the page's probes last saw of each container app, by the node's alias.</summary>
@@ -885,17 +882,8 @@ public static class RuntimePayloadBuilder
         return new RuntimeTileLine(
             HealthDetailText.Summary(detail),
             failing.Count > 0 ? RuntimeLineTone.Warn : RuntimeLineTone.Plain,
-            Marks: [.. shown.Select(entry => new RuntimeCheckMark(MarkOf(entry.State), HealthDetailText.Title(entry)))]);
+            Marks: [.. shown.Select(entry => new RuntimeCheckMark(RuntimeStateMapping.MarkOf(entry.State), HealthDetailText.Title(entry)))]);
     }
-
-    /// <summary>The state word of a mark, as the payload carries it: <see cref="Healthy"/> and the check-mark words of <see cref="RuntimeStateWords"/> (<see cref="RuntimeStateWords.Degraded"/>, <see cref="RuntimeStateWords.Failed"/>, <see cref="RuntimeStateWords.Unknown"/>).</summary>
-    public static string MarkOf(CheckState state) => state switch
-    {
-        CheckState.Healthy => Healthy,
-        CheckState.Degraded => RuntimeStateWords.Degraded,
-        CheckState.Unhealthy => RuntimeStateWords.Failed,
-        _ => RuntimeStateWords.Unknown,
-    };
 
     /// <summary>
     /// A node's role and whether the deployable's traffic goes through it. A node that names no role is not primary
@@ -919,7 +907,7 @@ public static class RuntimePayloadBuilder
     /// </summary>
     private static RuntimeTileLine SingleNodeLine(TargetStatus target, bool serves) =>
         serves ? new RuntimeTileLine(ServesTraffic, RuntimeLineTone.Serving)
-        : target.State == HealthState.Pending ? new RuntimeTileLine(Checking, RuntimeLineTone.Muted)
+        : target.State == HealthState.Pending ? new RuntimeTileLine(RuntimeStateMapping.Checking, RuntimeLineTone.Muted)
         : new RuntimeTileLine(NotServing, RuntimeLineTone.Plain);
 
     /// <summary>A count of the last minute with its noun and the <see cref="PerMinute" /> mark, as in "120 req" per minute.</summary>
@@ -1037,11 +1025,11 @@ public static class RuntimePayloadBuilder
 
         return new RuntimeTile(
             node.Alias,
-            StateOf(target.State),
+            RuntimeStateMapping.StateOf(target.State),
             HealthClassifier.Label(target.State),
             facts,
             lines,
-            [.. target.History.Select(result => StateOf(result.State))],
+            [.. target.History.Select(result => RuntimeStateMapping.StateOf(result.State))],
             string.Join('\n', title));
     }
 
@@ -1095,4 +1083,28 @@ public static class RuntimePayloadBuilder
         };
     }
 
+    /// <summary>
+    /// The runtime view's update from the monitor's current state, as one value: the environment, the dashboard's
+    /// own address and the viewer's time zone, the moment of the update, and the sources the monitor keeps
+    /// (<see cref="Build(RuntimeManifest, RuntimeUpdate)"/>).
+    /// </summary>
+    /// <param name="Environment">The monitor's environment of the same name; null when the topology has none.</param>
+    /// <param name="Page">The dashboard's own address: the static site that serves it is "this page".</param>
+    /// <param name="Zone">The viewer's time zone, for the tooltips.</param>
+    /// <param name="Deployments">What is marked as being deployed in the environment, with <see cref="Deployables"/> as the deployables a mark may belong to; null without the file.</param>
+    /// <param name="Activity">The activity lines of a deployable in the environment (<see cref="DeploymentActivity.OfNode"/>) by its name; null without the file.</param>
+    /// <param name="Delivery">The delivery facts, with what the hourly health reports found for each container app; null without the file.</param>
+    /// <param name="Now">The moment of the update, for the age of a report; null leaves the reports out.</param>
+    /// <param name="ContainerApps">What the page's probes saw of a container app; null before any probe.</param>
+    /// <param name="Resources">What Resource Health said of the system's resources; null without it.</param>
+    public sealed record RuntimeUpdate(
+        EnvironmentStatus? Environment,
+        Uri? Page,
+        TimeZoneInfo Zone,
+        IReadOnlyList<DeploymentMark>? Deployments = null,
+        Func<string, IReadOnlyList<ActivityLine>>? Activity = null,
+        DeliveryReport? Delivery = null,
+        DateTimeOffset? Now = null,
+        Func<ContainerAppTarget, ContainerAppStatus?>? ContainerApps = null,
+        ResourceHealthReport? Resources = null);
 }

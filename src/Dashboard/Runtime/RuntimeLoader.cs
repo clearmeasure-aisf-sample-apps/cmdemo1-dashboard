@@ -63,12 +63,15 @@ public sealed class RuntimeLoader(HttpClient http)
     public async Task<ApplicationRead> ReadArchitectureAsync(Uri address, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(address);
-        using var timeout = new CancellationTokenSource(NodeProber.DefaultTimeout);
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
         try
         {
-            using var request = ProbeTransport.NewRequest(address);
-            using var response = await http.SendAsync(request, linked.Token);
+            using var response = await ProbeTransport.SendAsync(
+                http,
+                address,
+                NodeProber.DefaultTimeout,
+                TimeProvider.System,
+                HttpCompletionOption.ResponseContentRead,
+                cancellationToken);
             if (response.StatusCode == HttpStatusCode.NotFound)
             {
                 return ApplicationRead.Missing;
@@ -79,7 +82,7 @@ public sealed class RuntimeLoader(HttpClient http)
                 return ApplicationRead.Failed(FileProblems.ServerAnswered((int)response.StatusCode, address.ToString()));
             }
 
-            return ApplicationParser.Parse(await response.Content.ReadAsStringAsync(linked.Token)) is { } architecture
+            return ApplicationParser.Parse(await response.Content.ReadAsStringAsync(cancellationToken)) is { } architecture
                 ? ApplicationRead.Read(architecture)
                 : ApplicationRead.Failed($"{address} is no JSON object.");
         }
@@ -160,8 +163,11 @@ public sealed class RuntimeLoader(HttpClient http)
 
         try
         {
-            using var request = ProbeTransport.NewRequest(address);
-            using var response = await http.SendAsync(request, cancellationToken);
+            using var response = await ProbeTransport.SendAsync(
+                http,
+                address,
+                HttpCompletionOption.ResponseContentRead,
+                cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
                 return (response.StatusCode, null, FileProblems.ServerAnswered((int)response.StatusCode, path));

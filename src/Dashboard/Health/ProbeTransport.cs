@@ -80,6 +80,61 @@ internal static class ProbeTransport
     }
 
     /// <summary>
+    /// The shared send with the raw answer: unlike <see cref="GetAsync" /> (which classifies into the
+    /// <see cref="Outcome" />), this hands the caller the raw <see cref="HttpResponseMessage" /> and the raw
+    /// exceptions to interpret, so a caller needing a 404-versus-other split or the raw
+    /// <see cref="HttpRequestException" /> reason can still share exactly one no-store construction and
+    /// timeout-linking. The wait is held on <paramref name="time" /> and linked to <paramref name="caller" />;
+    /// <paramref name="completion" /> says whether the body is read. Both the wait ending
+    /// (<see cref="OperationCanceledException" />) and the browser failing to read an answer
+    /// (<see cref="HttpRequestException" />) propagate to the caller, as does the caller's own cancellation.
+    /// </summary>
+    static public async Task<HttpResponseMessage> SendAsync(
+        HttpClient http,
+        Uri address,
+        TimeSpan timeout,
+        TimeProvider time,
+        HttpCompletionOption completion,
+        CancellationToken caller)
+    {
+        using var timeoutCts = new CancellationTokenSource(timeout, time);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(caller, timeoutCts.Token);
+        return await SendCoreAsync(http, address, completion, linked.Token);
+    }
+
+    /// <summary>
+    /// The shared send with the raw answer and no probe wait: unlike <see cref="GetAsync" /> (which classifies into
+    /// the <see cref="Outcome" />), this hands the caller the raw <see cref="HttpResponseMessage" /> and the raw
+    /// exceptions to interpret, so a caller needing a 404-versus-other split or the raw
+    /// <see cref="HttpRequestException" /> reason can still share exactly one no-store construction. The
+    /// <paramref name="caller" />'s own cancellation propagates, as do the wait ending
+    /// (<see cref="OperationCanceledException" />) and the browser failing to read an answer
+    /// (<see cref="HttpRequestException" />).
+    /// </summary>
+    static public Task<HttpResponseMessage> SendAsync(
+        HttpClient http,
+        Uri address,
+        HttpCompletionOption completion,
+        CancellationToken caller)
+        => SendCoreAsync(http, address, completion, caller);
+
+    /// <summary>
+    /// The one no-store construction the shared sends make: builds the no-store GET
+    /// (<see cref="NewRequest" />) and sends it with <paramref name="token" />, handing the caller the raw
+    /// <see cref="HttpResponseMessage" /> and letting the raw exceptions (<see cref="OperationCanceledException" />,
+    /// <see cref="HttpRequestException" />) propagate.
+    /// </summary>
+    static async Task<HttpResponseMessage> SendCoreAsync(
+        HttpClient http,
+        Uri address,
+        HttpCompletionOption completion,
+        CancellationToken token)
+    {
+        using var request = NewRequest(address);
+        return await http.SendAsync(request, completion, token);
+    }
+
+    /// <summary>
     /// The answer of one shared send: the <paramref name="Status" /> of the answer (absent where none came), the
     /// <paramref name="Body" /> read where the completion option asked for it (absent otherwise), and the
     /// <paramref name="Failure" /> that says why no answer was usable (absent where an answer came).

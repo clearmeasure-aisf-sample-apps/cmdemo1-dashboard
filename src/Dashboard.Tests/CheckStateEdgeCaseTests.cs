@@ -69,9 +69,10 @@ public class CheckStateEdgeCaseTests
     [Fact]
     public void TheFourCheckStatesAreApartFromOneAnotherAndSortByTheirNumber()
     {
-        CheckState[] states = [CheckState.Healthy, CheckState.Degraded, CheckState.Unhealthy, CheckState.Unknown];
+        var states = Enum.GetValues<CheckState>();
 
-        Assert.All(states, state => Assert.Single(states, other => other == state));
+        Assert.Equal(states.Length, states.Distinct().Count());
+        Assert.Equal(states, states.Order());
 
         Assert.True(CheckState.Healthy < CheckState.Degraded);
         Assert.True(CheckState.Degraded < CheckState.Unhealthy);
@@ -84,7 +85,7 @@ public class CheckStateEdgeCaseTests
         Assert.Equal((object)CheckState.Unhealthy, (object)CheckState.Unhealthy);
         Assert.False(((object)CheckState.Unhealthy).Equals(null));
         Assert.False(CheckState.Unhealthy.Equals(null));
-        Assert.NotEqual((object)CheckState.Unhealthy, (object)2);
+        Assert.False(CheckState.Unhealthy.Equals((object)2));
         Assert.Equal(CheckState.Unhealthy.GetHashCode(), ((object)CheckState.Unhealthy).GetHashCode());
     }
 

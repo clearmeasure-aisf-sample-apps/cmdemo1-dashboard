@@ -1,10 +1,12 @@
+using System.Net;
+
 namespace Dashboard.Tests;
 
 /// <summary>
 /// Boundary, null/empty and fixed-value cases of <see cref="RuntimePayloadBuilder"/>'s public members that the other
 /// runtime payload tests do not pin: the exact values of its constants, its null guards, an empty manifest, and the
 /// edges of <see cref="RuntimePayloadBuilder.Deployables"/>, <see cref="RuntimePayloadBuilder.Watch"/> and
-/// <see cref="RuntimePayloadBuilder.MarkOf"/>.
+/// <see cref="RuntimeStateMapping.MarkOf"/>.
 /// </summary>
 public sealed class RuntimePayloadBuilderEdgeCaseTests
 {
@@ -25,11 +27,11 @@ public sealed class RuntimePayloadBuilderEdgeCaseTests
     [Fact]
     public void TheStateWordsAreFixedLowercaseWords()
     {
-        Assert.Equal("healthy", RuntimePayloadBuilder.Healthy);
-        Assert.Equal("unhealthy", RuntimePayloadBuilder.Unhealthy);
-        Assert.Equal("unreachable", RuntimePayloadBuilder.Unreachable);
-        Assert.Equal("checking", RuntimePayloadBuilder.Checking);
-        Assert.Equal("neutral", RuntimePayloadBuilder.Neutral);
+        Assert.Equal("healthy", RuntimeStateMapping.Healthy);
+        Assert.Equal("unhealthy", RuntimeStateMapping.Unhealthy);
+        Assert.Equal("unreachable", RuntimeStateMapping.Unreachable);
+        Assert.Equal("checking", RuntimeStateMapping.Checking);
+        Assert.Equal("neutral", RuntimeStateMapping.Neutral);
     }
 
     [Fact]
@@ -57,21 +59,21 @@ public sealed class RuntimePayloadBuilderEdgeCaseTests
     [InlineData(4)]
     [InlineData(999)]
     public void AStateOutsideTheEnumIsMarkedUnknownAndNotRefused(int value) =>
-        Assert.Equal("unknown", RuntimePayloadBuilder.MarkOf((CheckState)value));
+        Assert.Equal("unknown", RuntimeStateMapping.MarkOf((CheckState)value));
 
     // ---------------------------------------------------------------- Build
 
     [Fact]
     public void BuildRefusesNoManifestAndNoZone()
     {
-        Assert.Equal("manifest", Assert.Throws<ArgumentNullException>(() => RuntimePayloadBuilder.Build(null!, null, null, TimeZoneInfo.Utc)).ParamName);
-        Assert.Equal("zone", Assert.Throws<ArgumentNullException>(() => RuntimePayloadBuilder.Build(Empty(), null, null, null!)).ParamName);
+        Assert.Equal("manifest", Assert.Throws<ArgumentNullException>(() => RuntimePayloadBuilder.Build(null!, new RuntimePayloadBuilder.RuntimeUpdate(null, null, TimeZoneInfo.Utc))).ParamName);
+        Assert.Equal("zone", Assert.Throws<ArgumentNullException>(() => RuntimePayloadBuilder.Build(Empty(), new RuntimePayloadBuilder.RuntimeUpdate(null, null, null!))).ParamName);
     }
 
     [Fact]
     public void AnEmptyManifestBuildsAnEmptyPayloadWithNoNames()
     {
-        var payload = RuntimePayloadBuilder.Build(Empty(), null, null, TimeZoneInfo.Utc);
+        var payload = RuntimePayloadBuilder.Build(Empty(), new RuntimePayloadBuilder.RuntimeUpdate(null, null, TimeZoneInfo.Utc));
 
         Assert.Empty(payload.Nodes);
         Assert.Empty(payload.Regions);
@@ -82,10 +84,37 @@ public sealed class RuntimePayloadBuilderEdgeCaseTests
     [Fact]
     public void APersonWithoutALinkIsNeitherATileNorAName()
     {
-        var payload = RuntimePayloadBuilder.Build(Of(Node("user", RuntimeNodeKind.Person)), null, null, TimeZoneInfo.Utc);
+        var payload = RuntimePayloadBuilder.Build(Of(Node("user", RuntimeNodeKind.Person)), new RuntimePayloadBuilder.RuntimeUpdate(null, null, TimeZoneInfo.Utc));
 
         Assert.Empty(payload.Nodes);
         Assert.Null(payload.Names);
+    }
+
+    // ---------------------------------------------------------------- FromMonitor
+
+    [Fact]
+    public void FromMonitorReadsTheMonitorSourcesAndTheViewContextIntoOneUpdate()
+    {
+        var monitor = Optics.Monitor(
+            new StubHandler(_ => StubHandler.Answer(HttpStatusCode.OK, "Healthy")),
+            new SignallingTimeProvider());
+        var page = new Uri("https://dashboard.uat.example.net/");
+        var zone = TimeZoneInfo.Utc;
+        var now = new DateTimeOffset(2026, 10, 4, 21, 0, 0, TimeSpan.Zero);
+        var deployments = new List<DeploymentMark>();
+        Func<string, IReadOnlyList<ActivityLine>>? activity = null;
+
+        var update = RuntimePayloadBuilder.FromMonitor(monitor, null, page, zone, now, deployments, activity);
+
+        Assert.Null(update.Environment);
+        Assert.Equal(page, update.Page);
+        Assert.Equal(zone, update.Zone);
+        Assert.Same(deployments, update.Deployments);
+        Assert.Same(activity, update.Activity);
+        Assert.Equal(now, update.Now);
+        // The monitor has read nothing yet: its sources are null, and the update carries them as such.
+        Assert.Null(update.Delivery);
+        Assert.Null(update.Resources);
     }
 
     // ---------------------------------------------------------------- Deployables

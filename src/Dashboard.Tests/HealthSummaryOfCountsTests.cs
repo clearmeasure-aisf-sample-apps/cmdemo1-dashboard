@@ -28,19 +28,19 @@ public class HealthSummaryOfCountsTests
     /// counts fall on - an empty total, a problem among the counts, a pending check, or everything healthy.</summary>
     [Theory]
     // From the empty topology to the largest count there is, healthy throughout.
-    [InlineData(0, 0, 0, SummaryLevel.Empty)]
-    [InlineData(7, 5, 2, SummaryLevel.Pending)]
-    [InlineData(7, 7, 0, SummaryLevel.AllHealthy)]
-    [InlineData(7, 0, 3, SummaryLevel.Problems)]
-    [InlineData(int.MaxValue, int.MaxValue, 0, SummaryLevel.AllHealthy)]
-    public void TheFactoryReturnsASummaryOfTheCountsItWasGiven(int total, int healthy, int pending, SummaryLevel expectedLevel)
+    [InlineData(0, 0, 0, 0, SummaryLevel.Empty)]
+    [InlineData(7, 5, 2, 0, SummaryLevel.Pending)]
+    [InlineData(7, 7, 0, 0, SummaryLevel.AllHealthy)]
+    [InlineData(7, 0, 3, 4, SummaryLevel.Problems)]
+    [InlineData(int.MaxValue, int.MaxValue, 0, 0, SummaryLevel.AllHealthy)]
+    public void TheFactoryReturnsASummaryOfTheCountsItWasGiven(int total, int healthy, int pending, int expectedNotHealthy, SummaryLevel expectedLevel)
     {
         var summary = HealthSummary.Of(total, healthy, pending);
 
         Assert.Equal(total, summary.Total);
         Assert.Equal(healthy, summary.Healthy);
         Assert.Equal(pending, summary.Pending);
-        Assert.Equal(total - healthy - pending, summary.NotHealthy);
+        Assert.Equal(expectedNotHealthy, summary.NotHealthy);
         Assert.Equal(expectedLevel, summary.Level);
     }
 

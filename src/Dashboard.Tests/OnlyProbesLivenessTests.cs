@@ -23,7 +23,7 @@ public class OnlyProbesLivenessTests
         new ProbeResult(HealthClassifier.FromStatusCode(status), status, 40, Now, "2.4.21") with { Probe = probe };
 
     private static RuntimeTile Database(EnvironmentStatus uat) =>
-        RuntimePayloadBuilder.Build(Manifest(), uat, Page, TimeZoneInfo.Utc).Nodes.Single(tile => tile.Alias == "sqldb");
+        RuntimePayloadBuilder.Build(Manifest(), new RuntimePayloadBuilder.RuntimeUpdate(uat, Page, TimeZoneInfo.Utc)).Nodes.Single(tile => tile.Alias == "sqldb");
 
     [Fact]
     public void OneWebAppProbedForHealthMeansTheLivenessLineIsNotSaid()

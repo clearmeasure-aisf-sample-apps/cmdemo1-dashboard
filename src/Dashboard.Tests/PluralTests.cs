@@ -185,17 +185,17 @@ public class PluralTests
     }
 
     /// <summary>The sentences of the header take their noun from this rule rather than from a second copy of it: the
-    /// words each level says for a total of one are singular and the words for any other total are plural, the empty
-    /// sentence included - which for a total of one says "No node in the topology".</summary>
+    /// words each level says for a total of one are singular and the words for any other total are plural, and the
+    /// empty sentence is the constant "No nodes in the topology".</summary>
     [Theory]
-    [InlineData(1, "The only node is healthy", "1 of 1 node not healthy", "Checking 1 node", "No node in the topology")]
-    [InlineData(4, "All 4 nodes healthy", "4 of 4 nodes not healthy", "Checking 4 nodes", "No nodes in the topology")]
-    public void TheSummarySentencesTakeTheirNounFromThisRule(int total, string allHealthy, string problems, string pending, string empty)
+    [InlineData(1, "The only node is healthy", "1 of 1 node not healthy", "Checking 1 node")]
+    [InlineData(4, "All 4 nodes healthy", "4 of 4 nodes not healthy", "Checking 4 nodes")]
+    public void TheSummarySentencesTakeTheirNounFromThisRule(int total, string allHealthy, string problems, string pending)
     {
-        Assert.Equal(allHealthy, SummaryWords.Text(SummaryLevel.AllHealthy, total, total, 0));
-        Assert.Equal(problems, SummaryWords.Text(SummaryLevel.Problems, total, 0, 0));
-        Assert.Equal(pending, SummaryWords.Text(SummaryLevel.Pending, total, 0, total));
-        Assert.Equal(empty, SummaryWords.Text(SummaryLevel.Empty, total, total, 0));
+        Assert.Equal(allHealthy, SummaryWords.Text(HealthSummary.Of(total, total, 0)));
+        Assert.Equal(problems, SummaryWords.Text(HealthSummary.Of(total, 0, 0)));
+        Assert.Equal(pending, SummaryWords.Text(HealthSummary.Of(total, 0, total)));
+        Assert.Equal("No nodes in the topology", SummaryWords.Text(HealthSummary.Empty));
     }
 
     // ----- The copula: is/are owned by Plural.Be -----

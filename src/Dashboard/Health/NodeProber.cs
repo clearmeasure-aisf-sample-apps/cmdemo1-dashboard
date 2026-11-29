@@ -52,7 +52,7 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
         if (outcome.Failure is { } failure)
         {
             result = failure == ProbeDefaults.NoAnswerWithin(Timeout)
-                ? Unreachable(checkedAt, NoAnswer)
+                ? Unreachable(checkedAt, ProbeDefaults.NoAnswerSentence(Timeout))
                 : Unreachable(checkedAt, NodeNotReadable);
         }
         else
@@ -82,29 +82,11 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     private const string NothingAnswers =
         "The browser got no answer: the network failed, or nothing answers at the address.";
 
-    /// <summary>The shared timeout clause (<see cref="ProbeDefaults.NoAnswerWithin" />) as a sentence of its own,
-    /// capitalised and full-stopped: <c>No answer within 10 s.</c></summary>
-    private string NoAnswer
-    {
-        get
-        {
-            var clause = ProbeDefaults.NoAnswerWithin(Timeout);
-            return $"{char.ToUpperInvariant(clause[0])}{clause[1..]}.";
-        }
-    }
-
     /// <summary>Whole milliseconds since <paramref name="started" />, rounded the way <see cref="Math.Round(double)" /> rounds.</summary>
     private int Elapsed(long started) => (int)Math.Round(time.GetElapsedTime(started).TotalMilliseconds);
 
     private static ProbeResult Unreachable(DateTimeOffset checkedAt, string detail) =>
         new(HealthState.Unreachable, StatusCode: null, LatencyMs: null, checkedAt, Detail: detail);
-
-    /// <summary>
-    /// The container-app answer with no status, not opaque, no latency, and a sentence of why: the no-answer shape
-    /// the two failure arms of <see cref="ProbeContainerAppAsync" /> share.
-    /// </summary>
-    private static ContainerAppAnswer NoAnswerFrom(string path, bool readsHealth, DateTimeOffset checkedAt, string detail) =>
-        new(path, readsHealth, StatusCode: null, Opaque: false, LatencyMs: null, checkedAt, Detail: detail);
 
     /// <summary>
     /// Asks a container app (<see cref="ContainerAppProbe"/>) at its health path (<c>/_healthcheck</c> by default),
@@ -117,46 +99,51 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(target);
         var path = target.PathFor(probe);
-        var readsHealth = target.ReadsHealth(probe);
-        var address = ProbeUrl.Combine(target.Url, path);
-        var checkedAt = time.GetUtcNow();
+        var ask = new ContainerAppAsk(path, target.ReadsHealth(probe), ProbeUrl.Combine(target.Url, path), time.GetUtcNow());
+
+        if (!corsRefused && await AskReadableAsync(ask, cancellationToken) is { } answered)
+            return answered;
+
+        // Not readable: refused by CORS, or no answer at all. Asked without reading, the browser tells which.
+        return await AskOpaqueAsync(ask, cancellationToken);
+    }
+
+    /// <summary>
+    /// The first ask of a container app: read the answer. A status read is the answer, and so is a wait that ended
+    /// with nothing (<see cref="ProbeDefaults.NoAnswerSentence" />); null when the browser could not read an answer
+    /// (<see cref="ProbeDefaults.NotReadable" />), which the opaque ask (<see cref="AskOpaqueAsync" />) then tells apart.
+    /// </summary>
+    private async Task<ContainerAppAnswer?> AskReadableAsync(ContainerAppAsk ask, CancellationToken cancellationToken)
+    {
         var started = time.GetTimestamp();
+        var readable = await ProbeTransport.GetAsync(
+            http,
+            ask.Address,
+            Timeout,
+            time,
+            HttpCompletionOption.ResponseContentRead,
+            caller: cancellationToken);
 
-        if (!corsRefused)
+        if (readable.Failure is not { } failure)
         {
-            var readable = await ProbeTransport.GetAsync(
-                http,
-                address,
-                Timeout,
-                time,
-                HttpCompletionOption.ResponseContentRead,
-                caller: cancellationToken);
-
-            if (readable.Failure is not { } readFailure)
-            {
-                return new ContainerAppAnswer(
-                    path,
-                    readsHealth,
-                    readable.Status!.Value,
-                    false,
-                    Elapsed(started),
-                    checkedAt,
-                    HealthyPayload: ContainerAppProbe.IsHealthyPayload(readable.Status.Value, readable.Body));
-            }
-
-            if (readFailure != ProbeDefaults.NotReadable)
-            {
-                // The wait ended before any answer came.
-                return NoAnswerFrom(path, readsHealth, checkedAt, NoAnswer);
-            }
-
-            // Not readable: refused by CORS, or no answer at all. Asked without reading, the browser tells which.
-            started = time.GetTimestamp();
+            var status = readable.Status!.Value;
+            return ask.Answered(status, Elapsed(started), ContainerAppProbe.IsHealthyPayload(status, readable.Body));
         }
 
+        // The wait ended before any answer came; anything else is not readable and is asked again without reading.
+        return failure == ProbeDefaults.NotReadable ? null : ask.NoAnswer(ProbeDefaults.NoAnswerSentence(Timeout));
+    }
+
+    /// <summary>
+    /// The ask without reading (no-cors): any answer at all is an opaque answer; a browser that still could not read
+    /// one means nothing answers at the address (<see cref="NothingAnswers" />), and a wait that ended is no answer.
+    /// </summary>
+    private async Task<ContainerAppAnswer> AskOpaqueAsync(ContainerAppAsk ask, CancellationToken cancellationToken)
+    {
+        var started = time.GetTimestamp();
         var opaque = await ProbeTransport.GetAsync(
             http,
-            address,
+            ask.Address,
             Timeout,
             time,
             HttpCompletionOption.ResponseHeadersRead,
@@ -165,18 +152,43 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
             caller: cancellationToken);
 
         return opaque.Failure is { } failure
-            ? NoAnswerFrom(path, readsHealth, checkedAt,
-                  failure == ProbeDefaults.NotReadable ? NothingAnswers : NoAnswer)
-            : new ContainerAppAnswer(path, readsHealth, null, true, Elapsed(started), checkedAt);
+            ? ask.NoAnswer(failure == ProbeDefaults.NotReadable ? NothingAnswers : ProbeDefaults.NoAnswerSentence(Timeout))
+            : ask.Opaque(Elapsed(started));
     }
 
-    /// <summary>The version is a courtesy: when it cannot be read, the node has no version, not a failure.</summary>
+    /// <summary>
+    /// What one container-app probe asks (its path, whether it reads health, the address) and when it was checked:
+    /// the facts every answer of <see cref="ProbeContainerAppAsync" /> repeats, whichever ask answered.
+    /// </summary>
+    private readonly record struct ContainerAppAsk(string Path, bool ReadsHealth, Uri Address, DateTimeOffset CheckedAt)
+    {
+        /// <summary>A read answer: its status, latency and whether the body says healthy.</summary>
+        public ContainerAppAnswer Answered(int status, int latencyMs, bool healthyPayload) =>
+            new(Path, ReadsHealth, status, Opaque: false, latencyMs, CheckedAt, HealthyPayload: healthyPayload);
+
+        /// <summary>An answer the browser may not read: no status, opaque, with its latency.</summary>
+        public ContainerAppAnswer Opaque(int latencyMs) =>
+            new(Path, ReadsHealth, StatusCode: null, Opaque: true, latencyMs, CheckedAt);
+
+        /// <summary>No answer: no status, not opaque, no latency, and a sentence of why.</summary>
+        public ContainerAppAnswer NoAnswer(string detail) =>
+            new(Path, ReadsHealth, StatusCode: null, Opaque: false, LatencyMs: null, CheckedAt, Detail: detail);
+    }
+
+    /// <summary>
+    /// The version is a courtesy: when it cannot be read, the node has no version, not a failure.
+    /// Unwaited by design: the <paramref name="cancellationToken" /> is the probe's linked token (caller + probe
+    /// wait), so the version read shares the probe's one timeout; creating a second <see cref="TimeProvider" /> wait
+    /// here would add a second timeout to the same node. The shared no-store send
+    /// (<see cref="ProbeTransport.SendAsync"/>) is used for the request construction; the raw exceptions are
+    /// swallowed to null here rather than routed through <see cref="ProbeTransport.Outcome" /> because the version
+    /// is a courtesy: any failure, including the caller's own cancellation, is no version, not a throw.
+    /// </summary>
     private async Task<string?> ReadVersionAsync(Uri address, CancellationToken cancellationToken)
     {
         try
         {
-            using var request = ProbeTransport.NewRequest(address);
-            using var response = await http.SendAsync(request, cancellationToken);
+            using var response = await ProbeTransport.SendAsync(http, address, HttpCompletionOption.ResponseContentRead, cancellationToken);
             return response.IsSuccessStatusCode
                 ? VersionText.FromVersionResponse(await response.Content.ReadAsStringAsync(cancellationToken))
                 : null;

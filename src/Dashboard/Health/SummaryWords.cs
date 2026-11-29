@@ -10,24 +10,23 @@ namespace Dashboard.Health;
 public static class SummaryWords
 {
     /// <summary>
-    /// The sentence the header announces for the given counts. <paramref name="total" /> is every node (Front Door
-    /// endpoints and web apps), <paramref name="healthy" /> is how many answered HTTP 200, and <paramref name="pending" />
-    /// is how many are still being checked. The not-healthy count is the rest, the rule
-    /// <see cref="HealthSummary.NotHealthyOf(int, int, int)" /> owns. Every arm takes its noun from
+    /// The sentence the header announces for the summary's counts: <see cref="HealthSummary.Total" /> is every node
+    /// (Front Door endpoints and web apps), <see cref="HealthSummary.Healthy" /> is how many answered HTTP 200, and
+    /// <see cref="HealthSummary.Pending" /> is how many are still being checked. The not-healthy count is
+    /// <see cref="HealthSummary.NotHealthy" />, the rest, and the level the counts fall on is
+    /// <see cref="HealthSummary.Level" />. Every arm takes its noun from
     /// <see cref="Plural.Noun(int, string, string?)" />, so a count of one says "node" and any other count says
     /// "nodes" in every sentence.
     /// </summary>
-    public static string Text(SummaryLevel level, int total, int healthy, int pending)
+    public static string Text(HealthSummary summary)
     {
-        if (!Enum.IsDefined(level))
-        {
-            throw new ArgumentOutOfRangeException(nameof(level), level, null);
-        }
-
-        var notHealthy = HealthSummary.NotHealthyOf(total, healthy, pending);
+        var level = summary.Level;
+        var total = summary.Total;
+        var healthy = summary.Healthy;
+        var pending = summary.Pending;
+        var notHealthy = summary.NotHealthy;
         var noun = Plural.Noun(total, "node");
 
-#pragma warning disable CS8524 // Every named level has its arm below; the guard refused every value that is not one.
         return level switch
         {
             SummaryLevel.Empty => $"No {noun} in the topology",
@@ -36,8 +35,8 @@ public static class SummaryWords
                 ? $"Checking {total} {noun}"
                 : $"{healthy} of {total} {noun} healthy, {pending} being checked",
             SummaryLevel.AllHealthy => Plural.Noun(total, $"The only {noun} is healthy", $"All {total} {noun} healthy"),
+            _ => throw new ArgumentOutOfRangeException(nameof(summary)),
         };
-#pragma warning restore CS8524
     }
 
     /// <summary>

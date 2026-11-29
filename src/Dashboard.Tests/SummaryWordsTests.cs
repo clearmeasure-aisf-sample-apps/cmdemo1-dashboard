@@ -10,26 +10,20 @@ public class SummaryWordsTests
 {
     // ----- Text -----
 
-    /// <summary>The sentence each level says of itself, for the counts that land on it: no nodes, everything
+    /// <summary>The sentence each summary says of itself, for the counts that land on the level: no nodes, everything
     /// healthy, a problem found, and the two shapes of a pending check (nothing healthy yet, some of them healthy).
     /// The singular is kept for one node, the plural for more, and the not-healthy count is the rest.</summary>
     [Theory]
-    [InlineData(SummaryLevel.Empty, 0, 0, 0, "No nodes in the topology")]
-    [InlineData(SummaryLevel.AllHealthy, 7, 7, 0, "All 7 nodes healthy")]
-    [InlineData(SummaryLevel.AllHealthy, 1, 1, 0, "The only node is healthy")]
-    [InlineData(SummaryLevel.Problems, 7, 5, 0, "2 of 7 nodes not healthy")]
-    [InlineData(SummaryLevel.Problems, 1, 0, 0, "1 of 1 node not healthy")]
-    [InlineData(SummaryLevel.Pending, 3, 0, 3, "Checking 3 nodes")]
-    [InlineData(SummaryLevel.Pending, 1, 0, 1, "Checking 1 node")]
-    [InlineData(SummaryLevel.Pending, 3, 1, 2, "1 of 3 nodes healthy, 2 being checked")]
-    public void TheTextEachLevelSaysOfItself(SummaryLevel level, int total, int healthy, int pending, string expected) =>
-        Assert.Equal(expected, SummaryWords.Text(level, total, healthy, pending));
-
-    /// <summary>A level that is not one of the four is refused by <see cref="SummaryWords.Text" />, so a count that
-    /// should not exist is seen here before it is seen on the page.</summary>
-    [Fact]
-    public void ATextForALevelThatIsNotOneOfTheFourIsRefused() =>
-        Assert.Throws<ArgumentOutOfRangeException>(() => SummaryWords.Text((SummaryLevel)9, 1, 1, 0));
+    [InlineData(0, 0, 0, "No nodes in the topology")]
+    [InlineData(7, 7, 0, "All 7 nodes healthy")]
+    [InlineData(1, 1, 0, "The only node is healthy")]
+    [InlineData(7, 5, 0, "2 of 7 nodes not healthy")]
+    [InlineData(1, 0, 0, "1 of 1 node not healthy")]
+    [InlineData(3, 0, 3, "Checking 3 nodes")]
+    [InlineData(1, 0, 1, "Checking 1 node")]
+    [InlineData(3, 1, 2, "1 of 3 nodes healthy, 2 being checked")]
+    public void TheTextEachSummarySaysOfItself(int total, int healthy, int pending, string expected) =>
+        Assert.Equal(expected, SummaryWords.Text(HealthSummary.Of(total, healthy, pending)));
 
     // ----- BadgeState -----
 

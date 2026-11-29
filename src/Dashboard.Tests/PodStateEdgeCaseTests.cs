@@ -85,9 +85,10 @@ public class PodStateEdgeCaseTests
     [Fact]
     public void TheFourStatesAreApartFromOneAnotherAndSortByTheirNumber()
     {
-        PodState[] states = [PodState.Ready, PodState.Starting, PodState.Unhealthy, PodState.Finished];
+        var states = Enum.GetValues<PodState>();
 
-        Assert.All(states, state => Assert.Single(states, other => other == state));
+        Assert.Equal(states.Length, states.Distinct().Count());
+        Assert.Equal(states, states.Order());
 
         Assert.True(PodState.Ready < PodState.Starting);
         Assert.True(PodState.Starting < PodState.Unhealthy);
@@ -100,7 +101,7 @@ public class PodStateEdgeCaseTests
         Assert.Equal((object)PodState.Unhealthy, (object)PodState.Unhealthy);
         Assert.False(((object)PodState.Unhealthy).Equals(null));
         Assert.False(PodState.Unhealthy.Equals(null));
-        Assert.NotEqual((object)PodState.Unhealthy, (object)2);
+        Assert.False(PodState.Unhealthy.Equals((object)2));
         Assert.Equal(PodState.Unhealthy.GetHashCode(), ((object)PodState.Unhealthy).GetHashCode());
     }
 

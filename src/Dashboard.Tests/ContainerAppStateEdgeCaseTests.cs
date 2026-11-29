@@ -125,14 +125,10 @@ public class ContainerAppStateEdgeCaseTests
     [Fact]
     public void TheSixStatesAreApartFromOneAnotherAndSortByTheirNumber()
     {
-        ContainerAppState[] states =
-        [
-            ContainerAppState.Probing, ContainerAppState.Waking, ContainerAppState.Responding,
-            ContainerAppState.Healthy, ContainerAppState.Unhealthy, ContainerAppState.NotResponding,
-        ];
+        var states = Enum.GetValues<ContainerAppState>();
 
-        Assert.All(states, state => Assert.Single(states, other => other == state));
         Assert.Equal(states.Length, states.Distinct().Count());
+        Assert.Equal(states, states.Order());
 
         Assert.True(ContainerAppState.Probing < ContainerAppState.Waking);
         Assert.True(ContainerAppState.Waking < ContainerAppState.Responding);

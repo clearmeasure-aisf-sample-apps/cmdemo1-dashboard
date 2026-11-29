@@ -78,7 +78,7 @@ public class NotKnownOwnershipTests
         ui.Nodes[0].RecordHealthDetail(HealthDetailTests.Detail(("API", "Healthy"), ("LlmGateway", "Paused")));
         ui.Nodes[1].RecordHealthDetail(HealthDetailTests.Detail(("API", "Healthy"), ("LlmGateway", "Paused")));
 
-        var tile = RuntimePayloadBuilder.Build(manifest, environment, Page, TimeZoneInfo.Utc)
+        var tile = RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(environment, Page, TimeZoneInfo.Utc))
             .Nodes.Single(tile => tile.Alias == "dep_ui_LLM_gateway");
 
         Assert.Equal("neutral", tile.State);

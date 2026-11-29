@@ -48,7 +48,7 @@ public class RuntimePayloadPluralTests
     {
         var (manifest, environment) = WebApps(count);
 
-        var payload = RuntimePayloadBuilder.Build(manifest, environment, Page, TimeZoneInfo.Utc);
+        var payload = RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(environment, Page, TimeZoneInfo.Utc));
         var database = payload.Nodes.Single(tile => tile.Alias == "sqldb");
 
         Assert.Equal(new RuntimeTileLine(line, "ok"), Assert.Single(database.Lines));
@@ -74,7 +74,7 @@ public class RuntimePayloadPluralTests
     [InlineData(3, "health checks of 3 container apps passed")]
     public void TheDatabaseNamesTheOneContainerAppThatPassesAndCountsTheRest(int count, string line)
     {
-        var payload = RuntimePayloadBuilder.Build(ContainerApps(count), null, Page, TimeZoneInfo.Utc, containerApps: _ => Probed(ContainerAppState.Healthy));
+        var payload = RuntimePayloadBuilder.Build(ContainerApps(count), new RuntimePayloadBuilder.RuntimeUpdate(null, Page, TimeZoneInfo.Utc, ContainerApps: _ => Probed(ContainerAppState.Healthy)));
         var database = payload.Nodes.Single(tile => tile.Alias == "sqldb");
 
         Assert.Equal(new RuntimeTileLine(line, "ok"), Assert.Single(database.Lines));
@@ -86,7 +86,7 @@ public class RuntimePayloadPluralTests
     [InlineData(3, "the container apps that use it")]
     public void TheDatabaseCountsTheContainerAppsThatAnsweredWithoutAHealthCheck(int count, string who)
     {
-        var payload = RuntimePayloadBuilder.Build(ContainerApps(count), null, Page, TimeZoneInfo.Utc, containerApps: _ => Probed(ContainerAppState.Responding, "/liveness"));
+        var payload = RuntimePayloadBuilder.Build(ContainerApps(count), new RuntimePayloadBuilder.RuntimeUpdate(null, Page, TimeZoneInfo.Utc, ContainerApps: _ => Probed(ContainerAppState.Responding, "/liveness")));
         var database = payload.Nodes.Single(tile => tile.Alias == "sqldb");
 
         Assert.Contains($"{who} answered without a health check", database.Title, StringComparison.Ordinal);
@@ -128,7 +128,7 @@ public class RuntimePayloadPluralTests
     {
         var (manifest, environment) = Origins(count);
 
-        var payload = RuntimePayloadBuilder.Build(manifest, environment, Page, TimeZoneInfo.Utc);
+        var payload = RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(environment, Page, TimeZoneInfo.Utc));
 
         for (var index = 1; index <= count; index++)
         {

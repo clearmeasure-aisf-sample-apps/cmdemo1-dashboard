@@ -77,7 +77,7 @@ public class RuntimeTileCharacterizationTests
         var manifest = Manifest("uat");
         var environment = Uat(standby: 0); // only the primary answers, so one web app names the database
         var node = manifest.Nodes.Single(n => n.Alias == "sqldb");
-        var tile = RuntimePayloadBuilder.Build(manifest, environment, Page, TimeZoneInfo.Utc).Nodes.Single(n => n.Alias == "sqldb");
+        var tile = RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(environment, Page, TimeZoneInfo.Utc)).Nodes.Single(n => n.Alias == "sqldb");
 
         Words(tile, "healthy", "Reachable", null, [("health check of westus3 passed", "ok")]);
         Assert.Equal(
@@ -99,7 +99,7 @@ public class RuntimeTileCharacterizationTests
     {
         var mail = new RuntimeNode("dep_mail", RuntimeNodeKind.Dependency, "Mail", null, "Mail");
         var manifest = Manifest("uat") with { Nodes = [.. Manifest("uat").Nodes, mail] };
-        var tile = RuntimePayloadBuilder.Build(manifest, Uat(), Page, TimeZoneInfo.Utc).Nodes.Single(n => n.Alias == "dep_mail");
+        var tile = RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(Uat(), Page, TimeZoneInfo.Utc)).Nodes.Single(n => n.Alias == "dep_mail");
 
         Words(tile, "neutral", "Not probed", null, [("no web app that uses it is checked", "muted")]);
         Assert.Equal("Mail: this page checks no web app that uses it.", tile.Title);
@@ -117,7 +117,7 @@ public class RuntimeTileCharacterizationTests
         const string Host = "ca-demo-uat-scorecard.graybush-1.southcentralus.azurecontainerapps.io";
         var app = new RuntimeNode("ca_scorecard", RuntimeNodeKind.ContainerApp, "ca-demo-uat-scorecard", new Uri($"https://{Host}"), "scorecard");
         var manifest = Manifest("uat") with { Nodes = [.. Manifest("uat").Nodes, app] };
-        var tile = RuntimePayloadBuilder.Build(manifest, Uat(), Page, TimeZoneInfo.Utc).Nodes.Single(n => n.Alias == "ca_scorecard");
+        var tile = RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(Uat(), Page, TimeZoneInfo.Utc)).Nodes.Single(n => n.Alias == "ca_scorecard");
 
         Words(tile, "checking", "Probing", "not probed yet", [(Host, "muted")]);
         Assert.StartsWith($"ca-demo-uat-scorecard ({Host}): Probing.", tile.Title, StringComparison.Ordinal);
@@ -139,7 +139,7 @@ public class RuntimeTileCharacterizationTests
             { "generated": "2026-10-04T21:20:00Z", "resources": { "nonprod": [
               { "id": "{{VaultId}}", "health": { "status": "available", "source": "resourceHealth", "checkedAt": "2026-10-04T21:20:00Z", "summary": "There aren't any known Azure platform problems affecting this key vault." } } ] } }
             """)!;
-        var tile = RuntimePayloadBuilder.Build(manifest, Uat(), Page, TimeZoneInfo.Utc, now: Now, resources: readings).Nodes.Single(n => n.Alias == "res_1");
+        var tile = RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(Uat(), Page, TimeZoneInfo.Utc, Now: Now, Resources: readings)).Nodes.Single(n => n.Alias == "res_1");
 
         Words(tile, "neutral", "Available", null, [("Resource Health, 40 min ago", "plain")]);
         Assert.StartsWith("kv-demo\n", tile.Title, StringComparison.Ordinal);
@@ -161,7 +161,7 @@ public class RuntimeTileCharacterizationTests
         Assert.Equal(Page.Host, node.Url!.Host);
         Assert.Equal(Page.Port, node.Url.Port);
 
-        var tile = RuntimePayloadBuilder.Build(manifest, Environment("tdd"), Page, TimeZoneInfo.Utc).Nodes.Single(n => n.Alias == "swa_dashboard");
+        var tile = RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(Environment("tdd"), Page, TimeZoneInfo.Utc)).Nodes.Single(n => n.Alias == "swa_dashboard");
 
         Words(tile, "neutral", "This page", null, [("serves this dashboard", "muted")]);
         Assert.Equal("swa-cmdemo2-tdd-dashboard (localhost) serves the page you are looking at.", tile.Title);

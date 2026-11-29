@@ -115,6 +115,23 @@ internal static class EnumVocabulary
         Assert.True(Of<T>(int.MaxValue).ToString() == "2147483647", $"{TypeName<T>()}: int.MaxValue says '{Of<T>(int.MaxValue)}'.");
     }
 
+    /// <summary>The whole claim for a closed, <see cref="int" /> backed vocabulary, said for the enum alone: the
+    /// ordered values, names, first and last are derived from the BCL - <see cref="Enum.GetValues{T}" /> and
+    /// <see cref="Enum.GetNames{T}" /> - and the declared vocabulary, the <see cref="int" /> underneath, no set, unset is
+    /// first, nothing outside defined, and outside values saying their number all fire in that order, each failure
+    /// naming the enum.</summary>
+    /// <typeparam name="T">The enum being pinned.</typeparam>
+    public static void AssertClosedIntVocabulary<T>() where T : struct, Enum
+    {
+        var values = Enum.GetValues<T>();
+        var names = Enum.GetNames<T>();
+
+        AssertWholeVocabulary(values, names, values[0]);
+        AssertUnderlyingTypeAndNotFlags<T>();
+        AssertNothingOutsideTheVocabularyIsDefined(values[0], values[^1]);
+        AssertSaysItsOwnNumberOutsideTheVocabulary(values[0], values[^1]);
+    }
+
     // ----- the declaration, said once -----
 
     /// <summary>The declaration, said once: the names, the values and the numbers a file hands are the ones the enum

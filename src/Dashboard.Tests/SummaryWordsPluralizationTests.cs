@@ -16,12 +16,12 @@ public class SummaryWordsPluralizationTests
     [InlineData(10, "All 10 nodes healthy")]
     [InlineData(1234, "All 1234 nodes healthy")]
     public void TheAllHealthySentenceTakesTheNounOfItsTotal(int total, string expected) =>
-        Assert.Equal(expected, SummaryWords.Text(SummaryLevel.AllHealthy, total, total, 0));
+        Assert.Equal(expected, SummaryWords.Text(HealthSummary.Of(total, total, 0)));
 
     /// <summary>An empty topology still says the plural, since a total of zero is not one.</summary>
     [Fact]
     public void TheEmptySentenceSaysThePlural() =>
-        Assert.Equal("No nodes in the topology", SummaryWords.Text(SummaryLevel.Empty, 0, 0, 0));
+        Assert.Equal("No nodes in the topology", SummaryWords.Text(HealthSummary.Of(0, 0, 0)));
 
     /// <summary>For a total of one, no level's sentence says "nodes"; for any total above one, every level's sentence
     /// that counts says "nodes" and never the bare singular.</summary>
@@ -33,9 +33,9 @@ public class SummaryWordsPluralizationTests
     {
         string[] sentences =
         [
-            SummaryWords.Text(SummaryLevel.AllHealthy, total, total, 0),
-            SummaryWords.Text(SummaryLevel.Problems, total, 0, 0),
-            SummaryWords.Text(SummaryLevel.Pending, total, 0, total),
+            SummaryWords.Text(HealthSummary.Of(total, total, 0)),
+            SummaryWords.Text(HealthSummary.Of(total, 0, 0)),
+            SummaryWords.Text(HealthSummary.Of(total, 0, total)),
         ];
 
         foreach (var sentence in sentences)
@@ -71,12 +71,12 @@ public class SummaryWordsPluralizationTests
     /// Count 0 is tested via the Empty level (0 nodes is never AllHealthy).
     /// </summary>
     [Theory]
-    [InlineData(SummaryLevel.Empty, 0, 0, 0, "No nodes in the topology")]
-    [InlineData(SummaryLevel.AllHealthy, 1, 1, 0, "The only node is healthy")]
-    [InlineData(SummaryLevel.AllHealthy, 2, 2, 0, "All 2 nodes healthy")]
-    [InlineData(SummaryLevel.AllHealthy, 1000, 1000, 0, "All 1000 nodes healthy")]
-    public void TheAllHealthySentenceRoutesThroughPlural(SummaryLevel level, int total, int healthy, int pending, string expected)
+    [InlineData(0, 0, 0, "No nodes in the topology")]
+    [InlineData(1, 1, 0, "The only node is healthy")]
+    [InlineData(2, 2, 0, "All 2 nodes healthy")]
+    [InlineData(1000, 1000, 0, "All 1000 nodes healthy")]
+    public void TheAllHealthySentenceRoutesThroughPlural(int total, int healthy, int pending, string expected)
     {
-        Assert.Equal(expected, SummaryWords.Text(level, total, healthy, pending));
+        Assert.Equal(expected, SummaryWords.Text(HealthSummary.Of(total, healthy, pending)));
     }
 }

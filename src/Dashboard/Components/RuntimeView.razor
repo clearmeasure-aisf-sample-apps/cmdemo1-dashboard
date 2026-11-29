@@ -434,17 +434,10 @@
 
         var environment = Shown;
         var shown = diagram.Manifest!.Environment;
-        var payload = RuntimeZoom.WithoutNameLinks(RuntimePayloadBuilder.Build(
-            diagram.Manifest!,
-            environment,
-            Page,
-            Zone,
-            Deploying,
-            Monitor.Deployments is null ? null : deployable => Monitor.NodeActivity(shown, deployable, Now, Zone),
-            Monitor.Delivery,
-            Now,
-            Monitor.ContainerAppStatusOf,
-            Monitor.ResourceHealth), _zoomable).ToJson();
+        var update = RuntimePayloadBuilder.FromMonitor(
+            Monitor, environment, Page, Zone, Now, Deploying,
+            Monitor.Deployments is null ? null : deployable => Monitor.NodeActivity(shown, deployable, Now, Zone));
+        var payload = RuntimeZoom.WithoutNameLinks(RuntimePayloadBuilder.Build(diagram.Manifest!, update), _zoomable).ToJson();
         if (payload == _lastPayload)
         {
             return;

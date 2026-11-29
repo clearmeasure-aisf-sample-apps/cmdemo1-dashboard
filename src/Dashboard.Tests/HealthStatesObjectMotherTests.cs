@@ -64,17 +64,17 @@ public class HealthStatesObjectMotherTests
     /// count, the pending count, in the order the record declares them, and the not healthy counted as the
     /// remainder the header weighs.</summary>
     [Theory]
-    [InlineData(0, 0, 0)]
-    [InlineData(1, 1, 0)]
-    [InlineData(3, 0, 3)]
-    [InlineData(7, 5, 2)]
-    [InlineData(11, 4, 3)]
-    public void TheSummaryTheCountsMakeIsTheRecordTheCountsStandOn(int total, int healthy, int pending)
+    [InlineData(0, 0, 0, 0)]
+    [InlineData(1, 1, 0, 0)]
+    [InlineData(3, 0, 3, 0)]
+    [InlineData(7, 5, 2, 0)]
+    [InlineData(11, 4, 3, 4)]
+    public void TheSummaryTheCountsMakeIsTheRecordTheCountsStandOn(int total, int healthy, int pending, int expected)
     {
         var summary = HealthStates.Summary(total, healthy, pending);
 
         Assert.Equal(HealthSummary.Of(total, healthy, pending), summary);
-        Assert.Equal(total - healthy - pending, summary.NotHealthy);
+        Assert.Equal(expected, summary.NotHealthy);
     }
 
     /// <summary>The summary the answers make is counted through <see cref="HealthSummary.Of" />: one total for

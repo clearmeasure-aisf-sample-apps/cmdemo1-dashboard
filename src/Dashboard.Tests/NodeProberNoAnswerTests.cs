@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using System.Net;
+using Microsoft.AspNetCore.Components.WebAssembly.Http;
 
 namespace Dashboard.Tests;
 
@@ -71,5 +73,68 @@ public class NodeProberNoAnswerTests
         Assert.Equal(
             "The browser could not read an answer: the network failed, or the node does not allow this origin (CORS).",
             result.Detail);
+    }
+
+    /// <summary>True for a request the browser makes without reading the answer (fetch mode no-cors).</summary>
+    private static bool NoCors(HttpRequestMessage request) =>
+        request.Options.TryGetValue(new HttpRequestOptionsKey<IDictionary<string, object>>("WebAssemblyFetchOptions"), out var options)
+        && options.TryGetValue("mode", out var mode)
+        && Equals(mode, "no-cors");
+
+    /// <summary>
+    /// corsRefused=false with a successful readable response: exactly one request, the request did not ask without
+    /// reading (not no-cors), and the answer is not opaque.
+    /// </summary>
+    [Fact]
+    public async Task AReadableAnswerIsOneRequestAndNotOpaque()
+    {
+        var handler = new StubHandler(_ => StubHandler.Answer(HttpStatusCode.OK, "Healthy"));
+
+        var answer = await Prober(handler).ProbeContainerAppAsync(Target, ProbeKind.Health, false, CancellationToken.None);
+
+        Assert.Single(handler.Requests);
+        Assert.False(answer.Opaque);
+        Assert.False(NoCors(handler.Requests[0]));
+    }
+
+    /// <summary>
+    /// corsRefused=false with a first response the browser cannot read - an HttpRequestException on the first request
+    /// only, then a readable answer: exactly two requests, the first not no-cors and the second no-cors, and the
+    /// answer is opaque.
+    /// </summary>
+    [Fact]
+    public async Task AFirstAskThatFailsIsAskedAgainWithoutReadingAndIsOpaque()
+    {
+        var calls = 0;
+        var handler = new StubHandler(_ =>
+        {
+            calls++;
+            return calls == 1
+                ? throw new HttpRequestException("TypeError: Failed to fetch")
+                : StubHandler.Answer(HttpStatusCode.OK);
+        });
+
+        var answer = await Prober(handler).ProbeContainerAppAsync(Target, ProbeKind.Health, false, CancellationToken.None);
+
+        Assert.True(handler.Requests.Count == 2);
+        Assert.True(answer.Opaque);
+        Assert.False(NoCors(handler.Requests[0]));
+        Assert.True(NoCors(handler.Requests[1]));
+    }
+
+    /// <summary>
+    /// corsRefused=true: the app is asked without reading at once - exactly one request, no-cors, and the answer is
+    /// opaque.
+    /// </summary>
+    [Fact]
+    public async Task ARefusedAppIsAskedWithoutReadingAtOnceAndIsOpaque()
+    {
+        var handler = new StubHandler(_ => StubHandler.Answer(HttpStatusCode.OK, "Healthy"));
+
+        var answer = await Prober(handler).ProbeContainerAppAsync(Target, ProbeKind.Health, true, CancellationToken.None);
+
+        Assert.Single(handler.Requests);
+        Assert.True(answer.Opaque);
+        Assert.True(NoCors(handler.Requests[0]));
     }
 }

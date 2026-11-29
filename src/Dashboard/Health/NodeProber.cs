@@ -89,40 +89,47 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
         new(HealthState.Unreachable, StatusCode: null, LatencyMs: null, checkedAt, Detail: detail);
 
     /// <summary>
-    /// Asks a container app (<see cref="ContainerAppProbe"/>) at its health path (<c>/_healthcheck</c> by default),
-    /// never the root page. An answer the browser may not read (the app does not allow this page's origin) is asked
-    /// again without reading it, so an app that answers is told from one that does not; with
-    /// <paramref name="corsRefused"/> it is asked that way at once, one request per probe. Never throws for a failing
-    /// app: no answer is an answer without a status. Only the caller's cancellation throws.
+    /// Asks a container app (<see cref="ContainerAppProbe"/>) at its health path (<c>/_healthcheck</c> by default), never
+    /// the root page, and selects one of two strategies by <paramref name="corsRefused"/>: with it, the opaque-only
+    /// ask (<see cref="ProbeOpaqueOnly"/>) runs at once, one request per probe; without it, the readable-then-opaque
+    /// ask (<see cref="ProbeReadableThenOpaque"/>) runs first, and its not-readable result is asked again without
+    /// reading. Never throws for a failing app: no answer is an answer without a status. Only the caller's
+    /// cancellation throws.
     /// </summary>
     public async Task<ContainerAppAnswer> ProbeContainerAppAsync(ContainerAppTarget target, ProbeKind probe, bool corsRefused, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(target);
         var path = target.PathFor(probe);
         var ask = new ContainerAppAsk(path, target.ReadsHealth(probe), ProbeUrl.Combine(target.Url, path), time.GetUtcNow());
+        var started = time.GetTimestamp();
 
-        if (!corsRefused && await AskReadableAsync(ask, cancellationToken) is { } answered)
-            return answered;
-
-        // Not readable: refused by CORS, or no answer at all. Asked without reading, the browser tells which.
-        return await AskOpaqueAsync(ask, cancellationToken);
+        // corsRefused asks without reading at once; otherwise the readable ask first, and its not-readable result
+        // is asked again without reading from the moment captured there.
+        return corsRefused
+            ? await ProbeOpaqueOnly(ask, started, cancellationToken)
+            : await ProbeReadableThenOpaque(ask, started, cancellationToken);
     }
 
     /// <summary>
-    /// The first ask of a container app: read the answer. A status read is the answer, and so is a wait that ended
-    /// with nothing (<see cref="ProbeDefaults.NoAnswerSentence" />); null when the browser could not read an answer
-    /// (<see cref="ProbeDefaults.NotReadable" />), which the opaque ask (<see cref="AskOpaqueAsync" />) then tells apart.
+    /// The readable-then-opaque ask of a container app: one request that reads the answer
+    /// (<see cref="HttpCompletionOption.ResponseContentRead" />), plus one more without reading
+    /// (<see cref="HttpCompletionOption.ResponseHeadersRead" /> with <see cref="BrowserRequestMode.NoCors" />) when
+    /// the first says the browser could not read one. The <paramref name="started" /> is the moment
+    /// <see cref="ProbeContainerAppAsync" /> captured and passed in, reset to the fresh moment taken where the re-ask
+    /// starts; a wait that ended before any answer came is the no-answer sentence
+    /// (<see cref="ProbeDefaults.NoAnswerSentence" />), not the not-readable one.
     /// </summary>
-    private async Task<ContainerAppAnswer?> AskReadableAsync(ContainerAppAsk ask, CancellationToken cancellationToken)
+    private async Task<ContainerAppAnswer> ProbeReadableThenOpaque(ContainerAppAsk ask, long started, CancellationToken caller)
     {
-        var started = time.GetTimestamp();
         var readable = await ProbeTransport.GetAsync(
             http,
             ask.Address,
             Timeout,
             time,
             HttpCompletionOption.ResponseContentRead,
-            caller: cancellationToken);
+            configure: null,
+            onLinkedToken: null,
+            caller: caller);
 
         if (readable.Failure is not { } failure)
         {
@@ -130,17 +137,27 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
             return ask.Answered(status, Elapsed(started), ContainerAppProbe.IsHealthyPayload(status, readable.Body));
         }
 
-        // The wait ended before any answer came; anything else is not readable and is asked again without reading.
-        return failure == ProbeDefaults.NotReadable ? null : ask.NoAnswer(ProbeDefaults.NoAnswerSentence(Timeout));
+        if (failure == ProbeDefaults.NotReadable)
+        {
+            // Not readable: asked again without reading, measuring the latency from the fresh moment.
+            started = time.GetTimestamp();
+            return await ProbeOpaqueOnly(ask, started, caller);
+        }
+
+        // The wait ended before any answer came.
+        return ask.NoAnswer(ProbeDefaults.NoAnswerSentence(Timeout));
     }
 
     /// <summary>
-    /// The ask without reading (no-cors): any answer at all is an opaque answer; a browser that still could not read
-    /// one means nothing answers at the address (<see cref="NothingAnswers" />), and a wait that ended is no answer.
+    /// The opaque-only ask of a container app: the single request without reading — the <see cref="ProbeTransport.GetAsync" />
+    /// send with <see cref="HttpCompletionOption.ResponseHeadersRead" /> and <see cref="BrowserRequestMode.NoCors" />,
+    /// no linked token. The <paramref name="started" /> is the moment <see cref="ProbeContainerAppAsync" /> passed in,
+    /// or the fresh moment <see cref="ProbeReadableThenOpaque" /> reset it to on its re-ask. The failure sentence is the
+    /// <see cref="NothingAnswers" /> word where the browser still could not read one, and the no-answer sentence
+    /// (<see cref="ProbeDefaults.NoAnswerSentence" />) where the wait ended.
     /// </summary>
-    private async Task<ContainerAppAnswer> AskOpaqueAsync(ContainerAppAsk ask, CancellationToken cancellationToken)
+    private async Task<ContainerAppAnswer> ProbeOpaqueOnly(ContainerAppAsk ask, long started, CancellationToken caller)
     {
-        var started = time.GetTimestamp();
         var opaque = await ProbeTransport.GetAsync(
             http,
             ask.Address,
@@ -149,7 +166,7 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
             HttpCompletionOption.ResponseHeadersRead,
             configure: request => request.SetBrowserRequestMode(BrowserRequestMode.NoCors),
             onLinkedToken: null,
-            caller: cancellationToken);
+            caller: caller);
 
         return opaque.Failure is { } failure
             ? ask.NoAnswer(failure == ProbeDefaults.NotReadable ? NothingAnswers : ProbeDefaults.NoAnswerSentence(Timeout))

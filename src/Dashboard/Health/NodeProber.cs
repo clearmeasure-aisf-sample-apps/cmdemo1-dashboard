@@ -182,11 +182,10 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
         ProbeTransport.GetAsync(http, address, Timeout, time, options, caller);
 
     /// <summary>
-    /// Starts the one-time courtesy version read, routed through the <see cref="VersionRead" /> spec like the other
-    /// courtesy reads: when it cannot be read, the node has no version, not a failure. It sends the no-wait
-    /// <see cref="ProbeTransport.GetAsync" /> with the probe's linked token, so the version read shares the probe's
-    /// one timeout and no second wait is created. Any failure, including the caller's own cancellation, is no
-    /// version, not a throw; the caller's cancellation still surfaces from <see cref="ProbeAsync" />'s
+    /// Starts the one-time courtesy version read, routed through the <see cref="VersionRead" /> spec on the probe's
+    /// linked token via <see cref="ReadOnLinkedToken{T}" />: when it cannot be read, the node has no version, not a
+    /// failure. Any failure, including the caller's own cancellation, is no version, not a throw; the caller's
+    /// cancellation still surfaces from <see cref="ProbeAsync" />'s
     /// <see cref="CancellationToken.ThrowIfCancellationRequested" /> after the version await. Nothing is sent when
     /// <paramref name="versionPath" /> is null.
     /// </summary>
@@ -195,10 +194,7 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
         if (versionPath is null)
             return null;
 
-        var outcome = await ProbeTransport.GetAsync(http, ProbeUrl.Combine(baseAddress, versionPath), HttpCompletionOption.ResponseContentRead, linkedToken);
-        return outcome.Failure is null && outcome.Status is { } status && VersionRead.Reads(status)
-            ? VersionRead.Parse(outcome.Body, time.GetUtcNow())?.Value
-            : null;
+        return (await ReadOnLinkedToken(ProbeUrl.Combine(baseAddress, versionPath), VersionRead, linkedToken))?.Value;
     }
 
     /// <summary>The node's version as a small value, so <see cref="OptionalRead{T}" /> (whose <c>T</c> is a class) can carry the string.</summary>
@@ -314,9 +310,31 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
 
         var outcome = await SendAsync(address, new ProbeTransport.ProbeSendOptions(HttpCompletionOption.ResponseContentRead), caller: cancellationToken);
 
-        return outcome.Failure is null && outcome.Status is { } status && spec.Reads(status)
+        return ParseRead(outcome, spec);
+    }
+
+    /// <summary>
+    /// The read of an optional JSON answer on the probe's pre-linked token: sends the no-wait
+    /// <see cref="ProbeTransport.GetAsync" /> (the overload without the node's own wait, creating no
+    /// <see cref="CancellationTokenSource" />, because <paramref name="linkedToken" /> already carries the probe's
+    /// wait — the one-timeout-at-most invariant) and parses the answer with the same classify-then-parse tail as
+    /// <see cref="ReadAsync{T}" />: null whenever it cannot be read.
+    /// </summary>
+    private async Task<T?> ReadOnLinkedToken<T>(Uri? address, OptionalRead<T> spec, CancellationToken linkedToken)
+        where T : class
+    {
+        if (address is null)
+            return null;
+
+        var outcome = await ProbeTransport.GetAsync(http, address, HttpCompletionOption.ResponseContentRead, linkedToken);
+
+        return ParseRead(outcome, spec);
+    }
+
+    /// <summary>The shared classify-then-parse tail of the reads: null on a failed answer, otherwise the <paramref name="spec"/> parses the body when its status rule accepts the status.</summary>
+    private T? ParseRead<T>(ProbeTransport.Outcome outcome, OptionalRead<T> spec) where T : class =>
+        outcome.Failure is null && outcome.Status is { } status && spec.Reads(status)
             ? spec.Parse(outcome.Body, time.GetUtcNow())
             : null;
-    }
 
 }

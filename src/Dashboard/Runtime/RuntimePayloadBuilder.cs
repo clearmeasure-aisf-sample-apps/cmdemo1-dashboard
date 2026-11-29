@@ -54,9 +54,9 @@ public static class RuntimePayloadBuilder
     // at a call site cannot silently split the page's vocabulary. "Not known" (the checks say nothing about it) and
     // "Not confirmed" (an entry speaks well of it, but nothing vouches for the speaker) are different words and keep
     // separate names. Three labels the vocabulary might have needed are not literals of this file at all: "Degraded"
-    // comes from the detailed health check's own words (HealthDetailText.Label), "Not known" is owned by
-    // HealthDetailText (#2055) just like "Degraded", and "Available" from Resource Health (ResourceHealthText.Label),
-    // each named in its own file. The lowercase words of a region mark (Region) and the state words at the JSON
+    // is owned by HealthDetailText.DegradedWord and comes from the detailed health check's own words
+    // (HealthDetailText.Label), "Not known" is owned by HealthDetailText (#2055) just like "Degraded" (#2430),
+    // and "Available" from Resource Health (ResourceHealthText.Label), each named in its own file. The lowercase words of a region mark (Region) and the state words at the JSON
     // boundary (RuntimeStateWords) are other vocabularies still, deliberately kept apart. The check-mark words a
 // detailed health check's entry carries (MarkOf) now live on RuntimeStateWords too, beside the tile, edge and region
 // words.

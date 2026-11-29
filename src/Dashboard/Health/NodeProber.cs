@@ -322,10 +322,9 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     /// for the health detail.
     /// </summary>
     private async Task<T?> ReadAsync<T>(Uri? address, OptionalRead<T> spec, CancellationToken cancellationToken)
-        where T : class
     {
         if (address is null)
-            return null;
+            return default;
 
         var outcome = await SendAsync(address, new ProbeTransport.ProbeSendOptions(HttpCompletionOption.ResponseContentRead), caller: cancellationToken);
 
@@ -340,10 +339,9 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     /// <see cref="ReadAsync{T}" />: null whenever it cannot be read.
     /// </summary>
     private async Task<T?> ReadOnLinkedToken<T>(Uri? address, OptionalRead<T> spec, CancellationToken linkedToken)
-        where T : class
     {
         if (address is null)
-            return null;
+            return default;
 
         var outcome = await ProbeTransport.GetAsync(http, address, HttpCompletionOption.ResponseContentRead, linkedToken);
 
@@ -351,9 +349,9 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     }
 
     /// <summary>The shared classify-then-parse tail of the reads: null on a failed answer, otherwise the <paramref name="spec"/> parses the body when its status rule accepts the status.</summary>
-    private T? ParseRead<T>(ProbeTransport.Outcome outcome, OptionalRead<T> spec) where T : class =>
+    private T? ParseRead<T>(ProbeTransport.Outcome outcome, OptionalRead<T> spec) =>
         outcome.Failure is null && outcome.Status is { } status && spec.Reads(status)
             ? spec.Parse(outcome.Body, time.GetUtcNow())
-            : null;
+            : default;
 
 }

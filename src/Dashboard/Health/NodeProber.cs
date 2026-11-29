@@ -271,24 +271,12 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     /// Only a 2xx answer is read; for the courtesy reads (telemetry, build, reports) a non-2xx means there is nothing
     /// to read. Contrast the status-agnostic read the health detail uses (<see cref="ReadAnyAsync{T}"/>).
     /// </summary>
-    private async Task<T?> ReadAsync<T>(
+    private Task<T?> ReadAsync<T>(
         Uri address,
         Func<string?, DateTimeOffset, T?> parse,
         CancellationToken cancellationToken)
         where T : class
-    {
-        var outcome = await ProbeTransport.GetAsync(
-            http,
-            address,
-            Timeout,
-            time,
-            HttpCompletionOption.ResponseContentRead,
-            cancellationToken);
-
-        return outcome.Failure is null && outcome.Status is >= 200 and < 300
-            ? parse(outcome.Body, time.GetUtcNow())
-            : null;
-    }
+        => ReadCoreAsync(address, status => status is >= 200 and < 300, parse, cancellationToken);
 
     /// <summary>
     /// The status-agnostic read, for the health detail only: the body is parsed whenever the browser read an answer
@@ -298,8 +286,22 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     /// a failing health check answers 503 with the same JSON a healthy one does, and that answer is the one worth
     /// reading.
     /// </summary>
-    private async Task<T?> ReadAnyAsync<T>(
+    private Task<T?> ReadAnyAsync<T>(
         Uri address,
+        Func<string?, DateTimeOffset, T?> parse,
+        CancellationToken cancellationToken)
+        where T : class
+        => ReadCoreAsync(address, _ => true, parse, cancellationToken);
+
+    /// <summary>
+    /// The one read core both courtesy reads share: the GET with the node's timeout, the body, the parse, and null
+    /// whenever the answer cannot be used (<see cref="ProbeTransport.Outcome.Failure" /> is not null, or the status
+    /// policy refuses the status). The status policy is the single deliberate difference the two reads keep — see
+    /// <see cref="ReadAsync{T}" /> and <see cref="ReadAnyAsync{T}" />.
+    /// </summary>
+    private async Task<T?> ReadCoreAsync<T>(
+        Uri address,
+        Func<int, bool> statusPolicy,
         Func<string?, DateTimeOffset, T?> parse,
         CancellationToken cancellationToken)
         where T : class
@@ -312,7 +314,7 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
             HttpCompletionOption.ResponseContentRead,
             cancellationToken);
 
-        return outcome.Failure is null
+        return outcome.Failure is null && statusPolicy(outcome.Status!.Value)
             ? parse(outcome.Body, time.GetUtcNow())
             : null;
     }

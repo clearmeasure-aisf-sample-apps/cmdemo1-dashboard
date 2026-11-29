@@ -1,20 +1,15 @@
-using System.Reflection;
-
 namespace Dashboard.Tests;
 
 /// <summary>
 /// The traffic sentence's "given up" part reads the probe's own clause (<c>ProbeDefaults.NoAnswerWithin</c>)
-/// for the traffic's wait, so a rewording of that clause reaches the traffic button too (#1740). <c>ProbeDefaults</c>
-/// is internal, so the clause is reached by reflection, as <see cref="ProbeDefaultsEdgeCaseTests" /> does.
+/// for the traffic's wait, so a rewording of that clause reaches the traffic button too (#1740).
 /// </summary>
 public class TrafficCountProbeClauseTests
 {
     [Fact]
     public void TheGivenUpPartIsTheProbeClauseForTheTrafficWait()
     {
-        var type = typeof(NodeProber).Assembly.GetType("Dashboard.Health.ProbeDefaults", throwOnError: true)!;
-        var method = type.GetMethod("NoAnswerWithin", BindingFlags.Public | BindingFlags.Static, [typeof(TimeSpan)])!;
-        var clause = (string)method.Invoke(null, [TimeSpan.FromSeconds(TrafficPlan.AnswerWithinSeconds)])!;
+        var clause = ProbeDefaults.NoAnswerWithin(TimeSpan.FromSeconds(TrafficPlan.AnswerWithinSeconds));
 
         Assert.Equal($"119 sent, 109 answered, 10 with {clause}", TrafficCount.From([119, 109, 0, 10, 0]).Counts);
     }
@@ -27,9 +22,7 @@ public class TrafficCountProbeClauseTests
     [Fact]
     public void TheGivenUpPartIsTheProbeClauseForThePlansDuration()
     {
-        var type = typeof(NodeProber).Assembly.GetType("Dashboard.Health.ProbeDefaults", throwOnError: true)!;
-        var method = type.GetMethod("NoAnswerWithin", BindingFlags.Public | BindingFlags.Static, [typeof(TimeSpan)])!;
-        var clause = (string)method.Invoke(null, [TrafficPlan.AnswerWithin])!;
+        var clause = ProbeDefaults.NoAnswerWithin(TrafficPlan.AnswerWithin);
 
         Assert.Equal($"119 sent, 109 answered, 10 with {clause}", TrafficCount.From([119, 109, 0, 10, 0]).Counts);
     }

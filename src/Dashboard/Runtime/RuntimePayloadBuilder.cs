@@ -143,6 +143,7 @@ public static class RuntimePayloadBuilder
     /// <param name="now">The moment of the update, for the age of a report; null leaves the reports out.</param>
     /// <param name="containerApps">What the page's probes saw of a container app; null before any probe.</param>
     /// <param name="resources">What Resource Health said of the system's resources; null without it.</param>
+    /// <remarks>Forwards to <see cref="Build(RuntimeManifest, RuntimeUpdate)"/>; removed once the remaining callers move.</remarks>
     public static RuntimePayload Build(
         RuntimeManifest manifest,
         EnvironmentStatus? environment,
@@ -155,8 +156,29 @@ public static class RuntimePayloadBuilder
         Func<ContainerAppTarget, ContainerAppStatus?>? containerApps = null,
         ResourceHealthReport? resources = null)
     {
+        return Build(manifest, new RuntimeUpdate(environment, page, zone, deployments, activity, delivery, now, containerApps, resources));
+    }
+
+    /// <summary>
+    /// The runtime payload from the monitor's current state: the same checks, serving decision and version
+    /// comparison the health view shows, mapped onto the diagram's elements by the manifest. The update carries
+    /// the environment, the dashboard's own address and the viewer's time zone, the moment of the update, and the
+    /// sources the monitor keeps.
+    /// </summary>
+    public static RuntimePayload Build(RuntimeManifest manifest, RuntimeUpdate update)
+    {
         ArgumentNullException.ThrowIfNull(manifest);
-        ArgumentNullException.ThrowIfNull(zone);
+        ArgumentNullException.ThrowIfNull(update);
+        ArgumentNullException.ThrowIfNull(update.Zone, "zone");
+        var environment = update.Environment;
+        var page = update.Page;
+        var zone = update.Zone;
+        var deployments = update.Deployments;
+        var activity = update.Activity;
+        var delivery = update.Delivery;
+        var now = update.Now;
+        var containerApps = update.ContainerApps;
+        var resources = update.Resources;
         var hourly = now is null ? null : delivery?.ContainerAppsOf(manifest.Environment);
         var health = new HealthSource(resources, now, zone);
         var probed = Probes(manifest, containerApps);
@@ -1087,4 +1109,28 @@ public static class RuntimePayloadBuilder
         };
     }
 
+    /// <summary>
+    /// The runtime view's update from the monitor's current state, as one value: the environment, the dashboard's
+    /// own address and the viewer's time zone, the moment of the update, and the sources the monitor keeps
+    /// (<see cref="Build(RuntimeManifest, RuntimeUpdate)"/>).
+    /// </summary>
+    /// <param name="Environment">The monitor's environment of the same name; null when the topology has none.</param>
+    /// <param name="Page">The dashboard's own address: the static site that serves it is "this page".</param>
+    /// <param name="Zone">The viewer's time zone, for the tooltips.</param>
+    /// <param name="Deployments">What is marked as being deployed in the environment, with <see cref="Deployables"/> as the deployables a mark may belong to; null without the file.</param>
+    /// <param name="Activity">The activity lines of a deployable in the environment (<see cref="DeploymentActivity.OfNode"/>) by its name; null without the file.</param>
+    /// <param name="Delivery">The delivery facts, with what the hourly health reports found for each container app; null without the file.</param>
+    /// <param name="Now">The moment of the update, for the age of a report; null leaves the reports out.</param>
+    /// <param name="ContainerApps">What the page's probes saw of a container app; null before any probe.</param>
+    /// <param name="Resources">What Resource Health said of the system's resources; null without it.</param>
+    public sealed record RuntimeUpdate(
+        EnvironmentStatus? Environment,
+        Uri? Page,
+        TimeZoneInfo Zone,
+        IReadOnlyList<DeploymentMark>? Deployments = null,
+        Func<string, IReadOnlyList<ActivityLine>>? Activity = null,
+        DeliveryReport? Delivery = null,
+        DateTimeOffset? Now = null,
+        Func<ContainerAppTarget, ContainerAppStatus?>? ContainerApps = null,
+        ResourceHealthReport? Resources = null);
 }

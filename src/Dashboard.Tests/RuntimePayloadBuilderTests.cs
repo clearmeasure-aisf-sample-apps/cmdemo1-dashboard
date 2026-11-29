@@ -36,7 +36,7 @@ public class RuntimePayloadBuilderTests
     }
 
     private static RuntimePayload Build(EnvironmentStatus? environment, string manifest = "uat") =>
-        RuntimePayloadBuilder.Build(Manifest(manifest), environment, Page, TimeZoneInfo.Utc);
+        RuntimePayloadBuilder.Build(Manifest(manifest), new RuntimePayloadBuilder.RuntimeUpdate(environment, Page, TimeZoneInfo.Utc));
 
     private static RuntimeTile Tile(RuntimePayload payload, string alias) => payload.Nodes.Single(tile => tile.Alias == alias);
 
@@ -210,7 +210,7 @@ public class RuntimePayloadBuilderTests
 
         // The container apps' tail: a failed check may be the app, so the cause is the app.
         var containerManifest = Shipped("uat");
-        var container = Tile(RuntimePayloadBuilder.Build(containerManifest, null, Page, TimeZoneInfo.Utc, containerApps: _ => HealthOf(ContainerAppState.Unhealthy, 503)), "sqldb");
+        var container = Tile(RuntimePayloadBuilder.Build(containerManifest, new RuntimePayloadBuilder.RuntimeUpdate(null, Page, TimeZoneInfo.Utc, ContainerApps: _ => HealthOf(ContainerAppState.Unhealthy, 503))), "sqldb");
         var containerName = containerManifest.Nodes.Single(node => node.Alias == "sqldb").Name;
         Assert.Equal(
             $"{containerName}: no container app that uses it passes its health check, so this page cannot tell whether it answers: the database or the app may be the cause.",
@@ -274,7 +274,7 @@ public class RuntimePayloadBuilderTests
             """)!;
 
     private static RuntimeTile ContainerTile(DeliveryReport? delivery, DateTimeOffset? now, ContainerAppStatus? probed = null) =>
-        Tile(RuntimePayloadBuilder.Build(WithContainerApp(), Uat(), Page, TimeZoneInfo.Utc, delivery: delivery, now: now, containerApps: _ => probed), "ca_scorecard");
+        Tile(RuntimePayloadBuilder.Build(WithContainerApp(), new RuntimePayloadBuilder.RuntimeUpdate(Uat(), Page, TimeZoneInfo.Utc, Delivery: delivery, Now: now, ContainerApps: _ => probed)), "ca_scorecard");
 
     private static string Reported(string result, DateTimeOffset at) =>
         $$"""[ { "name": "scorecard", "last": { "result": "{{result}}", "at": "{{TimeText.Iso(at)}}" }, "last24Hours": { "reports": 24, "healthy": 23 }, "last7Days": { "reports": 168, "healthy": 160 } } ]""";
@@ -407,7 +407,7 @@ public class RuntimePayloadBuilderTests
         var activity = new ActivityLine(ActivityKind.Deployed, "1.0.3 reached uat 4 min ago", "demo-scorecard 1.0.3 reached uat 4 min ago");
 
         var tile = Tile(
-            RuntimePayloadBuilder.Build(WithContainerApp(), Uat(), Page, TimeZoneInfo.Utc, [], _ => [activity], Delivery(Reported("healthy", Now.AddMinutes(-5))), Now),
+            RuntimePayloadBuilder.Build(WithContainerApp(), new RuntimePayloadBuilder.RuntimeUpdate(Uat(), Page, TimeZoneInfo.Utc, [], _ => [activity], Delivery(Reported("healthy", Now.AddMinutes(-5))), Now)),
             "ca_scorecard");
 
         Assert.Equal(
@@ -422,7 +422,7 @@ public class RuntimePayloadBuilderTests
         var app = new RuntimeNode("cax_1", RuntimeNodeKind.Other, "ca-ai-factory");
         var drawn = manifest with { Nodes = [.. manifest.Nodes, app] };
 
-        var tile = Tile(RuntimePayloadBuilder.Build(drawn, Uat(), Page, TimeZoneInfo.Utc), "cax_1");
+        var tile = Tile(RuntimePayloadBuilder.Build(drawn, new RuntimePayloadBuilder.RuntimeUpdate(Uat(), Page, TimeZoneInfo.Utc)), "cax_1");
 
         Assert.Equal(("neutral", "Not probed"), (tile.State, tile.Label));
         Assert.Empty(tile.Lines);
@@ -435,7 +435,7 @@ public class RuntimePayloadBuilderTests
     {
         var manifest = Manifest("uat") with { Edges = [.. Manifest("uat").Edges.Where(edge => edge.Kind != RuntimeEdgeKind.Sql)] };
 
-        var database = Tile(RuntimePayloadBuilder.Build(manifest, Uat(), Page, TimeZoneInfo.Utc), "sqldb");
+        var database = Tile(RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(Uat(), Page, TimeZoneInfo.Utc)), "sqldb");
 
         Assert.Equal(("neutral", "Not probed"), (database.State, database.Label));
         Assert.Equal(new RuntimeTileLine("not probed from the browser", "muted"), Assert.Single(database.Lines));
@@ -454,7 +454,7 @@ public class RuntimePayloadBuilderTests
     private static RuntimeTile ResourceTile(RuntimeNode node, ResourceHealthReport? report, DateTimeOffset? now = null)
     {
         var manifest = Manifest("uat");
-        return Tile(RuntimePayloadBuilder.Build(manifest with { Nodes = [.. manifest.Nodes, node] }, Uat(), Page, TimeZoneInfo.Utc, now: now ?? Now, resources: report), node.Alias);
+        return Tile(RuntimePayloadBuilder.Build(manifest with { Nodes = [.. manifest.Nodes, node] }, new RuntimePayloadBuilder.RuntimeUpdate(Uat(), Page, TimeZoneInfo.Utc, Now: now ?? Now, Resources: report)), node.Alias);
     }
 
     [Fact]
@@ -513,7 +513,7 @@ public class RuntimePayloadBuilderTests
             Nodes = [.. uat.Nodes.Select(node => node.Alias == "sqldb" ? node with { Ids = [$"{Group}/Microsoft.Sql/servers/sql-demo/databases/sqldb-cmdemo2-uat"] } : node)],
         };
 
-        var database = Tile(RuntimePayloadBuilder.Build(manifest, Uat(), Page, TimeZoneInfo.Utc, now: Now, resources: Readings()), "sqldb");
+        var database = Tile(RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(Uat(), Page, TimeZoneInfo.Utc, Now: Now, Resources: Readings())), "sqldb");
 
         Assert.Equal(("neutral", "Degraded"), (database.State, database.Label));
         Assert.Equal([("Resource Health, 40 min ago", "plain")], LinesOf(database));
@@ -526,7 +526,7 @@ public class RuntimePayloadBuilderTests
         var uat = Manifest("uat");
         var manifest = uat with { Nodes = [.. uat.Nodes.Select(node => node.Alias == "sqldb" ? node with { Ids = [$"{Group}/Microsoft.Sql/servers/sql-demo/databases/sqldb-cmdemo2-uat"] } : node)] };
 
-        var database = Tile(RuntimePayloadBuilder.Build(manifest, Uat(), Page, TimeZoneInfo.Utc, now: Now, resources: Readings()), "sqldb");
+        var database = Tile(RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(Uat(), Page, TimeZoneInfo.Utc, Now: Now, Resources: Readings())), "sqldb");
 
         Assert.Equal(("healthy", "Reachable"), (database.State, database.Label));
     }
@@ -537,7 +537,7 @@ public class RuntimePayloadBuilderTests
         var uat = Manifest("uat");
         var manifest = uat with { Nodes = [.. uat.Nodes.Select(node => node.Alias == "swa_dashboard" ? node with { Ids = [$"{Group}/Microsoft.KeyVault/vaults/kv-demo"] } : node)] };
 
-        var site = Tile(RuntimePayloadBuilder.Build(manifest, Uat(), Page, TimeZoneInfo.Utc, now: Now, resources: Readings()), "swa_dashboard");
+        var site = Tile(RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(Uat(), Page, TimeZoneInfo.Utc, Now: Now, Resources: Readings())), "swa_dashboard");
 
         Assert.Equal(("neutral", "Available"), (site.State, site.Label));
         Assert.Contains("the dashboard of this environment. This page does not check it.", site.Title, StringComparison.Ordinal);
@@ -564,7 +564,7 @@ public class RuntimePayloadBuilderTests
         var manifest = Manifest("uat");
 
         var tile = Tile(
-            RuntimePayloadBuilder.Build(manifest with { Nodes = [.. manifest.Nodes, app] }, Uat(), Page, TimeZoneInfo.Utc, delivery: Delivery(Reported("healthy", Now)), now: Now, containerApps: target => { asked = target; return null; }),
+            RuntimePayloadBuilder.Build(manifest with { Nodes = [.. manifest.Nodes, app] }, new RuntimePayloadBuilder.RuntimeUpdate(Uat(), Page, TimeZoneInfo.Utc, Delivery: Delivery(Reported("healthy", Now)), Now: Now, ContainerApps: target => { asked = target; return null; })),
             "cax_1");
 
         Assert.Equal(new ContainerAppTarget(app.Url!), asked);
@@ -606,7 +606,7 @@ public class RuntimePayloadBuilderTests
             ],
         };
 
-        var payload = RuntimePayloadBuilder.Build(manifest, Uat(), Page, TimeZoneInfo.Utc);
+        var payload = RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(Uat(), Page, TimeZoneInfo.Utc));
 
         var tile = Tile(payload, "app_ui_standby");
         Assert.Equal(("neutral", "Not checked"), (tile.State, tile.Label));
@@ -634,7 +634,7 @@ public class RuntimePayloadBuilderTests
             Nodes = [.. Manifest("uat").Nodes.Select(node => node.Alias == "fd_ui" ? node with { Url = null } : node)],
         };
 
-        var tile = Tile(RuntimePayloadBuilder.Build(manifest, Uat(), Page, TimeZoneInfo.Utc), "fd_ui");
+        var tile = Tile(RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(Uat(), Page, TimeZoneInfo.Utc)), "fd_ui");
 
         Assert.Equal(("neutral", "No address"), (tile.State, tile.Label));
         Assert.Equal(new RuntimeTileLine("endpoint not deployed yet", "muted"), Assert.Single(tile.Lines));
@@ -709,14 +709,14 @@ public class RuntimePayloadBuilderTests
         uat.Deployables[1].Nodes[0].Record(NoAnswer);
 
         // Seen from the site outside the cluster: the one in the cluster is checked, and answers.
-        var outside = RuntimePayloadBuilder.Build(manifest, uat, new Uri("https://status.example.net/"), TimeZoneInfo.Utc);
+        var outside = RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(uat, new Uri("https://status.example.net/"), TimeZoneInfo.Utc));
         Assert.Equal(("healthy", "Healthy"), (Tile(outside, "swa_dashboard").State, Tile(outside, "swa_dashboard").Label));
         Assert.Contains(Tile(outside, "swa_dashboard").Lines, line => line.Text.Contains("1.0.7", StringComparison.Ordinal));
         Assert.Equal("active", Edge(outside, "browser-to-swa_dashboard"));
         Assert.Equal("This page", Tile(outside, "swa_status").Label);
 
         // Seen from the site in the cluster: it is this page, and the one outside does not answer.
-        var inside = RuntimePayloadBuilder.Build(manifest, uat, new Uri("https://dashboard.uat.example.net/"), TimeZoneInfo.Utc);
+        var inside = RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(uat, new Uri("https://dashboard.uat.example.net/"), TimeZoneInfo.Utc));
         Assert.Equal("This page", Tile(inside, "swa_dashboard").Label);
         Assert.Equal("unreachable", Tile(inside, "swa_status").State);
         Assert.Equal("down", Edge(inside, "browser-to-swa_status"));
@@ -742,7 +742,7 @@ public class RuntimePayloadBuilderTests
                   "nodes": [ { "name": "uat/dashboard", "role": "primary", "url": "https://dashboard.uat.example.net" } ] } ] } ] }
             """).Topology!.Environments[0]);
         // No record on the node: the target stays pending, and the dashboard edge is the checking state.
-        var payload = RuntimePayloadBuilder.Build(manifest, uat, new Uri("https://status.example.net/"), TimeZoneInfo.Utc);
+        var payload = RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(uat, new Uri("https://status.example.net/"), TimeZoneInfo.Utc));
         var edge = payload.Edges.Single(edge => edge.Id == "browser-to-swa_dashboard");
         Assert.Equal("checking", edge.State);
         Assert.EndsWith($"The browser to uat/dashboard: {EdgeState.Checking.Sentence()}", edge.Title, StringComparison.Ordinal);
@@ -790,7 +790,7 @@ public class RuntimePayloadBuilderTests
             uat.Deployables[0].Nodes[0].Record(answered == 0 ? NoAnswer : Answer(answered));
         }
 
-        var payload = RuntimePayloadBuilder.Build(ClusterManifest, uat, Page, TimeZoneInfo.Utc);
+        var payload = RuntimePayloadBuilder.Build(ClusterManifest, new RuntimePayloadBuilder.RuntimeUpdate(uat, Page, TimeZoneInfo.Utc));
 
         var tile = Tile(payload, "app_ui_primary");
         Assert.Equal(state, tile.State);
@@ -817,7 +817,7 @@ public class RuntimePayloadBuilderTests
         var tdd = Environment("tdd");
         tdd.Deployables[0].Nodes[0].Record(Answer(503));
 
-        Assert.Equal(new RuntimeTileLine("primary: serves traffic", "serving"), Tile(RuntimePayloadBuilder.Build(ClusterManifest, uat, Page, TimeZoneInfo.Utc), "app_ui_primary").Lines[^1]);
+        Assert.Equal(new RuntimeTileLine("primary: serves traffic", "serving"), Tile(RuntimePayloadBuilder.Build(ClusterManifest, new RuntimePayloadBuilder.RuntimeUpdate(uat, Page, TimeZoneInfo.Utc)), "app_ui_primary").Lines[^1]);
 
         // The sample's tdd: one web app behind its Front Door endpoint.
         Assert.Equal(new RuntimeTileLine("primary: not serving", "plain"), Tile(Build(tdd, "tdd"), "app_ui_primary").Lines[^1]);
@@ -831,8 +831,8 @@ public class RuntimePayloadBuilderTests
         uat.Deployables[0].Nodes[0].Record(Answer(200));
         var unused = ClusterManifest with { Edges = [.. ClusterManifest.Edges.Where(edge => edge.Kind != RuntimeEdgeKind.Sql)] };
 
-        var reachable = Tile(RuntimePayloadBuilder.Build(ClusterManifest, uat, Page, TimeZoneInfo.Utc), "sqldb");
-        var notProbed = Tile(RuntimePayloadBuilder.Build(unused, uat, Page, TimeZoneInfo.Utc), "sqldb");
+        var reachable = Tile(RuntimePayloadBuilder.Build(ClusterManifest, new RuntimePayloadBuilder.RuntimeUpdate(uat, Page, TimeZoneInfo.Utc)), "sqldb");
+        var notProbed = Tile(RuntimePayloadBuilder.Build(unused, new RuntimePayloadBuilder.RuntimeUpdate(uat, Page, TimeZoneInfo.Utc)), "sqldb");
 
         Assert.Equal(("healthy", "Reachable"), (reachable.State, reachable.Label));
         Assert.Equal("sql-uat: reachable. The database takes no call from a browser; the health check of uat-ui connected to it (last 22:00:00).", reachable.Title);
@@ -855,7 +855,7 @@ public class RuntimePayloadBuilderTests
             { "project": "cmdemo2-ui", "environment": "tdd", "release": "2.4.44", "state": "queued", "since": "2026-10-04T21:59:00Z" }
             """);
 
-        var payload = RuntimePayloadBuilder.Build(Manifest("uat"), Uat(), Page, TimeZoneInfo.Utc, marks);
+        var payload = RuntimePayloadBuilder.Build(Manifest("uat"), new RuntimePayloadBuilder.RuntimeUpdate(Uat(), Page, TimeZoneInfo.Utc, marks));
 
         // Every node the manifest draws for the deployable: its web apps and its Front Door endpoint.
         const string Sentence = "deploying cmdemo2-ui 2.4.43 to uat (3 min so far)";
@@ -877,7 +877,7 @@ public class RuntimePayloadBuilderTests
 
         // Without the file, and for an environment nothing is deployed to, no node carries a mark.
         Assert.All(Build(Uat()).Nodes, tile => Assert.Null(tile.Deployment));
-        Assert.All(RuntimePayloadBuilder.Build(Manifest("uat"), Uat(), Page, TimeZoneInfo.Utc, []).Nodes, tile => Assert.Null(tile.Deployment));
+        Assert.All(RuntimePayloadBuilder.Build(Manifest("uat"), new RuntimePayloadBuilder.RuntimeUpdate(Uat(), Page, TimeZoneInfo.Utc, [])).Nodes, tile => Assert.Null(tile.Deployment));
 
         using var json = JsonDocument.Parse(payload.ToJson());
         var drawn = json.RootElement.GetProperty("nodes").EnumerateArray().Single(node => node.GetProperty("alias").GetString() == "fd_ui").GetProperty("deployment");
@@ -893,7 +893,7 @@ public class RuntimePayloadBuilderTests
             { "project": "cmdemo2-ui", "environment": "uat", "release": "2.4.43", "state": "waiting", "since": "2026-10-04T21:59:30Z" }
             """);
 
-        var mark = Tile(RuntimePayloadBuilder.Build(Manifest("uat"), Uat(), Page, TimeZoneInfo.Utc, marks), "app_ui_primary").Deployment;
+        var mark = Tile(RuntimePayloadBuilder.Build(Manifest("uat"), new RuntimePayloadBuilder.RuntimeUpdate(Uat(), Page, TimeZoneInfo.Utc, marks)), "app_ui_primary").Deployment;
 
         // Without an address of the task the dot is no link.
         Assert.Equal(
@@ -909,7 +909,7 @@ public class RuntimePayloadBuilderTests
         var dashboard = Deploying(Manifest("uat"), "cmdemo2", """
             { "project": "cmdemo2-dashboard", "environment": "uat", "release": "1.0.8", "state": "succeeded", "since": "2026-10-04T21:50:00Z", "finished": "2026-10-04T21:58:00Z" }
             """);
-        var payload = RuntimePayloadBuilder.Build(Manifest("uat"), Uat(), Page, TimeZoneInfo.Utc, dashboard);
+        var payload = RuntimePayloadBuilder.Build(Manifest("uat"), new RuntimePayloadBuilder.RuntimeUpdate(Uat(), Page, TimeZoneInfo.Utc, dashboard));
         Assert.Equal(new RuntimeDeployment("ended", "cmdemo2-dashboard 1.0.8 reached uat 2 min ago"), Tile(payload, "swa_dashboard").Deployment);
         Assert.All(CheckedAliases, alias => Assert.Null(Tile(payload, alias).Deployment));
 
@@ -926,10 +926,7 @@ public class RuntimePayloadBuilderTests
             []);
         var recorded = RuntimePayloadBuilder.Build(
             own,
-            null,
-            Page,
-            TimeZoneInfo.Utc,
-            Deploying(own, ActivityLines.Slug, """{ "project": "demo-web", "environment": "prod", "release": "3.1.0", "state": "queued", "since": "2026-10-04T21:59:30Z" }"""));
+            new RuntimePayloadBuilder.RuntimeUpdate(null, Page, TimeZoneInfo.Utc, Deploying(own, ActivityLines.Slug, """{ "project": "demo-web", "environment": "prod", "release": "3.1.0", "state": "queued", "since": "2026-10-04T21:59:30Z" }""")));
 
         Assert.Equal(new RuntimeDeployment("queued", "demo-web 3.1.0 is queued for prod (1 min so far)"), Tile(recorded, "site_web").Deployment);
         Assert.Equal("web-prod\ndemo-web 3.1.0 is queued for prod (1 min so far)", Tile(recorded, "site_web").Title);
@@ -951,7 +948,7 @@ public class RuntimePayloadBuilderTests
         Assert.All(marks, mark => Assert.Null(mark.Deployable));
 
         // No node is the system's, or a project's the diagram does not draw.
-        Assert.All(RuntimePayloadBuilder.Build(Manifest("uat"), Uat(), Page, TimeZoneInfo.Utc, marks).Nodes, tile => Assert.Null(tile.Deployment));
+        Assert.All(RuntimePayloadBuilder.Build(Manifest("uat"), new RuntimePayloadBuilder.RuntimeUpdate(Uat(), Page, TimeZoneInfo.Utc, marks)).Nodes, tile => Assert.Null(tile.Deployment));
     }
 
     [Fact]
@@ -980,7 +977,7 @@ public class RuntimePayloadBuilderTests
     public void AHealthyUiContainerAppIsTheOnlyAppThatSaysTheDatabaseIsReachable()
     {
         var manifest = Shipped("uat");
-        var payload = RuntimePayloadBuilder.Build(manifest, null, Page, TimeZoneInfo.Utc, containerApps: _ => HealthOf(ContainerAppState.Healthy));
+        var payload = RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(null, Page, TimeZoneInfo.Utc, ContainerApps: _ => HealthOf(ContainerAppState.Healthy)));
 
         var database = Tile(payload, "sqldb");
         Assert.Equal(("healthy", "Reachable"), (database.State, database.Label));
@@ -997,7 +994,7 @@ public class RuntimePayloadBuilderTests
     [Fact]
     public void BeforeTheContainerAppIsProbedTheDatabaseIsWaiting()
     {
-        var payload = RuntimePayloadBuilder.Build(Shipped("tdd"), null, Page, TimeZoneInfo.Utc);
+        var payload = RuntimePayloadBuilder.Build(Shipped("tdd"), new RuntimePayloadBuilder.RuntimeUpdate(null, Page, TimeZoneInfo.Utc));
         var database = Tile(payload, "sqldb");
 
         Assert.Equal(("checking", "Checking"), (database.State, database.Label));
@@ -1009,7 +1006,7 @@ public class RuntimePayloadBuilderTests
     [Fact]
     public void AnUnhealthyContainerAppDoesNotCallTheDatabaseDown()
     {
-        var payload = RuntimePayloadBuilder.Build(Shipped("uat"), null, Page, TimeZoneInfo.Utc, containerApps: _ => HealthOf(ContainerAppState.Unhealthy, 503));
+        var payload = RuntimePayloadBuilder.Build(Shipped("uat"), new RuntimePayloadBuilder.RuntimeUpdate(null, Page, TimeZoneInfo.Utc, ContainerApps: _ => HealthOf(ContainerAppState.Unhealthy, 503)));
 
         var database = Tile(payload, "sqldb");
         Assert.Equal(("neutral", "Not confirmed"), (database.State, database.Label));
@@ -1032,7 +1029,7 @@ public class RuntimePayloadBuilderTests
                 new RuntimeEdge("ca_worker-to-sqldb", "ca_worker", "sqldb", RuntimeEdgeKind.Sql),
             ]);
 
-        var database = Tile(RuntimePayloadBuilder.Build(manifest, null, Page, TimeZoneInfo.Utc, containerApps: _ => HealthOf(ContainerAppState.Healthy)), "sqldb");
+        var database = Tile(RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(null, Page, TimeZoneInfo.Utc, ContainerApps: _ => HealthOf(ContainerAppState.Healthy))), "sqldb");
 
         Assert.Equal(new RuntimeTileLine("health checks of 2 container apps passed", "ok"), Assert.Single(database.Lines));
         Assert.Contains("ca-ui, ca-worker", database.Title, StringComparison.Ordinal);
@@ -1047,7 +1044,7 @@ public class RuntimePayloadBuilderTests
     public void TheReachableDatabaseOfTheWebAppsAndOfTheContainerAppsIsSaidInTheSameSentence()
     {
         var web = Tile(Build(Uat()), "sqldb").Title;
-        var container = Tile(RuntimePayloadBuilder.Build(Shipped("uat"), null, Page, TimeZoneInfo.Utc, containerApps: _ => HealthOf(ContainerAppState.Healthy)), "sqldb").Title;
+        var container = Tile(RuntimePayloadBuilder.Build(Shipped("uat"), new RuntimePayloadBuilder.RuntimeUpdate(null, Page, TimeZoneInfo.Utc, ContainerApps: _ => HealthOf(ContainerAppState.Healthy))), "sqldb").Title;
 
         // The sentence with the names of its own diagram taken out: the two sample diagrams name the database and its
         // apps differently, so this is the part the two exits are required to agree on word for word.
@@ -1073,7 +1070,7 @@ public class RuntimePayloadBuilderTests
     public void TheReachableDatabaseOfTheWebAppsAndOfTheContainerAppsIsTheSameTileShape()
     {
         var web = Tile(Build(Uat()), "sqldb");
-        var container = Tile(RuntimePayloadBuilder.Build(Shipped("uat"), null, Page, TimeZoneInfo.Utc, containerApps: _ => HealthOf(ContainerAppState.Healthy)), "sqldb");
+        var container = Tile(RuntimePayloadBuilder.Build(Shipped("uat"), new RuntimePayloadBuilder.RuntimeUpdate(null, Page, TimeZoneInfo.Utc, ContainerApps: _ => HealthOf(ContainerAppState.Healthy))), "sqldb");
 
         // Both exits build one tile: healthy under the Reachable label, one ok line, no history; only the facts and the
         // words of the line and title may differ.

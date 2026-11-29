@@ -64,14 +64,14 @@ public sealed class RuntimePayloadBuilderEdgeCaseTests
     [Fact]
     public void BuildRefusesNoManifestAndNoZone()
     {
-        Assert.Equal("manifest", Assert.Throws<ArgumentNullException>(() => RuntimePayloadBuilder.Build(null!, null, null, TimeZoneInfo.Utc)).ParamName);
-        Assert.Equal("zone", Assert.Throws<ArgumentNullException>(() => RuntimePayloadBuilder.Build(Empty(), null, null, null!)).ParamName);
+        Assert.Equal("manifest", Assert.Throws<ArgumentNullException>(() => RuntimePayloadBuilder.Build(null!, new RuntimePayloadBuilder.RuntimeUpdate(null, null, TimeZoneInfo.Utc))).ParamName);
+        Assert.Equal("zone", Assert.Throws<ArgumentNullException>(() => RuntimePayloadBuilder.Build(Empty(), new RuntimePayloadBuilder.RuntimeUpdate(null, null, null!))).ParamName);
     }
 
     [Fact]
     public void AnEmptyManifestBuildsAnEmptyPayloadWithNoNames()
     {
-        var payload = RuntimePayloadBuilder.Build(Empty(), null, null, TimeZoneInfo.Utc);
+        var payload = RuntimePayloadBuilder.Build(Empty(), new RuntimePayloadBuilder.RuntimeUpdate(null, null, TimeZoneInfo.Utc));
 
         Assert.Empty(payload.Nodes);
         Assert.Empty(payload.Regions);
@@ -82,7 +82,7 @@ public sealed class RuntimePayloadBuilderEdgeCaseTests
     [Fact]
     public void APersonWithoutALinkIsNeitherATileNorAName()
     {
-        var payload = RuntimePayloadBuilder.Build(Of(Node("user", RuntimeNodeKind.Person)), null, null, TimeZoneInfo.Utc);
+        var payload = RuntimePayloadBuilder.Build(Of(Node("user", RuntimeNodeKind.Person)), new RuntimePayloadBuilder.RuntimeUpdate(null, null, TimeZoneInfo.Utc));
 
         Assert.Empty(payload.Nodes);
         Assert.Null(payload.Names);

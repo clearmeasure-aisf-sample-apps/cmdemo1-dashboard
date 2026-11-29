@@ -434,8 +434,7 @@
 
         var environment = Shown;
         var shown = diagram.Manifest!.Environment;
-        var payload = RuntimeZoom.WithoutNameLinks(RuntimePayloadBuilder.Build(
-            diagram.Manifest!,
+        var payload = RuntimeZoom.WithoutNameLinks(RuntimePayloadBuilder.Build(diagram.Manifest!, new RuntimePayloadBuilder.RuntimeUpdate(
             environment,
             Page,
             Zone,
@@ -444,7 +443,7 @@
             Monitor.Delivery,
             Now,
             Monitor.ContainerAppStatusOf,
-            Monitor.ResourceHealth), _zoomable).ToJson();
+            Monitor.ResourceHealth)), _zoomable).ToJson();
         if (payload == _lastPayload)
         {
             return;

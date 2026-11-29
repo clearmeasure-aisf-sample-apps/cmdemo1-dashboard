@@ -52,7 +52,7 @@ public sealed class RuntimeLoader(HttpClient http, TimeProvider time)
     public async Task<DatabaseLive?> ReadLiveDatabaseAsync(Uri source, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(source);
-        var outcome = await ProbeTransport.GetAsync(http, source, Timeout, time, new ProbeTransport.ProbeSendOptions(HttpCompletionOption.ResponseContentRead), cancellationToken);
+        var outcome = await ProbeTransport.GetAsync(http, new ProbeTransport.ProbeRequest(source, Completion: HttpCompletionOption.ResponseContentRead, Timeout: Timeout), time, cancellationToken);
         return outcome.Failure is null && outcome.Status is >= 200 and < 300
             ? DatabaseParser.ParseLive(outcome.Body)
             : null;
@@ -70,10 +70,8 @@ public sealed class RuntimeLoader(HttpClient http, TimeProvider time)
         {
             using var response = await ProbeTransport.SendAsync(
                 http,
-                address,
-                Timeout,
+                new ProbeTransport.ProbeRequest(address, Completion: HttpCompletionOption.ResponseContentRead, Timeout: Timeout),
                 time,
-                new ProbeTransport.ProbeSendOptions(HttpCompletionOption.ResponseContentRead),
                 cancellationToken);
             if (response.StatusCode == HttpStatusCode.NotFound)
             {
@@ -168,8 +166,8 @@ public sealed class RuntimeLoader(HttpClient http, TimeProvider time)
         {
             using var response = await ProbeTransport.SendAsync(
                 http,
-                address,
-                new ProbeTransport.ProbeSendOptions(HttpCompletionOption.ResponseContentRead),
+                new ProbeTransport.ProbeRequest(address, Completion: HttpCompletionOption.ResponseContentRead, NoWait: true),
+                null,
                 cancellationToken);
             if (!response.IsSuccessStatusCode)
             {

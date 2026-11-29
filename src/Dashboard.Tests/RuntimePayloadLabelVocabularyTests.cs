@@ -101,13 +101,6 @@ public class RuntimePayloadLabelVocabularyTests
     /// <summary>A line that says nothing to the compiler: it is allowed to quote a label word while it explains it.</summary>
     private static bool IsComment(string line) => line.TrimStart().StartsWith("//", StringComparison.Ordinal);
 
-    /// <summary>The lines of the two files that name the tile's label words: the builder, and the dependency tiles it shares them with.</summary>
-    private static string[] TileSourceLines =>
-    [
-        .. File.ReadAllLines(MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimePayloadBuilder.cs"))),
-        .. File.ReadAllLines(MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimeDependencyTiles.cs"))),
-        .. File.ReadAllLines(MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimeDatabaseTiles.cs"))),
-        .. File.ReadAllLines(MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimeFrontDoorTiles.cs"))),
-        .. File.ReadAllLines(MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimeWebAppTiles.cs"))),
-    ];
+    /// <summary>The lines of the files that name the tile's label words: the builder, and every tile family it shares them with (<see cref="RuntimeTileSources"/>).</summary>
+    private static string[] TileSourceLines => RuntimeTileSources.Lines();
 }

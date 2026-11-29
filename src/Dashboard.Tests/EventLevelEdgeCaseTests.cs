@@ -8,13 +8,11 @@ namespace Dashboard.Tests;
 /// here: the four levels as the numbers, the names and the order they are declared in, the unset level, nothing
 /// outside the four, the levels combined as numbers, and text that is or is not a level.
 /// <para>
-/// Nothing here reaches the network or asks a clock what time it is: every moment is one the test brings.
+/// Nothing here reaches the network or asks a clock what time it is: every moment is one the test brings, the shared <see cref="EventFixture.Now" />.
 /// </para>
 /// </summary>
 public class EventLevelEdgeCaseTests
 {
-    private static readonly DateTimeOffset Now = new(2026, 11, 19, 12, 0, 0, TimeSpan.Zero);
-
     // ----- The four levels, as the numbers they are -----
 
     /// <summary>The four levels in the order the enum declares them, on the numbers 0 to 3, of an <see cref="int" />
@@ -175,7 +173,7 @@ public class EventLevelEdgeCaseTests
     [Fact]
     public void AnEventKeepsTheLevelItIsGivenEvenOneOutsideTheFour()
     {
-        var info = new DashboardEvent(Now, EventKind.Health, default, null, null, string.Empty);
+        var info = EventFixture.Event(level: default);
         var outside = info with { Level = (EventLevel)99 };
 
         Assert.Equal(EventLevel.Info, info.Level);

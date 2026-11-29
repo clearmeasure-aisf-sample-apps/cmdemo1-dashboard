@@ -295,17 +295,19 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
 
     /// <summary>
     /// The build of the dashboard itself (<see cref="BuildInfo"/>): a file of the site the page is served from,
-    /// resolved from <paramref name="pageAddress"/> through <see cref="ProbeUrl.ResolveRelative"/> (the path is
+    /// resolved from <paramref name="pageAddress"/> through <see cref="NodePath.SiteAddressOf"/> (the path is
     /// taken from the site's root, as <c>topology.json</c> is, whatever it starts with; a path that names another
     /// site is no address, and nothing is read). The page's address is written here, not read from the client, so
     /// the client answers the resolved address like any other. A courtesy like a node's build: no file, or anything
     /// but the expected JSON, is no build facts.
     /// </summary>
-    public Task<BuildInfo?> ReadOwnBuildAsync(Uri pageAddress, string buildPath, CancellationToken cancellationToken)
+    public Task<BuildInfo?> ReadOwnBuildAsync(Uri pageAddress, NodePath buildPath, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(pageAddress);
-        ArgumentNullException.ThrowIfNull(buildPath);
-        return ReadAsync(ProbeUrl.ResolveRelative(pageAddress, buildPath), NodeReads.BuildRead, cancellationToken);
+        var resolved = buildPath.SiteAddressOf(pageAddress);
+        return resolved is null
+            ? Task.FromResult<BuildInfo?>(null)
+            : ReadAsync(resolved, NodeReads.BuildRead, cancellationToken);
     }
 
     /// <summary>The system's delivery facts (<see cref="DeliveryReport"/>), from the address the topology gives.</summary>
@@ -329,8 +331,7 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
         ReadAsync(address, NodeReads.ResourceHealthRead, cancellationToken);
 
     /// <summary>
-    /// The one read of an optional JSON answer, with the node's timeout: null whenever it cannot be read. No
-    /// <paramref name="address"/> (a relative path that named another site) is nothing to read and sends nothing. An
+    /// The one read of an optional JSON answer, with the node's timeout: null whenever it cannot be read. An
     /// answer the browser read is parsed only when the <paramref name="spec"/>'s status rule
     /// (<see cref="OptionalRead{T}.Reads"/>) accepts its status: 2xx for the status-gated courtesy reads, any status
     /// for the health detail.

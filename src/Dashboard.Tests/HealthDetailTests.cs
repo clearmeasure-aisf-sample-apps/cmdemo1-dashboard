@@ -184,8 +184,8 @@ public class HealthDetailTests
     {
         var prober = new NodeProber(new HttpClient(new StubHandler(Respond)), _time);
 
-        var failing = await prober.ReadHealthDetailAsync(new ProbeTarget(new Uri("https://uat-west.example.net"), DetailPath), CancellationToken.None);
-        var passing = await prober.ReadHealthDetailAsync(new ProbeTarget(new Uri("https://uat-east.example.net"), DetailPath), CancellationToken.None);
+        var failing = await prober.ReadHealthDetailAsync(new ProbeTarget(new Uri("https://uat-west.example.net"), new NodePath(DetailPath)), CancellationToken.None);
+        var passing = await prober.ReadHealthDetailAsync(new ProbeTarget(new Uri("https://uat-east.example.net"), new NodePath(DetailPath)), CancellationToken.None);
 
         Assert.Equal(["DataAccess", "LlmGateway"], failing!.NotHealthy.Select(entry => entry.Name));
         Assert.Equal(_time.GetUtcNow(), failing.ReadAt);
@@ -198,8 +198,8 @@ public class HealthDetailTests
         var offline = new NodeProber(new HttpClient(new StubHandler(_ => throw new HttpRequestException("TypeError: Failed to fetch"))), _time);
         var other = new NodeProber(new HttpClient(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.NotFound, "<html>404</html>"))), _time);
 
-        Assert.Null(await offline.ReadHealthDetailAsync(new ProbeTarget(new Uri("https://uat-west.example.net"), DetailPath), CancellationToken.None));
-        Assert.Null(await other.ReadHealthDetailAsync(new ProbeTarget(new Uri("https://uat-west.example.net"), DetailPath), CancellationToken.None));
+        Assert.Null(await offline.ReadHealthDetailAsync(new ProbeTarget(new Uri("https://uat-west.example.net"), new NodePath(DetailPath)), CancellationToken.None));
+        Assert.Null(await other.ReadHealthDetailAsync(new ProbeTarget(new Uri("https://uat-west.example.net"), new NodePath(DetailPath)), CancellationToken.None));
     }
 
     [Fact]
@@ -207,7 +207,7 @@ public class HealthDetailTests
     {
         var silent = new NodeProber(new HttpClient(new StubHandler((_, cancellation) => StubHandler.NeverAsync(cancellation))), _time);
 
-        var reading = silent.ReadHealthDetailAsync(new ProbeTarget(new Uri("https://uat-west.example.net"), DetailPath), CancellationToken.None);
+        var reading = silent.ReadHealthDetailAsync(new ProbeTarget(new Uri("https://uat-west.example.net"), new NodePath(DetailPath)), CancellationToken.None);
         await _time.AwaitTimerAndAdvance(NodeProber.DefaultTimeout);
 
         Assert.Null(await reading);

@@ -85,7 +85,7 @@ public sealed record DeploymentsReport(DateTimeOffset? Generated, IReadOnlyList<
             using var document = JsonDocument.Parse(json);
             var root = document.RootElement;
             return root.ValueKind == JsonValueKind.Object && root.TryGetProperty(DeploymentsList, out var list) && list.ValueKind == JsonValueKind.Array
-                ? new DeploymentsReport(JsonRead.Time(root, "generated"), [.. JsonRead.Items(root, DeploymentsList).Select(Deployment.Read).OfType<Deployment>()])
+                ? new DeploymentsReport(JsonRead.Generated(root), [.. JsonRead.Items(root, DeploymentsList).Select(Deployment.Read).OfType<Deployment>()])
                 {
                     Recent = ReadRecent(root),
                     Freezes = ReadFreezes(root),

@@ -74,7 +74,7 @@ public sealed record DeliveryReport(DateTimeOffset? Generated, IReadOnlyList<Del
                     HealthReports.Read(JsonRead.Section(environment.Element, "health"))))
                 .ToList();
             var failover = FailoverTest.Read(JsonRead.Section(root, "failover"));
-            return environments.Count == 0 && failover is null ? null : new DeliveryReport(JsonRead.Time(root, "generated"), environments, failover);
+            return environments.Count == 0 && failover is null ? null : new DeliveryReport(JsonRead.Generated(root), environments, failover);
         }
         catch (JsonException)
         {

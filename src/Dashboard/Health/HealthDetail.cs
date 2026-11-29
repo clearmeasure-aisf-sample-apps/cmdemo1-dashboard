@@ -116,18 +116,11 @@ public static class HealthDetailText
     private const double MillisecondsPerSecond = 1000;
 
     /// <summary>
-    /// The smallest duration shown in digits: below this <see cref="OneDecimalFormat" /> rounds to 0.1, so these
-    /// durations are said as <see cref="UnderSmallestShown" /> instead - half of 0.1, the tie to the format and the
-    /// word in the text is explicit here.
+    /// The smallest duration shown in digits: below this <see cref="TimeText.Tenth" /> rounds to 0.1, so these
+    /// durations are said as <see cref="UnderSmallestShown" /> instead - half of the last digit <see cref="TimeText.Tenth" />
+    /// shows, the tie to the format and the word in the text is explicit here.
     /// </summary>
     private const double SmallestShown = 0.05;
-
-    /// <summary>
-    /// The format <see cref="OneDecimal" /> says a duration in: at most one decimal, none for a whole number.
-    /// <see cref="SmallestShown" /> is half of its last digit, and <see cref="UnderSmallestShown" /> says the
-    /// durations below it.
-    /// </summary>
-    private const string OneDecimalFormat = "0.#";
 
     /// <summary>The word a duration under a second is said with: <c>42.1 ms</c>.</summary>
     private const string MillisecondsUnit = "ms";
@@ -223,12 +216,8 @@ public static class HealthDetailText
     /// <summary><c>42.1 ms</c>; under a tenth of a millisecond <c>under 0.1 ms</c>; from a second on <c>1.2 s</c>.</summary>
     public static string Duration(double milliseconds) =>
         milliseconds < SmallestShown ? UnderSmallestShown
-        : milliseconds < MillisecondsPerSecond ? OneDecimal(milliseconds, MillisecondsUnit)
-        : OneDecimal(milliseconds / MillisecondsPerSecond, TimeText.SecondsUnit);
-
-    /// <summary>A number to one decimal place in the invariant culture, with its unit: <c>42.1 ms</c>, <c>1.5 s</c>.</summary>
-    private static string OneDecimal(double value, string unit) =>
-        value.ToString(OneDecimalFormat, CultureInfo.InvariantCulture) + " " + unit;
+        : milliseconds < MillisecondsPerSecond ? TimeText.Tenth(milliseconds, MillisecondsUnit)
+        : TimeText.Tenth(milliseconds / MillisecondsPerSecond, TimeText.SecondsUnit);
 
     /// <summary>
     /// One short line for all entries: <c>4 checks healthy</c>; the one that is not, by name, <c>DataAccess

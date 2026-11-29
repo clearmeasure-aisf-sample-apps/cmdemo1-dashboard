@@ -50,13 +50,17 @@ public static class TimeText
     /// A length in one whole unit, truncated and in the invariant culture: <c>45 s</c>, <c>3 min</c>, <c>2 h</c>,
     /// <c>4 d</c> (<c>5 h</c> for five and a half hours). The one home of how a count of whole units is said, for
     /// <see cref="Span"/> and for <see cref="DeploymentText.Age"/>, each of which keeps its own unit boundaries. Its
-    /// one-decimal sibling is <see cref="Tenth"/>, which keeps the tenth rather than truncating to the whole unit. The
+    /// one-decimal sibling is <see cref="Tenth"/>, which keeps the tenth rather than truncating to the whole unit,
+    /// and its rounded sibling is <see cref="Rounded"/>, which rounds to the even whole instead of truncating. The
     /// unit words themselves live here too (<see cref="SecondsUnit"/>, <see cref="MinutesUnit"/>,
     /// <see cref="HoursUnit"/>, <see cref="DaysUnit"/>), shared with <see cref="DeliveryText.LeadTime"/> and
     /// <see cref="HealthDetailText.Duration"/>.
     /// </summary>
     internal static string Whole(double amount, string unit) =>
         string.Create(CultureInfo.InvariantCulture, $"{(int)amount} {unit}");
+
+    /// <summary>The format of a length rounded to its whole unit: no decimal, in the invariant culture: <c>60</c>, <c>0</c>.</summary>
+    private const string WholeFormat = "0";
 
     /// <summary>
     /// The format of a length said to its tenth: at most one decimal, and a whole number is written without it
@@ -69,11 +73,22 @@ public static class TimeText
     /// <c>1.5 s</c> - the number in <see cref="TenthFormat"/>, a space, then the unit. The one home of how a length is
     /// said to its tenth, the one-decimal counterpart of <see cref="Whole"/>, for <see cref="DeliveryText.LeadTime"/>
     /// (its hours and days arms) and the standby seconds of <see cref="DeliveryText.Failover"/>, each of which keeps
-    /// its own unit boundaries. The unit words are the shared words (<see cref="SecondsUnit"/>, <see cref="MinutesUnit"/>,
+    /// its own unit boundaries. Its rounded sibling is <see cref="Rounded"/>, which rounds to the even whole instead
+    /// of keeping the tenth. The unit words are the shared words (<see cref="SecondsUnit"/>, <see cref="MinutesUnit"/>,
     /// <see cref="HoursUnit"/>, <see cref="DaysUnit"/>).
     /// </summary>
     internal static string Tenth(double amount, string unit) =>
         string.Create(CultureInfo.InvariantCulture, $"{amount.ToString(TenthFormat, CultureInfo.InvariantCulture)} {unit}");
+
+    /// <summary>
+    /// A length rounded to whole units (<see cref="Math.Round" />, to even) in the invariant culture: <c>40 min</c>,
+    /// <c>60 min</c> for 0.9999 h, <c>-150 min</c> for -2.5 h, <c>-0 min</c> for a tiny negative, and <c>0 min</c> for
+    /// <see cref="double.Epsilon" /> - the number in <see cref="WholeFormat"/>, a space, then the unit. The one home of
+    /// how a length is rounded to its whole unit, the third sibling of <see cref="Whole"/> and <see cref="Tenth"/>, for
+    /// the minutes arm of <see cref="DeliveryText.LeadTime"/>, which keeps its own unit boundaries.
+    /// </summary>
+    internal static string Rounded(double amount, string unit) =>
+        string.Create(CultureInfo.InvariantCulture, $"{Math.Round(amount).ToString(WholeFormat, CultureInfo.InvariantCulture)} {unit}");
 
     /// <summary>
     /// A length said as a moment in the past: <c>3 min</c> → <c>3 min ago</c>. The one home of the <see cref="AgoSuffix"/>

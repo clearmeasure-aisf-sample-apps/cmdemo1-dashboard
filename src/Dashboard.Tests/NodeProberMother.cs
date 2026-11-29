@@ -17,9 +17,47 @@ public static class NodeProberMother
     /// <summary>The <see cref="ContainerAppTarget" /> of the well-known container app and its health path.</summary>
     public static readonly ContainerAppTarget Target = new(App, "/_healthcheck");
 
+    /// <summary>The address of the well-known <c>containers.json</c> report the NodeProber tests read.</summary>
+    public static readonly Uri Containers = new("https://raw.githubusercontent.com/org/demo-system/status/containers.json");
+
+    /// <summary>A version endpoint body: the node's version with its commit suffix.</summary>
+    public const string VersionJson = "{\"version\":\"2.4.21+0a1b2c3\"}";
+
+    /// <summary>The health-detail entries body the NodeProber tests answer with.</summary>
+    public const string HealthDetailJson =
+        """
+        {
+            "entries": [
+                { "name": "DataAccess", "status": "Unhealthy", "description": "Login failed", "durationMs": 42.1 },
+                { "name": "LlmGateway", "status": "Healthy" }
+            ]
+        }
+        """;
+
+    /// <summary>The telemetry body the NodeProber tests answer with.</summary>
+    public const string TelemetryJson =
+        """
+        {
+            "requests": { "perMinute": 12, "frontDoor": 9, "direct": 3, "errors": 1, "p95Ms": 88 },
+            "probes": { "perMinute": 4, "frontDoor": 2 },
+            "sql": { "perMinute": 30 },
+            "http": { "perMinute": 5 }
+        }
+        """;
+
+    /// <summary>What the page's Build writes beside <c>index.html</c>: the dashboard's own build facts body.</summary>
+    public const string OwnBuildFacts = "{ \"version\": \"1.0.57\", \"commit\": \"5c0ffee5c0ffee5c0ffee\", \"builtAt\": \"2026-10-04T20:00:00Z\"}";
+
+    /// <summary>A <c>containers.json</c> report body with one healthy reading.</summary>
+    public const string ContainersReport =
+        "{ \"generated\": \"2026-10-04T21:37:00Z\", \"resources\": { \"nonprod\": [ { \"id\": \"/s/kv\", \"health\": { \"status\": \"available\", \"source\": \"resourceHealth\", \"checkedAt\": \"2026-10-04T21:37:00Z\" } } ] } }";
+
     /// <summary>A fresh <see cref="SignallingTimeProvider" /> for the test to advance.</summary>
     internal static SignallingTimeProvider Time() => new();
 
     /// <summary>A <see cref="NodeProber" /> on the given handler and the given time provider.</summary>
     internal static NodeProber Prober(StubHandler handler, SignallingTimeProvider time) => new(new HttpClient(handler), time);
+
+    /// <summary>True for a request the browser makes without reading the answer (fetch mode no-cors).</summary>
+    internal static bool NoCors(HttpRequestMessage request) => Equals(NodeProberTests.FetchOption(request, "mode"), "no-cors");
 }

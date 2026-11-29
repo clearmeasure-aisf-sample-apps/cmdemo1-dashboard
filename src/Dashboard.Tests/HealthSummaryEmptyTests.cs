@@ -34,7 +34,7 @@ public class HealthSummaryEmptyTests
     public void TheEmptySummarySaysWhatTheHeaderShowed()
     {
         Assert.Equal("No nodes in the topology", HealthSummary.Empty.Text);
-        Assert.Equal("empty", SummaryWords.CssClass(HealthSummary.Empty.Level));
+        Assert.Equal("empty", SummaryWords.CssClass(HealthSummary.Empty));
     }
 
     /// <summary>The badge of the empty summary is pending while the topology loads, and unhealthy when it could not be read.</summary>
@@ -42,5 +42,5 @@ public class HealthSummaryEmptyTests
     [InlineData(false, HealthState.Pending)]
     [InlineData(true, HealthState.Unhealthy)]
     public void TheEmptySummaryBadgeFollowsTheErrors(bool hasErrors, HealthState expected) =>
-        Assert.Equal(expected, SummaryWords.BadgeState(HealthSummary.Empty.Level, hasErrors));
+        Assert.Equal(expected, SummaryWords.BadgeState(HealthSummary.Empty, hasErrors));
 }

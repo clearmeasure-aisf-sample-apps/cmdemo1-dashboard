@@ -192,6 +192,48 @@ public class NodeProberTests
             ? value
             : null;
 
+    // ---------------------------------------------------------------- the report reads: health detail whatever the status, telemetry on 2xx only
+
+    private const string HealthDetailJson = """
+        {
+            "entries": [
+                { "name": "DataAccess", "status": "Unhealthy", "description": "Login failed", "durationMs": 42.1 },
+                { "name": "LlmGateway", "status": "Healthy" }
+            ]
+        }
+        """;
+
+    private const string TelemetryJson = """
+        {
+            "requests": { "perMinute": 12, "frontDoor": 9, "direct": 3, "errors": 1, "p95Ms": 88 },
+            "probes": { "perMinute": 4, "frontDoor": 2 },
+            "sql": { "perMinute": 30 },
+            "http": { "perMinute": 5 }
+        }
+        """;
+
+    [Fact]
+    public async Task TheHealthDetailIsReadWhateverTheHttpStatus()
+    {
+        var handler = new StubHandler(_ => StubHandler.Answer(HttpStatusCode.ServiceUnavailable, HealthDetailJson));
+
+        var detail = await Prober(handler).ReadHealthDetailAsync(Node, "/_healthcheck/detailed", CancellationToken.None);
+
+        Assert.NotNull(detail);
+        Assert.Equal(2, detail.Entries.Count);
+        Assert.Equal(CheckState.Unhealthy, detail.Entries[0].State);
+        Assert.Equal("DataAccess", detail.Entries[0].Name);
+        Assert.Equal(CheckState.Healthy, detail.Entries[1].State);
+    }
+
+    [Fact]
+    public async Task TheTelemetryIsNotReadOnANonSuccessStatus()
+    {
+        var handler = new StubHandler(_ => StubHandler.Answer(HttpStatusCode.ServiceUnavailable, TelemetryJson));
+
+        Assert.Null(await Prober(handler).ReadTelemetryAsync(Node, "/_telemetry", CancellationToken.None));
+    }
+
     // ---------------------------------------------------------------- #1142: the dashboard's own build file, read from its own address
 
     /// <summary>What the page's Build writes beside <c>index.html</c>.</summary>

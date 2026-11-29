@@ -64,11 +64,11 @@ public sealed class RuntimeStatesTests
     [Fact]
     public void TheBuildersStateWordsAreTheWordsOfTheTileStates()
     {
-        Assert.Equal(RuntimeStateMapping.Healthy, TileState.Healthy.Word());
-        Assert.Equal(RuntimeStateMapping.Unhealthy, TileState.Unhealthy.Word());
-        Assert.Equal(RuntimeStateMapping.Unreachable, TileState.Unreachable.Word());
-        Assert.Equal(RuntimeStateMapping.Checking, TileState.Checking.Word());
-        Assert.Equal(RuntimeStateMapping.Neutral, TileState.Neutral.Word());
+        Assert.Equal(RuntimeStateWords.Healthy, TileState.Healthy.Word());
+        Assert.Equal(RuntimeStateWords.Unhealthy, TileState.Unhealthy.Word());
+        Assert.Equal(RuntimeStateWords.Unreachable, TileState.Unreachable.Word());
+        Assert.Equal(RuntimeStateWords.Checking, TileState.Checking.Word());
+        Assert.Equal(RuntimeStateWords.Neutral, TileState.Neutral.Word());
     }
 
     [Fact]
@@ -77,8 +77,8 @@ public sealed class RuntimeStatesTests
         Assert.Equal(RuntimeStateWords.Serving, RegionState.Serving.Word());
         Assert.Equal(RuntimeStateWords.Standby, RegionState.Standby.Word());
         Assert.Equal(RuntimeStateWords.Down, RegionState.Down.Word());
-        Assert.Equal(RuntimeStateMapping.Checking, RegionState.Checking.Word());
-        Assert.Equal(RuntimeStateMapping.Neutral, RegionState.Neutral.Word());
+        Assert.Equal(RuntimeStateWords.Checking, RegionState.Checking.Word());
+        Assert.Equal(RuntimeStateWords.Neutral, RegionState.Neutral.Word());
     }
 
     [Theory]

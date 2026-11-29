@@ -205,7 +205,7 @@ public static class RuntimePayloadBuilder
     /// </summary>
     private static HashSet<string?> ReachableRegions(IReadOnlyList<RuntimeNode> nodes, List<RuntimeTile> tiles) =>
         nodes
-            .Where(node => node.Kind == RuntimeNodeKind.Sql && tiles.Any(tile => tile.Alias == node.Alias && tile.State == RuntimeStateMapping.Healthy))
+            .Where(node => node.Kind == RuntimeNodeKind.Sql && tiles.Any(tile => tile.Alias == node.Alias && tile.State == RuntimeStateWords.Healthy))
             .Select(node => node.RegionAlias)
             .ToHashSet(StringComparer.Ordinal);
 
@@ -907,7 +907,7 @@ public static class RuntimePayloadBuilder
     /// </summary>
     private static RuntimeTileLine SingleNodeLine(TargetStatus target, bool serves) =>
         serves ? new RuntimeTileLine(ServesTraffic, RuntimeLineTone.Serving)
-        : target.State == HealthState.Pending ? new RuntimeTileLine(RuntimeStateMapping.Checking, RuntimeLineTone.Muted)
+        : target.State == HealthState.Pending ? new RuntimeTileLine(RuntimeStateWords.Checking, RuntimeLineTone.Muted)
         : new RuntimeTileLine(NotServing, RuntimeLineTone.Plain);
 
     /// <summary>A count of the last minute with its noun and the <see cref="PerMinute" /> mark, as in "120 req" per minute.</summary>
@@ -1011,6 +1011,25 @@ public static class RuntimePayloadBuilder
             { StatusCode: null } => ProbeDefaults.NoAnswer,
             _ => HistoryText.ResultFacts(last, PartSeparator),
         };
+
+        return new RuntimeTile(
+            node.Alias,
+            RuntimeStateMapping.StateOf(target.State),
+            HealthClassifier.Label(target.State),
+            facts,
+            lines,
+            HistoryWords(target),
+            CheckedTitle(ctx, node, target, note));
+    }
+
+    /// <summary>
+    /// The title of a checked node: its name and state label, its address, when its health check last found it
+    /// (with the probe's own detail where it has one), what its recent history says, and the optional note the
+    /// caller appends (#2528).
+    /// </summary>
+    private static string CheckedTitle(RuntimeTileContext ctx, RuntimeNode node, TargetStatus target, string? note)
+    {
+        var last = target.Last;
         var title = new List<string> { $"{node.Name}: {HealthClassifier.Label(target.State)}", target.Url.AbsoluteUri };
         if (last is not null)
         {
@@ -1023,15 +1042,12 @@ public static class RuntimePayloadBuilder
             title.Add(note);
         }
 
-        return new RuntimeTile(
-            node.Alias,
-            RuntimeStateMapping.StateOf(target.State),
-            HealthClassifier.Label(target.State),
-            facts,
-            lines,
-            [.. target.History.Select(result => RuntimeStateMapping.StateOf(result.State))],
-            string.Join('\n', title));
+        return string.Join('\n', title);
     }
+
+    /// <summary>The state words of a checked node's recent history, one per result (#2528).</summary>
+    private static IReadOnlyList<string> HistoryWords(TargetStatus target) =>
+        [.. target.History.Select(result => RuntimeStateMapping.StateOf(result.State))];
 
     /// <summary>
     /// The version a node runs. A web app's version leads to its release in Octopus Deploy, or else to the commit its

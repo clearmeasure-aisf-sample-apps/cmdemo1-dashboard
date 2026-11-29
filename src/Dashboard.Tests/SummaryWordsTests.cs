@@ -31,31 +31,32 @@ public class SummaryWordsTests
     /// is found, and pending while the checks run. When the topology could not be read, the badge is unhealthy
     /// regardless of the level.</summary>
     [Theory]
-    [InlineData(SummaryLevel.Empty, false, HealthState.Pending)]
-    [InlineData(SummaryLevel.Empty, true, HealthState.Unhealthy)]
-    [InlineData(SummaryLevel.Pending, false, HealthState.Pending)]
-    [InlineData(SummaryLevel.Pending, true, HealthState.Unhealthy)]
-    [InlineData(SummaryLevel.AllHealthy, false, HealthState.Healthy)]
-    [InlineData(SummaryLevel.AllHealthy, true, HealthState.Healthy)]
-    [InlineData(SummaryLevel.Problems, false, HealthState.Unhealthy)]
-    [InlineData(SummaryLevel.Problems, true, HealthState.Unhealthy)]
-    public void TheBadgeStateEachLevelSaysOfItself(SummaryLevel level, bool hasErrors, HealthState expected) =>
-        Assert.Equal(expected, SummaryWords.BadgeState(level, hasErrors));
+    [InlineData(0, 0, 0, false, HealthState.Pending)]
+    [InlineData(0, 0, 0, true, HealthState.Unhealthy)]
+    [InlineData(3, 1, 2, false, HealthState.Pending)]
+    [InlineData(3, 1, 2, true, HealthState.Unhealthy)]
+    [InlineData(3, 0, 3, false, HealthState.Pending)]
+    [InlineData(3, 0, 3, true, HealthState.Unhealthy)]
+    [InlineData(7, 7, 0, false, HealthState.Healthy)]
+    [InlineData(7, 7, 0, true, HealthState.Healthy)]
+    [InlineData(1, 1, 0, false, HealthState.Healthy)]
+    [InlineData(1, 1, 0, true, HealthState.Healthy)]
+    [InlineData(7, 5, 0, false, HealthState.Unhealthy)]
+    [InlineData(7, 5, 0, true, HealthState.Unhealthy)]
+    [InlineData(1, 0, 0, false, HealthState.Unhealthy)]
+    [InlineData(1, 0, 0, true, HealthState.Unhealthy)]
+    public void TheBadgeStateEachLevelSaysOfItself(int total, int healthy, int pending, bool hasErrors, HealthState expected) =>
+        Assert.Equal(expected, SummaryWords.BadgeState(HealthSummary.Of(total, healthy, pending), hasErrors));
 
     // ----- CssClass -----
 
     /// <summary>The summary's CSS class is a named word for each level, not the level's own name lowered: renaming a
     /// level would not rename the style. The four words are the ones the stylesheet matches, and nothing else.</summary>
     [Theory]
-    [InlineData(SummaryLevel.Empty, "empty")]
-    [InlineData(SummaryLevel.Pending, "pending")]
-    [InlineData(SummaryLevel.AllHealthy, "allhealthy")]
-    [InlineData(SummaryLevel.Problems, "problems")]
-    public void TheCssClassEachLevelSaysOfItself(SummaryLevel level, string expected) =>
-        Assert.Equal(expected, SummaryWords.CssClass(level));
-
-    /// <summary>A level that is not one of the four is refused by <see cref="SummaryWords.CssClass" />.</summary>
-    [Fact]
-    public void ACssClassForALevelThatIsNotOneOfTheFourIsRefused() =>
-        Assert.Throws<ArgumentOutOfRangeException>(() => SummaryWords.CssClass((SummaryLevel)9));
+    [InlineData(0, 0, 0, "empty")]
+    [InlineData(3, 1, 2, "pending")]
+    [InlineData(7, 7, 0, "allhealthy")]
+    [InlineData(7, 5, 0, "problems")]
+    public void TheCssClassEachLevelSaysOfItself(int total, int healthy, int pending, string expected) =>
+        Assert.Equal(expected, SummaryWords.CssClass(HealthSummary.Of(total, healthy, pending)));
 }

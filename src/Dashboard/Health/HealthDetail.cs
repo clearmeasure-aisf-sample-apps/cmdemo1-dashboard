@@ -148,8 +148,13 @@ public static class HealthDetailText
     /// </summary>
     internal const string NotKnown = "Not known";
 
-    /// <summary>The word for <see cref="CheckState.Degraded" />.</summary>
-    private const string DegradedWord = "Degraded";
+    /// <summary>
+    /// The word for <see cref="CheckState.Degraded" />: <c>Degraded</c>. Owned by <see cref="HealthDetailText" /> so
+    /// that <c>ResourceHealthText</c> reads it from here instead of writing its own copy (#2430), the way
+    /// <see cref="NotKnown" /> is shared since #2055, so a degraded box on the Resource Health line and a degraded check
+    /// on the health tile cannot drift apart.
+    /// </summary>
+    internal const string DegradedWord = "Degraded";
 
     /// <summary>The lead words of <see cref="Failed" />'s sentence, before the list of the entries that failed.</summary>
     private const string NotHealthyLead = "Not healthy: ";

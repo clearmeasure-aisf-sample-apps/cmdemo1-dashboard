@@ -166,7 +166,7 @@ public static class ResourceHealthText
     public const string Source = "Azure Resource Health, read hourly by the pipeline (workflow delivery, as the system's Reader identity); this page does not ask Azure.";
 
     private const string Unavailable = "Unavailable";
-    private const string Degraded = "Degraded";
+    private const string Degraded = HealthDetailText.DegradedWord;
     private const string NotKnown = HealthDetailText.NotKnown;
     private const string Provisioned = "Provisioned";
     private const string Available = "Available";

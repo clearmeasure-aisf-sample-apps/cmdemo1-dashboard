@@ -157,15 +157,13 @@ public class SummaryLevelEdgeCaseTests
         Assert.Equal(level, summary.Level);
     }
 
-    /// <summary>Counts that do not add up are kept as given: a healthy count above the total leaves
-    /// <c>NotHealthy</c> negative, and the level still falls on the pending branch, exactly as the siblings pin
-    /// their degenerate cases.</summary>
+    /// <summary>Counts that do not add up are refused: the record refuses a healthy count above the total instead of
+    /// reading it as <c>Pending</c>, naming the <c>pending</c> parameter it cannot hold.</summary>
     [Fact]
-    public void CountsThatDoNotAddUpAreKeptAsGivenAndStillReadAsPending()
+    public void CountsThatDoNotAddUpAreRefused()
     {
-        var summary = new HealthSummary(10, 20, 5);
+        var fault = Assert.Throws<ArgumentOutOfRangeException>(() => new HealthSummary(10, 20, 5));
 
-        Assert.Equal(-15, summary.NotHealthy);
-        Assert.Equal(SummaryLevel.Pending, summary.Level);
+        Assert.Equal("pending", fault.ParamName);
     }
 }

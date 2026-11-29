@@ -36,7 +36,7 @@ public class HealthSummaryNotHealthyOfTests
     [InlineData(1, 0, 0)]
     [InlineData(7, 7, 0)]
     [InlineData(3, 1, 1)]
-    [InlineData(10, 20, 5)]
+    [InlineData(10, 3, 1)]
     [InlineData(100, 30, 10)]
     public void NotHealthyPropertyEqualsNotHealthyOfForTheSameCounts(int total, int healthy, int pending)
     {

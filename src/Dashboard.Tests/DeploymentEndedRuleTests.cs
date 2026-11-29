@@ -32,7 +32,7 @@ public class DeploymentEndedRuleTests
     {
         var report = Parse(recent: $$"""{ "project": "demo-ui", "environment": "uat", "release": "{{Release}}", "result": "{{word}}", "finished": "{{Finished}}" }""");
 
-        var line = Assert.Single(DeploymentActivity.OfNode(report, "uat", Slug, "ui", Now, TimeZoneInfo.Utc));
+        var line = Assert.Single(DeploymentActivity.OfNode(report, new DeploymentSubject(Slug, "uat"), "ui", Now, TimeZoneInfo.Utc));
         Assert.Equal(kind, line.Kind);
         Assert.Equal(text, line.Text);
         Assert.Contains(sentenceOfTheEnd, line.Title);
@@ -51,7 +51,7 @@ public class DeploymentEndedRuleTests
     {
         var report = Parse(recent: $$"""{ "project": "demo-ui", "environment": "uat", "release": "{{Release}}", "result": "{{word}}", "finished": "{{Finished}}" }""");
 
-        var line = Assert.Single(DeploymentActivity.OfNode(report, "uat", Slug, "ui", Now, TimeZoneInfo.Utc));
+        var line = Assert.Single(DeploymentActivity.OfNode(report, new DeploymentSubject(Slug, "uat"), "ui", Now, TimeZoneInfo.Utc));
         Assert.Equal(ActivityKind.Canceled, line.Kind);
         Assert.Contains($" {word} 5 h ago", line.Text);
     }
@@ -67,7 +67,7 @@ public class DeploymentEndedRuleTests
     {
         var report = Parse(recent: $$"""{ "project": "demo-ui", "environment": "uat", "release": "{{Release}}", "result": "{{word}}", "finished": "{{Finished}}" }""");
 
-        var line = Assert.Single(DeploymentActivity.OfNode(report, "uat", Slug, "ui", Now, TimeZoneInfo.Utc));
+        var line = Assert.Single(DeploymentActivity.OfNode(report, new DeploymentSubject(Slug, "uat"), "ui", Now, TimeZoneInfo.Utc));
         Assert.Equal(ActivityKind.Canceled, line.Kind);
         Assert.Contains($" {word} 5 h ago", line.Text);
     }

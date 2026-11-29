@@ -49,8 +49,8 @@ public class DeploymentFreezeFromInvariantTests
             """)!;
         Assert.Null(Assert.Single(report.Freezes).From);
 
-        var node = Assert.Single(DeploymentActivity.OfNode(report, "prod", "demo", "ui", Now, Utc));
-        var environment = Assert.Single(DeploymentActivity.OfEnvironment(report, "prod", report.Marks("prod", "demo", Ui, Now), Now, Utc));
+        var node = Assert.Single(DeploymentActivity.OfNode(report, new DeploymentSubject("demo", "prod"), "ui", Now, Utc));
+        var environment = Assert.Single(DeploymentActivity.OfEnvironment(report, new DeploymentSubject("demo", "prod"), report.Marks(new DeploymentSubject("demo", "prod"), Ui, Now), Now, Utc));
 
         Assert.Equal(ActivityKind.Frozen, node.Kind);
         Assert.StartsWith("frozen until ", node.Text, StringComparison.Ordinal);
@@ -68,8 +68,8 @@ public class DeploymentFreezeFromInvariantTests
               "freezes": [ { "name": "prod weekend", "to": "2026-10-12T00:00:00Z", "active": false, "environments": [ "prod" ], "projects": [ "demo-ui" ] } ] }
             """)!;
 
-        Assert.Empty(DeploymentActivity.OfNode(report, "prod", "demo", "ui", Now, Utc));
-        Assert.Empty(DeploymentActivity.OfEnvironment(report, "prod", report.Marks("prod", "demo", Ui, Now), Now, Utc));
+        Assert.Empty(DeploymentActivity.OfNode(report, new DeploymentSubject("demo", "prod"), "ui", Now, Utc));
+        Assert.Empty(DeploymentActivity.OfEnvironment(report, new DeploymentSubject("demo", "prod"), report.Marks(new DeploymentSubject("demo", "prod"), Ui, Now), Now, Utc));
     }
 
     [Fact]

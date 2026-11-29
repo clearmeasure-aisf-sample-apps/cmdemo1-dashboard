@@ -24,7 +24,7 @@ public class DeploymentActivityBriefWordsTests
         var startedByPart = startedBy is null ? string.Empty : $", \"startedBy\": \"{startedBy}\"";
         var json = $$"""{ "deployments": [ ], "recent": [ { "project": "demo-ui", "release": "2.4.43", "environment": "uat", "result": "{{result}}", "finished": "2026-10-09T07:00:00Z"{{startedByPart}} } ], "freezes": [ ], "missing": [] }""";
         var report = DeploymentsReport.Parse(json)!;
-        return Assert.Single(DeploymentActivity.OfNode(report, "uat", Slug, "ui", Now, TimeZoneInfo.Utc));
+        return Assert.Single(DeploymentActivity.OfNode(report, new DeploymentSubject(Slug, "uat"), "ui", Now, TimeZoneInfo.Utc));
     }
 
     [Fact]

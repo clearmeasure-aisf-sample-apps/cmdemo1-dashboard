@@ -283,8 +283,8 @@ public static class DeploymentActivity
     /// they stand on is both. Empty where the file has nothing about it, and for a file from before the lists
     /// (<see cref="DeploymentsReport.SaysActivity"/>): such a file is drawn as it was, with the dot alone.
     /// </summary>
-    /// <param name="slug">The system's slug: the deployable's Octopus project is <c>&lt;slug&gt;-&lt;deployable&gt;</c>.</param>
-    public static IReadOnlyList<ActivityLine> OfNode(DeploymentsReport report, string environment, string slug, string deployable, DateTimeOffset now, TimeZoneInfo zone)
+    /// <param name="subject">The system's slug and the environment the node stands in: the deployable's Octopus project is <c>&lt;slug&gt;-&lt;deployable&gt;</c>.</param>
+    public static IReadOnlyList<ActivityLine> OfNode(DeploymentsReport report, DeploymentSubject subject, string deployable, DateTimeOffset now, TimeZoneInfo zone)
     {
         ArgumentNullException.ThrowIfNull(report);
         ArgumentNullException.ThrowIfNull(zone);
@@ -293,13 +293,13 @@ public static class DeploymentActivity
             return [];
         }
 
-        var project = $"{slug}-{deployable}";
+        var project = subject.ProjectOf(deployable);
 
         // The order of the lines, said once: what is in flight (a wait first), then the freezes, then the last that ended.
         return OnNode([
-            .. MarkLines(report, environment, project, now),
-            .. FreezeLines(report, environment, project, now, zone),
-            .. LastLines(report, environment, project, now, zone),
+            .. MarkLines(report, subject.Environment, project, now),
+            .. FreezeLines(report, subject.Environment, project, now, zone),
+            .. LastLines(report, subject.Environment, project, now, zone),
         ]);
     }
 
@@ -334,12 +334,14 @@ public static class DeploymentActivity
     /// deployment to it that ended, unless a mark already says that one. The lines name the project. Empty where the
     /// file has neither.
     /// </summary>
+    /// <param name="subject">The system's slug and the environment the lines follow under.</param>
     /// <param name="marks">The marks shown above the lines (<see cref="DeploymentsReport.Marks"/>).</param>
-    public static IReadOnlyList<ActivityLine> OfEnvironment(DeploymentsReport report, string environment, IReadOnlyList<DeploymentMark> marks, DateTimeOffset now, TimeZoneInfo zone)
+    public static IReadOnlyList<ActivityLine> OfEnvironment(DeploymentsReport report, DeploymentSubject subject, IReadOnlyList<DeploymentMark> marks, DateTimeOffset now, TimeZoneInfo zone)
     {
         ArgumentNullException.ThrowIfNull(report);
         ArgumentNullException.ThrowIfNull(marks);
         ArgumentNullException.ThrowIfNull(zone);
+        var environment = subject.Environment;
         var lines = new List<ActivityLine>();
         var freezes = Freezes(report, environment, null, now);
         if (freezes.Count > 0)

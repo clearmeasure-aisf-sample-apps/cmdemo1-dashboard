@@ -51,22 +51,22 @@ public sealed record DeploymentsReport(DateTimeOffset? Generated, IReadOnlyList<
     /// until <see cref="EndedFor"/> after it did. The one a person has to act on comes first (waiting), then
     /// executing and queued, then what ended: failed, canceled, succeeded.
     /// </summary>
-    /// <param name="slug">
-    /// The system's slug: the Octopus project of a deployable is <c>&lt;slug&gt;-&lt;deployable&gt;</c>, and
-    /// <c>&lt;slug&gt;-system</c> is the system's own.
+    /// <param name="subject">
+    /// The system's slug and the environment the marks are read for: the Octopus project of a deployable is
+    /// <c>&lt;slug&gt;-&lt;deployable&gt;</c>, and <c>&lt;slug&gt;-system</c> is the system's own.
     /// </param>
     /// <param name="deployables">
     /// The deployables a mark may belong to: those of the topology's environment, or those a diagram draws a node of.
     /// </param>
-    public IReadOnlyList<DeploymentMark> Marks(string environment, string slug, IEnumerable<string> deployables, DateTimeOffset now)
+    public IReadOnlyList<DeploymentMark> Marks(DeploymentSubject subject, IEnumerable<string> deployables, DateTimeOffset now)
     {
-        ArgumentNullException.ThrowIfNull(slug);
+        ArgumentNullException.ThrowIfNull(subject.Slug, "slug");
         ArgumentNullException.ThrowIfNull(deployables);
         var known = deployables.ToList();
         return [.. Deployments
-            .Where(deployment => string.Equals(deployment.Environment, environment, StringComparison.OrdinalIgnoreCase) && deployment.IsMarkedAt(now))
+            .Where(deployment => string.Equals(deployment.Environment, subject.Environment, StringComparison.OrdinalIgnoreCase) && deployment.IsMarkedAt(now))
             .OrderBy(Rank)
-            .Select(deployment => DeploymentMark.Of(deployment, slug, known, now))];
+            .Select(deployment => DeploymentMark.Of(deployment, subject.Slug, known, now))];
     }
 
     /// <summary>

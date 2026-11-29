@@ -484,11 +484,11 @@ public static class ActivityLines
 
     /// <summary>The lines a node of the report says for the environment and the deployable named, at the moment named or at <see cref="Now" /> in <see cref="Utc" />.</summary>
     public static IReadOnlyList<ActivityLine> Node(DeploymentsReport report, string environment, string deployable = "ui", DateTimeOffset? now = null) =>
-        DeploymentActivity.OfNode(report, environment, Slug, deployable, now ?? Now, Utc);
+        DeploymentActivity.OfNode(report, new DeploymentSubject(Slug, environment), deployable, now ?? Now, Utc);
 
     /// <summary>The lines under the environment's name, with the report's own marks of it, at the moment named or at <see cref="Now" /> in <see cref="Utc" />.</summary>
     public static IReadOnlyList<ActivityLine> Environment(DeploymentsReport report, string environment, DateTimeOffset? now = null) =>
-        DeploymentActivity.OfEnvironment(report, environment, report.Marks(environment, Slug, Ui, now ?? Now), now ?? Now, Utc);
+        DeploymentActivity.OfEnvironment(report, new DeploymentSubject(Slug, environment), report.Marks(new DeploymentSubject(Slug, environment), Ui, now ?? Now), now ?? Now, Utc);
 
     /// <summary>The kind the line says.</summary>
     public static string KindOf(ActivityLine line) => line.Kind;

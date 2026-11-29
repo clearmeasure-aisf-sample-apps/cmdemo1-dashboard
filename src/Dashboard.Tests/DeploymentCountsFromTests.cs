@@ -76,7 +76,7 @@ public class DeploymentCountsFromTests
     private static string Words(string? moment) => moment is null ? "null" : $"\"{moment}\"";
 
     private static IReadOnlyList<DeploymentMark> Marks(DeploymentsReport report, DateTimeOffset now) =>
-        report.Marks("uat", Slug, Ui, now);
+        report.Marks(new DeploymentSubject(Slug, "uat"), Ui, now);
 
     // ----- the moment is the record's own, and no part of its public shape
 

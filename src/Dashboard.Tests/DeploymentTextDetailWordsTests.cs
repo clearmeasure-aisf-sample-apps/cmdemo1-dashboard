@@ -81,7 +81,7 @@ public class DeploymentTextDetailWordsTests
     {
         var report = DeploymentsReport.Parse($$"""{ "deployments": [  ], "recent": [ { "project": "demo-ui", "release": "2.4.43", "environment": "uat", "result": "succeeded", "finished": "2026-10-09T07:00:00Z", "startedBy": "ai-ops" } ], "freezes": [ ], "missing": [] }""")!;
 
-        var line = Assert.Single(DeploymentActivity.OfEnvironment(report, "uat", [], Now, Utc));
+        var line = Assert.Single(DeploymentActivity.OfEnvironment(report, new DeploymentSubject(ActivityLines.Slug, "uat"), [], Now, Utc));
 
         Assert.Contains(", started by ai-ops.", line.Title);
     }

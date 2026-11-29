@@ -54,10 +54,10 @@ public class DeploymentActivityTests
         DeploymentsReport.Parse($$"""{ "deployments": [ {{deployments}} ], "recent": [ {{recent}} ], "freezes": [ {{freezes}} ], "missing": [] }""")!;
 
     private static IReadOnlyList<ActivityLine> Node(DeploymentsReport report, string environment, string deployable = "ui", DateTimeOffset? now = null) =>
-        DeploymentActivity.OfNode(report, environment, Slug, deployable, now ?? Now, Utc);
+        DeploymentActivity.OfNode(report, new DeploymentSubject(Slug, environment), deployable, now ?? Now, Utc);
 
     private static IReadOnlyList<ActivityLine> Environment(DeploymentsReport report, string environment, DateTimeOffset? now = null) =>
-        DeploymentActivity.OfEnvironment(report, environment, report.Marks(environment, Slug, Ui, now ?? Now), now ?? Now, Utc);
+        DeploymentActivity.OfEnvironment(report, new DeploymentSubject(Slug, environment), report.Marks(new DeploymentSubject(Slug, environment), Ui, now ?? Now), now ?? Now, Utc);
 
     private static string Waiting(string waitsFor, string more = "") =>
         $$"""{ "project": "demo-ui", "environment": "prod", "release": "2.4.43", "state": "waiting", "since": "2026-10-09T09:58:00Z"{{more}}, "waitsFor": {{waitsFor}} }""";
@@ -93,12 +93,12 @@ public class DeploymentActivityTests
         // The marks are what they were: the same sentences, the same tooltips, and no detail.
         Assert.All(Environments, environment =>
         {
-            var marks = older.Marks(environment, Slug, Ui, Now);
+            var marks = older.Marks(new DeploymentSubject(Slug, environment), Ui, Now);
             Assert.All(marks, mark => Assert.Null(mark.Detail));
             Assert.All(marks, mark => Assert.DoesNotContain('\n', DeploymentText.Title(mark)));
-            Assert.Empty(DeploymentActivity.OfEnvironment(older, environment, marks, Now, Utc));
+            Assert.Empty(DeploymentActivity.OfEnvironment(older, new DeploymentSubject(Slug, environment), marks, Now, Utc));
         });
-        Assert.Equal("demo-ui 2.4.43 waits for a sign-off in prod (2 h so far)", DeploymentText.Title(Assert.Single(older.Marks("prod", Slug, Ui, Now))));
+        Assert.Equal("demo-ui 2.4.43 waits for a sign-off in prod (2 h so far)", DeploymentText.Title(Assert.Single(older.Marks(new DeploymentSubject(Slug, "prod"), Ui, Now))));
 
         // No node says anything in words, also not about what is in flight: the dot alone, as before.
         Assert.False(older.SaysActivity);
@@ -164,12 +164,12 @@ public class DeploymentActivityTests
     [Fact]
     public void AMarkSaysAfterItsSentenceWhoIsResponsibleSinceWhenAndWhoStartedIt()
     {
-        var prod = Assert.Single(Report.Marks("prod", Slug, Ui, Now));
+        var prod = Assert.Single(Report.Marks(new DeploymentSubject(Slug, "prod"), Ui, Now));
         Assert.Equal("demo-ui 2.4.43 waits for a sign-off in prod", prod.Sentence);
         Assert.Equal("the sign-off is with demo approvers; asked 2 h ago; started by jeffrey", prod.Detail);
         Assert.Equal("demo-ui 2.4.43 waits for a sign-off in prod (2 h so far)\nthe sign-off is with demo approvers; asked 2 h ago; started by jeffrey", DeploymentText.Title(prod));
 
-        var uat = Report.Marks("uat", Slug, Ui, Now);
+        var uat = Report.Marks(new DeploymentSubject(Slug, "uat"), Ui, Now);
         Assert.Equal(["started by ai-ops", "started by ai-ops"], uat.Select(mark => mark.Detail));
         Assert.Equal("deploying demo-ui 2.4.44 to uat (3 min so far)\nstarted by ai-ops", DeploymentText.Title(uat[0]));
     }
@@ -185,7 +185,7 @@ public class DeploymentActivityTests
     [InlineData("""{ "kind": "review", "responsible": "pat" }""", "demo-ui 2.4.43 waits for a sign-off in prod", "review is with pat")]
     public void WhatItWaitsForIsSaidInWords(string waitsFor, string sentence, string? detail)
     {
-        var mark = Assert.Single(Parse(Waiting(waitsFor)).Marks("prod", Slug, Ui, Now));
+        var mark = Assert.Single(Parse(Waiting(waitsFor)).Marks(new DeploymentSubject(Slug, "prod"), Ui, Now));
 
         Assert.Equal((sentence, detail), (mark.Sentence, mark.Detail));
     }
@@ -377,9 +377,9 @@ public class DeploymentActivityTests
             ],
             [],
             []);
-        var marks = Report.Marks("prod", Slug, RuntimePayloadBuilder.Deployables(manifest), Now);
+        var marks = Report.Marks(new DeploymentSubject(Slug, "prod"), RuntimePayloadBuilder.Deployables(manifest), Now);
 
-        var payload = RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(null, null, Utc, Deployments: marks, Activity: deployable => DeploymentActivity.OfNode(Report, "prod", Slug, deployable, Now, Utc)));
+        var payload = RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(null, null, Utc, Deployments: marks, Activity: deployable => DeploymentActivity.OfNode(Report, new DeploymentSubject(Slug, "prod"), deployable, Now, Utc)));
         var tile = payload.Nodes.Single(node => node.Alias == "site_ui");
 
         // After the tile's own lines (here none), each a link to its task where the file has one; the tone is the kind.
@@ -425,7 +425,7 @@ public class DeploymentActivityTests
         var manifest = new RuntimeManifest("uat", [new RuntimeNode("site_ui", RuntimeNodeKind.Other, "ui-uat", null, "ui")], [], []);
         var report = Parse(recent: """{ "project": "demo-ui", "release": "2.4.43", "environment": "uat", "result": "failed", "finished": "2026-10-09T07:00:00Z" }""");
 
-        var tile = Assert.Single(RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(null, null, Utc, Deployments: [], Activity: deployable => DeploymentActivity.OfNode(report, "uat", Slug, deployable, Now, Utc))).Nodes);
+        var tile = Assert.Single(RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(null, null, Utc, Deployments: [], Activity: deployable => DeploymentActivity.OfNode(report, new DeploymentSubject(Slug, "uat"), deployable, Now, Utc))).Nodes);
 
         Assert.Null(tile.Deployment);
         Assert.Equal(new RuntimeTileLine("2.4.43 failed 5 h ago", "failed"), Assert.Single(tile.Lines));
@@ -443,12 +443,12 @@ public class DeploymentActivityTests
                 [new RuntimeNode("site_ui", RuntimeNodeKind.Other, "ui", null, "ui"), new RuntimeNode("site_system", RuntimeNodeKind.Other, "system", null, "system")],
                 [],
                 []);
-            var marks = older.Marks(environment, Slug, RuntimePayloadBuilder.Deployables(manifest), Now);
+            var marks = older.Marks(new DeploymentSubject(Slug, environment), RuntimePayloadBuilder.Deployables(manifest), Now);
 
             // Also where something is in flight (uat, prod): the dot, its title, and not a line more.
             Assert.Equal(
                 RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(null, null, Utc, Deployments: marks)).ToJson(),
-                RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(null, null, Utc, Deployments: marks, Activity: deployable => DeploymentActivity.OfNode(older, environment, Slug, deployable, Now, Utc))).ToJson());
+                RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(null, null, Utc, Deployments: marks, Activity: deployable => DeploymentActivity.OfNode(older, new DeploymentSubject(Slug, environment), deployable, Now, Utc))).ToJson());
         });
     }
 

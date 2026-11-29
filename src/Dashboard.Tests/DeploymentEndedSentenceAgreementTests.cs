@@ -34,7 +34,7 @@ public class DeploymentEndedSentenceAgreementTests
     {
         var report = DeploymentsReport.Parse(
             $$"""{ "deployments": [], "recent": [ { "project": "{{Project}}", "release": "{{Release}}", "environment": "{{Environment}}", "result": "{{result}}", "finished": "{{Finished:yyyy-MM-ddTHH:mm:ssZ}}" } ], "freezes": [], "missing": [] }""")!;
-        var lines = DeploymentActivity.OfNode(report, Environment, Slug, "ui", Now, Utc);
+        var lines = DeploymentActivity.OfNode(report, new DeploymentSubject(Slug, Environment), "ui", Now, Utc);
         var title = Assert.Single(lines).Title;
 
         // The title is "The last deployment of {project} to {environment} that ended: {sentence} ({date})."

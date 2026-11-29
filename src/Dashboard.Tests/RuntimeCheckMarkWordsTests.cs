@@ -31,6 +31,25 @@ public sealed class RuntimeCheckMarkWordsTests
     }
 
     [Fact]
+    public void AFailedCheckIsMarkedFailedAndNotWithTheWordUnhealthy()
+    {
+        var mark = RuntimeStateMapping.MarkOf(CheckState.Unhealthy);
+
+        Assert.Equal(RuntimeStateWords.Failed, mark);
+        Assert.Equal("failed", mark);
+        Assert.NotEqual(RuntimeStateWords.Unhealthy, mark);
+    }
+
+    [Fact]
+    public void TheMarkWordConstsAreTheLiteralsTheMarkOfARespectiveStateReturns()
+    {
+        Assert.Equal(RuntimeStateWords.Healthy, RuntimeStateMapping.MarkOf(CheckState.Healthy));
+        Assert.Equal(RuntimeStateWords.Degraded, RuntimeStateMapping.MarkOf(CheckState.Degraded));
+        Assert.Equal(RuntimeStateWords.Failed, RuntimeStateMapping.MarkOf(CheckState.Unhealthy));
+        Assert.Equal(RuntimeStateWords.Unknown, RuntimeStateMapping.MarkOf(CheckState.Unknown));
+    }
+
+    [Fact]
     public void TheFourMarkWordsAreDistinct()
     {
         var words = new[]

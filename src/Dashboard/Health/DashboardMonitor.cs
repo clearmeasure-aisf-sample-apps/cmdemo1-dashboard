@@ -249,21 +249,32 @@ public sealed class DashboardMonitor
     public async Task CheckAllAsync(ProbeKind probe, CancellationToken cancellationToken)
     {
         var checks = _targets.Select(entry => CheckAsync(entry.Environment, entry.Deployable, entry.Target, probe, cancellationToken));
-        var readings = Environments.Select(environment => ReadPinnedVersionsAsync(environment, cancellationToken));
+        var readings = Environments.Select(environment => ReadPinAsync(environment, null, cancellationToken));
         var pins =
             from environment in Environments
             from deployable in environment.Deployables
             where deployable.Info.PinUrl is not null
             select ReadPinAsync(environment, deployable, cancellationToken);
         var started = _time.GetUtcNow();
-        var containerApps = _watched.Where(app => app.IsDue(started)).Select(app => ProbeContainerAppAsync(app, probe, started, cancellationToken)).ToList();
+        var containerApps = _watched.Where(app => app.IsDue(started)).Select(app => ProbeContainerAppAsync(app, started, cancellationToken)).ToList();
+        // The six system-file readings, fanned out in one order-independent set:
+        //   delivery facts, work items, cost: one guard each — their address is named, and a failed read keeps the
+        //   last good one; resource health: read only while a box of the runtime view asks for it; deployments:
+        //   its own guard and record (a failed read replaces the last one); the dashboard's own build: once, until
+        //   it answers.
         await Task.WhenAll(checks.Concat(readings).Concat(pins).Concat(containerApps)
-            .Append(ReadDeliveryAsync(cancellationToken))
-            .Append(ReadWorkItemsAsync(cancellationToken))
-            .Append(ReadCostAsync(cancellationToken))
+            .Append(ReadSystemFileAsync(_delivery, Topology.System.DeliveryUrl,
+                token => _prober.ReadDeliveryAsync(Topology.System.DeliveryUrl!, token), cancellationToken))
+            .Append(ReadSystemFileAsync(_workItems, Topology.System.WorkItemsUrl,
+                token => _prober.ReadWorkItemsAsync(Topology.System.WorkItemsUrl!, token), cancellationToken))
+            .Append(ReadSystemFileAsync(_cost, Topology.System.CostUrl,
+                token => _prober.ReadCostAsync(Topology.System.CostUrl!, token), cancellationToken))
+            .Append(_resourceHealthWanted
+                ? ReadSystemFileAsync(_resourceHealth, Topology.System.ContainersUrl,
+                    token => _prober.ReadResourceHealthAsync(Topology.System.ContainersUrl!, token), cancellationToken)
+                : Task.CompletedTask)
             .Append(ReadDeploymentsAsync(cancellationToken))
             .Append(ReadDashboardBuildAsync(cancellationToken))
-            .Append(ReadResourceHealthAsync(cancellationToken))
             .Append(Cluster?.CheckAsync(cancellationToken) ?? Task.CompletedTask));
         var now = _time.GetUtcNow();
         AssessServingRound(now);
@@ -293,6 +304,41 @@ public sealed class DashboardMonitor
         }
     }
 
+    /// <summary>Reads the pin of a deployable that has one of its own.</summary>
+    private async Task ReadPinAsync(EnvironmentStatus environment, DeployableStatus? deployable, CancellationToken cancellationToken)
+    {
+        if (deployable is null)
+        {
+            await ReadPinnedVersionsAsync(environment, cancellationToken);
+            return;
+        }
+
+        if (deployable.Info.PinUrl is not { } address)
+        {
+            return;
+        }
+
+        Action<DashboardEvent?> onPinned = evt => { if (evt is not null) Events.Add(evt); };
+        await ReadPinReadingAsync(
+            deployable.Pinned!,
+            deployable.LastReadPinned,
+            token => _versions.ReadKustomizationAsync(address, deployable.Info.Name, token),
+            deployable.RecordPin,
+            deployable.RecordGoodPin,
+            environment,
+            deployable,
+            onPinned,
+            cancellationToken);
+
+        RaiseChanged();
+    }
+
+    /// <summary>
+    /// Reads the environment's pinned versions (<c>versions.json</c>), records the result, and compares a good reading
+    /// with the last good one, handing the event to the callback that adds <see cref="EventDetector.Pinned" /> results
+    /// for every deployable of the environment without a pin of its own; a reading that failed replaces what is shown
+    /// but not what is compared with, and each reading raises the changed once.
+    /// </summary>
     private async Task ReadPinnedVersionsAsync(EnvironmentStatus environment, CancellationToken cancellationToken)
     {
         if (environment.Info.VersionsUrl is not { } address)
@@ -300,89 +346,84 @@ public sealed class DashboardMonitor
             return;
         }
 
-        var before = environment.Pinned;
-        var after = await _versions.ReadAsync(address, cancellationToken);
-        environment.Record(after);
-        if (after.State == PinnedVersionsState.Read)
-        {
-            // Compared with the last good reading: a reading that failed in between hides no change.
-            var known = environment.LastReadPinned ?? before;
-            var now = _time.GetUtcNow();
-            Events.AddRange(environment.Deployables
-                // A deployable with a pin of its own is not pinned in this file.
-                .Where(deployable => deployable.Info.PinUrl is null)
-                .Select(deployable => EventDetector.Pinned(known, after, environment.Name, deployable.Info.Name, now))
-                .OfType<DashboardEvent>());
-            environment.RecordGoodPinned(after);
-        }
+        Action<DashboardEvent?> onPinned = evt => { if (evt is not null) Events.Add(evt); };
+        await ReadPinReadingAsync(
+            environment.Pinned,
+            environment.LastReadPinned,
+            token => _versions.ReadAsync(address, token),
+            environment.Record,
+            environment.RecordGoodPinned,
+            environment,
+            null,
+            onPinned,
+            cancellationToken);
 
         RaiseChanged();
-    }
-
-    /// <summary>Reads the pin of a deployable that has one of its own: its Kustomize file, by the rules of <c>versions.json</c>.</summary>
-    private async Task ReadPinAsync(EnvironmentStatus environment, DeployableStatus deployable, CancellationToken cancellationToken)
-    {
-        if (deployable.Info.PinUrl is not { } address)
-        {
-            return;
-        }
-
-        var before = deployable.Pinned;
-        var after = await _versions.ReadKustomizationAsync(address, deployable.Info.Name, cancellationToken);
-        deployable.RecordPin(after);
-        if (after.State == PinnedVersionsState.Read)
-        {
-            // Compared with the last good reading: a reading that failed in between hides no change.
-            if ((deployable.LastReadPinned ?? before) is { } known
-                && EventDetector.Pinned(known, after, environment.Name, deployable.Info.Name, _time.GetUtcNow()) is { } change)
-            {
-                Events.Add(change);
-            }
-
-            deployable.RecordGoodPin(after);
-        }
-
-        RaiseChanged();
-    }
-
-    private async Task ReadDeliveryAsync(CancellationToken cancellationToken)
-    {
-        if (Topology.System.DeliveryUrl is not { } address)
-        {
-            return;
-        }
-
-        if (await _delivery.ReadIfDueAsync(_time.GetUtcNow(), token => _prober.ReadDeliveryAsync(address, token), cancellationToken) is not null)
-        {
-            RaiseChanged();
-        }
     }
 
     /// <summary>
-    /// Reads <c>workitems.json</c> from beside the delivery facts. A reading that fails keeps the last good one, and
-    /// the view says the file is not published until the first one succeeds.
+    /// Reads the pinned versions of one pin, records the result, and compares a good reading with the last good one,
+    /// handing the event to the callback.
     /// </summary>
-    private async Task ReadWorkItemsAsync(CancellationToken cancellationToken)
+    private async Task ReadPinReadingAsync(
+        PinnedVersions before,
+        PinnedVersions? lastGood,
+        Func<CancellationToken, Task<PinnedVersions>> read,
+        Action<PinnedVersions> record,
+        Action<PinnedVersions> recordGood,
+        EnvironmentStatus environment,
+        DeployableStatus? deployable,
+        Action<DashboardEvent?> onPinned,
+        CancellationToken cancellationToken)
     {
-        if (Topology.System.WorkItemsUrl is not { } address)
+        var reading = await read(cancellationToken);
+        record(reading);
+        if (reading.State != PinnedVersionsState.Read)
         {
             return;
         }
 
-        if (await _workItems.ReadIfDueAsync(_time.GetUtcNow(), token => _prober.ReadWorkItemsAsync(address, token), cancellationToken) is not null)
+        // Compared with the last good reading: a reading that failed in between hides no change.
+        var known = lastGood ?? before;
+        var now = _time.GetUtcNow();
+        if (deployable is null)
         {
-            RaiseChanged();
+            foreach (var pin in environment.Deployables)
+            {
+                if (pin.Info.PinUrl is not null)
+                {
+                    continue;
+                }
+
+                if (EventDetector.Pinned(known, reading, environment.Name, pin.Info.Name, now) is { } change)
+                {
+                    onPinned(change);
+                }
+            }
         }
+        else
+        {
+            if (EventDetector.Pinned(known, reading, environment.Name, deployable.Info.Name, now) is { } change)
+            {
+                onPinned(change);
+            }
+        }
+
+        recordGood(reading);
     }
 
-    private async Task ReadCostAsync(CancellationToken cancellationToken)
+    /// <summary>
+    /// Reads one of the system files beside the delivery facts. A reading that fails keeps the last good one.
+    /// </summary>
+    private async Task ReadSystemFileAsync<T>(IntervalRead<T> read, Uri? address, Func<CancellationToken, Task<T?>> ask, CancellationToken cancellationToken)
+        where T : class
     {
-        if (Topology.System.CostUrl is not { } address)
+        if (address is null)
         {
             return;
         }
 
-        if (await _cost.ReadIfDueAsync(_time.GetUtcNow(), token => _prober.ReadCostAsync(address, token), cancellationToken) is not null)
+        if (await read.ReadIfDueAsync(_time.GetUtcNow(), ask, cancellationToken) is not null)
         {
             RaiseChanged();
         }
@@ -409,24 +450,11 @@ public sealed class DashboardMonitor
     }
 
     /// <summary>One probe of a container app the runtime view shows; its result is shown as it arrives.</summary>
-    private async Task ProbeContainerAppAsync(ContainerAppProbe app, ProbeKind probe, DateTimeOffset now, CancellationToken cancellationToken)
+    private async Task ProbeContainerAppAsync(ContainerAppProbe app, DateTimeOffset now, CancellationToken cancellationToken)
     {
         app.Start(now);
-        app.Record(await _prober.ProbeContainerAppAsync(app.Target, probe, app.AskMode, cancellationToken));
+        app.Record(await _prober.ProbeContainerAppAsync(app.Target, app.AskMode, cancellationToken));
         RaiseChanged();
-    }
-
-    private async Task ReadResourceHealthAsync(CancellationToken cancellationToken)
-    {
-        if (!_resourceHealthWanted || Topology.System.ContainersUrl is not { } address)
-        {
-            return;
-        }
-
-        if (await _resourceHealth.ReadIfDueAsync(_time.GetUtcNow(), token => _prober.ReadResourceHealthAsync(address, token), cancellationToken) is not null)
-        {
-            RaiseChanged();
-        }
     }
 
     private async Task ReadDashboardBuildAsync(CancellationToken cancellationToken)
@@ -457,7 +485,7 @@ public sealed class DashboardMonitor
         var detail = kind.ReadsHealthDetail && probe == ProbeKind.Health && deployable.HealthDetailPath is { } detailPath
             ? _prober.ReadHealthDetailAsync(target.Url, detailPath, cancellationToken)
             : Task.FromResult<HealthDetail?>(null);
-        var result = await _prober.ProbeAsync(target.Url, deployable.PathFor(probe), deployable.VersionPath, cancellationToken);
+        var result = await _prober.ProbeAsync(new ProbeTarget(target.Url, deployable.PathFor(probe), deployable.VersionPath), cancellationToken);
         var before = NodeObservation.Of(target) with { Checks = target.LastReadHealthDetail };
         target.Record(result with { Probe = probe });
         target.RecordTelemetry(await telemetry);

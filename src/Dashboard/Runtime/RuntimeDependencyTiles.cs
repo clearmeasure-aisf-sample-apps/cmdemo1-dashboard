@@ -5,6 +5,8 @@ namespace Dashboard.Runtime;
 /// <summary>
 /// The tile of a dependency node: the entry of the web apps' detailed health checks the manifest names says its state.
 /// Its clients, liveness and reachable helpers are shared with the database's tile (<see cref="RuntimeDatabaseTiles"/>, #2555).
+/// It takes the shared tile vocabulary from <see cref="RuntimeTileShared"/> and the shared types from
+/// <see cref="RuntimePayloadBuilder"/>.
 /// </summary>
 internal static class RuntimeDependencyTiles
 {
@@ -18,6 +20,23 @@ internal static class RuntimeDependencyTiles
     private const int CheckNameLength = 14;
 
     /// <summary>
+    /// One web app's reading of the entry the manifest names: the app, the detailed health check it answered and the
+    /// entry found in it. A reading exists only when both were read, so its time and its entry need no null-forgiving.
+    /// </summary>
+    private readonly record struct DependencyReading(TargetStatus Target, HealthDetail Detail, HealthCheckEntry Check)
+    {
+        /// <summary>When the reading was taken: the app's last probe, else when its detailed health check was read.</summary>
+        public DateTimeOffset At => Target.Last?.CheckedAt ?? Detail.ReadAt;
+
+        /// <summary>True when the entry is healthy on a web app whose own health check passed.</summary>
+        public bool Passed => Check.IsHealthy && Target.Last is { State: HealthState.Healthy, Probe: ProbeKind.Health };
+
+        /// <summary>The app's reading of the entry named <paramref name="check"/>; null when it read no detailed health check or that has no such entry.</summary>
+        public static DependencyReading? Of(TargetStatus target, string check) =>
+            target.HealthDetail is { } detail && detail.Find(check) is { } entry ? new DependencyReading(target, detail, entry) : null;
+    }
+
+    /// <summary>
     /// A dependency from the detailed health checks of the web apps that use it: the entry the manifest names says its
     /// state. Reachable when that entry is healthy on a web app that passes its health check; degraded or unhealthy as
     /// the entry says; and neutral, with the reason in words, whenever no web app tells (no entry named, no detailed
@@ -27,12 +46,12 @@ internal static class RuntimeDependencyTiles
     {
         if (clients.Count == 0)
         {
-            return RuntimePayloadBuilder.NotProbedTile(node, "no web app that uses it is checked", $"{node.Name}: this page checks no web app that uses it.");
+            return RuntimeTileShared.NotProbedTile(node, "no web app that uses it is checked", $"{node.Name}: this page checks no web app that uses it.");
         }
 
         if (node.HealthCheck is not { } check)
         {
-            return RuntimePayloadBuilder.NotProbedTile(
+            return RuntimeTileShared.NotProbedTile(
                 node,
                 "no health check names it",
                 $"{node.Name}: the system names no entry of the web apps' detailed health check for it (dependencies[].healthCheck in system.json), so this page cannot tell its state.");
@@ -40,76 +59,96 @@ internal static class RuntimeDependencyTiles
 
         if (OnlyProbesLiveness(clients))
         {
-            return RuntimePayloadBuilder.NotProbedTile(
+            return RuntimeTileShared.NotProbedTile(
                 node,
-                RuntimePayloadBuilder.LivenessLine,
+                RuntimeTileShared.LivenessLine,
                 $"{node.Name}: {LivenessWhy("read what the web apps' health checks found", "its state")}");
         }
 
-        var found = clients
-            .Select(entry => (entry.Target, Check: entry.Target.HealthDetail?.Find(check)))
-            .Where(reading => reading.Check is not null)
-            .Select(reading => (reading.Target, Check: reading.Check!))
-            .ToList();
+        List<DependencyReading> found = [.. clients.Select(entry => DependencyReading.Of(entry.Target, check)).OfType<DependencyReading>()];
         if (found.Count == 0)
         {
-            if (clients.Any(entry => entry.Target.State == HealthState.Pending))
-            {
-                return RuntimePayloadBuilder.WaitingTile(node, RuntimePayloadBuilder.WebApps);
-            }
-
-            return clients.Any(entry => entry.Target.HealthDetail is not null)
-                ? RuntimePayloadBuilder.NeutralTile(
-                    node,
-                    NotKnown,
-                    $"no health check entry {HealthDetailText.Brief(check, CheckNameLength)}",
-                    $"{node.Name}: the detailed health check of the web apps that use it has no entry named {check}, so this page cannot tell its state.")
-                : RuntimePayloadBuilder.NeutralTile(
-                    node,
-                    NotKnown,
-                    "no detailed health check answers",
-                    $"{node.Name}: no web app that uses it answers its detailed health check, where the entry {check} would tell its state.");
+            return NoReadingTile(node, clients, check);
         }
 
         var worst = found.OrderBy(reading => HealthDetailText.Severity(reading.Check.State)).First();
-        var passed = found.Where(reading => reading.Check.IsHealthy && reading.Target.Last is { State: HealthState.Healthy, Probe: ProbeKind.Health }).ToList();
-        if (passed.Count > 0)
+        List<DependencyReading> passed = [.. found.Where(reading => reading.Passed)];
+        return passed.Count > 0
+            ? ReachedTile(ctx, node, check, passed, worst)
+            : WorstStateTile(ctx, node, check, worst);
+    }
+
+    /// <summary>No web app found the named entry: still waiting, an answer without that entry, or no answer at all.</summary>
+    private static RuntimeTile NoReadingTile(RuntimeNode node, List<RuntimePayloadBuilder.Entry> clients, string check)
+    {
+        if (clients.Any(entry => entry.Target.State == HealthState.Pending))
         {
-            var (target, entry) = passed[0];
-            var names = RuntimePayloadBuilder.Names(passed.Select(reading => reading.Target.Name));
-            var reachable = ReadTitle(node, "reachable, ", names, target.Last!.CheckedAt, ctx.Zone, entry);
-
-            // One web app reaches it and another says otherwise: reachable, and the line names the one that differs.
-            if (!worst.Check.IsHealthy)
-            {
-                return ReachableTile(
-                    node,
-                    new RuntimeTileLine($"{worst.Target.Label} reports it {HealthDetailText.Label(worst.Check.State).ToLowerInvariant()}", RuntimeLineTone.Warn),
-                    null,
-                    $"{reachable} Not so for {worst.Target.Name}: {HealthDetailText.Title(worst.Check)}");
-            }
-
-            var line = entry.Description is { } description
-                ? HealthDetailText.Brief(description, RuntimePayloadBuilder.DescriptionLength)
-                : $"health check {HealthDetailText.Brief(check, CheckNameLength)} passed";
-            return ReachableTile(node, new RuntimeTileLine(line, RuntimeLineTone.Ok), null, reachable);
+            return RuntimeTileShared.WaitingTile(node, RuntimeTileShared.WebApps);
         }
 
+        if (clients.Any(entry => entry.Target.HealthDetail is not null))
+        {
+            return RuntimeTileShared.NeutralTile(
+                node,
+                NotKnown,
+                $"no health check entry {HealthDetailText.Brief(check, CheckNameLength)}",
+                $"{node.Name}: the detailed health check of the web apps that use it has no entry named {check}, so this page cannot tell its state.");
+        }
+
+        return RuntimeTileShared.NeutralTile(
+            node,
+            NotKnown,
+            "no detailed health check answers",
+            $"{node.Name}: no web app that uses it answers its detailed health check, where the entry {check} would tell its state.");
+    }
+
+    /// <summary>
+    /// At least one web app that passes its health check found the entry healthy: reachable, and when another reading
+    /// says otherwise the line names the one that differs.
+    /// </summary>
+    private static RuntimeTile ReachedTile(RuntimePayloadBuilder.RuntimeTileContext ctx, RuntimeNode node, string check, List<DependencyReading> passed, DependencyReading worst)
+    {
+        var first = passed[0];
+        var names = RuntimeTileShared.Names(passed.Select(reading => reading.Target.Name));
+        var reachable = ReadTitle(node, "reachable, ", names, first.At, ctx.Zone, first.Check);
+
+        // One web app reaches it and another says otherwise: reachable, and the line names the one that differs.
+        if (!worst.Check.IsHealthy)
+        {
+            return ReachableTile(
+                node,
+                new RuntimeTileLine($"{worst.Target.Label} reports it {HealthDetailText.Label(worst.Check.State).ToLowerInvariant()}", RuntimeLineTone.Warn),
+                null,
+                $"{reachable} Not so for {worst.Target.Name}: {HealthDetailText.Title(worst.Check)}");
+        }
+
+        var line = first.Check.Description is { } description
+            ? HealthDetailText.Brief(description, RuntimePayloadBuilder.DescriptionLength)
+            : $"{CheckWords(check)} passed";
+        return ReachableTile(node, new RuntimeTileLine(line, RuntimeLineTone.Ok), null, reachable);
+    }
+
+    /// <summary>No web app that passes its health check found the entry healthy: the worst reading says the state.</summary>
+    private static RuntimeTile WorstStateTile(RuntimePayloadBuilder.RuntimeTileContext ctx, RuntimeNode node, string check, DependencyReading worst)
+    {
         // The label is the health check's own word ("Degraded", "Unhealthy", ...), owned by HealthDetailText.Label.
         var label = HealthDetailText.Label(worst.Check.State);
-        var words = worst.Check.Description is { } said ? HealthDetailText.Brief(said, RuntimePayloadBuilder.DescriptionLength) : $"health check {HealthDetailText.Brief(check, CheckNameLength)}: {label.ToLowerInvariant()}";
-        var title = ReadTitle(node, string.Empty, worst.Target.Name, worst.Target.Last?.CheckedAt ?? worst.Target.HealthDetail!.ReadAt, ctx.Zone, worst.Check);
+        var words = worst.Check.Description is { } said ? HealthDetailText.Brief(said, RuntimePayloadBuilder.DescriptionLength) : $"{CheckWords(check)}: {label.ToLowerInvariant()}";
+        var title = ReadTitle(node, string.Empty, worst.Target.Name, worst.At, ctx.Zone, worst.Check);
         return worst.Check.State switch
         {
             CheckState.Unhealthy or CheckState.Degraded => new RuntimeTile(node.Alias, TileState.Unhealthy.Word(), label, null, [new RuntimeTileLine(words, RuntimeLineTone.Warn)], null, title),
-            CheckState.Unknown => RuntimePayloadBuilder.NeutralTile(node, NotKnown, words, title),
-            _ => RuntimePayloadBuilder.NeutralTile(
+            CheckState.Unknown => RuntimeTileShared.NeutralTile(node, NotKnown, words, title),
+            _ => RuntimeTileShared.NeutralTile(
                 node,
-                RuntimePayloadBuilder.NotConfirmed,
+                RuntimeTileShared.NotConfirmed,
                 "no web app that reports it passes",
                 $"{node.Name}: the entry {check} is healthy, but no web app that reports it passes its own health check, so this page does not call it reachable."),
         };
     }
+
+    /// <summary>The line's words for the named entry when it gives none of its own: "health check" and its name, cut to fit.</summary>
+    private static string CheckWords(string check) => $"health check {HealthDetailText.Brief(check, CheckNameLength)}";
 
     /// <summary>
     /// The title of a dependency read from the detailed health check of the web apps that use it, written once for its

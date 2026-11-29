@@ -59,7 +59,10 @@ public class RuntimeFrontDoorTilesFileTests
 
         Assert.Contains("internal static class RuntimeFrontDoorTiles", FrontDoorTiles, StringComparison.Ordinal);
         Assert.Equal(1, MarkupGuards.CountOccurrences(builder, "RuntimeFrontDoorTiles.Tile("));
-        Assert.Equal(1, MarkupGuards.CountOccurrences(builder, "RuntimeFrontDoorTiles.Undeployed("));
+        // #2569: the undeployed endpoint is asked from the fallback of a node without a monitor target, which moved
+        // with the unchecked tiles; it is still asked exactly once.
+        Assert.Equal(0, MarkupGuards.CountOccurrences(builder, "RuntimeFrontDoorTiles.Undeployed("));
+        Assert.Equal(1, MarkupGuards.CountOccurrences(RuntimeTileSources.Text("RuntimeUncheckedTiles.cs"), "RuntimeFrontDoorTiles.Undeployed("));
     }
 
     [Fact]
@@ -87,7 +90,14 @@ public class RuntimeFrontDoorTilesFileTests
             .Order(StringComparer.Ordinal);
 
         Assert.Equal(
-            ["Entry", "NeutralTile", "NoAddress", "PartSeparator", "RuntimeTileContext"],
+            ["Entry", "PartSeparator", "RuntimeTileContext"],
             reaches);
+
+        var shared = System.Text.RegularExpressions.Regex.Matches(FrontDoorTiles, @"RuntimeTileShared\.(\w+)")
+            .Select(match => match.Groups[1].Value)
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal);
+
+        Assert.Equal(["NeutralTile", "NoAddress"], shared);
     }
 }

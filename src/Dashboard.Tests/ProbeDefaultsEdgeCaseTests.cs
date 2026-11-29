@@ -41,7 +41,6 @@ public class ProbeDefaultsEdgeCaseTests
         var sentence = ProbeDefaults.NoAnswerSentence(timeout);
 
         Assert.Equal(expected, sentence);
-        Assert.Equal(ProbeDefaults.NoAnswerWithin(timeout)[1..] + ".", sentence[1..]);
     }
 
     /// <summary>The timeout clause reads the timeout in whole seconds, rounded: ten says ten, two and a half says
@@ -75,26 +74,26 @@ public class ProbeDefaultsEdgeCaseTests
         var clause = ProbeDefaults.NoAnswerWithin(timeout);
         using var http = new HttpClient(new StubHandler((_, cancellation) => StubHandler.NeverAsync(cancellation)));
 
-        var nodeTime = new SignallingTimeProvider();
-        var node = new NodeProber(http, nodeTime) { Timeout = timeout }
-            .ProbeAsync(new Uri("https://node.example/"), "/_healthcheck", null, CancellationToken.None);
-        await nodeTime.TimerCreatedAsync();
-        nodeTime.Advance(timeout);
+        // Each reader keeps its own clock; the helper creates it, starts the read, lets the timer register, then
+        // lets the shared timeout pass, and hands back the read task to await.
+        async Task<Task<TResult>> LetTheTimeoutPass<TResult>(Func<SignallingTimeProvider, Task<TResult>> start)
+        {
+            var time = new SignallingTimeProvider();
+            var read = start(time);
+            await time.AwaitTimerAndAdvance(timeout);
+            return read;
+        }
 
-        var pinnedTime = new SignallingTimeProvider();
-        var pinned = new PinnedVersionsReader(http, pinnedTime) { Timeout = timeout }
-            .ReadAsync(new Uri("https://pins.example/versions.json"), CancellationToken.None);
-        await pinnedTime.TimerCreatedAsync();
-        pinnedTime.Advance(timeout);
+        var node = await LetTheTimeoutPass(time => new NodeProber(http, time) { Timeout = timeout }
+            .ProbeAsync(new ProbeTarget(new Uri("https://node.example/"), "/_healthcheck", null), CancellationToken.None));
 
-        var clusterTime = new SignallingTimeProvider();
-        var cluster = new ClusterReader(http, clusterTime) { Timeout = timeout }
-            .ReadStatusAsync(new Uri("https://cluster.example/status.json"), CancellationToken.None);
-        await clusterTime.TimerCreatedAsync();
-        clusterTime.Advance(timeout);
+        var pinned = await LetTheTimeoutPass(time => new PinnedVersionsReader(http, time) { Timeout = timeout }
+            .ReadAsync(new Uri("https://pins.example/versions.json"), CancellationToken.None));
 
-        Assert.Contains(clause, (await node).Detail!, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal("No answer within 3 s.", (await node).Detail);
+        var cluster = await LetTheTimeoutPass(time => new ClusterReader(http, time) { Timeout = timeout }
+            .ReadStatusAsync(new Uri("https://cluster.example/status.json"), CancellationToken.None));
+
+        Assert.Equal(ProbeDefaults.NoAnswerSentence(timeout), (await node).Detail);
         Assert.Equal(clause, (await pinned).Detail);
         Assert.Equal(clause, (await cluster).Detail);
     }

@@ -103,14 +103,12 @@ public class PinnedVersionsReaderEdgeCaseTests
 
         var atThree = Reader(never, TimeSpan.FromSeconds(3));
         var pin = atThree.ReadAsync(Address, CancellationToken.None);
-        await _time.TimerCreatedAsync();
-        _time.Advance(TimeSpan.FromSeconds(3));
+        await _time.AwaitTimerAndAdvance(TimeSpan.FromSeconds(3));
         Assert.Equal(PinnedVersions.Unavailable("no answer within 3 s"), await pin);
 
         var atOneAndHalf = Reader(never, TimeSpan.FromSeconds(1.5));
         var reading = atOneAndHalf.ReadAsync(Address, CancellationToken.None);
-        await _time.TimerCreatedAsync();
-        _time.Advance(TimeSpan.FromSeconds(1.5));
+        await _time.AwaitTimerAndAdvance(TimeSpan.FromSeconds(1.5));
 
         Assert.Equal(PinnedVersions.Unavailable("no answer within 2 s"), await reading);
     }

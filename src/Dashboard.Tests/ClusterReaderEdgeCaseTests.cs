@@ -112,14 +112,12 @@ public class ClusterReaderEdgeCaseTests
 
         var atThree = Reader(never, _time, TimeSpan.FromSeconds(3));
         var status = atThree.ReadStatusAsync(new Uri(StatusUrl), CancellationToken.None);
-        await _time.TimerCreatedAsync();
-        _time.Advance(TimeSpan.FromSeconds(3));
+        await _time.AwaitTimerAndAdvance(TimeSpan.FromSeconds(3));
         Assert.Equal(new SourceReading<ClusterStatus>(SourceState.Unavailable, Detail: "no answer within 3 s"), await status);
 
         var atOneAndHalf = Reader(never, _time, TimeSpan.FromSeconds(1.5));
         var service = atOneAndHalf.ReadServiceAsync(new Uri(ServiceUrl), CancellationToken.None);
-        await _time.TimerCreatedAsync();
-        _time.Advance(TimeSpan.FromSeconds(1.5));
+        await _time.AwaitTimerAndAdvance(TimeSpan.FromSeconds(1.5));
 
         Assert.Equal(new SourceReading<AksService>(SourceState.Unavailable, Detail: "no answer within 2 s"), await service);
     }

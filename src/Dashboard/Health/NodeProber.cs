@@ -36,25 +36,17 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     /// Never throws for a failing node: no answer is the result Unreachable. Only the caller's cancellation throws.
     /// The version is started now and awaited last, so the node keeps one timeout at most.
     /// </summary>
-    public async Task<ProbeResult> ProbeAsync(
-        Uri baseAddress,
-        string probePath,
-        string? versionPath,
-        CancellationToken cancellationToken)
+    public async Task<ProbeResult> ProbeAsync(ProbeTarget target, CancellationToken cancellationToken)
     {
         var checkedAt = time.GetUtcNow();
 
-        var version = new DeferredVersionRead(this, versionPath is null ? null : ProbeUrl.Combine(baseAddress, versionPath));
+        Task<string?>? version = null;
 
         var started = time.GetTimestamp();
-        var outcome = await ProbeTransport.GetAsync(
-            http,
-            ProbeUrl.Combine(baseAddress, probePath),
-            Timeout,
-            time,
-            HttpCompletionOption.ResponseHeadersRead,
-            configure: null,
-            onLinkedToken: linkedToken => version.Start(linkedToken),
+        var outcome = await SendAsync(
+            ProbeUrl.Combine(target.BaseAddress, target.ProbePath),
+            new ProbeTransport.ProbeSendOptions(HttpCompletionOption.ResponseHeadersRead,
+                OnLinkedToken: linkedToken => version = StartVersionRead(target.BaseAddress, target.VersionPath, linkedToken)),
             caller: cancellationToken);
 
         ProbeResult result;
@@ -70,27 +62,20 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
             result = new ProbeResult(HealthClassifier.FromStatusCode(status), status, Elapsed(started), checkedAt);
         }
 
-        var reported = await version.Task;
+        var reported = await version!;
         cancellationToken.ThrowIfCancellationRequested();
         return result with { Version = reported };
     }
 
-    /// <summary>The deferred version read of <see cref="ProbeAsync" />: started now, awaited last.</summary>
-    private sealed class DeferredVersionRead(NodeProber prober, Uri? address)
-    {
-        private System.Threading.Tasks.Task<string?> task = System.Threading.Tasks.Task.FromResult<string?>(null);
-
-        /// <summary>The deferred version task, to be awaited only after the probe outcome has been classified.</summary>
-        public Task<string?> Task => task;
-
-        /// <summary>Starts the one-time version read, linked to the probe's own wait through <paramref name="linkedToken" />.</summary>
-        public void Start(CancellationToken linkedToken)
-        {
-            if (address is null)
-                return;
-            task = prober.ReadVersionAsync(address, linkedToken);
-        }
-    }
+    /// <summary>
+    /// The failure sentence of the opaque-only ask: the <see cref="ProbeDefaults.NothingAnswers" /> word where the browser
+    /// still could not read one (<paramref name="failure" /> classifies as <see cref="ProbeFailureKind.NotReadable" />), and
+    /// the no-answer sentence (<see cref="ProbeDefaults.NoAnswerSentence" />) where the wait ended.
+    /// </summary>
+    private static string NoAnswerClause(string failure, TimeSpan timeout) =>
+        ClassifyFailure(failure, timeout) is ProbeFailureKind.NotReadable
+            ? ProbeDefaults.NothingAnswers
+            : ProbeDefaults.NoAnswerSentence(timeout);
 
     /// <summary>Whole milliseconds since <paramref name="started" />, rounded the way <see cref="Math.Round(double)" /> rounds.</summary>
     private int Elapsed(long started) => (int)Math.Round(time.GetElapsedTime(started).TotalMilliseconds);
@@ -98,20 +83,12 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     private static ProbeResult Unreachable(DateTimeOffset checkedAt, string detail) =>
         new(HealthState.Unreachable, StatusCode: null, LatencyMs: null, checkedAt, Detail: detail);
 
-    /// <summary>
-    /// Asks a container app (<see cref="ContainerAppProbe"/>) at its health path (<c>/_healthcheck</c> by default), never
-    /// the root page, and selects one of two strategies by the named <paramref name="mode"/>: the
-    /// <see cref="ContainerAppAskMode.Opaque"/> mode runs the opaque-only ask (<see cref="ProbeOpaqueOnly"/>) at once, one
-    /// request per probe; the <see cref="ContainerAppAskMode.Readable"/> mode runs the readable-then-opaque ask
-    /// (<see cref="ProbeReadableThenOpaque"/>), whose not-readable result is asked again without reading. A mode
-    /// outside the two throws <see cref="ArgumentOutOfRangeException"/>. Never throws for a failing app: no answer is an answer without a status. Only the caller's
-    /// cancellation throws.
-    /// </summary>
-    public async Task<ContainerAppAnswer> ProbeContainerAppAsync(ContainerAppTarget target, ProbeKind probe, ContainerAppAskMode mode, CancellationToken cancellationToken)
+    /// <summary>Asks a container app at its health path, choosing the opaque-only (<see cref="ProbeOpaqueOnly"/>) or readable-then-opaque (<see cref="ProbeReadableThenOpaque"/>) strategy by <paramref name="mode"/>.</summary>
+    public async Task<ContainerAppAnswer> ProbeContainerAppAsync(ContainerAppTarget target, ContainerAppAskMode mode, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(target);
-        var path = target.PathFor(probe);
-        var ask = new ContainerAppAsk(path, target.ReadsHealth(probe), ProbeUrl.Combine(target.Url, path), time.GetUtcNow());
+        var path = target.PathFor();
+        var ask = new ContainerAppAsk(path, target.ReadsHealth(), ProbeUrl.Combine(target.Url, path), time.GetUtcNow());
         var started = time.GetTimestamp();
 
         // The opaque mode asks without reading at once; the readable mode asks reading first, and its not-readable
@@ -135,14 +112,9 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     /// </summary>
     private async Task<ContainerAppAnswer> ProbeReadableThenOpaque(ContainerAppAsk ask, long started, CancellationToken caller)
     {
-        var readable = await ProbeTransport.GetAsync(
-            http,
+        var readable = await SendAsync(
             ask.Address,
-            Timeout,
-            time,
-            HttpCompletionOption.ResponseContentRead,
-            configure: null,
-            onLinkedToken: null,
+            new ProbeTransport.ProbeSendOptions(HttpCompletionOption.ResponseContentRead),
             caller: caller);
 
         return readable.Failure switch
@@ -181,20 +153,15 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     /// </summary>
     private async Task<ContainerAppAnswer> ProbeOpaqueOnly(ContainerAppAsk ask, long started, CancellationToken caller)
     {
-        var opaque = await ProbeTransport.GetAsync(
-            http,
+        var opaque = await SendAsync(
             ask.Address,
-            Timeout,
-            time,
-            HttpCompletionOption.ResponseHeadersRead,
-            configure: request => request.SetBrowserRequestMode(BrowserRequestMode.NoCors),
-            onLinkedToken: null,
+            new ProbeTransport.ProbeSendOptions(HttpCompletionOption.ResponseHeadersRead,
+                Configure: request => request.SetBrowserRequestMode(BrowserRequestMode.NoCors)),
             caller: caller);
 
-        if (opaque.Failure is not { } failure)
-            return ask.Opaque(Elapsed(started));
-        var notReadable = ClassifyFailure(failure, Timeout) is ProbeFailureKind.NotReadable;
-        return ask.NoAnswer(notReadable ? ProbeDefaults.NothingAnswers : ProbeDefaults.NoAnswerSentence(Timeout));
+        return opaque.Failure is { } failure
+            ? ask.NoAnswer(NoAnswerClause(failure, Timeout))
+            : ask.Opaque(Elapsed(started));
     }
 
     /// <summary>
@@ -216,21 +183,35 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
             new(Path, ReadsHealth, StatusCode: null, Opaque: false, LatencyMs: null, CheckedAt, Detail: detail);
     }
 
+    /// <summary>The shared send with the node's own wait: the instance <c>http</c>, <see cref="Timeout" /> and <c>time</c> bound once.</summary>
+    private Task<ProbeTransport.Outcome> SendAsync(
+        Uri address,
+        ProbeTransport.ProbeSendOptions options,
+        CancellationToken caller) =>
+        ProbeTransport.GetAsync(http, address, Timeout, time, options, caller);
+
     /// <summary>
-    /// The version is a courtesy read routed through <see cref="ProbeTransport.Outcome" />, like the other courtesy
-    /// reads: when it cannot be read, the node has no version, not a failure. Unwaited by design: the
-    /// <paramref name="cancellationToken" /> is the probe's linked token, so the version read shares the probe's one
-    /// timeout. Any failure, including the caller's own cancellation, is no version, not a throw; the caller's
-    /// cancellation still surfaces from <see cref="ProbeAsync" />'s <see cref="CancellationToken.ThrowIfCancellationRequested" />
-    /// after the version await.
+    /// Starts the one-time courtesy version read, routed through the <see cref="VersionRead" /> spec like the other
+    /// courtesy reads: when it cannot be read, the node has no version, not a failure. It sends the no-wait
+    /// <see cref="ProbeTransport.GetAsync" /> with the probe's linked token, so the version read shares the probe's
+    /// one timeout and no second wait is created. Any failure, including the caller's own cancellation, is no
+    /// version, not a throw; the caller's cancellation still surfaces from <see cref="ProbeAsync" />'s
+    /// <see cref="CancellationToken.ThrowIfCancellationRequested" /> after the version await. Nothing is sent when
+    /// <paramref name="versionPath" /> is null.
     /// </summary>
-    private async Task<string?> ReadVersionAsync(Uri address, CancellationToken cancellationToken)
+    private async Task<string?> StartVersionRead(Uri baseAddress, string? versionPath, CancellationToken linkedToken)
     {
-        var outcome = await ProbeTransport.GetAsync(http, address, HttpCompletionOption.ResponseContentRead, cancellationToken);
-        return outcome.Status is >= 200 and < 300 && outcome.Body is { } body
-            ? VersionText.FromVersionResponse(body)
+        if (versionPath is null)
+            return null;
+
+        var outcome = await ProbeTransport.GetAsync(http, ProbeUrl.Combine(baseAddress, versionPath), HttpCompletionOption.ResponseContentRead, linkedToken);
+        return outcome.Failure is null && outcome.Status is { } status && VersionRead.Reads(status)
+            ? VersionRead.Parse(outcome.Body, time.GetUtcNow())?.Value
             : null;
     }
+
+    /// <summary>The node's version as a small value, so <see cref="OptionalRead{T}" /> (whose <c>T</c> is a class) can carry the string.</summary>
+    internal sealed record Version(string Value);
 
     /// <summary>Telemetry: status-gated (only a 2xx answer is read).</summary>
     private static readonly OptionalRead<TelemetrySnapshot> TelemetryRead =
@@ -243,6 +224,10 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     /// <summary>A node's build, or the dashboard's own: status-gated.</summary>
     private static readonly OptionalRead<BuildInfo> BuildRead =
         OptionalRead.StatusGated((body, _) => BuildInfo.Parse(body));
+
+    /// <summary>A node's version: status-gated.</summary>
+    private static readonly OptionalRead<Version> VersionRead =
+        OptionalRead.StatusGated((body, _) => VersionText.FromVersionResponse(body) is { } v ? new Version(v) : null);
 
     /// <summary>Delivery facts: status-gated.</summary>
     private static readonly OptionalRead<DeliveryReport> DeliveryRead =
@@ -336,13 +321,7 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
         if (address is null)
             return null;
 
-        var outcome = await ProbeTransport.GetAsync(
-            http,
-            address,
-            Timeout,
-            time,
-            HttpCompletionOption.ResponseContentRead,
-            cancellationToken);
+        var outcome = await SendAsync(address, new ProbeTransport.ProbeSendOptions(HttpCompletionOption.ResponseContentRead), caller: cancellationToken);
 
         return outcome.Failure is null && outcome.Status is { } status && spec.Reads(status)
             ? spec.Parse(outcome.Body, time.GetUtcNow())

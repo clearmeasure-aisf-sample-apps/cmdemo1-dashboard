@@ -1,60 +1,46 @@
+using static Dashboard.Tests.RuntimePayloadTestFixtures;
+
 namespace Dashboard.Tests;
 
 /// <summary>
 /// The small public helpers the runtime payload is built from: which node of a diagram this page probes and at what
 /// path, where a version leads, and the number line a container app's badge carries. Read straight, without a
 /// manifest or a monitor around them; the state words the payload carries are pinned by their own owner classes
-/// (<see cref="RuntimeCheckMarkWordsTests"/> and <see cref="RuntimeStatesTests").
+/// (<see cref="RuntimeCheckMarkWordsTests"/> and <see cref="RuntimeStatesTests"). Fixtures are owned by
+/// <see cref="RuntimePayloadTestFixtures"/>.
 /// </summary>
 public class RuntimePayloadHelperTests
 {
-    private static readonly DateTimeOffset Checked = new(2026, 10, 4, 22, 0, 0, TimeSpan.Zero);
-    private const string AppUrl = "https://ca-demo-uat-scorecard.graybush-1.southcentralus.azurecontainerapps.io";
-    private static readonly Uri App = new(AppUrl);
-    private static readonly Uri Project = new("https://octopus.example.net/app#/Spaces-1/projects/demo-ui");
-
-    private const string Release = "https://octopus.example.net/app#/Spaces-1/projects/demo-ui/deployments/releases/2.4.15";
-    private const string Commit = "0a1b2c3d4e5f60718293a4b5c6d7e8f901234567";
-    private const string CommitPage = "https://github.example.net/o/r/commit/0a1b2c3d4e5f60718293a4b5c6d7e8f901234567";
-
     // ---------------------------------------------------------------- ContainerTarget
-
-    /// <summary>A node of the diagram, as the manifest gives one: an address, a deployable and a health path.</summary>
-    private static RuntimeNode Node(
-        RuntimeNodeKind kind = RuntimeNodeKind.ContainerApp,
-        string? url = AppUrl,
-        string? deployable = "scorecard",
-        string? healthPath = "/health") =>
-        new("cax_1", kind, "ca-demo-uat-scorecard", url is null ? null : new Uri(url), deployable, HealthPath: healthPath);
 
     [Fact]
     public void AContainerAppIsProbedAtTheHealthPathItsDeployableNames()
     {
-        var target = RuntimePayloadBuilder.ContainerTarget(Node());
+        var target = RuntimeContainerAppTiles.ContainerTarget(Node());
 
-        Assert.Equal(new ContainerAppTarget(App, "/health"), target);
-        Assert.Equal("/health", target!.PathFor(ProbeKind.Health));
-        Assert.Equal("/health", target.PathFor(ProbeKind.Liveness));
+        Assert.Equal(new ContainerAppTarget(AppUri, "/health"), target);
+        Assert.Equal("/health", target!.PathFor());
+        Assert.True(target.ReadsHealth());
     }
 
     [Fact]
     public void AContainerAppWhoseDeployableNamesNoHealthPathIsAskedAtTheDefaultOne()
     {
-        var target = RuntimePayloadBuilder.ContainerTarget(Node(healthPath: null));
+        var target = RuntimeContainerAppTiles.ContainerTarget(Node(healthPath: null));
 
-        Assert.Equal(new ContainerAppTarget(App), target);
+        Assert.Equal(new ContainerAppTarget(AppUri), target);
         Assert.Null(target!.HealthPath);
         Assert.Equal("/_healthcheck", target.EffectiveHealthPath);
-        Assert.True(target.ReadsHealth(ProbeKind.Health));
+        Assert.True(target.ReadsHealth());
     }
 
     [Fact]
     public void TheHealthPathOfANodeNoDeployableDeclaresIsNotAsked()
     {
         // Only what system.json declares for the deployable gives a health path; a node drawn on its own keeps the default.
-        var target = RuntimePayloadBuilder.ContainerTarget(Node(deployable: null));
+        var target = RuntimeContainerAppTiles.ContainerTarget(Node(deployable: null));
 
-        Assert.Equal(new ContainerAppTarget(App), target);
+        Assert.Equal(new ContainerAppTarget(AppUri), target);
         Assert.Null(target!.HealthPath);
         Assert.Equal("/_healthcheck", target.EffectiveHealthPath);
     }
@@ -69,21 +55,34 @@ public class RuntimePayloadHelperTests
     [InlineData(RuntimeNodeKind.Dependency)]
     [InlineData(RuntimeNodeKind.Resource)]
     public void ANodeOfAnotherKindIsNoProbeTarget(RuntimeNodeKind kind) =>
-        Assert.Null(RuntimePayloadBuilder.ContainerTarget(Node(kind)));
+        Assert.Null(RuntimeContainerAppTiles.ContainerTarget(Node(kind)));
 
     [Fact]
     public void AContainerAppIsTheOnlyKindThePageProbes() =>
         Assert.Equal(
             [RuntimeNodeKind.ContainerApp],
-            Enum.GetValues<RuntimeNodeKind>().Where(kind => RuntimePayloadBuilder.ContainerTarget(Node(kind)) is not null));
+            Enum.GetValues<RuntimeNodeKind>().Where(kind => RuntimeContainerAppTiles.ContainerTarget(Node(kind)) is not null));
 
     [Fact]
     public void AContainerAppWithoutAnAddressIsNoProbeTarget() =>
-        Assert.Null(RuntimePayloadBuilder.ContainerTarget(Node(url: null)));
+        Assert.Null(RuntimeContainerAppTiles.ContainerTarget(Node(url: null)));
 
     [Fact]
     public void WithoutANodeThereIsNoTarget() =>
-        Assert.Throws<ArgumentNullException>(() => RuntimePayloadBuilder.ContainerTarget(null!));
+        Assert.Throws<ArgumentNullException>(() => RuntimeContainerAppTiles.ContainerTarget(null!));
+
+    /// <summary>
+    /// The builder's own public entry point for the probe target delegates to the container app tiles: the same
+    /// node that the tiles read as a target is read the same way through the builder.
+    /// </summary>
+    [Fact]
+    public void TheBuilderSaysTheSameTargetAsTheContainerAppTilesDo()
+    {
+        var throughTiles = RuntimeContainerAppTiles.ContainerTarget(Node());
+        var throughBuilder = RuntimePayloadBuilder.ContainerTarget(Node());
+
+        Assert.Equal(throughTiles, throughBuilder);
+    }
 
     // ---------------------------------------------------------------- MarkOf
 
@@ -165,20 +164,6 @@ public class RuntimePayloadHelperTests
     }
 
     // ---------------------------------------------------------------- VersionLink
-
-    /// <summary>A deployable of the topology, with the project's page in Octopus Deploy and the build its node reports.</summary>
-    private static DeployableStatus Deployable(Uri? project = null, BuildInfo? build = null)
-    {
-        var deployable = new DeployableStatus(new DeployableInfo("ui", null, "/_healthcheck", "/alive", "/_version", [], ProjectUrl: project));
-        deployable.RecordBuild(build, build?.Version);
-        return deployable;
-    }
-
-    private static BuildInfo Built(string version = "2.4.15", string commit = Commit, string? commitUrl = CommitPage)
-    {
-        var address = commitUrl is null ? string.Empty : $", \"commitUrl\": \"{commitUrl}\"";
-        return BuildInfo.Parse($$"""{ "version": "{{version}}", "commit": "{{commit}}"{{address}} }""")!;
-    }
 
     [Fact]
     public void AVersionLeadsToItsReleaseInTheProjectOfTheTopology() =>
@@ -264,15 +249,6 @@ public class RuntimePayloadHelperTests
 
     // ---------------------------------------------------------------- ContainerAppText.Facts
 
-    private static ContainerAppStatus Seen(
-        ContainerAppState state,
-        int? status = null,
-        int? ms = null,
-        bool opaque = false) =>
-        new(
-            state,
-            new ContainerAppAnswer("/_healthcheck", true, status, opaque, ms, Checked, status is null && !opaque ? "No answer within 10 s." : null));
-
     /// <summary>The number line as a viewer of another culture would see it: the code asks the invariant one, so the digits and the separators never change.</summary>
     private static string Facts(ContainerAppStatus status) =>
         CultureScope.Says("de-DE", () => ContainerAppText.Facts(status));
@@ -307,7 +283,7 @@ public class RuntimePayloadHelperTests
     [Fact]
     public void AWakingAppSaysItHasNotAnsweredYetAndAHealthyOneItsStatus()
     {
-        var probe = new ContainerAppProbe(new ContainerAppTarget(App, "/health"));
+        var probe = new ContainerAppProbe(new ContainerAppTarget(AppUri, "/health"));
 
         probe.Start(Checked);
         probe.Record(new ContainerAppAnswer("/health", true, null, false, null, Checked, "No answer within 10 s."));

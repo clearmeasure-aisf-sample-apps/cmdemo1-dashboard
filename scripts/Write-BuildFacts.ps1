@@ -82,6 +82,62 @@ param(
     [string]$CoveragePath = ''
 )
 
+# The keys of the merge, as classes with value semantics (LineKey for File, Class, Line; MethodKey for
+# File, Class, Name, Signature): a PSCustomObject has reference equality and cannot key a .NET Dictionary,
+# so the Equals and GetHashCode of the parts decide. They are internal to the merge: the keys never leave
+# the script's memory.
+class LineKey {
+    [string]$File
+    [string]$Class
+    [string]$Line
+
+    LineKey([string]$file, [string]$className, [string]$line) {
+        $this.File = $file
+        $this.Class = $className
+        $this.Line = $line
+    }
+
+    [bool] Equals([object]$obj) {
+        if ($obj -isnot [LineKey]) { return $false }
+        $other = $obj
+        return [string]::Equals($this.File, $other.File, [StringComparison]::Ordinal) -and
+               [string]::Equals($this.Class, $other.Class, [StringComparison]::Ordinal) -and
+               [string]::Equals($this.Line, $other.Line, [StringComparison]::Ordinal)
+    }
+
+    [int] GetHashCode() {
+        return [System.HashCode]::Combine($this.File, $this.Class, $this.Line)
+    }
+}
+
+# Named replacement for the tuple dictionary key (File, Class, Name, Signature).
+class MethodKey {
+    [string]$File
+    [string]$Class
+    [string]$Name
+    [string]$Signature
+
+    MethodKey([string]$file, [string]$className, [string]$name, [string]$signature) {
+        $this.File = $file
+        $this.Class = $className
+        $this.Name = $name
+        $this.Signature = $signature
+    }
+
+    [bool] Equals([object]$obj) {
+        if ($obj -isnot [MethodKey]) { return $false }
+        $other = $obj
+        return [string]::Equals($this.File, $other.File, [StringComparison]::Ordinal) -and
+               [string]::Equals($this.Class, $other.Class, [StringComparison]::Ordinal) -and
+               [string]::Equals($this.Name, $other.Name, [StringComparison]::Ordinal) -and
+               [string]::Equals($this.Signature, $other.Signature, [StringComparison]::Ordinal)
+    }
+
+    [int] GetHashCode() {
+        return [System.HashCode]::Combine($this.File, $this.Class, $this.Name, $this.Signature)
+    }
+}
+
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
@@ -113,6 +169,9 @@ $generatedOrVendored = [regex]::new(
 # One match per line that has anything but white space.
 $nonBlankLine = [regex]::new('(?m)^[^\S\n]*\S', [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
 
+# The covered and total counts in a Cobertura condition-coverage attribute, as "(covered/total)".
+$conditionCoverage = [regex]::new('\((\d+)/(\d+)\)')
+
 # A line of the log, for the person who reads the step's output; the facts themselves go to the file.
 function Write-LogLine {
     param([string]$Message)
@@ -139,34 +198,70 @@ function Read-XmlFile {
     }
 }
 
-function Get-Number {
+function Get-Integer {
     param([string]$Text)
 
-    return [double]::Parse($Text, [System.Globalization.CultureInfo]::InvariantCulture)
+    return [int]::Parse($Text, [System.Globalization.CultureInfo]::InvariantCulture)
 }
 
-function Get-CodeFact {
-    param([string]$Root)
+# The shared scan-parse-fold: read every -Filter file under -Directory (sorted by FullName), parse each with
+# -Parser, and fold the non-null results into one accumulator with -Merger. -Parser takes a [System.IO.FileInfo]
+# and returns an object or $null (a $null is skipped); -Merger takes -Accumulator and -Item and folds one parsed
+# result into the accumulator in place. $null when -Directory does not exist or holds no matching file; otherwise
+# the accumulator.
+function Read-FilesInDirectory {
+    param(
+        [string]$Directory,
+        [string]$Filter,
+        [scriptblock]$Parser,
+        [scriptblock]$Merger
+    )
 
-    $tracked = git -C $Root -c core.quotepath=false ls-files
-    $byLanguage = @{}
-    foreach ($relativePath in $tracked) {
-        if ($generatedOrVendored.IsMatch($relativePath)) { continue }
-        $language = $languageByExtension[[System.IO.Path]::GetExtension($relativePath)]
-        if (-not $language) { continue }
-        $path = Join-Path $Root $relativePath
-        if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { continue }
+    if (-not (Test-Path -LiteralPath $Directory -PathType Container)) { return $null }
 
-        if (-not $byLanguage.ContainsKey($language)) { $byLanguage[$language] = @{ lines = 0; files = 0 } }
-        $byLanguage[$language].lines += $nonBlankLine.Matches([System.IO.File]::ReadAllText($path)).Count
-        $byLanguage[$language].files += 1
+    $files = @(Get-ChildItem -LiteralPath $Directory -Recurse -File -Filter $Filter | Sort-Object -Property FullName)
+    if ($files.Count -eq 0) { return $null }
+
+    $accumulator = $null
+    foreach ($file in $files) {
+        $item = & $Parser $file
+        if ($null -eq $item) { continue }
+        $accumulator = & $Merger -Accumulator $accumulator -Item $item
     }
 
-    if ($byLanguage.Count -eq 0) { return $null }
+    return $accumulator
+}
+
+# The non-blank lines of a file: the lines that carry anything but white space.
+function Count-NonBlankLines {
+    param([string]$Path, [regex]$NonBlankLine)
+
+    return $NonBlankLine.Matches([System.IO.File]::ReadAllText($Path)).Count
+}
+
+# The tracked source files, as objects with their full path and their language: what Git tracks, minus what the
+# build generates and vendors and what has no counted extension, of which only the files that are on disk remain.
+function Get-TrackedSourceFiles {
+    param([string]$Root, [hashtable]$LanguageByExtension, [regex]$GeneratedOrVendored)
+
+    $tracked = git -C $Root -c core.quotepath=false ls-files
+    foreach ($relativePath in $tracked) {
+        if ($GeneratedOrVendored.IsMatch($relativePath)) { continue }
+        $language = $LanguageByExtension[[System.IO.Path]::GetExtension($relativePath)]
+        if (-not $language) { continue }
+        $path = Join-Path $Root $relativePath
+        if (Test-Path -LiteralPath $path -PathType Leaf) { [PSCustomObject]@{ path = $path; language = $language } }
+    }
+}
+
+function New-CodeFact {
+    param([hashtable]$ByLanguage)
+
+    if ($ByLanguage.Count -eq 0) { return $null }
 
     # Largest first; the name decides between equals, so the order never depends on the machine.
     $languages = @(
-        $byLanguage.GetEnumerator() |
+        $ByLanguage.GetEnumerator() |
             Sort-Object -Property @{ Expression = { $_.Value.lines }; Descending = $true }, @{ Expression = { $_.Key } } |
             ForEach-Object { [ordered]@{ name = $_.Key; lines = $_.Value.lines; files = $_.Value.files } }
     )
@@ -177,41 +272,55 @@ function Get-CodeFact {
     }
 }
 
-function Read-TestResultFile {
-    param([System.IO.FileInfo]$File)
+function Get-CodeFact {
+    param([string]$Root, [hashtable]$LanguageByExtension, [regex]$GeneratedOrVendored, [regex]$NonBlankLine)
 
-    $document = Read-XmlFile -Path $File.FullName
+    $byLanguage = @{}
+    foreach ($file in Get-TrackedSourceFiles -Root $Root -LanguageByExtension $LanguageByExtension -GeneratedOrVendored $GeneratedOrVendored) {
+        if (-not $byLanguage.ContainsKey($file.language)) { $byLanguage[$file.language] = @{ lines = 0; files = 0 } }
+        $byLanguage[$file.language].lines += Count-NonBlankLines -Path $file.path -NonBlankLine $NonBlankLine
+        $byLanguage[$file.language].files += 1
+    }
+
+    New-CodeFact -ByLanguage $byLanguage
+}
+
+function Read-TestResultFile {
+    param([System.IO.FileInfo]$File, [System.Xml.XmlDocument]$Document)
+
     $run = "/*[local-name()='TestRun']"
-    $counters = $document.SelectSingleNode("$run/*[local-name()='ResultSummary']/*[local-name()='Counters']")
+    $counters = $Document.SelectSingleNode("$run/*[local-name()='ResultSummary']/*[local-name()='Counters']")
     if ($null -eq $counters) { return $null }
 
     # The assembly the tests ran from names the run: a folder that holds two runs of it counts the later one.
-    $testMethod = $document.SelectSingleNode("//*[local-name()='UnitTest']/*[local-name()='TestMethod']")
+    $testMethod = $Document.SelectSingleNode("//*[local-name()='UnitTest']/*[local-name()='TestMethod']")
     $assembly = if ($null -ne $testMethod) { [System.IO.Path]::GetFileName($testMethod.GetAttribute('codeBase')) } else { '' }
-    $times = $document.SelectSingleNode("$run/*[local-name()='Times']")
+    $times = $Document.SelectSingleNode("$run/*[local-name()='Times']")
     $finished = [datetimeoffset]$File.LastWriteTimeUtc
     if ($null -ne $times -and $times.GetAttribute('finish')) {
         $finished = [datetimeoffset]::Parse($times.GetAttribute('finish'), [System.Globalization.CultureInfo]::InvariantCulture)
     }
 
-    return @{ assembly = $assembly; finished = $finished; passed = [int]$counters.GetAttribute('passed') }
+    return @{ assembly = $assembly; finished = $finished; passed = Get-Integer -Text $counters.GetAttribute('passed') }
 }
 
 function Get-TestFact {
     param([string]$Directory)
 
-    if (-not (Test-Path -LiteralPath $Directory -PathType Container)) { return $null }
-
-    $latest = @{}
-    foreach ($file in Get-ChildItem -LiteralPath $Directory -Recurse -File -Filter '*.trx' | Sort-Object -Property FullName) {
-        $result = Read-TestResultFile -File $file
-        if ($null -eq $result) { continue }
-        if (-not $latest.ContainsKey($result.assembly) -or $result.finished -gt $latest[$result.assembly].finished) {
-            $latest[$result.assembly] = $result
+    # The fold: one trx run into the per-assembly latest, the later run of an assembly winning.
+    $latest = Read-FilesInDirectory -Directory $Directory -Filter '*.trx' -Parser {
+        param([System.IO.FileInfo]$File)
+        Read-TestResultFile -File $File -Document (Read-XmlFile -Path $File.FullName)
+    } -Merger {
+        param($Accumulator, $Item)
+        if ($null -eq $Accumulator) { $Accumulator = @{} }
+        if (-not $Accumulator.ContainsKey($Item.assembly) -or $Item.finished -gt $Accumulator[$Item.assembly].finished) {
+            $Accumulator[$Item.assembly] = $Item
         }
+        return $Accumulator
     }
 
-    if ($latest.Count -eq 0) { return $null }
+    if ($null -eq $latest) { return $null }
 
     # The dashboard's tests are unit tests, all of them: no browser, no network, no database. The kinds an app
     # also has (integration, acceptance) are left out, not zero: the card then says "<n> unit" and claims no more.
@@ -238,69 +347,72 @@ $mergeFirstOrTrue = { param($known, $incoming) if ($incoming) { $true } else { $
 
 function New-CoverageTotals {
     return [PSCustomObject]@{
-        LineHits        = [System.Collections.Generic.Dictionary[[System.Tuple[string, string, string]], bool]]::new()
-        BranchesCovered = [System.Collections.Generic.Dictionary[[System.Tuple[string, string, string]], int]]::new()
-        BranchesTotal   = [System.Collections.Generic.Dictionary[[System.Tuple[string, string, string]], int]]::new()
-        Complexity      = [System.Collections.Generic.Dictionary[[System.Tuple[string, string, string, string]], int]]::new()
+        LineHits        = [System.Collections.Generic.Dictionary[[LineKey], bool]]::new()
+        BranchesCovered = [System.Collections.Generic.Dictionary[[LineKey], int]]::new()
+        BranchesTotal   = [System.Collections.Generic.Dictionary[[LineKey], int]]::new()
+        Complexity      = [System.Collections.Generic.Dictionary[[MethodKey], int]]::new()
     }
 }
 
 function Merge-CoberturaClass {
-    param( $class, [object]$Totals, [regex]$conditions )
+    param( $class, [object]$Totals, [regex]$GeneratedOrVendored )
 
-    # The key is the file's parts as a tuple, never a '|'-joined string: a class name that contains '|' is one
-    # part, and it can no longer read as a different file/class pair.
+    # The key is the file's parts as a value object, never a '|'-joined string: a class name that contains '|' is
+    # one part, and it can no longer read as a different file/class pair.
     # What the build generates (the JSON source generator's files under obj/) is nobody's code to test.
     $fileName = $class.GetAttribute('filename').Replace('\', '/')
-    if ($generatedOrVendored.IsMatch($fileName)) { return }
+    if ($GeneratedOrVendored.IsMatch($fileName)) { return }
     $className = $class.GetAttribute('name')
 
     foreach ($line in $class.SelectNodes('lines/line')) {
+        # The key is a LineKey: its named properties (File, Class, Line) replace the position-only tuple parts,
+        # so the file, class, and line are read by name rather than by their order in the tuple.
         # A line counts once, covered when any report hit it (first-or-true); of a line's branches, as many
         # count as the report that covered most of them, the per-key maximum (max).
-        $key = [System.Tuple[string, string, string]]::new($fileName, $className, $line.GetAttribute('number'))
-        $hit = $line.GetAttribute('hits') -ne '0'
+        $key = [LineKey]::new($fileName, $className, $line.GetAttribute('number'))
+        $hit = (Get-Integer -Text $line.GetAttribute('hits')) -gt 0
         Merge-DictionaryValue -dictionary $Totals.LineHits -key $key -value $hit -policy $mergeFirstOrTrue
 
-        $match = $conditions.Match($line.GetAttribute('condition-coverage'))
+        $match = $conditionCoverage.Match($line.GetAttribute('condition-coverage'))
         if (-not $match.Success) { continue }
-        Merge-DictionaryValue -dictionary $Totals.BranchesCovered -key $key -value ([int]$match.Groups[1].Value) -policy $mergeMax
-        Merge-DictionaryValue -dictionary $Totals.BranchesTotal -key $key -value ([int]$match.Groups[2].Value) -policy $mergeMax
+        Merge-DictionaryValue -dictionary $Totals.BranchesCovered -key $key -value (Get-Integer -Text $match.Groups[1].Value) -policy $mergeMax
+        Merge-DictionaryValue -dictionary $Totals.BranchesTotal -key $key -value (Get-Integer -Text $match.Groups[2].Value) -policy $mergeMax
     }
 
     foreach ($method in $class.SelectNodes('methods/method')) {
         $value = $method.GetAttribute('complexity')
         if (-not $value) { continue }
-        $Totals.Complexity[[System.Tuple[string, string, string, string]]::new($fileName, $className, $method.GetAttribute('name'), $method.GetAttribute('signature'))] = [int](Get-Number -Text $value)
+        $Totals.Complexity[[MethodKey]::new($fileName, $className, $method.GetAttribute('name'), $method.GetAttribute('signature'))] = Get-Integer -Text $value
     }
 }
 
 function Merge-CoverageReport {
-    param( [string]$Path, [object]$Totals, [regex]$conditions )
+    param( $Document, [object]$Totals, [regex]$GeneratedOrVendored )
 
     # One Cobertura file: walk its classes and fold their lines, branches, and complexity into the running totals.
-    $document = Read-XmlFile -Path $Path
-    foreach ($class in $document.SelectNodes('//class')) {
-        Merge-CoberturaClass -class $class -Totals $Totals -conditions $conditions
+    foreach ($class in $Document.SelectNodes('//class')) {
+        Merge-CoberturaClass -class $class -Totals $Totals -GeneratedOrVendored $GeneratedOrVendored
     }
 }
 
 function Read-CoberturaFile {
-    param([string]$Directory)
-
-    if (-not (Test-Path -LiteralPath $Directory -PathType Container)) { return $null }
-    $files = @(Get-ChildItem -LiteralPath $Directory -Recurse -File -Filter '*.cobertura.xml' | Sort-Object -Property FullName)
-    if ($files.Count -eq 0) { return $null }
+    param([string]$Directory, [regex]$GeneratedOrVendored)
 
     # The test run leaves the same report twice (the collector's file and the copy attached to the trx), and a
     # second test project would instrument the same assembly again. A line counts once, covered when any report
-    # hit it; of a line's branches, as many count as the report that covered most of them.
-    $totals = New-CoverageTotals
-    $conditions = [regex]::new('\((\d+)/(\d+)\)')
-
-    foreach ($file in $files) {
-        Merge-CoverageReport -Path $file.FullName -Totals $totals -conditions $conditions
+    # hit it; of a line's branches, as many count as the report that covered most of them. The accumulator is the
+    # running totals (a New-CoverageTotals); Merge-CoverageReport folds each file's document into it.
+    $totals = Read-FilesInDirectory -Directory $Directory -Filter '*.cobertura.xml' -Parser {
+        param([System.IO.FileInfo]$File)
+        Read-XmlFile -Path $File.FullName
+    } -Merger {
+        param($Accumulator, $Item)
+        if ($null -eq $Accumulator) { $Accumulator = New-CoverageTotals }
+        Merge-CoverageReport -Document $Item -Totals $Accumulator -GeneratedOrVendored $GeneratedOrVendored
+        $Accumulator
     }
+
+    if ($null -eq $totals) { return $null }
 
     return @{
         lines           = $totals.LineHits.Count
@@ -411,7 +523,7 @@ $github = if ($Repository) { "$($ServerUrl.TrimEnd('/'))/$Repository" } else { '
 $commitUrl = if ($github -and $Commit) { "$github/commit/$Commit" } else { '' }
 $buildUrl = if ($github -and $RunId) { "$github/actions/runs/$RunId" } else { '' }
 $cobertura = Get-Section -Name 'coverage reports' -Missing "no *.cobertura.xml under $CoveragePath (dotnet test --collect:`"XPlat Code Coverage`" writes it)" -Read {
-    Read-CoberturaFile -Directory $CoveragePath
+    Read-CoberturaFile -Directory $CoveragePath -GeneratedOrVendored $generatedOrVendored
 }
 $facts = [ordered]@{
     version    = Get-Text -Name 'version' -Missing 'no -Version' -Value $Version
@@ -419,7 +531,9 @@ $facts = [ordered]@{
     commitUrl  = Get-Text -Name 'commitUrl' -Missing 'no commit, or no -Repository and no GITHUB_REPOSITORY' -Value $commitUrl
     builtAt    = $builtAtTime.UtcDateTime.ToString('yyyy-MM-ddTHH:mm:ssZ', [System.Globalization.CultureInfo]::InvariantCulture)
     buildUrl   = Get-Text -Name 'buildUrl' -Missing 'no -RunId and no GITHUB_RUN_ID, or no -Repository and no GITHUB_REPOSITORY' -Value $buildUrl
-    code       = Get-Section -Name 'code' -Missing "no tracked file of a counted language under $RepoRoot" -Read { Get-CodeFact -Root $RepoRoot }
+    code       = Get-Section -Name 'code' -Missing "no tracked file of a counted language under $RepoRoot" -Read {
+        Get-CodeFact -Root $RepoRoot -LanguageByExtension $languageByExtension -GeneratedOrVendored $generatedOrVendored -NonBlankLine $nonBlankLine
+    }
     tests      = Get-Section -Name 'tests' -Missing "no *.trx under $TestResultsPath (dotnet test --logger trx writes it)" -Read {
         Get-TestFact -Directory $TestResultsPath
     }

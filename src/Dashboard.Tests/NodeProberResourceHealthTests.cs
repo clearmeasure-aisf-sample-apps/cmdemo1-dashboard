@@ -10,29 +10,24 @@ namespace Dashboard.Tests;
 /// </summary>
 public class NodeProberResourceHealthTests
 {
-    private static readonly Uri Containers = new("https://raw.githubusercontent.com/org/demo-system/status/containers.json");
-
-    private const string AReport =
-        """{ "generated": "2026-10-04T21:37:00Z", "resources": { "nonprod": [ { "id": "/s/kv", "health": { "status": "available", "source": "resourceHealth", "checkedAt": "2026-10-04T21:37:00Z" } } ] } }""";
-
     private readonly SignallingTimeProvider _time = NodeProberMother.Time();
 
     private Task<ResourceHealthReport?> ReadAsync(HttpStatusCode status, string body) =>
-        NodeProberMother.Prober(new StubHandler(_ => StubHandler.Answer(status, body)), _time).ReadResourceHealthAsync(Containers, CancellationToken.None);
+        NodeProberMother.Prober(new StubHandler(_ => StubHandler.Answer(status, body)), _time).ReadResourceHealthAsync(NodeProberMother.Containers, CancellationToken.None);
 
     [Fact]
     public async Task A200WithResourcesIsTheReportReadFromTheGivenAddress()
     {
-        var handler = new StubHandler(_ => StubHandler.Answer(HttpStatusCode.OK, AReport));
+        var handler = new StubHandler(_ => StubHandler.Answer(HttpStatusCode.OK, NodeProberMother.ContainersReport));
 
-        var report = await NodeProberMother.Prober(handler, _time).ReadResourceHealthAsync(Containers, CancellationToken.None);
+        var report = await NodeProberMother.Prober(handler, _time).ReadResourceHealthAsync(NodeProberMother.Containers, CancellationToken.None);
 
         Assert.NotNull(report);
         Assert.Equal("available", report.Find("/s/kv")?.Status);
         Assert.Equal(new DateTimeOffset(2026, 10, 4, 21, 37, 0, TimeSpan.Zero), report.Generated);
         var request = Assert.Single(handler.Requests);
         Assert.Equal(HttpMethod.Get, request.Method);
-        Assert.Equal(Containers, request.RequestUri);
+        Assert.Equal(NodeProberMother.Containers, request.RequestUri);
     }
 
     [Theory]
@@ -43,7 +38,7 @@ public class NodeProberResourceHealthTests
     [InlineData(HttpStatusCode.MovedPermanently)]
     public async Task AnAnswerThatIsNot2xxIsNoReportEvenWithAValidBody(HttpStatusCode status)
     {
-        Assert.Null(await ReadAsync(status, AReport));
+        Assert.Null(await ReadAsync(status, NodeProberMother.ContainersReport));
     }
 
     [Theory]
@@ -89,7 +84,7 @@ public class NodeProberResourceHealthTests
     {
         var handler = new StubHandler(_ => throw new HttpRequestException("TypeError: Failed to fetch"));
 
-        Assert.Null(await NodeProberMother.Prober(handler, _time).ReadResourceHealthAsync(Containers, CancellationToken.None));
+        Assert.Null(await NodeProberMother.Prober(handler, _time).ReadResourceHealthAsync(NodeProberMother.Containers, CancellationToken.None));
     }
 
     [Fact]
@@ -97,7 +92,7 @@ public class NodeProberResourceHealthTests
     {
         var handler = new StubHandler((_, cancellationToken) => StubHandler.NeverAsync(cancellationToken));
 
-        var read = NodeProberMother.Prober(handler, _time).ReadResourceHealthAsync(Containers, CancellationToken.None);
+        var read = NodeProberMother.Prober(handler, _time).ReadResourceHealthAsync(NodeProberMother.Containers, CancellationToken.None);
         await _time.TimerCreatedAsync();
         _time.Advance(NodeProber.DefaultTimeout - TimeSpan.FromSeconds(1));
         Assert.False(read.IsCompleted);
@@ -112,7 +107,7 @@ public class NodeProberResourceHealthTests
         using var cancel = new CancellationTokenSource();
         var handler = new StubHandler((_, cancellationToken) => StubHandler.NeverAsync(cancellationToken));
 
-        var read = NodeProberMother.Prober(handler, _time).ReadResourceHealthAsync(Containers, cancel.Token);
+        var read = NodeProberMother.Prober(handler, _time).ReadResourceHealthAsync(NodeProberMother.Containers, cancel.Token);
         await cancel.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => read);

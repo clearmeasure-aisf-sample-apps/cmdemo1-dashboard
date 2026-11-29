@@ -25,7 +25,7 @@ public class NodeProberLatencyTests
             return Task.FromResult(StubHandler.Answer(HttpStatusCode.OK));
         });
 
-        var result = await NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.Node, "/_healthcheck", null, CancellationToken.None);
+        var result = await NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.ProbeWithoutVersion, CancellationToken.None);
 
         Assert.Equal(latencyMs, result.LatencyMs);
     }
@@ -42,7 +42,7 @@ public class NodeProberLatencyTests
             return Task.FromResult(StubHandler.Answer(HttpStatusCode.OK, "Healthy"));
         });
 
-        var answer = await NodeProberMother.Prober(handler, _time).ProbeContainerAppAsync(NodeProberMother.Target, ProbeKind.Health, ContainerAppAskMode.Readable, CancellationToken.None);
+        var answer = await NodeProberMother.Prober(handler, _time).ProbeContainerAppAsync(NodeProberMother.Target, ContainerAppAskMode.Readable, CancellationToken.None);
 
         Assert.Equal(latencyMs, answer.LatencyMs);
     }
@@ -64,7 +64,7 @@ public class NodeProberLatencyTests
             return Task.FromResult(StubHandler.Answer(HttpStatusCode.OK));
         });
 
-        var answer = await NodeProberMother.Prober(handler, _time).ProbeContainerAppAsync(NodeProberMother.Target, ProbeKind.Health, ContainerAppAskMode.Opaque, CancellationToken.None);
+        var answer = await NodeProberMother.Prober(handler, _time).ProbeContainerAppAsync(NodeProberMother.Target, ContainerAppAskMode.Opaque, CancellationToken.None);
 
         Assert.Single(handler.Requests);
         Assert.True(answer.Opaque);
@@ -80,9 +80,8 @@ public class NodeProberLatencyTests
     {
         var handler = new StubHandler((_, cancellationToken) => StubHandler.NeverAsync(cancellationToken));
 
-        var probe = NodeProberMother.Prober(handler, _time).ProbeContainerAppAsync(NodeProberMother.Target, ProbeKind.Health, ContainerAppAskMode.Opaque, CancellationToken.None);
-        await _time.TimerCreatedAsync();
-        _time.Advance(NodeProber.DefaultTimeout);
+        var probe = NodeProberMother.Prober(handler, _time).ProbeContainerAppAsync(NodeProberMother.Target, ContainerAppAskMode.Opaque, CancellationToken.None);
+        await _time.AwaitTimerAndAdvance(NodeProber.DefaultTimeout);
         var answer = await probe.WaitAsync(TimeSpan.FromSeconds(10));
 
         Assert.Single(handler.Requests);
@@ -101,7 +100,7 @@ public class NodeProberLatencyTests
     {
         var handler = new StubHandler(_ => throw new HttpRequestException("TypeError: Failed to fetch"));
 
-        var answer = await NodeProberMother.Prober(handler, _time).ProbeContainerAppAsync(NodeProberMother.Target, ProbeKind.Health, ContainerAppAskMode.Opaque, CancellationToken.None);
+        var answer = await NodeProberMother.Prober(handler, _time).ProbeContainerAppAsync(NodeProberMother.Target, ContainerAppAskMode.Opaque, CancellationToken.None);
 
         Assert.Single(handler.Requests);
         Assert.Null(answer.StatusCode);

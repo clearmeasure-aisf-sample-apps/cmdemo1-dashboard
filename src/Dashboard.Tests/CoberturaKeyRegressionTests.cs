@@ -15,23 +15,10 @@ public class CoberturaKeyRegressionTests
     [Fact]
     public void ScriptDoesNotUsePipeDelimitedStringKeysForCoberturaEntries()
     {
-        var scriptPath = Path.Combine(RepoRoot(), "scripts", "Write-BuildFacts.ps1");
+        var scriptPath = Path.Combine(TestPaths.RepoRoot(), "scripts", "Write-BuildFacts.ps1");
         var text = File.ReadAllText(scriptPath);
 
         Assert.DoesNotContain("$classKey|", text, StringComparison.Ordinal);
     }
 
-    /// <summary>The repository root: walk up from the test's own bin to the directory that holds the solution, the
-    /// route <see cref="SummaryLevelDocumentationGuardTests" /> walks.</summary>
-    private static string RepoRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Dashboard.sln")))
-        {
-            directory = directory.Parent;
-        }
-
-        Assert.NotNull(directory);
-        return directory.FullName;
-    }
 }

@@ -49,7 +49,7 @@ public sealed class RuntimeLoader(HttpClient http)
     public async Task<DatabaseLive?> ReadLiveDatabaseAsync(Uri source, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(source);
-        var outcome = await ProbeTransport.GetAsync(http, source, NodeProber.DefaultTimeout, TimeProvider.System, HttpCompletionOption.ResponseContentRead, cancellationToken);
+        var outcome = await ProbeTransport.GetAsync(http, source, NodeProber.DefaultTimeout, TimeProvider.System, new ProbeTransport.ProbeSendOptions(HttpCompletionOption.ResponseContentRead), cancellationToken);
         return outcome.Failure is null && outcome.Status is >= 200 and < 300
             ? DatabaseParser.ParseLive(outcome.Body)
             : null;
@@ -88,7 +88,7 @@ public sealed class RuntimeLoader(HttpClient http)
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return ApplicationRead.Failed($"{address} did not answer in time.");
+            return ApplicationRead.Failed(ProbeDefaults.DidNotAnswerInTime(address));
         }
         catch (HttpRequestException exception)
         {

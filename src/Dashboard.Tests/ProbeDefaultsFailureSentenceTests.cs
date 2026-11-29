@@ -1,48 +1,24 @@
-using System.Reflection;
+using Dashboard.Health;
 
 namespace Dashboard.Tests;
 
 /// <summary>
 /// The failure sentences a probe says, named once on <c>ProbeDefaults</c> (#2520): the node's <c>NodeProber</c> used
 /// to hand them by private consts, so a rewording could not be shared the way <see cref="ProbeDefaultsNotReadableTests" />
-/// holds the readers' shared clause. The class that holds them, <c>ProbeDefaults</c>, is internal to an app that
-/// declares no <c>InternalsVisibleTo</c>, so the test reaches them by name under a nested <c>ProbeDefaults</c>, the
-/// way <see cref="ProbeTransportEdgeCaseTests" /> does, and writes <c>ProbeDefaults.NoAnswerSentence(...)</c> as the
-/// app does.
+/// holds the readers' shared clause. <c>Dashboard.csproj</c> declares <c>InternalsVisibleTo</c> for
+/// <c>Dashboard.Tests</c>, so the tests reference the internal <c>Dashboard.Health.ProbeDefaults</c> directly and
+/// write <c>ProbeDefaults.NodeNotReadable</c>, <c>ProbeDefaults.NothingAnswers</c> and
+/// <c>ProbeDefaults.NoAnswerSentence(...)</c> as the app does.
 /// </summary>
 public class ProbeDefaultsFailureSentenceTests
 {
-    /// <summary>The internal <c>Dashboard.Health.ProbeDefaults</c>, reached by reflection under its own name, so the
-    /// tests below write <c>ProbeDefaults.NoAnswerSentence(...)</c>, <c>ProbeDefaults.NodeNotReadable</c> and
-    /// <c>ProbeDefaults.NothingAnswers</c> as the app does.</summary>
-    private static class ProbeDefaults
-    {
-        private static Type Type =>
-            typeof(NodeProber).Assembly.GetType("Dashboard.Health.ProbeDefaults", throwOnError: true)!;
-
-        public static string NodeNotReadable =>
-            (string)Type.GetField("NodeNotReadable", BindingFlags.Public | BindingFlags.Static)!.GetValue(null)!;
-
-        public static string NothingAnswers =>
-            (string)Type.GetField("NothingAnswers", BindingFlags.Public | BindingFlags.Static)!.GetValue(null)!;
-
-        public static string NoAnswerSentence(TimeSpan timeout)
-        {
-            var method = Type.GetMethod("NoAnswerSentence", BindingFlags.Public | BindingFlags.Static, [typeof(TimeSpan)]);
-            Assert.NotNull(method);
-            return (string)method.Invoke(null, [timeout])!;
-        }
-    }
-
-    /// <summary>The two sentence consts are consts of the app, not fields a test could reach another way: they are
-    /// literal on the type the app keeps to itself.</summary>
+    /// <summary>The two sentence consts are consts of the app, not properties or reads: they are literal on the
+    /// internal <c>ProbeDefaults</c> type.</summary>
     [Fact]
     public void TheFailureSentencesAreConstsOnTheAppType()
     {
-        var type = typeof(NodeProber).Assembly.GetType("Dashboard.Health.ProbeDefaults", throwOnError: true)!;
-
-        Assert.True(type.GetField("NodeNotReadable", BindingFlags.Public | BindingFlags.Static)!.IsLiteral, "NodeNotReadable is a const.");
-        Assert.True(type.GetField("NothingAnswers", BindingFlags.Public | BindingFlags.Static)!.IsLiteral, "NothingAnswers is a const.");
+        Assert.True(typeof(ProbeDefaults).GetField(nameof(ProbeDefaults.NodeNotReadable), System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)!.IsLiteral, "NodeNotReadable is a const.");
+        Assert.True(typeof(ProbeDefaults).GetField(nameof(ProbeDefaults.NothingAnswers), System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)!.IsLiteral, "NothingAnswers is a const.");
     }
 
     [Fact]
@@ -66,6 +42,20 @@ public class ProbeDefaultsFailureSentenceTests
     {
         Assert.Equal("No answer within 10 s.", ProbeDefaults.NoAnswerSentence(TimeSpan.FromSeconds(10)));
         Assert.Equal("No answer within 2 s.", ProbeDefaults.NoAnswerSentence(TimeSpan.FromSeconds(2)));
+    }
+
+    /// <summary>The runtime reader's timeout sentence names the address it asked for and says it did not answer in
+    /// time: the whole sentence, full-stopped, the way the version card says its own timeout.</summary>
+    [Fact]
+    public void TheDidNotAnswerInTimeSentenceNamesTheAddressAndSaysItDidNotAnswerInTime()
+    {
+        var address = new Uri("https://repo.example.net/diagrams/1.0.42.json");
+
+        Assert.Equal("https://repo.example.net/diagrams/1.0.42.json did not answer in time.", ProbeDefaults.DidNotAnswerInTime(address));
+
+        var other = new Uri("https://ca-demo-tdd-ui.graybush-1.southcentralus.azurecontainerapps.io");
+
+        Assert.Equal("https://ca-demo-tdd-ui.graybush-1.southcentralus.azurecontainerapps.io/ did not answer in time.", ProbeDefaults.DidNotAnswerInTime(other));
     }
 
     /// <summary>The failure sentences are spelled once in the app: the <c>ProbeDefaults</c> that names them is the

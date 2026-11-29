@@ -286,6 +286,39 @@ public class JsonReadTests
     }
 
     [Fact]
+    public void ADeliveryFileThatCarriesGeneratedSurfacesTheSameStamp()
+    {
+        const string json = """{ "generated": "2026-11-19T06:00:00Z", "environments": [ { "name": "prod" } ] }""";
+        var parsed = DeliveryReport.Parse(json);
+        var root = Root(json);
+
+        Assert.NotNull(parsed);
+        Assert.Equal(JsonRead.Generated(root), parsed!.Generated);
+    }
+
+    [Fact]
+    public void AResourceHealthFileThatCarriesGeneratedSurfacesTheSameStamp()
+    {
+        const string json = """{ "generated": "2026-11-19T06:00:00Z", "resources": { } }""";
+        var parsed = ResourceHealthReport.Parse(json);
+        var root = Root(json);
+
+        Assert.NotNull(parsed);
+        Assert.Equal(JsonRead.Generated(root), parsed!.Generated);
+    }
+
+    [Fact]
+    public void ADeploymentsFileThatCarriesGeneratedSurfacesTheSameStamp()
+    {
+        const string json = """{ "generated": "2026-11-19T06:00:00Z", "deployments": [ ] }""";
+        var parsed = DeploymentsReport.Parse(json);
+        var root = Root(json);
+
+        Assert.NotNull(parsed);
+        Assert.Equal(JsonRead.Generated(root), parsed!.Generated);
+    }
+
+    [Fact]
     public void AParentThatIsThereNotReadsNothing()
     {
         Assert.Null(JsonRead.Section(null, "metrics"));

@@ -1,4 +1,5 @@
 using System.Reflection;
+using Dashboard.Health;
 
 namespace Dashboard.Tests;
 
@@ -7,33 +8,29 @@ namespace Dashboard.Tests;
 /// the shared <c>TimeSpan</c> (<c>ProbeDefaults.DefaultTimeout</c>) and the traffic button's
 /// <see cref="TrafficPlan.AnswerWithinSeconds" /> are written from, so a page that checks and a traffic run that
 /// gives up cannot be given different waits. The class that holds it, <c>ProbeDefaults</c>, is internal to an app
-/// that declares no <c>InternalsVisibleTo</c>, so it is found by name in the namespace where it lives, the way
-/// <see cref="ProbeDefaultsEdgeCaseTests" /> finds it.
+/// and <c>Dashboard.csproj</c> declares <c>InternalsVisibleTo</c> for <c>Dashboard.Tests</c>, so the tests read the
+/// internal members directly.
 /// </summary>
 public class ProbeDefaultsSharedWaitSecondsEdgeCaseTests
 {
-    /// <summary>The internal <c>Dashboard.Health.ProbeDefaults.DefaultTimeoutSeconds</c>, a literal read by name.</summary>
+    /// <summary>The internal <c>Dashboard.Health.ProbeDefaults.DefaultTimeoutSeconds</c>, a literal read directly.</summary>
     private static int SharedDefaultSeconds()
     {
-        var type = typeof(NodeProber).Assembly.GetType("Dashboard.Health.ProbeDefaults", throwOnError: true)!;
-        var field = type.GetField("DefaultTimeoutSeconds", BindingFlags.Public | BindingFlags.Static);
+        var field = typeof(ProbeDefaults).GetField(nameof(ProbeDefaults.DefaultTimeoutSeconds), BindingFlags.Public | BindingFlags.Static)!;
 
-        Assert.NotNull(field);
-        Assert.True(field!.IsLiteral, "The shared wait in whole seconds is a const, so no caller keeps a copy of the number.");
+        Assert.True(field.IsLiteral, "The shared wait in whole seconds is a const, so no caller keeps a copy of the number.");
         Assert.False(field.IsInitOnly);
         Assert.Equal(typeof(int), field.FieldType);
-        return (int)field.GetRawConstantValue()!;
+        return ProbeDefaults.DefaultTimeoutSeconds;
     }
 
     /// <summary>The internal <c>Dashboard.Health.ProbeDefaults.DefaultTimeout</c>, the shared wait as a <see cref="TimeSpan" />.</summary>
     private static TimeSpan SharedDefault()
     {
-        var type = typeof(NodeProber).Assembly.GetType("Dashboard.Health.ProbeDefaults", throwOnError: true)!;
-        var field = type.GetField("DefaultTimeout", BindingFlags.Public | BindingFlags.Static);
+        var field = typeof(ProbeDefaults).GetField(nameof(ProbeDefaults.DefaultTimeout), BindingFlags.Public | BindingFlags.Static)!;
 
-        Assert.NotNull(field);
-        Assert.True(field!.IsInitOnly, "The shared wait stays a static readonly TimeSpan, so a caller may still be given another one.");
-        return (TimeSpan)field.GetValue(null)!;
+        Assert.True(field.IsInitOnly, "The shared wait stays a static readonly TimeSpan, so a caller may still be given another one.");
+        return ProbeDefaults.DefaultTimeout;
     }
 
     /// <summary>The whole-second form of the shared wait is ten, and it is the same wait as the <see cref="TimeSpan" />.</summary>

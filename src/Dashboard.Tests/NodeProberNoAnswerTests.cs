@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.Net;
 using Microsoft.AspNetCore.Components.WebAssembly.Http;
 
@@ -23,12 +22,9 @@ public class NodeProberNoAnswerTests
     {
         var handler = new StubHandler(_ => throw new HttpRequestException("TypeError: Failed to fetch"));
 
-        var answer = await NodeProberMother.Prober(handler, _time).ProbeContainerAppAsync(NodeProberMother.Target, ProbeKind.Health, ContainerAppAskMode.Readable, CancellationToken.None);
+        var answer = await NodeProberMother.Prober(handler, _time).ProbeContainerAppAsync(NodeProberMother.Target, ContainerAppAskMode.Readable, CancellationToken.None);
 
-        Assert.Null(answer.StatusCode);
-        Assert.False(answer.Opaque);
-        Assert.Null(answer.LatencyMs);
-        Assert.Equal("The browser got no answer: the network failed, or nothing answers at the address.", answer.Detail);
+        AssertNoAnswerShape(answer, "The browser got no answer: the network failed, or nothing answers at the address.");
     }
 
     /// <summary>
@@ -40,15 +36,11 @@ public class NodeProberNoAnswerTests
     {
         var handler = new StubHandler((_, cancellationToken) => StubHandler.NeverAsync(cancellationToken));
 
-        var probe = NodeProberMother.Prober(handler, _time).ProbeContainerAppAsync(NodeProberMother.Target, ProbeKind.Health, ContainerAppAskMode.Readable, CancellationToken.None);
-        await _time.TimerCreatedAsync();
-        _time.Advance(NodeProber.DefaultTimeout);
+        var probe = NodeProberMother.Prober(handler, _time).ProbeContainerAppAsync(NodeProberMother.Target, ContainerAppAskMode.Readable, CancellationToken.None);
+        await _time.AwaitTimerAndAdvance(NodeProber.DefaultTimeout);
         var answer = await probe.WaitAsync(TimeSpan.FromSeconds(10));
 
-        Assert.Null(answer.StatusCode);
-        Assert.False(answer.Opaque);
-        Assert.Null(answer.LatencyMs);
-        Assert.Equal("No answer within 10 s.", answer.Detail);
+        AssertNoAnswerShape(answer, "No answer within 10 s.");
     }
 
     /// <summary>
@@ -60,7 +52,7 @@ public class NodeProberNoAnswerTests
     {
         var handler = new StubHandler(_ => throw new HttpRequestException("TypeError: Failed to fetch"));
 
-        var result = await NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.Node, "/_healthcheck", null, CancellationToken.None);
+        var result = await NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.ProbeWithoutVersion, CancellationToken.None);
 
         Assert.Equal(HealthState.Unreachable, result.State);
         Assert.Null(result.StatusCode);
@@ -71,10 +63,18 @@ public class NodeProberNoAnswerTests
     }
 
     /// <summary>True for a request the browser makes without reading the answer (fetch mode no-cors).</summary>
-    private static bool NoCors(HttpRequestMessage request) =>
-        request.Options.TryGetValue(new HttpRequestOptionsKey<IDictionary<string, object>>("WebAssemblyFetchOptions"), out var options)
-        && options.TryGetValue("mode", out var mode)
-        && Equals(mode, "no-cors");
+    private static bool NoCors(HttpRequestMessage request) => NodeProberMother.NoCors(request);
+
+    /// <summary>
+    /// The no-answer shape: no status, not opaque, no latency, and the exact detail sentence.
+    /// </summary>
+    private static void AssertNoAnswerShape(ContainerAppAnswer answer, string expectedDetail)
+    {
+        Assert.Null(answer.StatusCode);
+        Assert.False(answer.Opaque);
+        Assert.Null(answer.LatencyMs);
+        Assert.Equal(expectedDetail, answer.Detail);
+    }
 
     /// <summary>
     /// corsRefused=false with a successful readable response: exactly one request, the request did not ask without
@@ -85,7 +85,7 @@ public class NodeProberNoAnswerTests
     {
         var handler = new StubHandler(_ => StubHandler.Answer(HttpStatusCode.OK, "Healthy"));
 
-        var answer = await NodeProberMother.Prober(handler, _time).ProbeContainerAppAsync(NodeProberMother.Target, ProbeKind.Health, ContainerAppAskMode.Readable, CancellationToken.None);
+        var answer = await NodeProberMother.Prober(handler, _time).ProbeContainerAppAsync(NodeProberMother.Target, ContainerAppAskMode.Readable, CancellationToken.None);
 
         Assert.Single(handler.Requests);
         Assert.False(answer.Opaque);
@@ -109,7 +109,7 @@ public class NodeProberNoAnswerTests
                 : StubHandler.Answer(HttpStatusCode.OK);
         });
 
-        var answer = await NodeProberMother.Prober(handler, _time).ProbeContainerAppAsync(NodeProberMother.Target, ProbeKind.Health, ContainerAppAskMode.Readable, CancellationToken.None);
+        var answer = await NodeProberMother.Prober(handler, _time).ProbeContainerAppAsync(NodeProberMother.Target, ContainerAppAskMode.Readable, CancellationToken.None);
 
         Assert.True(handler.Requests.Count == 2);
         Assert.True(answer.Opaque);
@@ -126,7 +126,7 @@ public class NodeProberNoAnswerTests
     {
         var handler = new StubHandler(_ => StubHandler.Answer(HttpStatusCode.OK, "Healthy"));
 
-        var answer = await NodeProberMother.Prober(handler, _time).ProbeContainerAppAsync(NodeProberMother.Target, ProbeKind.Health, ContainerAppAskMode.Opaque, CancellationToken.None);
+        var answer = await NodeProberMother.Prober(handler, _time).ProbeContainerAppAsync(NodeProberMother.Target, ContainerAppAskMode.Opaque, CancellationToken.None);
 
         Assert.Single(handler.Requests);
         Assert.True(answer.Opaque);

@@ -16,7 +16,9 @@ public class RuntimePayloadDatabaseReachedReadingTests
     {
         var builder = File.ReadAllText(MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimePayloadBuilder.cs")));
         // #2555: the database tile family moved to RuntimeDatabaseTiles.cs; the builder keeps no copy of it.
-        var source = builder + "\n" + File.ReadAllText(MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimeDatabaseTiles.cs")));
+        // #2569: every tile family file is read (RuntimeTileSources), so a copy of the reading in another family is counted too.
+        var source = RuntimeTileSources.AllText();
+        Assert.Contains(RuntimeTileSources.Text("RuntimeDatabaseTiles.cs"), source, StringComparison.Ordinal);
         Assert.Equal(0, Count(builder, "DatabaseReachedTile("));
         Assert.Equal(0, Count(builder, "new Reached("));
 

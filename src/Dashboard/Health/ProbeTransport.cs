@@ -12,13 +12,14 @@ namespace Dashboard.Health;
 /// </summary>
 internal static class ProbeTransport
 {
-    /// <summary>The answer of one shared send: a non-null <paramref name="Status" /> and, where the completion
-    /// option read it, the <paramref name="Body" />.</summary>
-    internal sealed record Answer(int Status, string? Body);
-
-    /// <summary>The failure of one shared send: the shared <paramref name="Clause" /> saying why no answer was
-    /// usable - the probe's own wait ended first or the browser could not read one.</summary>
-    internal sealed record Failure(string Clause);
+    /// <summary>
+    /// The options of one timed shared send: <see cref="Completion" /> says whether the body is read, and the two
+    /// optional courtesies that run beside the send: <see cref="Configure" /> shapes the request the shared send makes
+    /// (absent where the plain no-store GET is asked for), and <see cref="OnLinkedToken" /> is handed the wait's linked
+    /// token before the send is made, so a parallel read started there is bound to the same wait the send is. The
+    /// courtesy it started is the caller's to await.
+    /// </summary>
+    internal sealed record ProbeSendOptions(HttpCompletionOption Completion, Action<HttpRequestMessage>? Configure = null, Action<CancellationToken>? OnLinkedToken = null);
 
     /// <summary>A GET that the browser neither answers from its cache nor stores in it.</summary>
     internal static HttpRequestMessage NewRequest(Uri address)
@@ -29,62 +30,36 @@ internal static class ProbeTransport
     }
 
     /// <summary>
-    /// Sends one no-store GET to <paramref name="address" /> with <paramref name="timeout" /> linked to
-    /// <paramref name="caller" />: the wait is held on <paramref name="time" />, and <paramref name="completion" />
-    /// says whether the body is read. Never throws for the wait ending or the browser failing to read an answer:
-    /// both come back as a failure outcome in the shared words. Only the caller's own cancellation
-    /// throws <see cref="OperationCanceledException" />.
-    /// </summary>
-    static public Task<Outcome> GetAsync(
-        HttpClient http,
-        Uri address,
-        TimeSpan timeout,
-        TimeProvider time,
-        HttpCompletionOption completion,
-        CancellationToken caller)
-        => GetAsync(http, address, timeout, time, completion, configure: null, onLinkedToken: null, caller);
-
-    /// <summary>
-    /// The shared send with a courtesy that runs beside it: <paramref name="configure" /> shapes the request the
-    /// shared send makes (absent where the plain no-store GET is asked for), and <paramref name="onLinkedToken" /> is
-    /// handed the wait's
-    /// linked token - the caller's cancellation and the probe's own wait held on <paramref name="time" /> - before
-    /// the send is made, so a parallel read started there is bound to the same wait the send is. The answer comes back
-    /// as the <see cref="Outcome" />; the courtesy it started is the caller's to await. The caller's own cancellation
-    /// still throws <see cref="OperationCanceledException" />.
+    /// The shared send: one no-store GET to <paramref name="address" /> with <paramref name="timeout" /> linked to
+    /// <paramref name="caller" />: the wait is held on <paramref name="time" />, and <paramref name="options" />
+    /// carries the options of the send: <see cref="ProbeSendOptions.Completion" /> says whether the body is read, and
+    /// the two optional courtesies that run beside the send: <see cref="ProbeSendOptions.Configure" /> shapes the
+    /// request the shared send makes (absent where the plain no-store GET is asked for), and
+    /// <see cref="ProbeSendOptions.OnLinkedToken" /> is handed the wait's linked token - the caller's cancellation and
+    /// the probe's own wait held on <paramref name="time" /> - before the send is made, so a parallel read started
+    /// there is bound to the same wait the send is. Never throws for the wait ending or the browser failing to read
+    /// an answer: both come back as a failure outcome in the shared words. Only the caller's own cancellation throws
+    /// <see cref="OperationCanceledException" />.
     /// </summary>
     static public async Task<Outcome> GetAsync(
         HttpClient http,
         Uri address,
         TimeSpan timeout,
         TimeProvider time,
-        HttpCompletionOption completion,
-        Action<HttpRequestMessage>? configure,
-        Action<CancellationToken>? onLinkedToken,
+        ProbeSendOptions options,
         CancellationToken caller)
     {
-        using var timeoutCts = new CancellationTokenSource(timeout, time);
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(caller, timeoutCts.Token);
-        onLinkedToken?.Invoke(linked.Token);
+        using var linked = LinkTimeout(caller, timeout, time);
+        options.OnLinkedToken?.Invoke(linked.Token);
         using var request = NewRequest(address);
-        configure?.Invoke(request);
-        try
-        {
-            using var response = await http.SendAsync(request, completion, linked.Token);
-            var status = (int)response.StatusCode;
-            var body = completion == HttpCompletionOption.ResponseContentRead
-                ? await response.Content.ReadAsStringAsync(linked.Token)
-                : null;
-            return Outcome.Answer(status, body);
-        }
-        catch (OperationCanceledException) when (!caller.IsCancellationRequested)
-        {
-            return Outcome.OfFailure(ProbeDefaults.NoAnswerWithin(timeout));
-        }
-        catch (HttpRequestException)
-        {
-            return Outcome.OfFailure(ProbeDefaults.NotReadable);
-        }
+        options.Configure?.Invoke(request);
+        // The caller's own cancellation still throws: where it is the cancellation, the clause re-throws the caught
+        // exception; only the probe's own wait ending comes back as the failure in the shared words.
+        return await ReadOutcomeAsync(http, request, options.Completion,
+            oce => caller.IsCancellationRequested
+                ? throw oce
+                : ProbeDefaults.NoAnswerWithin(timeout),
+            linked.Token);
     }
 
     /// <summary>
@@ -105,8 +80,7 @@ internal static class ProbeTransport
         HttpCompletionOption completion,
         CancellationToken caller)
     {
-        using var timeoutCts = new CancellationTokenSource(timeout, time);
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(caller, timeoutCts.Token);
+        using var linked = LinkTimeout(caller, timeout, time);
         return await SendCoreAsync(http, address, completion, linked.Token);
     }
 
@@ -128,23 +102,7 @@ internal static class ProbeTransport
         CancellationToken caller)
     {
         using var request = NewRequest(address);
-        try
-        {
-            using var response = await http.SendAsync(request, completion, caller);
-            var status = (int)response.StatusCode;
-            var body = completion == HttpCompletionOption.ResponseContentRead
-                ? await response.Content.ReadAsStringAsync(caller)
-                : null;
-            return Outcome.Answer(status, body);
-        }
-        catch (OperationCanceledException)
-        {
-            return Outcome.OfFailure(ProbeDefaults.NoAnswer);
-        }
-        catch (HttpRequestException)
-        {
-            return Outcome.OfFailure(ProbeDefaults.NotReadable);
-        }
+        return await ReadOutcomeAsync(http, request, completion, _ => ProbeDefaults.NoAnswer, caller);
     }
 
     /// <summary>
@@ -180,47 +138,130 @@ internal static class ProbeTransport
     }
 
     /// <summary>
-    /// The answer of one shared send: either an <see cref="Answer" /> - a non-null status and, where the completion
-    /// option read it, the body - or a <see cref="Failure" /> - the shared clause saying why no answer was usable.
-    /// The two shapes are mutually exclusive: the outcome is one or the other, never both, never neither.
-    /// The three exposed properties (<see cref="Status" />, <see cref="Body" />, <see cref="Failure" />) are the
-    /// same names the callers and the reflection-based tests read, but only the two factory shapes can construct
-    /// them, so the impossible combinations are unconstructible.
+    /// The one send-and-classify the shared sends make: sends <paramref name="request" /> with <paramref name="token" />,
+    /// reads the status and, where the completion option asked for it, the body, and hands back the
+    /// <see cref="Outcome" /> - an <see cref="Answer" />, or, where no answer was usable, a failure in the shared
+    /// words: <paramref name="noAnswerClause" /> where <see cref="OperationCanceledException" /> came, and
+    /// <see cref="ProbeDefaults.NotReadable" /> where the browser could not read an answer
+    /// (<see cref="HttpRequestException" />).
     /// </summary>
-    internal sealed class Outcome
+    static async Task<Outcome> ReadOutcomeAsync(
+        HttpClient http,
+        HttpRequestMessage request,
+        HttpCompletionOption completion,
+        Func<OperationCanceledException, string> noAnswerClause,
+        CancellationToken token)
     {
-        private readonly Answer? answer;
-        private readonly Failure? failure;
+        try
+        {
+            using var response = await http.SendAsync(request, completion, token);
+            var status = (int)response.StatusCode;
+            var body = completion == HttpCompletionOption.ResponseContentRead
+                ? await response.Content.ReadAsStringAsync(token)
+                : null;
+            return Outcome.Answer(status, body);
+        }
+        catch (OperationCanceledException oce)
+        {
+            return Outcome.OfFailure(noAnswerClause(oce));
+        }
+        catch (HttpRequestException)
+        {
+            return Outcome.OfFailure(ProbeDefaults.NotReadable);
+        }
+    }
 
+    /// <summary>
+    /// The one linked wait both timed sends use: the caller's cancellation linked to the probe's own wait held on the
+    /// given <see cref="TimeProvider" />. Disposing the returned wait disposes both the linked source and the wait's
+    /// own <see cref="CancellationTokenSource" /> (and its timer), whether the wait fired or the caller just moved
+    /// on; the returned wait is disposed by its own <c>using</c>.
+    /// </summary>
+#pragma warning disable CA1068 // The shared waits take the caller's token first, so the helper keeps the same order.
+    private static LinkedWait LinkTimeout(CancellationToken caller, TimeSpan timeout, TimeProvider time)
+    {
+        var timeoutCts = new CancellationTokenSource(timeout, time);
+        var linked = CancellationTokenSource.CreateLinkedTokenSource(caller, timeoutCts.Token);
+        return new LinkedWait(linked, timeoutCts);
+    }
+#pragma warning restore CA1068
+
+    /// <summary>The paired linked source and wait's own <see cref="CancellationTokenSource" /> both disposed together,
+    /// so the wait's timer is released whether its token fired or the caller just moved on.</summary>
+    private sealed class LinkedWait : IDisposable
+    {
+        private readonly CancellationTokenSource linked;
+        private readonly CancellationTokenSource timeout;
+
+        internal LinkedWait(CancellationTokenSource linked, CancellationTokenSource timeout)
+        {
+            this.linked = linked;
+            this.timeout = timeout;
+        }
+
+        /// <summary>The linked token - the caller's cancellation and the probe's own wait held on the
+        /// <see cref="TimeProvider" />.</summary>
+        internal CancellationToken Token => linked.Token;
+
+        /// <summary>Disposes the linked source and the wait's own <see cref="CancellationTokenSource" />.</summary>
+        public void Dispose()
+        {
+            linked.Dispose();
+            timeout.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// The answer of one shared send, as a record hierarchy: either <see cref="AnswerOutcome" /> - a non-null
+    /// <see cref="Status" /> and, where the completion option read it, the <see cref="Body" /> - or
+    /// <see cref="FailureOutcome" /> - the shared <see cref="Failure" /> clause saying why no answer was usable.
+    /// The two shapes are mutually exclusive: the outcome is one or the other, never both, never neither.
+    /// The three exposed read-only properties (<see cref="Status" />, <see cref="Body" />, <see cref="Failure" />)
+    /// are the same names the callers and the reflection-based tests read, and each concrete record sets only the
+    /// properties of its own shape, so the impossible combinations are unconstructible.
+    /// </summary>
+    internal abstract record Outcome
+    {
         /// <summary>The status of the answer (absent where the outcome is a failure).</summary>
-        public int? Status => answer?.Status;
+        public virtual int? Status => null;
 
         /// <summary>The body read where the completion option asked for it (absent where not read, or where the outcome is a failure).</summary>
-        public string? Body => answer?.Body;
+        public virtual string? Body => null;
 
         /// <summary>The clause saying why no answer was usable (absent where an answer came).</summary>
-        public string? Failure => failure?.Clause;
+        public virtual string? Failure => null;
 
         /// <summary>
         /// The answer shape: a non-null <paramref name="status" /> and an optional <paramref name="body" />
         /// (absent where the completion option did not read one). No failure.
         /// </summary>
-        internal static Outcome Answer(int status, string? body) => new(new Answer(status, body), null);
+        internal static Outcome Answer(int status, string? body) => new AnswerOutcome(status, body);
 
         /// <summary>
         /// The failure shape: the shared <paramref name="clause" /> saying why no answer was usable - the probe's own
         /// wait ended first or the browser could not read one. No status, no body.
         /// </summary>
-        internal static Outcome OfFailure(string clause) => new(null, new Failure(clause));
+        internal static Outcome OfFailure(string clause) => new FailureOutcome(clause);
 
-        private Outcome(Answer? answer, Failure? failure)
+        /// <summary>
+        /// The answer shape of the <see cref="Outcome" /> hierarchy: the non-null <paramref name="status" /> and, where
+        /// the completion option read it, the <paramref name="body" />. No failure.
+        /// </summary>
+        internal sealed record AnswerOutcome(int status, string? body) : Outcome
         {
-            if (answer is not null && failure is not null)
-                throw new ArgumentException("an Outcome cannot be both an answer and a failure");
-            if (answer is null && failure is null)
-                throw new ArgumentException("an Outcome must be an answer or a failure");
-            this.answer = answer;
-            this.failure = failure;
+            public override int? Status => status;
+
+            public override string? Body => body;
         }
+
+        /// <summary>
+        /// The failure shape of the <see cref="Outcome" /> hierarchy: the shared <paramref name="clause" /> saying why no
+        /// answer was usable - the probe's own wait ended first or the browser could not read one. No status, no body.
+        /// </summary>
+        internal sealed record FailureOutcome(string clause) : Outcome
+        {
+            public override string? Failure => clause;
+        }
+
     }
 }

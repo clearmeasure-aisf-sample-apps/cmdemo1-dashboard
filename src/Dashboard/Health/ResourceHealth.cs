@@ -43,7 +43,7 @@ public sealed record ResourceHealthReport(DateTimeOffset? Generated, IReadOnlyDi
                 }
             }
 
-            return new ResourceHealthReport(JsonRead.Time(root, "generated"), readings);
+            return new ResourceHealthReport(JsonRead.Generated(root), readings);
         }
         catch (JsonException)
         {

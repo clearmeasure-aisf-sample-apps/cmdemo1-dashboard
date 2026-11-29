@@ -15,22 +15,26 @@ internal static class WorkBoard
         ArgumentNullException.ThrowIfNull(stats);
         ArgumentNullException.ThrowIfNull(items);
         var counts = stats.WipByColumn;
-        var fromFile = counts.Count > 0;
-        var rows = new List<WorkWip>();
-        foreach (var column in WorkColumns.Active)
+        if (counts.Count == 0)
         {
-            rows.Add(new WorkWip(column, fromFile ? CountOf(counts, column) : items.Count(item => WorkColumns.Same(item.Identity.Column, column))));
+            return Counted(items);
         }
 
-        var unplaced = fromFile
-            ? counts.Where(pair => !WorkColumns.IsKnown(pair.Key)).Sum(pair => pair.Value)
-            : items.Count(item => WorkColumns.IsUnplaced(item.Identity.Column));
-        if (unplaced > 0)
-        {
-            rows.Add(new WorkWip(WorkColumns.Unplaced, unplaced));
-        }
+        return WithUnplaced(
+            [.. WorkColumns.Active.Select(column => new WorkWip(column, CountOf(counts, column)))],
+            counts.Where(pair => !WorkColumns.IsKnown(pair.Key)).Sum(pair => pair.Value));
+    }
 
-        return rows;
+    /// <summary>
+    /// Work in progress counted from the items: one row per <see cref="WorkColumns.Active"/> column in board order, a
+    /// column with nothing still a zero row, then <see cref="WorkColumns.Unplaced"/> only when it holds an item.
+    /// </summary>
+    internal static IReadOnlyList<WorkWip> Counted(IReadOnlyList<WorkItem> items)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        return WithUnplaced(
+            [.. WorkColumns.Active.Select(column => new WorkWip(column, items.Count(item => WorkColumns.Same(item.Identity.Column, column))))],
+            items.Count(item => WorkColumns.IsUnplaced(item.Identity.Column)));
     }
 
     /// <summary>The board's active columns that hold work, in order, then <see cref="WorkColumns.Unplaced"/>.</summary>
@@ -82,6 +86,17 @@ internal static class WorkBoard
         }
 
         return found;
+    }
+
+    /// <summary>The active rows, then an <see cref="WorkColumns.Unplaced"/> row only when <paramref name="unplaced"/> is above zero.</summary>
+    private static List<WorkWip> WithUnplaced(List<WorkWip> rows, int unplaced)
+    {
+        if (unplaced > 0)
+        {
+            rows.Add(new WorkWip(WorkColumns.Unplaced, unplaced));
+        }
+
+        return rows;
     }
 
     private static int CountOf(IReadOnlyDictionary<string, int> counts, string column)

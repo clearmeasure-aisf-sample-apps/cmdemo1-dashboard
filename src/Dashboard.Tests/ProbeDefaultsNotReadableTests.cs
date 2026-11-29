@@ -1,4 +1,5 @@
 using System.Net;
+using Dashboard.Health;
 using System.Reflection;
 
 namespace Dashboard.Tests;
@@ -6,25 +7,19 @@ namespace Dashboard.Tests;
 /// <summary>
 /// The clause the readers say when the browser could not read an answer at all - a network failure, or an origin that
 /// CORS refuses - named once on <c>ProbeDefaults.NotReadable</c> (#2224): the pinned versions reader and the cluster
-/// reader used to type it by hand, one copy per reader, and a rewording of one could leave the other behind. The class
-/// that holds it, <c>ProbeDefaults</c>, is internal to an app that declares no <c>InternalsVisibleTo</c>, so the test
-/// reaches the const by name, the way <see cref="ProbeDefaultsEdgeCaseTests" /> and <see cref="ProbeWait" /> do.
+/// reader used to type it by hand, one copy per reader, and a rewording of one could leave the other behind.
+/// <c>ProbeDefaults</c> is internal and the app declares <c>InternalsVisibleTo</c> for <c>Dashboard.Tests</c>, so the
+/// const is referenced directly.
 /// </summary>
 public class ProbeDefaultsNotReadableTests
 {
-    /// <summary>The internal <c>Dashboard.Health.ProbeDefaults.NotReadable</c> const, reached by name.</summary>
-    private static string NotReadable()
-    {
-        var type = typeof(NodeProber).Assembly.GetType("Dashboard.Health.ProbeDefaults", throwOnError: true)!;
-        var field = type.GetField("NotReadable", BindingFlags.Public | BindingFlags.Static)!;
-        Assert.True(field.IsLiteral, "NotReadable is a const.");
-        return (string)field.GetRawConstantValue()!;
-    }
-
+    /// <summary>The <c>ProbeDefaults.NotReadable</c> clause is the words the readers say, and the member is a literal
+    /// const on the internal <c>ProbeDefaults</c> type.</summary>
     [Fact]
     public void TheNotReadableClauseIsTheWordsTheReadersSay()
     {
-        Assert.Equal("the browser could not read an answer (network or CORS)", NotReadable());
+        Assert.True(typeof(ProbeDefaults).GetField(nameof(ProbeDefaults.NotReadable), BindingFlags.Public | BindingFlags.Static)!.IsLiteral, "NotReadable is a const.");
+        Assert.Equal("the browser could not read an answer (network or CORS)", ProbeDefaults.NotReadable);
     }
 
     /// <summary>The pinned versions reader whose request throws <c>HttpRequestException</c> answers Unavailable with
@@ -39,7 +34,7 @@ public class ProbeDefaultsNotReadableTests
         var pinned = await reader.ReadAsync(new Uri("https://raw.example.net/org/repo/environments/tdd/versions.json"), CancellationToken.None);
 
         Assert.Equal(PinnedVersionsState.Unavailable, pinned.State);
-        Assert.Equal(NotReadable(), pinned.Detail);
+        Assert.Equal(ProbeDefaults.NotReadable, pinned.Detail);
         Assert.Single(handler.RequestedUrls);
     }
 
@@ -54,7 +49,7 @@ public class ProbeDefaultsNotReadableTests
         var pinned = await reader.ReadKustomizationAsync(new Uri("https://raw.example.net/org/repo/environments/tdd/ui/kustomization.yaml"), "ui", CancellationToken.None);
 
         Assert.Equal(PinnedVersionsState.Unavailable, pinned.State);
-        Assert.Equal(NotReadable(), pinned.Detail);
+        Assert.Equal(ProbeDefaults.NotReadable, pinned.Detail);
     }
 
     /// <summary>The cluster reader whose request throws <c>HttpRequestException</c> answers Unavailable with the
@@ -69,7 +64,7 @@ public class ProbeDefaultsNotReadableTests
 
         Assert.Equal(SourceState.Unavailable, reading.State);
         Assert.Null(reading.Value);
-        Assert.Equal(NotReadable(), reading.Detail);
+        Assert.Equal(ProbeDefaults.NotReadable, reading.Detail);
     }
 
     /// <summary>The same, for Azure's facts about the AKS service: the two files the cluster view reads stand
@@ -84,7 +79,7 @@ public class ProbeDefaultsNotReadableTests
 
         Assert.Equal(SourceState.Unavailable, reading.State);
         Assert.Null(reading.Value);
-        Assert.Equal(NotReadable(), reading.Detail);
+        Assert.Equal(ProbeDefaults.NotReadable, reading.Detail);
     }
 
     /// <summary>The shared clause is spelled once in the app: the <c>ProbeDefaults</c> that names it is the only file
@@ -93,7 +88,7 @@ public class ProbeDefaultsNotReadableTests
     [Fact]
     public void TheNotReadableClauseIsSpelledOnceInTheApp()
     {
-        var clause = NotReadable();
+        var clause = ProbeDefaults.NotReadable;
         var src = Path.Combine(RepoRoot(), "src", "Dashboard");
         var writers = Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories)
             .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)

@@ -1,3 +1,4 @@
+using Dashboard.Health;
 using System.Reflection;
 
 namespace Dashboard.Tests;
@@ -22,21 +23,22 @@ public class ProbeWaitSupportTests
     /// static <c>ProbeDefaults</c>, the field is the public static init-only <c>TimeSpan</c> named
     /// <c>DefaultTimeout</c>, and the helper's answer is the very value read straight off that field - so a helper
     /// that drifts from the app's one home of the wait fails here rather than quietly agreeing with assertions
-    /// that no longer mean what they say.</summary>
+    /// that no longer mean what they say. <c>Dashboard.csproj</c> declares <c>InternalsVisibleTo</c> for
+    /// <c>Dashboard.Tests</c>, so the tests read the internal members directly.</summary>
     [Fact]
     public void TheSharedWaitIsTheOneFieldTheProbeDefaultsNames()
     {
-        var type = typeof(NodeProber).Assembly.GetType("Dashboard.Health.ProbeDefaults", throwOnError: true)!;
+        var type = typeof(ProbeDefaults);
 
         Assert.False(type.IsPublic);
         Assert.True(type.IsAbstract && type.IsSealed, "ProbeDefaults is a static class.");
 
-        var field = type.GetField("DefaultTimeout", BindingFlags.Public | BindingFlags.Static)!;
+        var field = type.GetField(nameof(ProbeDefaults.DefaultTimeout), BindingFlags.Public | BindingFlags.Static)!;
         Assert.NotNull(field);
         Assert.True(field.IsInitOnly);
         Assert.Equal(typeof(TimeSpan), field.FieldType);
 
-        var direct = (TimeSpan)field.GetValue(null)!;
+        var direct = ProbeDefaults.DefaultTimeout;
         Assert.Equal(direct, ProbeWait.SharedWait());
     }
 }

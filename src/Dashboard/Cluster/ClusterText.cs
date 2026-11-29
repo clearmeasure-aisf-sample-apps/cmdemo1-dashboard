@@ -115,8 +115,9 @@ public static class ClusterText
     /// </summary>
     public const string NotGiven = TargetStatus.NotGiven;
 
-    /// <summary>The factor between one binary unit and the next: the bytes in a KiB, the KiB in a MiB, the MiB in a GiB.</summary>
-    private const double BinaryStep = 1024;
+    /// <summary>The factor between one binary unit and the next: the bytes in a KiB, the KiB in a MiB, the MiB in a GiB.
+    /// Reads the one <see cref="BinaryUnits.Step" /> the whole dashboard stands on.</summary>
+    private const double BinaryStep = BinaryUnits.Step;
 
     /// <summary>The bytes in one KiB (1024): the smallest unit the cluster says memory in.</summary>
     private const double Kibibyte = BinaryStep;

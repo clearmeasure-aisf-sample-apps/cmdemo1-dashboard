@@ -45,6 +45,20 @@ public class RuntimeContainerAppTilesFileTests
         Assert.Equal(1, MarkupGuards.CountOccurrences(builder, "RuntimeContainerAppTiles.Probes("));
     }
 
+    /// <summary>#2566: the probe target and the watch list live with the container app tiles; the builder keeps its
+    /// public <c>ContainerTarget</c> / <c>Watch</c> entry points only as one-line forwarders.</summary>
+    [Fact]
+    public void TheBuildersContainerTargetAndWatchForwardToTheContainerAppTiles()
+    {
+        var builder = Builder;
+
+        Assert.Contains("public static ContainerAppTarget? ContainerTarget(RuntimeNode node) => RuntimeContainerAppTiles.ContainerTarget(node);", builder, StringComparison.Ordinal);
+        Assert.Contains("public static RuntimeWatch Watch(RuntimeManifest manifest) => RuntimeContainerAppTiles.Watch(manifest);", builder, StringComparison.Ordinal);
+        Assert.DoesNotContain("new ContainerAppTarget(", builder, StringComparison.Ordinal);
+        Assert.Contains("internal static ContainerAppTarget? ContainerTarget(RuntimeNode node)", ContainerAppTiles, StringComparison.Ordinal);
+        Assert.Contains("internal static RuntimeWatch Watch(RuntimeManifest manifest)", ContainerAppTiles, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void TheContainerAppTilesReachOnlyTheBuildersSharedMembers()
     {
@@ -54,7 +68,7 @@ public class RuntimeContainerAppTilesFileTests
             .Order(StringComparer.Ordinal);
 
         Assert.Equal(
-            ["ContainerTarget", "HealthOrNeutral", "NoAddress", "RuntimeTileContext"],
+            ["HealthOrNeutral", "NoAddress", "RuntimeTileContext"],
             reaches);
     }
 }

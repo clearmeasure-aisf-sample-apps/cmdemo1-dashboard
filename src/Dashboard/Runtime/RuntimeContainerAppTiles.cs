@@ -10,6 +10,26 @@ namespace Dashboard.Runtime;
 /// </summary>
 internal static class RuntimeContainerAppTiles
 {
+    /// <summary>The container app a node is, as the page probes it; null for another node, and for one without an address.</summary>
+    internal static ContainerAppTarget? ContainerTarget(RuntimeNode node)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        return node.Kind == RuntimeNodeKind.ContainerApp && node.Url is { } url
+            ? new ContainerAppTarget(url, node.Deployable is null ? null : node.HealthPath)
+            : null;
+    }
+
+    /// <summary>What the page probes and reads for a diagram: its container apps, and Resource Health where a box shows it.</summary>
+    internal static RuntimeWatch Watch(RuntimeManifest manifest)
+    {
+        ArgumentNullException.ThrowIfNull(manifest);
+        return new RuntimeWatch(
+            [.. manifest.Nodes.Select(ContainerTarget).OfType<ContainerAppTarget>().Distinct()],
+            // Also where only the list of what is in no environment shows it.
+            manifest.Nodes.Any(node => node.Ids is { Count: > 0 })
+            || (manifest.Unplaced?.Any(entry => entry.Ids is { Count: > 0 }) ?? false));
+    }
+
     /// <summary>
     /// A container app: the page's own probe (<see cref="ContainerAppProbe"/>), once a minute while the page shows it,
     /// is its state; "Waking" is drawn as a check in progress. Under its address, where the delivery facts say what the
@@ -19,7 +39,7 @@ internal static class RuntimeContainerAppTiles
     /// </summary>
     internal static RuntimeTile Tile(RuntimePayloadBuilder.RuntimeTileContext ctx, RuntimeNode node)
     {
-        if (RuntimePayloadBuilder.ContainerTarget(node) is not { } target)
+        if (ContainerTarget(node) is not { } target)
         {
             const string Why = "a container app without a public address this page knows: the browser cannot ask it.";
             return RuntimePayloadBuilder.HealthOrNeutral(ctx, node, Why, RuntimePayloadBuilder.NoAddress, "no public address known");
@@ -54,7 +74,7 @@ internal static class RuntimeContainerAppTiles
 
         foreach (var node in manifest.Nodes)
         {
-            if (RuntimePayloadBuilder.ContainerTarget(node) is { } target && probes(target) is { } status)
+            if (ContainerTarget(node) is { } target && probes(target) is { } status)
             {
                 seen[node.Alias] = status;
             }

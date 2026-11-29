@@ -381,24 +381,10 @@ public static class RuntimePayloadBuilder
     }
 
     /// <summary>The container app a node is, as the page probes it; null for another node, and for one without an address.</summary>
-    public static ContainerAppTarget? ContainerTarget(RuntimeNode node)
-    {
-        ArgumentNullException.ThrowIfNull(node);
-        return node.Kind == RuntimeNodeKind.ContainerApp && node.Url is { } url
-            ? new ContainerAppTarget(url, node.Deployable is null ? null : node.HealthPath)
-            : null;
-    }
+    public static ContainerAppTarget? ContainerTarget(RuntimeNode node) => RuntimeContainerAppTiles.ContainerTarget(node);
 
     /// <summary>What the page probes and reads for a diagram: its container apps, and Resource Health where a box shows it.</summary>
-    public static RuntimeWatch Watch(RuntimeManifest manifest)
-    {
-        ArgumentNullException.ThrowIfNull(manifest);
-        return new RuntimeWatch(
-            [.. manifest.Nodes.Select(ContainerTarget).OfType<ContainerAppTarget>().Distinct()],
-            // Also where only the list of what is in no environment shows it.
-            manifest.Nodes.Any(node => node.Ids is { Count: > 0 })
-            || (manifest.Unplaced?.Any(entry => entry.Ids is { Count: > 0 }) ?? false));
-    }
+    public static RuntimeWatch Watch(RuntimeManifest manifest) => RuntimeContainerAppTiles.Watch(manifest);
 
     internal static RuntimeTile NeutralTile(RuntimeNode node, string label, string line, string title) =>
         new(node.Alias, TileState.Neutral.Word(), label, null, line.Length > 0 ? [new RuntimeTileLine(line, RuntimeLineTone.Muted)] : [], null, title);

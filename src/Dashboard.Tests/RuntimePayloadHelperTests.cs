@@ -16,7 +16,7 @@ public class RuntimePayloadHelperTests
     [Fact]
     public void AContainerAppIsProbedAtTheHealthPathItsDeployableNames()
     {
-        var target = RuntimePayloadBuilder.ContainerTarget(Node());
+        var target = RuntimeContainerAppTiles.ContainerTarget(Node());
 
         Assert.Equal(new ContainerAppTarget(AppUri, "/health"), target);
         Assert.Equal("/health", target!.PathFor(ProbeKind.Health));
@@ -26,7 +26,7 @@ public class RuntimePayloadHelperTests
     [Fact]
     public void AContainerAppWhoseDeployableNamesNoHealthPathIsAskedAtTheDefaultOne()
     {
-        var target = RuntimePayloadBuilder.ContainerTarget(Node(healthPath: null));
+        var target = RuntimeContainerAppTiles.ContainerTarget(Node(healthPath: null));
 
         Assert.Equal(new ContainerAppTarget(AppUri), target);
         Assert.Null(target!.HealthPath);
@@ -38,7 +38,7 @@ public class RuntimePayloadHelperTests
     public void TheHealthPathOfANodeNoDeployableDeclaresIsNotAsked()
     {
         // Only what system.json declares for the deployable gives a health path; a node drawn on its own keeps the default.
-        var target = RuntimePayloadBuilder.ContainerTarget(Node(deployable: null));
+        var target = RuntimeContainerAppTiles.ContainerTarget(Node(deployable: null));
 
         Assert.Equal(new ContainerAppTarget(AppUri), target);
         Assert.Null(target!.HealthPath);
@@ -55,21 +55,34 @@ public class RuntimePayloadHelperTests
     [InlineData(RuntimeNodeKind.Dependency)]
     [InlineData(RuntimeNodeKind.Resource)]
     public void ANodeOfAnotherKindIsNoProbeTarget(RuntimeNodeKind kind) =>
-        Assert.Null(RuntimePayloadBuilder.ContainerTarget(Node(kind)));
+        Assert.Null(RuntimeContainerAppTiles.ContainerTarget(Node(kind)));
 
     [Fact]
     public void AContainerAppIsTheOnlyKindThePageProbes() =>
         Assert.Equal(
             [RuntimeNodeKind.ContainerApp],
-            Enum.GetValues<RuntimeNodeKind>().Where(kind => RuntimePayloadBuilder.ContainerTarget(Node(kind)) is not null));
+            Enum.GetValues<RuntimeNodeKind>().Where(kind => RuntimeContainerAppTiles.ContainerTarget(Node(kind)) is not null));
 
     [Fact]
     public void AContainerAppWithoutAnAddressIsNoProbeTarget() =>
-        Assert.Null(RuntimePayloadBuilder.ContainerTarget(Node(url: null)));
+        Assert.Null(RuntimeContainerAppTiles.ContainerTarget(Node(url: null)));
 
     [Fact]
     public void WithoutANodeThereIsNoTarget() =>
-        Assert.Throws<ArgumentNullException>(() => RuntimePayloadBuilder.ContainerTarget(null!));
+        Assert.Throws<ArgumentNullException>(() => RuntimeContainerAppTiles.ContainerTarget(null!));
+
+    /// <summary>
+    /// The builder's own public entry point for the probe target delegates to the container app tiles: the same
+    /// node that the tiles read as a target is read the same way through the builder.
+    /// </summary>
+    [Fact]
+    public void TheBuilderSaysTheSameTargetAsTheContainerAppTilesDo()
+    {
+        var throughTiles = RuntimeContainerAppTiles.ContainerTarget(Node());
+        var throughBuilder = RuntimePayloadBuilder.ContainerTarget(Node());
+
+        Assert.Equal(throughTiles, throughBuilder);
+    }
 
     // ---------------------------------------------------------------- MarkOf
 

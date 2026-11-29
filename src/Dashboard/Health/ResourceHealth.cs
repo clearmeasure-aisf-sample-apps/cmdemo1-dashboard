@@ -179,7 +179,7 @@ public static class ResourceHealthText
     private const string SaidSucceeded = "succeeded";
     private const int MostNamed = 8;
 
-    private const string PartSeparator = " · ";
+    private const string PartSeparator = HourlyCheckText.PartSeparator;
     private const string FromResourceHealthWords = "Resource Health";
     private const string FromProvisioningWords = "provisioning state";
     private const string NoResourceHealthWords = "no Resource Health";

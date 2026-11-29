@@ -34,7 +34,7 @@ public class RuntimeRegionRoleTests
         var region = new RuntimeRegion("r1", "eastus", [RuntimeRegionRole.Data, RuntimeRegionRole.Static, "edge"]);
         var manifest = new RuntimeManifest("uat", [], [region], []);
 
-        var payload = RuntimePayloadBuilder.Build(manifest, null, null, TimeZoneInfo.Utc);
+        var payload = RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(null, null, TimeZoneInfo.Utc));
 
         var mark = Assert.Single(payload.Regions);
         Assert.Contains("database, static sites, edge: not probed", mark.Label, StringComparison.Ordinal);
@@ -69,7 +69,7 @@ public class RuntimeRegionRoleTests
         var region = new RuntimeRegion("r1", "eastus", []);
         var manifest = new RuntimeManifest("uat", [], [region], []);
 
-        var payload = RuntimePayloadBuilder.Build(manifest, null, null, TimeZoneInfo.Utc);
+        var payload = RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(null, null, TimeZoneInfo.Utc));
 
         var mark = Assert.Single(payload.Regions);
         Assert.Equal(new RuntimeRegionMark("r1", "neutral", ""), mark with { NameLink = null });
@@ -107,7 +107,7 @@ public class RuntimeRegionRoleTests
         var now = new DateTimeOffset(2026, 10, 4, 22, 0, 0, TimeSpan.Zero);
         var healthy = new ContainerAppStatus(ContainerAppState.Healthy, new ContainerAppAnswer("/_healthcheck", true, 200, false, 40, now));
 
-        var payload = RuntimePayloadBuilder.Build(manifest, null, null, TimeZoneInfo.Utc, containerApps: _ => healthy);
+        var payload = RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(null, null, TimeZoneInfo.Utc, ContainerApps: _ => healthy));
 
         Assert.Equal("healthy", payload.Nodes.Single(tile => tile.Alias == "sqldb").State);
         Assert.Equal("database: reachable", payload.Regions.Single(region => region.Alias == "region_data").Label);

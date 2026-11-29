@@ -274,7 +274,7 @@ public class RotationTests
             ui.Nodes[index].Record(ProbeResults.Of(state, "2.4.21", Now));
         }
 
-        return RuntimePayloadBuilder.Build(Manifest, prod, Page, TimeZoneInfo.Utc);
+        return RuntimePayloadBuilder.Build(Manifest, new RuntimePayloadBuilder.RuntimeUpdate(prod, Page, TimeZoneInfo.Utc));
     }
 
     private static (string Region, string Line, string Words)[] Drawn(RuntimePayload payload) =>

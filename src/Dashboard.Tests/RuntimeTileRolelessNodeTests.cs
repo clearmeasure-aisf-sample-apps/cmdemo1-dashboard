@@ -50,7 +50,7 @@ public class RuntimeTileRolelessNodeTests
         var nodes = deployable.Nodes.Select((node, index) => new RuntimeNode(
             $"app_{index}", RuntimeNodeKind.WebApp, $"uat-{index}", node.Url, "ui", node.Role, Regions[index], $"region_{index}"));
         var frontDoor = new RuntimeNode("fd_ui", RuntimeNodeKind.FrontDoor, "fd-uat", FrontDoorUrl, "ui");
-        var payload = RuntimePayloadBuilder.Build(new RuntimeManifest("uat", [frontDoor, .. nodes], [], []), uat, null, TimeZoneInfo.Utc);
+        var payload = RuntimePayloadBuilder.Build(new RuntimeManifest("uat", [frontDoor, .. nodes], [], []), new RuntimePayloadBuilder.RuntimeUpdate(uat, null, TimeZoneInfo.Utc));
         return payload.Nodes.Single(tile => tile.Alias == "app_1");
     }
 

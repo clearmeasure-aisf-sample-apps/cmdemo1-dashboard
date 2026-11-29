@@ -45,7 +45,7 @@ public class RuntimePayloadEdgeKindTests
     [Fact]
     public void WithoutAnEnvironmentEveryArrowIsNeutralAndSaysSoInItsOwnWords()
     {
-        var payload = RuntimePayloadBuilder.Build(Manifest, null, Page, TimeZoneInfo.Utc);
+        var payload = RuntimePayloadBuilder.Build(Manifest, new RuntimePayloadBuilder.RuntimeUpdate(null, Page, TimeZoneInfo.Utc));
 
         Assert.All(payload.Edges, edge => Assert.Equal(EdgeState.Neutral.Word(), edge.State));
         Assert.Equal(
@@ -65,7 +65,7 @@ public class RuntimePayloadEdgeKindTests
     [Fact]
     public void ADashboardArrowWhoseEndTheTopologyDoesNotKnowAndAnArrowOfAnyOtherKindAreNamedByTheirEnds()
     {
-        var payload = RuntimePayloadBuilder.Build(Manifest, null, Page, TimeZoneInfo.Utc);
+        var payload = RuntimePayloadBuilder.Build(Manifest, new RuntimePayloadBuilder.RuntimeUpdate(null, Page, TimeZoneInfo.Utc));
 
         Assert.Equal(new RuntimeEdgeMark("browser-to-swa", EdgeState.Neutral.Word(), null, null, null, "browser to swa"), Edge(payload, "browser-to-swa"));
         Assert.Equal(new RuntimeEdgeMark("a-to-b", EdgeState.Neutral.Word(), null, null, null, "a to b"), Edge(payload, "a-to-b"));
@@ -76,7 +76,7 @@ public class RuntimePayloadEdgeKindTests
     {
         var manifest = Manifest with { Edges = [.. Manifest.Edges, new RuntimeEdge("app_1-to-api_2", "app_1", "api_2", RuntimeEdgeKind.Dependency)] };
 
-        var payload = RuntimePayloadBuilder.Build(manifest, null, Page, TimeZoneInfo.Utc);
+        var payload = RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(null, Page, TimeZoneInfo.Utc));
         var dependency = Edge(payload, "app_1-to-api_2");
 
         Assert.Equal((RuntimePayloadBuilder.NoNumber, "not counted apart"), (dependency.Number, dependency.Text));
@@ -87,7 +87,7 @@ public class RuntimePayloadEdgeKindTests
     [Fact]
     public void AWebAppThatIsDownLeavesItsCallsIdleAndTheBrowsersArrowDown()
     {
-        var payload = RuntimePayloadBuilder.Build(Manifest, Environment(HealthState.Unreachable), Page, TimeZoneInfo.Utc);
+        var payload = RuntimePayloadBuilder.Build(Manifest, new RuntimePayloadBuilder.RuntimeUpdate(Environment(HealthState.Unreachable), Page, TimeZoneInfo.Utc));
 
         Assert.Equal(EdgeState.Idle.Word(), Edge(payload, "app_1-to-sqldb").State);
         Assert.Equal(EdgeState.Idle.Word(), Edge(payload, "app_1-to-api").State);
@@ -98,7 +98,7 @@ public class RuntimePayloadEdgeKindTests
     [Fact]
     public void AHealthyWebAppThatServesCarriesItsCallsAndTheBrowsersArrowIsActive()
     {
-        var payload = RuntimePayloadBuilder.Build(Manifest, Environment(HealthState.Healthy), Page, TimeZoneInfo.Utc);
+        var payload = RuntimePayloadBuilder.Build(Manifest, new RuntimePayloadBuilder.RuntimeUpdate(Environment(HealthState.Healthy), Page, TimeZoneInfo.Utc));
 
         Assert.Equal(EdgeState.Active.Word(), Edge(payload, "app_1-to-sqldb").State);
         Assert.Equal(EdgeState.Active.Word(), Edge(payload, "app_1-to-api").State);
@@ -113,7 +113,7 @@ public class RuntimePayloadEdgeKindTests
             { "environments": [ { "name": "uat", "deployables": [ { "name": "ui", "frontDoor": null, "nodes": [ { "name": "app1", "role": "primary", "url": "https://app1.example.net" } ] } ] } ] }
             """).Topology!.Environments[0]);
 
-        var payload = RuntimePayloadBuilder.Build(Manifest, environment, Page, TimeZoneInfo.Utc);
+        var payload = RuntimePayloadBuilder.Build(Manifest, new RuntimePayloadBuilder.RuntimeUpdate(environment, Page, TimeZoneInfo.Utc));
 
         Assert.All(
             ToTheWebApp,

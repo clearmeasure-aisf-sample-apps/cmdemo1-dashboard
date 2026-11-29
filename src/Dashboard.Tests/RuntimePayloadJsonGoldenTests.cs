@@ -71,19 +71,20 @@ public class RuntimePayloadJsonGoldenTests
 
     private static RuntimePayload Scenario(string name) => name switch
     {
-        "uat-unchecked" => RuntimePayloadBuilder.Build(Uat(), null, Page, TimeZoneInfo.Utc),
-        "uat-counting" => RuntimePayloadBuilder.Build(Uat(), Counting(), Page, TimeZoneInfo.Utc),
-        "uat-failed-over" => RuntimePayloadBuilder.Build(Uat(), FailedOver(), Page, TimeZoneInfo.Utc),
-        "kinds-unchecked" => RuntimePayloadBuilder.Build(Kinds, null, Page, TimeZoneInfo.Utc),
-        "kinds-pending" => RuntimePayloadBuilder.Build(Kinds, KindsStatus(null, null), Page, TimeZoneInfo.Utc),
-        "kinds-healthy" => RuntimePayloadBuilder.Build(Kinds, KindsStatus(HealthState.Healthy, TelemetrySnapshots.WithHttp(12, 7, Now) with { Direct = 5 }), Page, TimeZoneInfo.Utc),
-        "kinds-down" => RuntimePayloadBuilder.Build(Kinds, KindsStatus(HealthState.Unreachable, null), Page, TimeZoneInfo.Utc),
+        "uat-unchecked" => RuntimePayloadBuilder.Build(Uat(), new RuntimePayloadBuilder.RuntimeUpdate(null, Page, TimeZoneInfo.Utc)),
+        "uat-counting" => RuntimePayloadBuilder.Build(Uat(), new RuntimePayloadBuilder.RuntimeUpdate(Counting(), Page, TimeZoneInfo.Utc)),
+        "uat-failed-over" => RuntimePayloadBuilder.Build(Uat(), new RuntimePayloadBuilder.RuntimeUpdate(FailedOver(), Page, TimeZoneInfo.Utc)),
+        "kinds-unchecked" => RuntimePayloadBuilder.Build(Kinds, new RuntimePayloadBuilder.RuntimeUpdate(null, Page, TimeZoneInfo.Utc)),
+        "kinds-pending" => RuntimePayloadBuilder.Build(Kinds, new RuntimePayloadBuilder.RuntimeUpdate(KindsStatus(null, null), Page, TimeZoneInfo.Utc)),
+        "kinds-healthy" => RuntimePayloadBuilder.Build(Kinds, new RuntimePayloadBuilder.RuntimeUpdate(KindsStatus(HealthState.Healthy, TelemetrySnapshots.WithHttp(12, 7, Now) with { Direct = 5 }), Page, TimeZoneInfo.Utc)),
+        "kinds-down" => RuntimePayloadBuilder.Build(Kinds, new RuntimePayloadBuilder.RuntimeUpdate(KindsStatus(HealthState.Unreachable, null), Page, TimeZoneInfo.Utc)),
         _ when name.StartsWith("container-", StringComparison.Ordinal) => RuntimePayloadBuilder.Build(
             Kinds,
-            null,
-            Page,
-            TimeZoneInfo.Utc,
-            containerApps: _ => name == "container-none" ? null : Probed(Enum.Parse<ContainerAppState>(name["container-".Length..]))),
+            new RuntimePayloadBuilder.RuntimeUpdate(
+                null,
+                Page,
+                TimeZoneInfo.Utc,
+                ContainerApps: _ => name == "container-none" ? null : Probed(Enum.Parse<ContainerAppState>(name["container-".Length..])))),
         _ => throw new ArgumentOutOfRangeException(nameof(name), name, null),
     };
 

@@ -19,7 +19,7 @@ public class RuntimePayloadWaitingTileTests
         var environment = new EnvironmentStatus(Topology.Environments.Single(env => env.Name == "uat"));
         var manifest = ManifestWithDependency();
 
-        var payload = RuntimePayloadBuilder.Build(manifest, environment, Page, TimeZoneInfo.Utc);
+        var payload = RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(environment, Page, TimeZoneInfo.Utc));
         var tile = payload.Nodes.Single(t => t.Alias == "dep_ui_LLM_gateway");
 
         Assert.Equal("checking", tile.State);
@@ -37,7 +37,7 @@ public class RuntimePayloadWaitingTileTests
         var environment = new EnvironmentStatus(Topology.Environments.Single(env => env.Name == "tdd"));
         var manifest = RuntimeManifestParser.ParseManifest(WebAppDiagram.Sample("tdd.json")).Value!;
 
-        var payload = RuntimePayloadBuilder.Build(manifest, environment, Page, TimeZoneInfo.Utc);
+        var payload = RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(environment, Page, TimeZoneInfo.Utc));
         var tile = payload.Nodes.Single(t => t.Alias == "sqldb");
 
         Assert.Equal("checking", tile.State);
@@ -54,7 +54,7 @@ public class RuntimePayloadWaitingTileTests
         // No container app probe yet: status is null, which maps to ContainerAppState.Probing.
         var manifest = RuntimeManifestParser.ParseManifest(RuntimeManifestParserTests.Sample("tdd.json")).Value!;
 
-        var payload = RuntimePayloadBuilder.Build(manifest, null, Page, TimeZoneInfo.Utc);
+        var payload = RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(null, Page, TimeZoneInfo.Utc));
         var tile = payload.Nodes.Single(t => t.Alias == "sqldb");
 
         Assert.Equal("checking", tile.State);

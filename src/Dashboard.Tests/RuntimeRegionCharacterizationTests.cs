@@ -132,7 +132,7 @@ public class RuntimeRegionCharacterizationTests
         string expectedState,
         string expectedLabel)
     {
-        var payload = RuntimePayloadBuilder.Build(Fixture(roles, answers), Uat(database, answers), null, TimeZoneInfo.Utc);
+        var payload = RuntimePayloadBuilder.Build(Fixture(roles, answers), new RuntimePayloadBuilder.RuntimeUpdate(Uat(database, answers), null, TimeZoneInfo.Utc));
 
         Assert.Equal(
             new RuntimeRegionMark(Region, expectedState, expectedLabel, new RuntimeLink(Resources.AbsoluteUri, LinkText.Portal($"The resources in {RegionName}, a query in Azure Resource Graph Explorer"))),

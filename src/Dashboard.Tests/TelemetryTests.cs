@@ -203,7 +203,7 @@ public class TelemetryTests
     [Fact]
     public void EveryRelationshipShowsTheCountedCalls()
     {
-        var payload = RuntimePayloadBuilder.Build(Manifest(), Uat(Snapshot(), Snapshot(frontDoor: 0, direct: 0, probes: 7, sql: 3)), Page, TimeZoneInfo.Utc);
+        var payload = RuntimePayloadBuilder.Build(Manifest(), new RuntimePayloadBuilder.RuntimeUpdate(Uat(Snapshot(), Snapshot(frontDoor: 0, direct: 0, probes: 7, sql: 3)), Page, TimeZoneInfo.Utc));
 
         Assert.Equal(("10", "calls/min", "first, while healthy · 6 probes"), Triple(Edge(payload, "fd_ui-to-app_ui_primary")));
         Assert.Equal(("0", "calls/min", "when priority 1 is down · 7 probes"), Triple(Edge(payload, "fd_ui-to-app_ui_standby")));
@@ -216,7 +216,7 @@ public class TelemetryTests
     [Fact]
     public void WithoutTelemetryEveryNumberIsADash()
     {
-        var payload = RuntimePayloadBuilder.Build(Manifest(), Uat(null, null), Page, TimeZoneInfo.Utc);
+        var payload = RuntimePayloadBuilder.Build(Manifest(), new RuntimePayloadBuilder.RuntimeUpdate(Uat(null, null), Page, TimeZoneInfo.Utc));
 
         Assert.All(payload.Edges.Where(edge => edge.Number is not null), edge => Assert.Equal(RuntimePayloadBuilder.NoNumber, edge.Number));
         Assert.Equal(RuntimePayloadBuilder.NoNumber, Edge(payload, "browser-to-fd_ui").Number);
@@ -227,7 +227,7 @@ public class TelemetryTests
     [Fact]
     public void TheWebAppTileShowsItsTrafficAndTheDatabaseItsQueries()
     {
-        var payload = RuntimePayloadBuilder.Build(Manifest(), Uat(Snapshot(errors: 2), Snapshot(frontDoor: 0, direct: 0, sql: 3)), Page, TimeZoneInfo.Utc);
+        var payload = RuntimePayloadBuilder.Build(Manifest(), new RuntimePayloadBuilder.RuntimeUpdate(Uat(Snapshot(errors: 2), Snapshot(frontDoor: 0, direct: 0, sql: 3)), Page, TimeZoneInfo.Utc));
 
         var primary = payload.Nodes.Single(tile => tile.Alias == "app_ui_primary");
         Assert.Equal(
@@ -239,7 +239,7 @@ public class TelemetryTests
     [Fact]
     public void TheDatabaseQueriesAreACountPerMinuteOfEveryWebApp()
     {
-        var payload = RuntimePayloadBuilder.Build(Manifest(), Uat(Snapshot(sql: 7), Snapshot(frontDoor: 0, direct: 0, sql: 5)), Page, TimeZoneInfo.Utc);
+        var payload = RuntimePayloadBuilder.Build(Manifest(), new RuntimePayloadBuilder.RuntimeUpdate(Uat(Snapshot(sql: 7), Snapshot(frontDoor: 0, direct: 0, sql: 5)), Page, TimeZoneInfo.Utc));
 
         Assert.Equal("12 queries/min", payload.Nodes.Single(tile => tile.Alias == "sqldb").Facts);
     }
@@ -263,7 +263,7 @@ public class TelemetryTests
     [Fact]
     public void TheDatabaseArrowShowsTheQueriesOfTheRequestsAndNamesTheBackgroundOnes()
     {
-        var payload = RuntimePayloadBuilder.Build(Manifest(), Uat(Split(62, 55), Split(0, 48)), Page, TimeZoneInfo.Utc);
+        var payload = RuntimePayloadBuilder.Build(Manifest(), new RuntimePayloadBuilder.RuntimeUpdate(Uat(Split(62, 55), Split(0, 48)), Page, TimeZoneInfo.Utc));
 
         var primary = Edge(payload, "app_ui_primary-to-sqldb");
         Assert.Equal(("62", "calls/min", "app queries · 55 background"), Triple(primary));
@@ -282,8 +282,8 @@ public class TelemetryTests
     [Fact]
     public void TheBackgroundQueriesAreSaidAfterTheSentenceTheAppsWithoutTelemetrySay()
     {
-        var told = RuntimePayloadBuilder.Build(Manifest(), Uat(Split(62, 55), Split(0, 48)), Page, TimeZoneInfo.Utc).Nodes.Single(tile => tile.Alias == "sqldb");
-        var silent = RuntimePayloadBuilder.Build(Manifest(), Uat(null, null), Page, TimeZoneInfo.Utc).Nodes.Single(tile => tile.Alias == "sqldb");
+        var told = RuntimePayloadBuilder.Build(Manifest(), new RuntimePayloadBuilder.RuntimeUpdate(Uat(Split(62, 55), Split(0, 48)), Page, TimeZoneInfo.Utc)).Nodes.Single(tile => tile.Alias == "sqldb");
+        var silent = RuntimePayloadBuilder.Build(Manifest(), new RuntimePayloadBuilder.RuntimeUpdate(Uat(null, null), Page, TimeZoneInfo.Utc)).Nodes.Single(tile => tile.Alias == "sqldb");
 
         // The same sentence as the app that reports nothing, and the telemetry sentence appended after its period.
         Assert.StartsWith(silent.Title, told.Title, StringComparison.Ordinal);
@@ -300,8 +300,8 @@ public class TelemetryTests
     [Fact]
     public void TheQueriesSentenceOfTheReachableDatabaseNeverRunsIntoThePeriodBeforeIt()
     {
-        var withSplit = RuntimePayloadBuilder.Build(Manifest(), Uat(Split(62, 55), Split(0, 48)), Page, TimeZoneInfo.Utc).Nodes.Single(tile => tile.Alias == "sqldb").Title;
-        var withoutSplit = RuntimePayloadBuilder.Build(Manifest(), Uat(Snapshot(), Snapshot(sql: 3)), Page, TimeZoneInfo.Utc).Nodes.Single(tile => tile.Alias == "sqldb").Title;
+        var withSplit = RuntimePayloadBuilder.Build(Manifest(), new RuntimePayloadBuilder.RuntimeUpdate(Uat(Split(62, 55), Split(0, 48)), Page, TimeZoneInfo.Utc)).Nodes.Single(tile => tile.Alias == "sqldb").Title;
+        var withoutSplit = RuntimePayloadBuilder.Build(Manifest(), new RuntimePayloadBuilder.RuntimeUpdate(Uat(Snapshot(), Snapshot(sql: 3)), Page, TimeZoneInfo.Utc)).Nodes.Single(tile => tile.Alias == "sqldb").Title;
 
         // The clause stands after the period and its own space, and ends with its own full stop.
         Assert.Contains(" connected to it (last 22:00:00). Queries per minute, counted by the web apps:", withSplit, StringComparison.Ordinal);
@@ -316,7 +316,7 @@ public class TelemetryTests
     [Fact]
     public void AnOlderAppThatDoesNotTellThemApartKeepsTheTotalOnItsArrow()
     {
-        var payload = RuntimePayloadBuilder.Build(Manifest(), Uat(Split(62, 55), Snapshot(sql: 9)), Page, TimeZoneInfo.Utc);
+        var payload = RuntimePayloadBuilder.Build(Manifest(), new RuntimePayloadBuilder.RuntimeUpdate(Uat(Split(62, 55), Snapshot(sql: 9)), Page, TimeZoneInfo.Utc));
 
         var standby = Edge(payload, "app_ui_standby-to-sqldb");
         Assert.Equal(("9", "calls/min", "app queries"), Triple(standby));
@@ -332,7 +332,7 @@ public class TelemetryTests
     [Fact]
     public void WithoutTheSplitTheDatabaseTooltipSaysNothingOfTheBackground()
     {
-        var payload = RuntimePayloadBuilder.Build(Manifest(), Uat(Snapshot(), Snapshot(sql: 3)), Page, TimeZoneInfo.Utc);
+        var payload = RuntimePayloadBuilder.Build(Manifest(), new RuntimePayloadBuilder.RuntimeUpdate(Uat(Snapshot(), Snapshot(sql: 3)), Page, TimeZoneInfo.Utc));
 
         Assert.DoesNotContain("background", payload.Nodes.Single(tile => tile.Alias == "sqldb").Title, StringComparison.Ordinal);
     }
@@ -354,7 +354,7 @@ public class TelemetryTests
         var trend = Trends.Sql(node)!;
         Assert.Equal("SQL commands per minute while handling requests, last 2 checks: 20 to 40, now 40", trend.Title);
 
-        var edge = Edge(RuntimePayloadBuilder.Build(Manifest(), uat, Page, TimeZoneInfo.Utc), "app_ui_primary-to-sqldb");
+        var edge = Edge(RuntimePayloadBuilder.Build(Manifest(), new RuntimePayloadBuilder.RuntimeUpdate(uat, Page, TimeZoneInfo.Utc)), "app_ui_primary-to-sqldb");
         Assert.Equal("40", edge.Number);
         Assert.Equal(trend.Points, edge.Trend!.Points);
     }
@@ -363,12 +363,7 @@ public class TelemetryTests
     public void TheUiContainerAppShowsNoSqlCountBecauseThePageDoesNotAskItForTelemetry()
     {
         var manifest = RuntimeManifestParser.ParseManifest(RuntimeManifestParserTests.Sample("uat.json")).Value!;
-        var payload = RuntimePayloadBuilder.Build(
-            manifest,
-            null,
-            Page,
-            TimeZoneInfo.Utc,
-            containerApps: _ => new ContainerAppStatus(ContainerAppState.Healthy, new ContainerAppAnswer("/_healthcheck", true, 200, false, 40, Now)));
+        var payload = RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(null, Page, TimeZoneInfo.Utc, ContainerApps: _ => new ContainerAppStatus(ContainerAppState.Healthy, new ContainerAppAnswer("/_healthcheck", true, 200, false, 40, Now))));
         var sql = payload.Edges.Single(edge => edge.Id == "ca_ui-to-sqldb");
 
         Assert.Equal(RuntimePayloadBuilder.NoNumber, sql.Number);

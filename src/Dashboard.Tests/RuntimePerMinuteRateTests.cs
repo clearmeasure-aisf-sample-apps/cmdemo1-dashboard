@@ -22,7 +22,7 @@ public class RuntimePerMinuteRateTests
             [],
             []);
 
-        var tile = RuntimePayloadBuilder.Build(manifest, monitor.Environments[1], null, TimeZoneInfo.Utc).Nodes.Single();
+        var tile = RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(monitor.Environments[1], null, TimeZoneInfo.Utc)).Nodes.Single();
         var parts = tile.Lines.SelectMany(line => line.Parts ?? []).Select(part => part.Text).ToList();
 
         Assert.Contains("12 req/min", parts);

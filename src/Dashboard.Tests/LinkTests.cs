@@ -32,7 +32,7 @@ public class LinkTests
     {
         var monitor = Optics.Monitor(new StubHandler(respond ?? (request => Optics.Answer(request))), _time, topology: topology);
         await monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
-        return RuntimePayloadBuilder.Build(Manifest, monitor.Environments[1], null, TimeZoneInfo.Utc);
+        return RuntimePayloadBuilder.Build(Manifest, new RuntimePayloadBuilder.RuntimeUpdate(monitor.Environments[1], null, TimeZoneInfo.Utc));
     }
 
     /// <summary>

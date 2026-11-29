@@ -189,10 +189,12 @@ public class WorkItemsAvailabilityEdgeCaseTests
         Assert.False(WorkItemsAvailability.Ready.Equals((object)3));
         Assert.False(WorkItemsAvailability.Ready.Equals((object)WorkAudience.Team));
         Assert.True(WorkItemsAvailability.Ready.Equals((object)WorkItemsAvailability.Ready));
-        Assert.Equal(4, States.Distinct().Count());
-        Assert.Equal(WorkItemsAvailability.Loading, States.Min());
-        Assert.Equal(WorkItemsAvailability.Ready, States.Max());
-        Assert.All(States, state => Assert.Equal(state.GetHashCode(), ((object)state).GetHashCode()));
+
+        var states = Enum.GetValues<WorkItemsAvailability>();
+        Assert.Equal(states.Length, states.Distinct().Count());
+        Assert.Equal(WorkItemsAvailability.Loading, states.Min());
+        Assert.Equal(WorkItemsAvailability.Ready, states.Max());
+        Assert.All(states, state => Assert.Equal(state.GetHashCode(), ((object)state).GetHashCode()));
     }
 
     /// <summary>A state is a choice and not a set, so the operators work on the numbers underneath - and on these

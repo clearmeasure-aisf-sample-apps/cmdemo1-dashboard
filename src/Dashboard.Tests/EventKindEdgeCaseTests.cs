@@ -8,13 +8,11 @@ namespace Dashboard.Tests;
 /// here: the eight kinds as the numbers, the names and the order they are declared in, the unset kind, nothing outside
 /// the eight, the kinds combined as numbers, and text that is or is not a kind.
 /// <para>
-/// Nothing here reaches the network or asks a clock what time it is: every moment is one the test brings.
+/// Nothing here reaches the network or asks a clock what time it is: every moment is one the test brings, the shared <see cref="EventFixture.Now" />.
 /// </para>
 /// </summary>
 public class EventKindEdgeCaseTests
 {
-    private static readonly DateTimeOffset Now = new(2026, 11, 19, 12, 0, 0, TimeSpan.Zero);
-
     // ----- The eight kinds, as the numbers they are -----
 
     /// <summary>The eight kinds in the order the enum declares them, on the numbers 0 to 7, of an <see cref="int" />
@@ -179,7 +177,7 @@ public class EventKindEdgeCaseTests
     [Fact]
     public void AnEventKeepsTheKindItIsGivenEvenOneOutsideTheEight()
     {
-        var health = new DashboardEvent(Now, default, EventLevel.Info, null, null, string.Empty);
+        var health = EventFixture.Event(kind: default);
         var outside = health with { Kind = (EventKind)99 };
 
         Assert.Equal(EventKind.Health, health.Kind);

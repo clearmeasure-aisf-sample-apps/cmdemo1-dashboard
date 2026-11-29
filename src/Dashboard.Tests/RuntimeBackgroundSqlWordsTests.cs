@@ -27,7 +27,7 @@ public class RuntimeBackgroundSqlWordsTests
         uat.Deployables[0].FrontDoor!.Record(Answer(200));
         uat.Deployables[0].Nodes[0].Record(Answer(200));
         uat.Deployables[0].Nodes[0].RecordTelemetry(TelemetrySnapshots.WithSplitSql(10, 20, 15, 5, Now));
-        return RuntimePayloadBuilder.Build(Manifest(), uat, Page, TimeZoneInfo.Utc);
+        return RuntimePayloadBuilder.Build(Manifest(), new RuntimePayloadBuilder.RuntimeUpdate(uat, Page, TimeZoneInfo.Utc));
     }
 
     [Fact]

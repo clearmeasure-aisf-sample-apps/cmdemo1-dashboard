@@ -10,26 +10,16 @@ namespace Dashboard.Tests;
 /// with <c>NotHealthy</c> subtracted from them, <c>Level</c> fallen out of the three and <c>Text</c> worded from all
 /// four, and <c>Of</c>, the one way the counts are counted out of a heap of answers.
 /// <para>
-/// What the counts say for the answers a round really brings is pinned where the summary is used:
-/// <see cref="HealthSummaryTests" /> pins the level, the words and <c>NotHealthy</c> for every combination a round
-/// produces - all healthy, a problem among the answers, everything waiting, answers arriving, a problem before every
-/// answer arrived - together with the topology of no nodes and the three singular readings;
-/// <see cref="SummaryLevelEdgeCaseTests" /> pins <c>NotHealthy</c> and the level of the eight exact count triples the
-/// public constructor is asked to weigh - of the counts that add up and of the one triple that cannot be
-/// (<c>10, 20, 5</c>) - and the four levels themselves, their numbers, their names, their order and the text that is
-/// and is not one of them.
-/// </para>
-/// <para>
-/// What both of those leave open is pinned here, and only that: the words of counts at the ends of
-/// <see cref="int" /> (<c>Text</c>, which neither of those files reads at all) - the largest count there is, healthy
+/// What this file pins: the words of counts at the ends of
+/// <see cref="int" /> (<c>Text</c>) - the largest count there is, healthy
 /// throughout; the total at the ends of <see cref="int" /> being the whole count of the topology, where with the
-/// validating constructor the difference can no longer overflow and stands within the counts that made it;
+/// validating factory the difference can no longer overflow and stands within the counts that made it;
 /// <c>Of</c> refusing nothing as its source - a source walked
 /// over before <c>Of</c> answers, the same source counted the same twice over, a source found changed between two
 /// calls and counted as the call found it, a source that dies mid-walk or refuses the walk outright with its
 /// exception carried out untouched, and a heap that changes under the walk; and the record that the three counts
 /// make - the same counts made twice being one summary, one count moved making another, the same words worded from
-/// different counts not being one summary, a copy made through the constructor moving the one count it names and
+/// different counts not being one summary, a copy made through the factory moving the one count it names and
 /// carrying the other two along out of a copy that is not the summary it was copied from, the three counts coming
 /// out of the record in the order they went in, and the record's own words - its three counts, its difference, its
 /// level and its words - in the one string the record says them in.
@@ -53,11 +43,9 @@ public class HealthSummaryEdgeCaseTests
 
     // ----- the total is the whole count of the topology, at the ends of int
 
-    /// <summary>The constructor validates the counts, so the total is the whole count of the topology: the healthy
+    /// <summary>The factory <c>Of</c> validates the counts, so the total is the whole count of the topology: the healthy
     /// and the pending counts stand under it, <c>NotHealthy</c> is what is left of it, and the difference can no
-    /// longer overflow - it stays within the counts that made it. The level and the words of those extremes are
-    /// pinned elsewhere as far as they are pinned at all: <see cref="SummaryLevelEdgeCaseTests" /> for the level of
-    /// exact counts, <see cref="HealthSummaryTests" /> for the words of the counts a round brings.</summary>
+    /// longer overflow - it stays within the counts that made it.</summary>
     [Theory]
     // The ends of int: the largest count there is with nothing behind it, the largest count there is healthy
     // throughout, and the empty topology.
@@ -72,10 +60,10 @@ public class HealthSummaryEdgeCaseTests
         Assert.Equal(summary.Total, summary.Healthy + summary.Pending + summary.NotHealthy);
     }
 
-    // ----- the constructor refuses counts a round could never produce
+    // ----- the factory refuses counts a round could never produce
 
-    /// <summary>The constructor refuses the counts a round could never produce and names the argument that is not a
-    /// count a round could have counted out: the examples from the issue, a negative part, a part past the total with
+    /// <summary>The factory <c>Of</c> refuses the counts a round could never produce and names the argument that is not
+    /// a count a round could have counted out: the examples from the issue, a negative part, a part past the total with
     /// nothing negative behind it, and the one row at the ends of <see cref="int" /> whose negative part is the
     /// healthy count.</summary>
     [Theory]
@@ -88,9 +76,9 @@ public class HealthSummaryEdgeCaseTests
     [InlineData(2, 3, 0, "pending")]
     [InlineData(1, int.MaxValue, int.MaxValue, "pending")]
     [InlineData(int.MaxValue, int.MinValue, 0, "healthy")]
-    public void TheConstructorRefusesTheCountsARoundCouldNeverProduce(int total, int healthy, int pending, string paramName)
+    public void TheFactoryRefusesTheCountsARoundCouldNeverProduce(int total, int healthy, int pending, string paramName)
     {
-        var fault = Assert.Throws<ArgumentOutOfRangeException>(() => new HealthSummary(total, healthy, pending));
+        var fault = Assert.Throws<ArgumentOutOfRangeException>(() => HealthSummary.Of(total, healthy, pending));
 
         Assert.Equal(paramName, fault.ParamName);
     }
@@ -212,7 +200,7 @@ public class HealthSummaryEdgeCaseTests
         Assert.Throws<InvalidOperationException>(() => HealthSummary.Of(GrowsWhileWalked()));
     }
 
-    // ----- the record: the three counts it is, and the copy made through the constructor
+    // ----- the record: the three counts it is, and the copy made through the factory
 
     /// <summary>The same three counts made twice are one summary: equal both ways round, one to the <c>==</c>, not
     /// two to the <c>!=</c>, of one hash code, and of the same hash code from call to call.</summary>
@@ -230,7 +218,7 @@ public class HealthSummaryEdgeCaseTests
         Assert.Equal(first.GetHashCode(), first.GetHashCode());
     }
 
-    /// <summary>The counts a round counted out of its answers are the counts the constructor is given: one summary
+    /// <summary>The counts a round counted out of its answers are the counts the factory <c>Of</c> is given: one summary
     /// either way, before the answers are looked at and after them.</summary>
     [Fact]
     public void TheCountsOfASourceAreTheCountsOfTheRecord()
@@ -240,7 +228,7 @@ public class HealthSummaryEdgeCaseTests
 
     /// <summary>One count moved is another summary: the total, the healthy count and the pending count each count on
     /// their own, and counts of nothing are not counts of something. The negative counts that used to stand in here
-    /// are no longer a thing: the constructor refuses them outright, so a moved count is refused rather than another
+    /// are no longer a thing: the factory <c>Of</c> refuses them outright, so a moved count is refused rather than another
     /// summary.</summary>
     [Theory]
     [InlineData(9, 5, 2)]
@@ -296,7 +284,7 @@ public class HealthSummaryEdgeCaseTests
     public void ACopyWithNothingMovedIsThatSummaryAndNotIt()
     {
         var original = Summary(4, 3, 1);
-        var copy = new HealthSummary(original.Total, original.Healthy, original.Pending);
+        var copy = Summary(original.Total, original.Healthy, original.Pending);
 
         Assert.Equal(original, copy);
         Assert.True(original == copy);
@@ -305,7 +293,7 @@ public class HealthSummaryEdgeCaseTests
         Assert.Equal(original.GetHashCode(), copy.GetHashCode());
     }
 
-    /// <summary>A copy made through the constructor moves the one count it names and carries the other two along,
+    /// <summary>A copy made through the factory <c>Of</c> moves the one count it names and carries the other two along,
     /// and the copy's <c>NotHealthy</c> is subtracted from the copy's counts rather than from the counts it came
     /// from - while the summary it was copied from stands exactly where it stood.</summary>
     [Theory]
@@ -314,7 +302,7 @@ public class HealthSummaryEdgeCaseTests
     public void WithMovesTheCountItNamesAndCarriesTheOtherTwoAlong(int pending)
     {
         var original = Summary(9, 6, 3);
-        var moved = new HealthSummary(9, 6, pending);
+        var moved = Summary(9, 6, pending);
 
         Assert.Equal(pending, moved.Pending);
         Assert.Equal(9, moved.Total);
@@ -326,14 +314,14 @@ public class HealthSummaryEdgeCaseTests
         Assert.Equal(0, original.NotHealthy);
     }
 
-    /// <summary>A copy made through the constructor that moves the total moves what is subtracted from it as well:
+    /// <summary>A copy made through the factory <c>Of</c> that moves the total moves what is subtracted from it as well:
     /// the count the copy was not given carries along, and the summary the copy was made from keeps its own total,
     /// its own healthy count and its own difference.</summary>
     [Fact]
     public void ACopysDifferenceIsSubtractedFromItsOwnCounts()
     {
         var original = Summary(9, 6, 3);
-        var moved = new HealthSummary(8, 2, 3);
+        var moved = Summary(8, 2, 3);
 
         Assert.Equal(8, moved.Total);
         Assert.Equal(2, moved.Healthy);
@@ -374,7 +362,7 @@ public class HealthSummaryEdgeCaseTests
     }
 
     /// <summary>The summary says its whole self in the one string the record says: the three counts in the order
-    /// the constructor names them, the difference, the level and the words the counts say - and no reader's culture
+    /// the factory names them, the difference, the level and the words the counts say - and no reader's culture
     /// turns them: a reader of German is told the same words as the reader of the invariant culture, which is what
     /// the page may count on when it says the summary it holds rather than the words it draws from one.</summary>
     [Fact]

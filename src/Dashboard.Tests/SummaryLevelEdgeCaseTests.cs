@@ -2,10 +2,9 @@ namespace Dashboard.Tests;
 
 /// <summary>
 /// The boundary, degenerate and fixed-value tests of <see cref="SummaryLevel" />, the four words the header
-/// uses to weigh what it has checked, declared in <c>src/Dashboard/Health/HealthSummary.cs</c>. How each count
-/// shapes the level is pinned where the counts live - <see cref="HealthSummaryTests" /> - and what they leave
-/// open is pinned here: the four levels as the numbers, the names and the order they are declared in, the unset
-/// level, nothing outside the four, and text that is or is not a level.
+/// uses to weigh what it has checked, declared in <c>src/Dashboard/Health/HealthSummary.cs</c>: the four levels as
+/// the numbers, the names and the order they are declared in, the unset level, nothing outside the four, and text
+/// that is or is not a level.
 /// <para>
 /// Nothing here reaches the network or asks a clock what time it is: every count is one the test brings.
 /// </para>
@@ -121,7 +120,7 @@ public class SummaryLevelEdgeCaseTests
 
     // ----- The level a summary takes from its counts -----
 
-    /// <summary>The level the public constructor takes from counts that add up: an empty topology, every answer
+    /// <summary>The level the public factory takes from counts that add up: an empty topology, every answer
     /// healthy, healthy ones waiting on the rest, and a problem - a problem outranking a pending check - each on
     /// two nodes, and the same boundaries on the single node.</summary>
     [Theory]
@@ -135,7 +134,7 @@ public class SummaryLevelEdgeCaseTests
     [InlineData(1, 0, 0, SummaryLevel.Problems)]
     public void TheLevelHealthSummaryTakesFromExactCounts(int total, int healthy, int pending, SummaryLevel level)
     {
-        var summary = new HealthSummary(total, healthy, pending);
+        var summary = HealthSummary.Of(total, healthy, pending);
 
         Assert.Equal(total - healthy - pending, summary.NotHealthy);
         Assert.Equal(level, summary.Level);
@@ -146,7 +145,7 @@ public class SummaryLevelEdgeCaseTests
     [Fact]
     public void CountsThatDoNotAddUpAreRefused()
     {
-        var fault = Assert.Throws<ArgumentOutOfRangeException>(() => new HealthSummary(10, 20, 5));
+        var fault = Assert.Throws<ArgumentOutOfRangeException>(() => HealthSummary.Of(10, 20, 5));
 
         Assert.Equal("pending", fault.ParamName);
     }

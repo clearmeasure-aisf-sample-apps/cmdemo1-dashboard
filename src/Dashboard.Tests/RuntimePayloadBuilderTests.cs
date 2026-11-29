@@ -1,12 +1,10 @@
 using System.Text.Json;
+using static Dashboard.Tests.RuntimePayloadTestFixtures;
 
 namespace Dashboard.Tests;
 
 public class RuntimePayloadBuilderTests
 {
-    private static readonly DateTimeOffset Now = new(2026, 10, 4, 22, 0, 0, TimeSpan.Zero);
-    private static readonly Uri Page = new("http://localhost:5210/");
-
     private static readonly Topology SampleTopology =
         TopologyParser.Parse(WebAppDiagram.Topology).Topology!;
 
@@ -16,12 +14,7 @@ public class RuntimePayloadBuilderTests
     private static EnvironmentStatus Environment(string name) =>
         new(SampleTopology.Environments.Single(environment => environment.Name == name));
 
-    private static ProbeResult Answer(int status, string version = "2.4.21") =>
-        new(HealthClassifier.FromStatusCode(status), status, 40, Now, version);
-
     private static readonly string[] CheckedAliases = ["fd_ui", "app_ui_primary", "app_ui_standby"];
-
-    private static readonly ProbeResult NoAnswer = new(HealthState.Unreachable, null, null, Now, null, "No answer within 10 s.");
 
     /// <summary>uat with every endpoint answering: Front Door, primary westus3, standby eastus2.</summary>
     private static EnvironmentStatus Uat(int frontDoor = 200, int primary = 200, int standby = 200, string pinned = "2.4.21")

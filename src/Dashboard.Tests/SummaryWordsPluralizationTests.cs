@@ -64,7 +64,7 @@ public class SummaryWordsPluralizationTests
     [InlineData(1, 0, 1, "Checking 1 node")]
     [InlineData(4, 2, 2, "2 of 4 nodes healthy, 2 being checked")]
     public void TheSummaryTextIsUnchanged(int total, int healthy, int pending, string expected) =>
-        Assert.Equal(expected, new HealthSummary(total, healthy, pending).Text);
+        Assert.Equal(expected, HealthSummary.Of(total, healthy, pending).Text);
 
     /// <summary>
     /// The AllHealthy sentence's count-against-1 word choice is routed through Plural, not written by hand.

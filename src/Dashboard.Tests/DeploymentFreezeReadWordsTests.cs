@@ -62,4 +62,37 @@ public class DeploymentFreezeReadWordsTests
         Assert.Equal(["prod"], freeze.Environments);
         Assert.Equal(["demo-ui"], freeze.Projects);
     }
+
+    /// <summary>The start is the one of the four words the file may leave out: an entry that gives it no word reads
+    /// as having no start, and its name, end and lists stand as the file gives them.</summary>
+    [Fact]
+    public void AnEntryWithoutAStartReadsNoStart()
+    {
+        var report = DeploymentsReport.Parse("""
+            { "deployments": [], "recent": [], "missing": [],
+              "freezes": [ { "name": "no start", "to": "2026-10-12T00:00:00Z", "active": true, "environments": [ "prod" ], "projects": [ "demo-ui" ] } ] }
+            """)!;
+
+        var freeze = Assert.Single(report.Freezes);
+
+        Assert.Equal("no start", freeze.Name);
+        Assert.Null(freeze.From);
+        Assert.Equal(new DateTimeOffset(2026, 10, 12, 0, 0, 0, TimeSpan.Zero), freeze.To);
+        Assert.True(freeze.Active);
+        Assert.Equal(["prod"], freeze.Environments);
+        Assert.Equal(["demo-ui"], freeze.Projects);
+    }
+
+    /// <summary>The name is the other of the two words an entry must have: an entry that names nothing where it is
+    /// called is left out, whatever its other five words are.</summary>
+    [Fact]
+    public void AnEntryWithoutANameIsLeftOut()
+    {
+        var report = DeploymentsReport.Parse("""
+            { "deployments": [], "recent": [], "missing": [],
+              "freezes": [ { "from": "2026-10-09T12:00:00Z", "to": "2026-10-12T00:00:00Z", "active": true, "environments": [ "prod" ], "projects": [ "demo-ui" ] } ] }
+            """)!;
+
+        Assert.Empty(report.Freezes);
+    }
 }

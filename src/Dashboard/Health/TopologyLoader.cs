@@ -19,7 +19,7 @@ public sealed class TopologyLoader(HttpClient http)
 
         try
         {
-            using var request = NodeProber.NewRequest(address);
+            using var request = ProbeTransport.NewRequest(address);
             using var response = await http.SendAsync(request, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {

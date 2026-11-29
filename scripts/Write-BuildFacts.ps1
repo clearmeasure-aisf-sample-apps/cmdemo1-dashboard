@@ -145,28 +145,36 @@ function Get-Number {
     return [double]::Parse($Text, [System.Globalization.CultureInfo]::InvariantCulture)
 }
 
-function Get-CodeFact {
+# The non-blank lines of a file: the lines that carry anything but white space.
+function Count-NonBlankLines {
+    param([string]$Path)
+
+    return $nonBlankLine.Matches([System.IO.File]::ReadAllText($Path)).Count
+}
+
+# The tracked source files, as objects with their full path and their language: what Git tracks, minus what the
+# build generates and vendors and what has no counted extension, of which only the files that are on disk remain.
+function Get-TrackedSourceFiles {
     param([string]$Root)
 
     $tracked = git -C $Root -c core.quotepath=false ls-files
-    $byLanguage = @{}
     foreach ($relativePath in $tracked) {
         if ($generatedOrVendored.IsMatch($relativePath)) { continue }
         $language = $languageByExtension[[System.IO.Path]::GetExtension($relativePath)]
         if (-not $language) { continue }
         $path = Join-Path $Root $relativePath
-        if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { continue }
-
-        if (-not $byLanguage.ContainsKey($language)) { $byLanguage[$language] = @{ lines = 0; files = 0 } }
-        $byLanguage[$language].lines += $nonBlankLine.Matches([System.IO.File]::ReadAllText($path)).Count
-        $byLanguage[$language].files += 1
+        if (Test-Path -LiteralPath $path -PathType Leaf) { [PSCustomObject]@{ path = $path; language = $language } }
     }
+}
 
-    if ($byLanguage.Count -eq 0) { return $null }
+function New-CodeFact {
+    param([hashtable]$ByLanguage)
+
+    if ($ByLanguage.Count -eq 0) { return $null }
 
     # Largest first; the name decides between equals, so the order never depends on the machine.
     $languages = @(
-        $byLanguage.GetEnumerator() |
+        $ByLanguage.GetEnumerator() |
             Sort-Object -Property @{ Expression = { $_.Value.lines }; Descending = $true }, @{ Expression = { $_.Key } } |
             ForEach-Object { [ordered]@{ name = $_.Key; lines = $_.Value.lines; files = $_.Value.files } }
     )
@@ -175,6 +183,19 @@ function Get-CodeFact {
         files       = [int]($languages | ForEach-Object { $_.files } | Measure-Object -Sum).Sum
         languages   = $languages
     }
+}
+
+function Get-CodeFact {
+    param([string]$Root)
+
+    $byLanguage = @{}
+    foreach ($file in Get-TrackedSourceFiles -Root $Root) {
+        if (-not $byLanguage.ContainsKey($file.language)) { $byLanguage[$file.language] = @{ lines = 0; files = 0 } }
+        $byLanguage[$file.language].lines += Count-NonBlankLines -Path $file.path
+        $byLanguage[$file.language].files += 1
+    }
+
+    New-CodeFact -ByLanguage $byLanguage
 }
 
 function Read-TestResultFile {

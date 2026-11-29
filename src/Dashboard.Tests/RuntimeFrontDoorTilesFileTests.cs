@@ -90,7 +90,14 @@ public class RuntimeFrontDoorTilesFileTests
             .Order(StringComparer.Ordinal);
 
         Assert.Equal(
-            ["Entry", "NeutralTile", "NoAddress", "PartSeparator", "RuntimeTileContext"],
+            ["Entry", "PartSeparator", "RuntimeTileContext"],
             reaches);
+
+        var shared = System.Text.RegularExpressions.Regex.Matches(FrontDoorTiles, @"RuntimeTileShared\.(\w+)")
+            .Select(match => match.Groups[1].Value)
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal);
+
+        Assert.Equal(["NeutralTile", "NoAddress"], shared);
     }
 }

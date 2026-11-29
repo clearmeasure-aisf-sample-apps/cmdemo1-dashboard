@@ -46,9 +46,9 @@ internal static class RuntimeFrontDoorTiles
 
     /// <summary>A Front Door endpoint the deployment found no address for: not deployed yet.</summary>
     internal static RuntimeTile Undeployed(RuntimeNode node) =>
-        RuntimePayloadBuilder.NeutralTile(
+        RuntimeTileShared.NeutralTile(
             node,
-            RuntimePayloadBuilder.NoAddress,
+            RuntimeTileShared.NoAddress,
             "endpoint not deployed yet",
             $"{node.Name}: the deployment found no such endpoint in the Front Door profile. Deploy the dashboard again once the environment has it.");
 

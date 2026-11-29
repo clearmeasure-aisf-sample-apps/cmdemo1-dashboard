@@ -35,23 +35,6 @@ public static class RuntimePayloadBuilder
     /// <summary>The mark that says a count covers the last minute; also the end of a web app tile's rates (<see cref="RuntimeWebAppTiles.PerMinuteRate"/>).</summary>
     internal const string PerMinute = "/min";
 
-    /// <summary>What the background SQL commands are (<see cref="TelemetrySnapshot.SqlBackground" />), said after their count.</summary>
-    public const string BackgroundSql = RuntimeTileShared.BackgroundSql;
-
-    /// <summary>The label of a neutral tile whose address is not known.</summary>
-    internal const string NoAddress = RuntimeTileShared.NoAddress;
-
-    internal static RuntimeTile NeutralTile(RuntimeNode node, string label, string line, string title) =>
-        RuntimeTileShared.NeutralTile(node, label, line, title);
-
-    /// <summary>A node this page does not check: neutral, labelled Not probed.</summary>
-    internal static RuntimeTile NotProbedTile(RuntimeNode node, string line, string title) =>
-        RuntimeTileShared.NotProbedTile(node, line, title);
-
-    /// <summary>What Resource Health said of a node, or else not probed under <paramref name="why"/> (#1709).</summary>
-    internal static RuntimeTile UnprobedUnder(RuntimeTileContext ctx, RuntimeNode node, string why, string line) =>
-        RuntimeTileShared.UnprobedUnder(ctx, node, why, line);
-
     // The rest of this page's tile-label vocabulary, one name per word (#1672): a word is one word here, so a typo
     // at a call site cannot silently split the page's vocabulary. "Not known" (the checks say nothing about it) and
     // "Not confirmed" (an entry speaks well of it, but nothing vouches for the speaker) are different words and keep

@@ -84,7 +84,7 @@ public sealed record HealthSummary
         _ => SummaryLevel.AllHealthy,
     };
 
-    public string Text => SummaryWords.Text(Level, Total, Healthy, Pending);
+    public string Text => SummaryWords.Text(this);
 
     public static HealthSummary Of(IEnumerable<HealthState> states)
     {

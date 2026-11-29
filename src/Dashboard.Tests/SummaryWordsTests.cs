@@ -31,6 +31,21 @@ public class SummaryWordsTests
     public void ATextForALevelThatIsNotOneOfTheFourIsRefused() =>
         Assert.Throws<ArgumentOutOfRangeException>(() => SummaryWords.Text((SummaryLevel)9, 1, 1, 0));
 
+    /// <summary>The value-object door says the same sentence the raw-count overload says for the same counts, word for
+    /// word: a summary built from its own counts prints its sentence through <see cref="SummaryWords.Text(HealthSummary)" />
+    /// without the caller supplying raw counts.</summary>
+    [Theory]
+    [InlineData(0, 0, 0, "No nodes in the topology")]
+    [InlineData(7, 7, 0, "All 7 nodes healthy")]
+    [InlineData(1, 1, 0, "The only node is healthy")]
+    [InlineData(7, 5, 0, "2 of 7 nodes not healthy")]
+    [InlineData(1, 0, 0, "1 of 1 node not healthy")]
+    [InlineData(3, 0, 3, "Checking 3 nodes")]
+    [InlineData(1, 0, 1, "Checking 1 node")]
+    [InlineData(3, 1, 2, "1 of 3 nodes healthy, 2 being checked")]
+    public void TheValueObjectDoorSaysTheSameSentenceAsTheRawCounts(int total, int healthy, int pending, string expected) =>
+        Assert.Equal(expected, SummaryWords.Text(HealthSummary.Of(total, healthy, pending)));
+
     // ----- BadgeState -----
 
     /// <summary>The badge shows the level's meaning: healthy when every node is healthy, unhealthy when a problem

@@ -41,6 +41,36 @@ public static class SummaryWords
     }
 
     /// <summary>
+    /// The sentence a <see cref="HealthSummary" /> says of itself, read from the value object: its
+    /// <see cref="HealthSummary.Level" />, <see cref="HealthSummary.Total" />, <see cref="HealthSummary.Healthy" />,
+    /// <see cref="HealthSummary.Pending" /> and <see cref="HealthSummary.NotHealthy" /> decide the words, so the summary
+    /// prints its own not-healthy count rather than three raw counts a round could never produce. The raw-count overload
+    /// above stays the pinned door for counts <see cref="HealthSummary.Of(int, int, int)" /> refuses; this door takes the
+    /// value object the round actually produced. Every sentence mirrors the raw-count overload word for word, and a level
+    /// the enum does not name is refused by the guard below.
+    /// </summary>
+    public static string Text(HealthSummary summary)
+    {
+        var noun = Plural.Noun(summary.Total, "node");
+
+        switch (summary.Level)
+        {
+            case SummaryLevel.Empty:
+                return $"No {noun} in the topology";
+            case SummaryLevel.Problems:
+                return $"{summary.NotHealthy} of {summary.Total} {noun} not healthy";
+            case SummaryLevel.Pending:
+                return summary.Healthy == 0
+                    ? $"Checking {summary.Total} {noun}"
+                    : $"{summary.Healthy} of {summary.Total} {noun} healthy, {summary.Pending} being checked";
+            case SummaryLevel.AllHealthy:
+                return Plural.Noun(summary.Total, $"The only {noun} is healthy", $"All {summary.Total} {noun} healthy");
+        }
+
+        throw new ArgumentOutOfRangeException(nameof(summary), summary.Level, null);
+    }
+
+    /// <summary>
     /// The <see cref="HealthState" /> the header's badge shows for the given level. Healthy is the level's own word and
     /// holds even while the topology could not be read (<paramref name="hasErrors" />): that level is only ever read
     /// from a monitor that counted the nodes healthy. A problem, or a topology that could not be read, is unhealthy;

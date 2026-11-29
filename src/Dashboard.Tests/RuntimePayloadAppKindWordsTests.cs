@@ -4,7 +4,7 @@ namespace Dashboard.Tests;
 /// The nouns naming which apps a tile waits for or was reached through (#1708): <c>WaitingTile</c> and
 /// <c>PassedLine</c> in <c>RuntimePayloadBuilder</c> say the same pair, "web apps" and "container apps", so each is
 /// named once (<c>WebApps</c>, <c>ContainerApps</c>) and no call site of either helper writes it as a literal again.
-/// The call sites span <c>RuntimePayloadBuilder.cs</c> and <c>RuntimeDependencyTiles.cs</c>, so the guard reads both.
+/// The call sites span <c>RuntimePayloadBuilder.cs</c>, <c>RuntimeDependencyTiles.cs</c> and <c>RuntimeDatabaseTiles.cs</c>, so the guard reads all three.
 /// </summary>
 public class RuntimePayloadAppKindWordsTests
 {
@@ -52,5 +52,6 @@ public class RuntimePayloadAppKindWordsTests
     [
         .. File.ReadAllLines(MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimePayloadBuilder.cs"))),
         .. File.ReadAllLines(MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimeDependencyTiles.cs"))),
+        .. File.ReadAllLines(MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimeDatabaseTiles.cs"))),
     ];
 }

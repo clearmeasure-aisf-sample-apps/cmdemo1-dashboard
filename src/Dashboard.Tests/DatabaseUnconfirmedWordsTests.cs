@@ -3,8 +3,8 @@ namespace Dashboard.Tests;
 /// <summary>
 /// The words of the database's unconfirmed sentence (#1790) name the same two client sources the plural nouns name
 /// (#1708): the app that uses the database, and the other possible cause of a failed check. As the label words
-/// (#1672), each word is declared by exactly one <c>private const</c> in <c>RuntimePayloadBuilder</c>, next to the
-/// sources it belongs to, and no call site writes a word as a quoted literal: a typo at a call site would otherwise
+/// (#1672), each word is declared by exactly one <c>private const</c> in <c>RuntimeDatabaseTiles</c> (#2555), next to the
+/// sources it belongs to, the builder declares none of them, and no call site writes a word as a quoted literal: a typo at a call site would otherwise
 /// split the page's vocabulary silently, with a sentence that says a word the legend, the tests and the reader have
 /// never heard.
 /// </summary>
@@ -17,11 +17,13 @@ public class DatabaseUnconfirmedWordsTests
     [Fact]
     public void EveryUnconfirmedWordIsNamedOnce()
     {
-        var lines = File.ReadAllLines(BuilderSource);
+        var lines = TileSourceLines;
+        var builder = File.ReadAllLines(BuilderSource);
 
         foreach (var word in Words)
         {
             Assert.Equal(1, lines.Count(line => IsDeclaration(line, word)));
+            Assert.Equal(0, builder.Count(line => IsDeclaration(line, word)));
         }
     }
 
@@ -30,7 +32,7 @@ public class DatabaseUnconfirmedWordsTests
     [Fact]
     public void NoCallSiteWritesAnUnconfirmedWordAsALiteral()
     {
-        var lines = File.ReadAllLines(BuilderSource);
+        var lines = TileSourceLines;
 
         // A guard that read nothing proved nothing: the builder is a thousand lines of tile and arrow.
         Assert.True(lines.Length > 500, $"only {lines.Length} line(s) read from {BuilderSource}: the guard is checking nothing");
@@ -54,4 +56,11 @@ public class DatabaseUnconfirmedWordsTests
     private static bool IsComment(string line) => line.TrimStart().StartsWith("//", StringComparison.Ordinal);
 
     private static string BuilderSource => MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimePayloadBuilder.cs"));
+
+    /// <summary>The lines of the builder and of the database tiles that now hold the unconfirmed sentence (#2555).</summary>
+    private static string[] TileSourceLines =>
+    [
+        .. File.ReadAllLines(BuilderSource),
+        .. File.ReadAllLines(MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimeDatabaseTiles.cs"))),
+    ];
 }

@@ -106,5 +106,6 @@ public class RuntimePayloadLabelVocabularyTests
     [
         .. File.ReadAllLines(MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimePayloadBuilder.cs"))),
         .. File.ReadAllLines(MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimeDependencyTiles.cs"))),
+        .. File.ReadAllLines(MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimeDatabaseTiles.cs"))),
     ];
 }

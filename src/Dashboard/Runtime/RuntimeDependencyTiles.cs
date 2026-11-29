@@ -4,7 +4,7 @@ namespace Dashboard.Runtime;
 
 /// <summary>
 /// The tile of a dependency node: the entry of the web apps' detailed health checks the manifest names says its state.
-/// Shared with the database family the builder still holds; the database's exits move here with it (#2555).
+/// Its clients, liveness and reachable helpers are shared with the database's tile (<see cref="RuntimeDatabaseTiles"/>, #2555).
 /// </summary>
 internal static class RuntimeDependencyTiles
 {
@@ -116,7 +116,7 @@ internal static class RuntimeDependencyTiles
     /// reachable exit (<paramref name="verdict"/> "reachable, ") and its other readings (no verdict): who read it, when,
     /// that the browser does not call it, and the entry's own words (#1753).
     /// <para>
-    /// Its words differ from the database's (<c>DatabaseReachedTitle</c>) on purpose, so do not merge the two:
+    /// Its words differ from the database's (<c>RuntimeDatabaseTiles.DatabaseReachedTitle</c>) on purpose, so do not merge the two:
     /// the database's says its health checks <em>connected to it</em> and names its kind ("The database takes no call
     /// from a browser"), because a passing check is the database answering a connection; a dependency's is only what
     /// one entry of a web app's detailed health check reports, so it says whose check told it and quotes that entry.

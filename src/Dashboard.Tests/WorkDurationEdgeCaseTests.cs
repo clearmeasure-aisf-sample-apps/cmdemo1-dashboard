@@ -603,6 +603,34 @@ public class WorkDurationEdgeCaseTests
         ViewerCulture.German(() => Assert.Equal(hours.GetHashCode(), new WorkDuration(6, 10.5, 3).GetHashCode()));
     }
 
+    // --------------------------------------------------------------------------- the file words
+
+    /// <summary>The work-items file names a duration's median <c>median</c>.</summary>
+    [Fact]
+    public void TheMedianWordIsMedian() => Assert.Equal("median", WorkDuration.MedianWord);
+
+    /// <summary>The work-items file names a duration's 85th percentile <c>p85</c>.</summary>
+    [Fact]
+    public void TheP85WordIsP85() => Assert.Equal("p85", WorkDuration.P85Word);
+
+    /// <summary>The work-items file names a duration's count <c>n</c>.</summary>
+    [Fact]
+    public void TheCountWordIsN() => Assert.Equal("n", WorkDuration.CountWord);
+
+    /// <summary>An object written with the three named words reads back into the duration it was written from.</summary>
+    [Fact]
+    public void AnObjectBuiltFromTheFileWordsReadsBackIntoTheDuration()
+    {
+        var section = System.Text.Json.JsonSerializer.SerializeToElement(new Dictionary<string, object>
+        {
+            [WorkDuration.MedianWord] = 6.5,
+            [WorkDuration.P85Word] = 10.25,
+            [WorkDuration.CountWord] = 3,
+        });
+
+        Assert.Equal(new WorkDuration(6.5, 10.25, 3), WorkDuration.Read(section));
+    }
+
     // --------------------------------------------------------------------------- the machinery
 
     /// <summary>The public members the duration declares itself: its three properties and the methods that are not the

@@ -229,7 +229,8 @@ public sealed record WorkItemsStats(
         JsonRead.Section(parent, "hoursByColumn") ?? JsonRead.Section(parent, "timePerColumnHours");
 
     /// <summary>
-    /// A column's duration, written either way: an object of durations (<c>median</c>, <c>p85</c>, <c>n</c>), or a plain
+    /// A column's duration, written either way: an object of durations (<see cref="WorkDuration.MedianWord"/>,
+    /// <see cref="WorkDuration.P85Word"/>, <see cref="WorkDuration.CountWord"/>), or a plain
     /// number of hours that is finite and not negative. A duration read from a number is the median alone: it carries
     /// no p85 and no count. Anything else is null.
     /// </summary>
@@ -284,9 +285,18 @@ public sealed record WorkItemsStats(
 /// <summary>A duration in hours, as a median, an 85th percentile and how many items were counted.</summary>
 public sealed record WorkDuration(double? Median, double? P85, int? N)
 {
+    /// <summary>The word the work-items file uses for the median of a duration.</summary>
+    internal const string MedianWord = "median";
+
+    /// <summary>The word the work-items file uses for the 85th percentile of a duration.</summary>
+    internal const string P85Word = "p85";
+
+    /// <summary>The word the work-items file uses for how many items a duration counted.</summary>
+    internal const string CountWord = "n";
+
     internal static WorkDuration? Read(JsonElement? section)
     {
-        var duration = new WorkDuration(JsonRead.Number(section, "median"), JsonRead.Number(section, "p85"), JsonRead.Count(section, "n"));
+        var duration = new WorkDuration(JsonRead.Number(section, MedianWord), JsonRead.Number(section, P85Word), JsonRead.Count(section, CountWord));
         return ReadParts.Said(duration.Median, duration.P85, duration.N) ? duration : null;
     }
 }
@@ -294,6 +304,9 @@ public sealed record WorkDuration(double? Median, double? P85, int? N)
 /// <summary>One week of the board: when it started, how many pull requests merged, how many items reached prod.</summary>
 public sealed record WorkWeek(DateTimeOffset? WeekStart, int? Merged, int? DeployedProd)
 {
+    /// <summary>The word the work-items file uses for the moment a week started.</summary>
+    internal const string WeekStartWord = "weekStart";
+
     internal static WorkWeek? Read(JsonElement element)
     {
         if (element.ValueKind != JsonValueKind.Object)
@@ -301,7 +314,7 @@ public sealed record WorkWeek(DateTimeOffset? WeekStart, int? Merged, int? Deplo
             return null;
         }
 
-        var week = new WorkWeek(JsonRead.Time(element, "weekStart"), JsonRead.Count(element, WorkThroughput.MergedWord), JsonRead.Count(element, WorkThroughput.DeployedProdWord));
+        var week = new WorkWeek(JsonRead.Time(element, WeekStartWord), JsonRead.Count(element, WorkThroughput.MergedWord), JsonRead.Count(element, WorkThroughput.DeployedProdWord));
         return ReadParts.Said(week.WeekStart, week.Merged, week.DeployedProd) ? week : null;
     }
 }
@@ -334,9 +347,15 @@ public sealed record WorkRework(int? FtFailures, int? Reverts, double? Rate)
 /// <summary>What the Cursor agents cost. <paramref name="TotalUsd"/> is null when the spend is not known; the note says why.</summary>
 public sealed record WorkCost(double? TotalUsd, string? Note)
 {
+    /// <summary>The word the work-items file uses for the agents' total spend in US dollars.</summary>
+    internal const string TotalUsdWord = "totalUsd";
+
+    /// <summary>The word the work-items file uses for the note that says why the spend is or is not known.</summary>
+    internal const string NoteWord = "note";
+
     internal static WorkCost? Read(JsonElement? section)
     {
-        var cost = new WorkCost(JsonRead.Number(section, "totalUsd"), JsonRead.Text(section, "note"));
+        var cost = new WorkCost(JsonRead.Number(section, TotalUsdWord), JsonRead.Text(section, NoteWord));
         return ReadParts.Said(cost.TotalUsd, cost.Note) ? cost : null;
     }
 }

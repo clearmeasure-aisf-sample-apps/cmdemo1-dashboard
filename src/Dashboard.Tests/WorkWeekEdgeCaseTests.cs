@@ -650,6 +650,26 @@ public class WorkWeekEdgeCaseTests
         Assert.DoesNotContain(typeof(string), other);
     }
 
+    // --------------------------------------------------------------------------- the file words
+
+    /// <summary>The work-items file names the moment a week started <c>weekStart</c>.</summary>
+    [Fact]
+    public void TheWeekStartWordIsWeekStart() => Assert.Equal("weekStart", WorkWeek.WeekStartWord);
+
+    /// <summary>An object written with the week's named words reads back into the week it was written from.</summary>
+    [Fact]
+    public void AnObjectBuiltFromTheFileWordsReadsBackIntoTheWeek()
+    {
+        var element = System.Text.Json.JsonSerializer.SerializeToElement(new Dictionary<string, object>
+        {
+            [WorkWeek.WeekStartWord] = "2026-11-02T00:00:00+00:00",
+            [WorkThroughput.MergedWord] = 4,
+            [WorkThroughput.DeployedProdWord] = 2,
+        });
+
+        Assert.Equal(Full, WorkWeek.Read(element));
+    }
+
     // --------------------------------------------------------------------------- the machinery
 
     /// <summary>The public members the week declares itself: its three properties and the methods that are not the

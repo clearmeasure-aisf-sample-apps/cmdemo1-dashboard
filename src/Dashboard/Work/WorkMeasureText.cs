@@ -10,7 +10,8 @@ internal static class WorkMeasureText
     private const double LargestFraction = 1.0;
 
     /// <summary>The middle dot that joins a measure's parts: <c>median 18.5 h · p85 3 d · 11 items</c>. The one
-    /// <see cref="WorkCostText" /> and <see cref="Health.CostText" /> read, so the three lines never drift apart.</summary>
+    /// <see cref="WorkCostText" />, <see cref="WorkBotText" /> and <see cref="Health.CostText" /> read, so the
+    /// four lines never drift apart.</summary>
     internal const string PartSeparator = " · ";
 
     /// <summary>A rate above one is shown as the file gave it, to two decimals.</summary>

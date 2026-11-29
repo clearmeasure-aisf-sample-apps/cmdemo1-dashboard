@@ -181,8 +181,9 @@ public static class WorkBotText
         return stays;
     }
 
-    /// <summary>What stands between the parts of a work line, both the pull's line and a column stay.</summary>
-    private const string PartSeparator = " · ";
+    /// <summary>The middle dot that joins a bot work line's parts: <c>Review · 45 min</c>. The value is the
+    /// one <see cref="WorkMeasureText.PartSeparator" /> holds; the name is kept so a bot line reads as a bot line.</summary>
+    private const string PartSeparator = WorkMeasureText.PartSeparator;
 
     /// <summary>The words after the length of a stay that is still open.</summary>
     private const string SoFarWord = "so far";

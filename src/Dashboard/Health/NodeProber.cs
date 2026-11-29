@@ -14,6 +14,9 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
 
     /// <summary>
     /// Never throws for a failing node: no answer is the result Unreachable. Only the caller's cancellation throws.
+    /// The await ordering fixes who is heard first: the probe result is reported first, the caller's cancellation is
+    /// re-checked after the version await (<see cref="CancellationToken.ThrowIfCancellationRequested" />), and the
+    /// version is attached last, so a caller cancellation surfaces even when the probe itself answered.
     /// </summary>
     public async Task<ProbeResult> ProbeAsync(
         Uri baseAddress,
@@ -23,8 +26,11 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     {
         var checkedAt = time.GetUtcNow();
 
-        // The version is read at the same time as the probe, so a node costs one timeout at most: it is started through
-        // the send's linked token, bound to the probe's own wait, and awaited once the probe has its outcome.
+        // The probe/version await ordering is deliberate: (1) the version request is STARTED inside
+        // ProbeTransport.GetAsync's onLinkedToken callback, so it is linked to the probe's own wait through
+        // that linked token and costs no extra timeout; (2) it is AWAITED only at the very end, after the
+        // probe has already produced `result` and right where the caller's cancellation is re-checked, which
+        // is what keeps a node to one timeout at most.
         Task<string?> version = Task.FromResult<string?>(null);
 
         var started = time.GetTimestamp();
@@ -55,6 +61,8 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
             result = new ProbeResult(HealthClassifier.FromStatusCode(status), status, Elapsed(started), checkedAt);
         }
 
+        // Awaited last, deliberately: the version shares the probe's wait (see the invariant above), so this
+        // cannot add a second timeout.
         var reported = await version;
         cancellationToken.ThrowIfCancellationRequested();
         return result with { Version = reported };

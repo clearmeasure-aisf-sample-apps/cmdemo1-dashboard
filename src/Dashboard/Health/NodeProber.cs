@@ -49,22 +49,32 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
                 OnLinkedToken: linkedToken => version = StartVersionRead(target.BaseAddress, target.VersionPath, linkedToken)),
             caller: cancellationToken);
 
-        ProbeResult result;
-        if (outcome.Failure is { } failure)
-        {
-            result = ClassifyFailure(failure, Timeout) is ProbeFailureKind.Timeout
-                ? Unreachable(checkedAt, ProbeDefaults.NoAnswerSentence(Timeout))
-                : Unreachable(checkedAt, ProbeDefaults.NodeNotReadable);
-        }
-        else
-        {
-            var status = outcome.Status!.Value;
-            result = new ProbeResult(HealthClassifier.FromStatusCode(status), status, Elapsed(started), checkedAt);
-        }
-
+        var result = ClassifyOutcome(outcome, started, checkedAt);
         var reported = await version!;
         cancellationToken.ThrowIfCancellationRequested();
         return result with { Version = reported };
+    }
+
+    /// <summary>
+    /// The one classifier that turns a probe's <see cref="ProbeTransport.Outcome" /> into its <see cref="ProbeResult" />:
+    /// where the send failed, the failure clause (<see cref="ProbeTransport.Outcome.Failure" />) is read through
+    /// <see cref="ClassifyFailure" /> and becomes Unreachable with either the no-answer sentence
+    /// (<see cref="ProbeDefaults.NoAnswerSentence" />) or the not-readable sentence (<see cref="ProbeDefaults.NodeNotReadable" />);
+    /// where the send answered, its status is read through <see cref="HealthClassifier.FromStatusCode" /> and the
+    /// latency is the whole-millisecond wait since <paramref name="started" />. The <paramref name="checkedAt" />
+    /// is the moment <see cref="ProbeAsync" /> captured. The version is not set here; <see cref="ProbeAsync" /> attaches it.
+    /// </summary>
+    private ProbeResult ClassifyOutcome(ProbeTransport.Outcome outcome, long started, DateTimeOffset checkedAt)
+    {
+        if (outcome.Failure is { } failure)
+        {
+            return ClassifyFailure(failure, Timeout) is ProbeFailureKind.Timeout
+                ? Unreachable(checkedAt, ProbeDefaults.NoAnswerSentence(Timeout))
+                : Unreachable(checkedAt, ProbeDefaults.NodeNotReadable);
+        }
+
+        var status = outcome.Status!.Value;
+        return new ProbeResult(HealthClassifier.FromStatusCode(status), status, Elapsed(started), checkedAt);
     }
 
     /// <summary>

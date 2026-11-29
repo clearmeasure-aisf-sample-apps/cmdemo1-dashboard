@@ -92,16 +92,16 @@ public class RuntimePayloadHelperTests
     [InlineData(CheckState.Unhealthy, "failed")]
     [InlineData(CheckState.Unknown, "unknown")]
     public void AMarkCarriesTheWordOfItsState(CheckState state, string word) =>
-        Assert.Equal(word, RuntimePayloadBuilder.MarkOf(state));
+        Assert.Equal(word, RuntimeStateMapping.MarkOf(state));
 
     [Fact]
     public void EveryStateOfACheckHasAWordOfItsOwn() =>
         Assert.Equal(
             ["degraded", "failed", "healthy", "unknown"],
-            Enum.GetValues<CheckState>().Select(RuntimePayloadBuilder.MarkOf).Order(StringComparer.Ordinal));
+            Enum.GetValues<CheckState>().Select(RuntimeStateMapping.MarkOf).Order(StringComparer.Ordinal));
 
     /// <summary>
-    /// Each current state of a container app's probe, pinned to the word <see cref="RuntimePayloadBuilder.StateOf"/>
+    /// Each current state of a container app's probe, pinned to the word <see cref="RuntimeStateMapping.StateOf"/>
     /// gives it: Healthy and Responding give healthy, Unhealthy gives unhealthy, NotResponding gives unreachable, and
     /// the other states give checking.
     /// </summary>
@@ -113,7 +113,7 @@ public class RuntimePayloadHelperTests
     [InlineData(ContainerAppState.Unhealthy, "unhealthy")]
     [InlineData(ContainerAppState.NotResponding, "unreachable")]
     public void TheWordOfEachStateOfAContainerAppIsPinned(ContainerAppState state, string word) =>
-        Assert.Equal(word, RuntimePayloadBuilder.StateOf(state));
+        Assert.Equal(word, RuntimeStateMapping.StateOf(state));
 
     /// <summary>
     /// Every state of a container app's probe yields a word that is not empty, and a value outside the enum is no
@@ -124,19 +124,19 @@ public class RuntimePayloadHelperTests
     {
         Assert.All(
             Enum.GetValues<ContainerAppState>(),
-            state => Assert.False(string.IsNullOrWhiteSpace(RuntimePayloadBuilder.StateOf(state))));
+            state => Assert.False(string.IsNullOrWhiteSpace(RuntimeStateMapping.StateOf(state))));
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => RuntimePayloadBuilder.StateOf((ContainerAppState)999));
+        Assert.Throws<ArgumentOutOfRangeException>(() => RuntimeStateMapping.StateOf((ContainerAppState)999));
     }
 
     [Fact]
     public void AFailingCheckIsMarkedFailedAndNotWithTheWordOfATile()
     {
         // A tile that is down says unhealthy or unreachable; a mark of a check that failed says failed.
-        Assert.Equal("failed", RuntimePayloadBuilder.MarkOf(CheckState.Unhealthy));
-        Assert.NotEqual(RuntimePayloadBuilder.Unhealthy, RuntimePayloadBuilder.MarkOf(CheckState.Unhealthy));
-        Assert.NotEqual(RuntimePayloadBuilder.Unreachable, RuntimePayloadBuilder.MarkOf(CheckState.Unhealthy));
-        Assert.NotEqual(RuntimePayloadBuilder.Checking, RuntimePayloadBuilder.MarkOf(CheckState.Unknown));
+        Assert.Equal("failed", RuntimeStateMapping.MarkOf(CheckState.Unhealthy));
+        Assert.NotEqual(RuntimeStateMapping.Unhealthy, RuntimeStateMapping.MarkOf(CheckState.Unhealthy));
+        Assert.NotEqual(RuntimeStateMapping.Unreachable, RuntimeStateMapping.MarkOf(CheckState.Unhealthy));
+        Assert.NotEqual(RuntimeStateMapping.Checking, RuntimeStateMapping.MarkOf(CheckState.Unknown));
     }
 
     [Fact]
@@ -145,7 +145,7 @@ public class RuntimePayloadHelperTests
         var entry = Assert.Single(HealthDetailTests.Detail(("Paused", "Paused")).Entries);
 
         Assert.Equal(CheckState.Unknown, entry.State);
-        Assert.Equal("unknown", RuntimePayloadBuilder.MarkOf(entry.State));
+        Assert.Equal("unknown", RuntimeStateMapping.MarkOf(entry.State));
     }
 
     // ---------------------------------------------------------------- StateOf
@@ -158,7 +158,7 @@ public class RuntimePayloadHelperTests
     [Theory]
     [MemberData(nameof(StatesOfContainerApps))]
     public void EveryStateOfAContainerAppHasAWordOfItsOwn(ContainerAppState state, string word) =>
-        Assert.Equal(word, RuntimePayloadBuilder.StateOf(state));
+        Assert.Equal(word, RuntimeStateMapping.StateOf(state));
 
     public static IEnumerable<object[]> StatesOfContainerApps()
     {
@@ -185,7 +185,7 @@ public class RuntimePayloadHelperTests
     [Fact]
     public void AnUndefinedStateThrowsWithTheValueItWasGiven()
     {
-        var ex = Assert.Throws<ArgumentOutOfRangeException>(() => RuntimePayloadBuilder.StateOf((ContainerAppState)7));
+        var ex = Assert.Throws<ArgumentOutOfRangeException>(() => RuntimeStateMapping.StateOf((ContainerAppState)7));
 
         Assert.Equal((ContainerAppState)7, ex.ActualValue);
     }
@@ -193,7 +193,7 @@ public class RuntimePayloadHelperTests
     // ---------------------------------------------------------------- StateOf (HealthState)
 
     /// <summary>
-    /// Each current state of a health check, pinned to the word <see cref="RuntimePayloadBuilder.StateOf"/>
+    /// Each current state of a health check, pinned to the word <see cref="RuntimeStateMapping.StateOf"/>
     /// gives it: Healthy gives healthy, Unhealthy gives unhealthy, Unreachable gives unreachable, and Pending
     /// gives checking.
     /// </summary>
@@ -203,7 +203,7 @@ public class RuntimePayloadHelperTests
     [InlineData(HealthState.Unhealthy, "unhealthy")]
     [InlineData(HealthState.Unreachable, "unreachable")]
     public void TheWordOfEachHealthStateIsPinned(HealthState state, string word) =>
-        Assert.Equal(word, RuntimePayloadBuilder.StateOf(state));
+        Assert.Equal(word, RuntimeStateMapping.StateOf(state));
 
     /// <summary>
     /// Every state of a health check yields a word that is not empty, and a value outside the enum is no
@@ -214,9 +214,9 @@ public class RuntimePayloadHelperTests
     {
         Assert.All(
             Enum.GetValues<HealthState>(),
-            state => Assert.False(string.IsNullOrWhiteSpace(RuntimePayloadBuilder.StateOf(state))));
+            state => Assert.False(string.IsNullOrWhiteSpace(RuntimeStateMapping.StateOf(state))));
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => RuntimePayloadBuilder.StateOf((HealthState)999));
+        Assert.Throws<ArgumentOutOfRangeException>(() => RuntimeStateMapping.StateOf((HealthState)999));
     }
 
     /// <summary>
@@ -227,7 +227,7 @@ public class RuntimePayloadHelperTests
     [Fact]
     public void AnUndefinedHealthStateThrowsWithTheValueItWasGiven()
     {
-        var ex = Assert.Throws<ArgumentOutOfRangeException>(() => RuntimePayloadBuilder.StateOf((HealthState)7));
+        var ex = Assert.Throws<ArgumentOutOfRangeException>(() => RuntimeStateMapping.StateOf((HealthState)7));
 
         Assert.Equal((HealthState)7, ex.ActualValue);
     }

@@ -25,12 +25,6 @@ namespace Dashboard.Runtime;
 /// </summary>
 public static class RuntimePayloadBuilder
 {
-    public const string Healthy = "healthy";
-    public const string Unhealthy = "unhealthy";
-    public const string Unreachable = "unreachable";
-    public const string Checking = "checking";
-    public const string Neutral = "neutral";
-
     /// <summary>The number line's placeholder where no web app reports its calls.</summary>
     public const string NoNumber = "–";
     public const string CallsUnit = "calls" + PerMinute;
@@ -59,9 +53,8 @@ public static class RuntimePayloadBuilder
     // and "Available" from Resource Health (ResourceHealthText.Label), each named in its own file. The facts of a
     // tile's last check say the same silence, owned by ProbeDefaults.NoAnswer (#2455), beside the timeout form
     // ProbeDefaults.NoAnswerWithin. The lowercase words of a region mark (Region) and the state words at the JSON
-    // boundary (RuntimeStateWords) are other vocabularies still, deliberately kept apart. The check-mark words a
-// detailed health check's entry carries (MarkOf) now live on RuntimeStateWords too, beside the tile, edge and region
-// words.
+    // boundary (RuntimeStateWords) are other vocabularies still, deliberately kept apart. The state-word mappings
+    // (StateOf, TileStateOf, MarkOf) live on RuntimeStateMapping.
 
     /// <summary>The label of a neutral tile whose state the detailed health checks of the apps that use it do not tell: no entry of that name, no answer, or an entry that knows nothing. Owned by <see cref="Dashboard.Health.HealthDetailText.NotKnown" /> so this page and the health-check words cannot drift (#2055).</summary>
     private const string NotKnown = HealthDetailText.NotKnown;
@@ -212,7 +205,7 @@ public static class RuntimePayloadBuilder
     /// </summary>
     private static HashSet<string?> ReachableRegions(IReadOnlyList<RuntimeNode> nodes, List<RuntimeTile> tiles) =>
         nodes
-            .Where(node => node.Kind == RuntimeNodeKind.Sql && tiles.Any(tile => tile.Alias == node.Alias && tile.State == Healthy))
+            .Where(node => node.Kind == RuntimeNodeKind.Sql && tiles.Any(tile => tile.Alias == node.Alias && tile.State == RuntimeStateMapping.Healthy))
             .Select(node => node.RegionAlias)
             .ToHashSet(StringComparer.Ordinal);
 
@@ -332,19 +325,6 @@ public static class RuntimePayloadBuilder
     /// </summary>
     private static RuntimeTileLine ActivityLineOf(ActivityLine line) =>
         RuntimeTileLine.Of(line.Kind, [new RuntimeTextPart(line.Text, RuntimeLink.To(line.Url, $"{line.Title}\n{DeploymentText.TaskTitle}"))]);
-
-    /// <summary>The state word of a health state, as the payload carries it, one arm per state so a new state fails the build.</summary>
-    public static string StateOf(HealthState state) => TileStateOf(state).Word();
-
-    /// <summary>The tile state of a health state, one arm per state so a new state fails the build.</summary>
-    public static TileState TileStateOf(HealthState state) => state switch
-    {
-        HealthState.Healthy => TileState.Healthy,
-        HealthState.Unhealthy => TileState.Unhealthy,
-        HealthState.Unreachable => TileState.Unreachable,
-        HealthState.Pending => TileState.Checking,
-        _ => throw new ArgumentOutOfRangeException(nameof(state), state, null),
-    };
 
     private static List<Entry> Index(EnvironmentStatus? environment)
     {
@@ -478,22 +458,6 @@ public static class RuntimePayloadBuilder
             || (manifest.Unplaced?.Any(entry => entry.Ids is { Count: > 0 }) ?? false));
     }
 
-    /// <summary>The state word of a container app's probe, one arm per state so a new state fails the build: the
-    /// colours of the other states, none of its own.</summary>
-    public static string StateOf(ContainerAppState state) => TileStateOf(state).Word();
-
-    /// <summary>The tile state of a container app's probe, one arm per state so a new state fails the build.</summary>
-    public static TileState TileStateOf(ContainerAppState state) => state switch
-    {
-        ContainerAppState.Probing => TileState.Checking,
-        ContainerAppState.Waking => TileState.Checking,
-        ContainerAppState.Healthy => TileState.Healthy,
-        ContainerAppState.Responding => TileState.Healthy,
-        ContainerAppState.Unhealthy => TileState.Unhealthy,
-        ContainerAppState.NotResponding => TileState.Unreachable,
-        _ => throw new ArgumentOutOfRangeException(nameof(state), state, null),
-    };
-
     /// <summary>
     /// A container app: the page's own probe (<see cref="ContainerAppProbe"/>), once a minute while the page shows it,
     /// is its state; "Waking" is drawn as a check in progress. Under its address, where the delivery facts say what the
@@ -524,7 +488,7 @@ public static class RuntimePayloadBuilder
             title = $"{title}\n{HourlyCheckText.Title(reports, moment, ctx.Zone)}";
         }
 
-        return new RuntimeTile(node.Alias, StateOf(status.State), ContainerAppText.Label(status.State), ContainerAppText.Facts(status), lines, null, title);
+        return new RuntimeTile(node.Alias, RuntimeStateMapping.StateOf(status.State), ContainerAppText.Label(status.State), ContainerAppText.Facts(status), lines, null, title);
     }
 
     /// <summary>What the page's probes last saw of each container app, by the node's alias.</summary>
@@ -918,17 +882,8 @@ public static class RuntimePayloadBuilder
         return new RuntimeTileLine(
             HealthDetailText.Summary(detail),
             failing.Count > 0 ? RuntimeLineTone.Warn : RuntimeLineTone.Plain,
-            Marks: [.. shown.Select(entry => new RuntimeCheckMark(MarkOf(entry.State), HealthDetailText.Title(entry)))]);
+            Marks: [.. shown.Select(entry => new RuntimeCheckMark(RuntimeStateMapping.MarkOf(entry.State), HealthDetailText.Title(entry)))]);
     }
-
-    /// <summary>The state word of a mark, as the payload carries it: <see cref="Healthy"/> and the check-mark words of <see cref="RuntimeStateWords"/> (<see cref="RuntimeStateWords.Degraded"/>, <see cref="RuntimeStateWords.Failed"/>, <see cref="RuntimeStateWords.Unknown"/>).</summary>
-    public static string MarkOf(CheckState state) => state switch
-    {
-        CheckState.Healthy => Healthy,
-        CheckState.Degraded => RuntimeStateWords.Degraded,
-        CheckState.Unhealthy => RuntimeStateWords.Failed,
-        _ => RuntimeStateWords.Unknown,
-    };
 
     /// <summary>
     /// A node's role and whether the deployable's traffic goes through it. A node that names no role is not primary
@@ -952,7 +907,7 @@ public static class RuntimePayloadBuilder
     /// </summary>
     private static RuntimeTileLine SingleNodeLine(TargetStatus target, bool serves) =>
         serves ? new RuntimeTileLine(ServesTraffic, RuntimeLineTone.Serving)
-        : target.State == HealthState.Pending ? new RuntimeTileLine(Checking, RuntimeLineTone.Muted)
+        : target.State == HealthState.Pending ? new RuntimeTileLine(RuntimeStateMapping.Checking, RuntimeLineTone.Muted)
         : new RuntimeTileLine(NotServing, RuntimeLineTone.Plain);
 
     /// <summary>A count of the last minute with its noun and the <see cref="PerMinute" /> mark, as in "120 req" per minute.</summary>
@@ -1070,11 +1025,11 @@ public static class RuntimePayloadBuilder
 
         return new RuntimeTile(
             node.Alias,
-            StateOf(target.State),
+            RuntimeStateMapping.StateOf(target.State),
             HealthClassifier.Label(target.State),
             facts,
             lines,
-            [.. target.History.Select(result => StateOf(result.State))],
+            [.. target.History.Select(result => RuntimeStateMapping.StateOf(result.State))],
             string.Join('\n', title));
     }
 

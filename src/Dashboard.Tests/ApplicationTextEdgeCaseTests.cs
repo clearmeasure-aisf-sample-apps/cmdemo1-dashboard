@@ -801,6 +801,35 @@ public class ApplicationTextEdgeCaseTests
     public void TheKindLineSaysAnEmptyWordAsAWordAndANothingAsNothing(string? kind, string? process, string? line) =>
         Assert.Equal(line, ApplicationText.KindLine(Architecture(0, kind: kind, process: process)));
 
+    /// <summary>The word and the clause of the kind line keep their one home: the two arms of the kind line, and the
+    /// no-assemblies tail of the alternative text, are each byte-for-byte the same as before the word was named - a kind
+    /// and a process say the two, the process alone says the clause, and the alternative text says the word without its
+    /// colon, with an empty word still said and a nothing refused the tail altogether.</summary>
+    [Fact]
+    public void TheProcessWordAndClauseAreSaidOnceEachAndTheTextKeepsEveryByte()
+    {
+        var withBoth = Architecture(0, kind: "container image", process: "dotnet Ui.Server.dll");
+        var processOnly = Architecture(0, process: "dotnet Ui.Server.dll");
+        var noProcess = Architecture(0, kind: "container image");
+
+        Assert.Equal("container image, process: dotnet Ui.Server.dll", ApplicationText.KindLine(withBoth));
+        Assert.Equal("process: dotnet Ui.Server.dll", ApplicationText.KindLine(processOnly));
+        Assert.Equal("container image", ApplicationText.KindLine(noProcess));
+        Assert.Null(ApplicationText.KindLine(Architecture(0)));
+
+        Assert.Equal(
+            "Architecture of ui 1.0.42: no assemblies, process dotnet Ui.Server.dll",
+            ApplicationText.AltText("ui", "1.0.42", Architecture(0, process: "dotnet Ui.Server.dll")));
+
+        // The empty word is still said, and the nothing is refused a tail.
+        Assert.Equal(
+            "Architecture of ui 1.0.42: no assemblies, process ",
+            ApplicationText.AltText("ui", "1.0.42", Architecture(0, process: "")));
+        Assert.Equal(
+            "Architecture of ui 1.0.42: no assemblies",
+            ApplicationText.AltText("ui", "1.0.42", Architecture(0, process: null)));
+    }
+
     /// <summary>The line of a file that lists only a part of the assemblies is one fixed sentence, whatever the count
     /// it stands for and whatever the names of the deployable are, and a file that lists all of them is answered with
     /// the nothing rather than with an empty line: the note is either there or not there.</summary>

@@ -162,6 +162,15 @@ public static class ApplicationText
     private const string NameMarks = "-_";
     private const string VersionMarks = "._+-";
 
+    /// <summary>
+    /// The display word for the artifact's start command, said in the view's own words - <c>process</c> - and not
+    /// <see cref="ApplicationParser.ProcessField" />, which is the word of the file and only happens to match it.
+    /// </summary>
+    private const string ProcessWord = "process";
+
+    /// <summary>The clause of the kind line that says how the artifact starts: <c>process: dotnet Ui.Server.dll</c>.</summary>
+    private static string ProcessClause(string process) => $"{ProcessWord}: {process}";
+
     /// <summary>A deployable's name as the address takes it: letters, digits, <c>-</c> and <c>_</c>.</summary>
     public static bool IsName(string? deployable) => IsWord(deployable, LongestName, NameMarks);
 
@@ -295,7 +304,7 @@ public static class ApplicationText
         var count = architecture.Assemblies.Count;
         if (count == 0)
         {
-            return WithTail(EmptyLead(deployable, version), "process", architecture.Process);
+            return WithTail(EmptyLead(deployable, version), ProcessWord, architecture.Process);
         }
 
         return WithTail(CountedLead(deployable, version, Plural.Of(count, "assembly", "assemblies")), "entry", architecture.Entry);
@@ -323,9 +332,9 @@ public static class ApplicationText
         ArgumentNullException.ThrowIfNull(architecture);
         return (architecture.Kind, architecture.Process) switch
         {
-            ({ } kind, { } process) => $"{kind}, process: {process}",
+            ({ } kind, { } process) => $"{kind}, {ProcessClause(process)}",
             ({ } kind, null) => kind,
-            (null, { } process) => $"process: {process}",
+            (null, { } process) => ProcessClause(process),
             _ => null,
         };
     }

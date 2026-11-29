@@ -220,25 +220,6 @@ function Get-TestFact {
     }
 }
 
-function Merge-Into {
-    param(
-        $Dictionary,
-        $Key,
-        $Value,
-        [ValidateSet('Max', 'AnyTrue')][string]$Rule
-    )
-
-    # Fold one report's value into the running total under $Key: 'Max' keeps the larger of the known value and the
-    # new one, 'AnyTrue' marks the key true when any report's value was true. A key that is not there yet takes the
-    # new value as is, whatever the rule.
-    $known = $null
-    if (-not $Dictionary.TryGetValue($Key, [ref]$known)) { $Dictionary[$Key] = $Value; return }
-    switch ($Rule) {
-        'Max'     { if ($Value -gt $known) { $Dictionary[$Key] = $Value } }
-        'AnyTrue' { if ($Value -and -not $known) { $Dictionary[$Key] = $true } }
-    }
-}
-
 function Merge-DictionaryValue {
     param($dictionary, $key, $value, [scriptblock]$policy)
 

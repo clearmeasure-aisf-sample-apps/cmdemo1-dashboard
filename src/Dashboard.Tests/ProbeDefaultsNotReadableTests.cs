@@ -88,15 +88,7 @@ public class ProbeDefaultsNotReadableTests
     [Fact]
     public void TheNotReadableClauseIsSpelledOnceInTheApp()
     {
-        var clause = ProbeDefaults.NotReadable;
-        var src = Path.Combine(TestPaths.RepoRoot(), "src", "Dashboard");
-        var writers = Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories)
-            .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
-                && !file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-            .Where(file => File.ReadLines(file).Any(line => !line.TrimStart().StartsWith("///", StringComparison.Ordinal)
-                && line.Contains(clause, StringComparison.Ordinal)))
-            .Select(Path.GetFileName)
-            .ToList();
+        var writers = TestPaths.FilesSaying(ProbeDefaults.NotReadable, extensions: "cs");
 
         Assert.Equal(["ProbeDefaults.cs"], writers);
     }

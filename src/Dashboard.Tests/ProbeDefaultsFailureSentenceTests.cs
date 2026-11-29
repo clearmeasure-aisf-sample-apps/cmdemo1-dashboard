@@ -96,20 +96,11 @@ public class ProbeDefaultsFailureSentenceTests
     [Fact]
     public void TheFailureSentencesAreSpelledOnceInTheApp()
     {
-        var src = Path.Combine(TestPaths.RepoRoot(), "src", "Dashboard");
-
         foreach (var body in new[] { ProbeDefaults.NodeNotReadable, ProbeDefaults.NothingAnswers })
         {
-            var writers = Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories)
-                .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
-                    && !file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-                .Where(file => File.ReadLines(file).Any(line => !line.TrimStart().StartsWith("///", StringComparison.Ordinal)
-                    && line.Contains(body, StringComparison.Ordinal)))
-                .Select(Path.GetFileName)
-                .ToList();
+            var writers = TestPaths.FilesSaying(body, extensions: "cs");
 
-            var expected = new[] { "ProbeDefaults.cs" };
-            Assert.Equal(expected, writers);
+            Assert.Equal(["ProbeDefaults.cs"], writers);
         }
     }
 }

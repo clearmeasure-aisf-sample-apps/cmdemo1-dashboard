@@ -1,79 +1,19 @@
 using System.Net;
-using System.Reflection;
 
 namespace Dashboard.Tests;
 
 /// <summary>
 /// The new internal transport contract: the one shared GET that either answers - the status code and, when the
-/// completion option reads it, the full body - or says, in the shared words, why no answer was usable. The class
-/// that holds it, <c>ProbeTransport</c>, is internal to an app that declares no <c>InternalsVisibleTo</c>, so the
-/// test finds it by name in the <see cref="NodeProber" /> assembly - the way <see cref="ProbeDefaultsEdgeCaseTests" />
-/// finds <c>ProbeDefaults</c> - and reads the answer's <c>Status</c>, <c>Body</c> and <c>Failure</c> by reflection.
-/// The <c>GetAsync</c> the tests call does not exist yet: these are the tests it must turn green.
+/// completion option reads it, the full body - or says, in the shared words, why no answer was usable. The app
+/// declares <c>InternalsVisibleTo</c> for the test assembly, so the tests reach <c>ProbeTransport</c> and
+/// <c>ProbeDefaults</c> in <see cref="Dashboard.Health" /> directly: they call <c>ProbeTransport.GetAsync</c>,
+/// deconstruct the returned <c>ProbeTransport.Outcome</c> into the status, body and failure, and write
+/// <c>ProbeDefaults.NoAnswerWithin(...)</c> and <c>ProbeDefaults.NotReadable</c> as the app does.
 /// </summary>
 public class ProbeTransportEdgeCaseTests
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
     private static readonly Uri Address = new("https://node.example.net/");
-
-    private static Type TransportType =>
-        typeof(NodeProber).Assembly.GetType("Dashboard.Health.ProbeTransport", throwOnError: true)!;
-
-    /// <summary>
-    /// The shared GET, called by name: the address, the wait, the clock and the completion option named,
-    /// the caller's cancellation linked. The call's own task is awaited, and the answer it holds - the
-    /// <c>Result</c> of the contract's own <c>Task&lt;Outcome&gt;</c> - is what comes back, to be read in
-    /// <see cref="Read(object)" />. The caller's cancellation still throws out of the call.
-    /// </summary>
-    private static async Task<object> GetAsync(
-        HttpClient http,
-        Uri address,
-        TimeSpan timeout,
-        TimeProvider time,
-        HttpCompletionOption completionOption,
-        CancellationToken cancellationToken)
-    {
-        var method = TransportType.GetMethod(
-            "GetAsync",
-            BindingFlags.Public | BindingFlags.Static,
-            [typeof(HttpClient), typeof(Uri), typeof(TimeSpan), typeof(TimeProvider), typeof(HttpCompletionOption), typeof(CancellationToken)]);
-        Assert.NotNull(method);
-        var task = (Task)method.Invoke(null, [http, address, timeout, time, completionOption, cancellationToken])!;
-        await task;
-        return (object)task.GetType().GetProperty("Result", BindingFlags.Public | BindingFlags.Instance)!.GetValue(task)!;
-    }
-
-    /// <summary>
-    /// The answer of one GET, read by the names the contract gives its parts: the <c>Status</c> (absent where no
-    /// answer came), the <c>Body</c> (absent where the completion option did not read one) and the <c>Failure</c>
-    /// (absent where an answer came).
-    /// </summary>
-    private static (int? Status, string? Body, string? Failure) Read(object outcome)
-    {
-        var type = outcome.GetType();
-        return (
-            (int?)type.GetProperty("Status", BindingFlags.Public | BindingFlags.Instance)!.GetValue(outcome),
-            (string?)type.GetProperty("Body", BindingFlags.Public | BindingFlags.Instance)!.GetValue(outcome),
-            (string?)type.GetProperty("Failure", BindingFlags.Public | BindingFlags.Instance)!.GetValue(outcome));
-    }
-
-    /// <summary>The internal <c>Dashboard.Health.ProbeDefaults</c>, reached by reflection under its own name, so the
-    /// tests below write <c>ProbeDefaults.NoAnswerWithin(...)</c> and <c>ProbeDefaults.NotReadable</c> as the app does.</summary>
-    private static class ProbeDefaults
-    {
-        private static Type Type =>
-            typeof(NodeProber).Assembly.GetType("Dashboard.Health.ProbeDefaults", throwOnError: true)!;
-
-        public static string NoAnswerWithin(TimeSpan timeout)
-        {
-            var method = Type.GetMethod("NoAnswerWithin", BindingFlags.Public | BindingFlags.Static, [typeof(TimeSpan)]);
-            Assert.NotNull(method);
-            return (string)method.Invoke(null, [timeout])!;
-        }
-
-        public static string NotReadable =>
-            (string)Type.GetField("NotReadable", BindingFlags.Public | BindingFlags.Static)!.GetValue(null)!;
-    }
 
     /// <summary>A GET that answers 200 says the status and the full body, and no word for why: an answer is not a failure.</summary>
     [Fact]
@@ -81,8 +21,8 @@ public class ProbeTransportEdgeCaseTests
     {
         using var http = new HttpClient(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.OK, "ok, the node is here")));
 
-        var outcome = await GetAsync(http, Address, Timeout, new SignallingTimeProvider(), HttpCompletionOption.ResponseContentRead, CancellationToken.None);
-        var (status, body, failure) = Read(outcome);
+        var outcome = await ProbeTransport.GetAsync(http, Address, Timeout, new SignallingTimeProvider(), HttpCompletionOption.ResponseContentRead, CancellationToken.None);
+        var (status, body, failure) = outcome;
 
         Assert.Equal(200, status);
         Assert.Equal("ok, the node is here", body);
@@ -96,8 +36,8 @@ public class ProbeTransportEdgeCaseTests
     {
         using var http = new HttpClient(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.NotFound)));
 
-        var outcome = await GetAsync(http, Address, Timeout, new SignallingTimeProvider(), HttpCompletionOption.ResponseHeadersRead, CancellationToken.None);
-        var (status, body, failure) = Read(outcome);
+        var outcome = await ProbeTransport.GetAsync(http, Address, Timeout, new SignallingTimeProvider(), HttpCompletionOption.ResponseHeadersRead, CancellationToken.None);
+        var (status, body, failure) = outcome;
 
         Assert.Equal(404, status);
         Assert.Null(body);
@@ -111,8 +51,8 @@ public class ProbeTransportEdgeCaseTests
     {
         using var http = new HttpClient(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.NotFound, "no such file")));
 
-        var outcome = await GetAsync(http, Address, Timeout, new SignallingTimeProvider(), HttpCompletionOption.ResponseContentRead, CancellationToken.None);
-        var (status, body, failure) = Read(outcome);
+        var outcome = await ProbeTransport.GetAsync(http, Address, Timeout, new SignallingTimeProvider(), HttpCompletionOption.ResponseContentRead, CancellationToken.None);
+        var (status, body, failure) = outcome;
 
         Assert.Equal(404, status);
         Assert.Equal("no such file", body);
@@ -127,11 +67,11 @@ public class ProbeTransportEdgeCaseTests
         var time = new SignallingTimeProvider();
         using var http = new HttpClient(new StubHandler((_, cancellation) => StubHandler.NeverAsync(cancellation)));
 
-        var task = GetAsync(http, Address, Timeout, time, HttpCompletionOption.ResponseContentRead, CancellationToken.None);
+        var task = ProbeTransport.GetAsync(http, Address, Timeout, time, HttpCompletionOption.ResponseContentRead, CancellationToken.None);
         await time.TimerCreatedAsync();
         time.Advance(Timeout);
         var outcome = await task;
-        var (status, body, failure) = Read(outcome);
+        var (status, body, failure) = outcome;
 
         Assert.Null(status);
         Assert.Null(body);
@@ -145,8 +85,8 @@ public class ProbeTransportEdgeCaseTests
     {
         using var http = new HttpClient(new StubHandler((_, _) => throw new HttpRequestException("the network failed")));
 
-        var outcome = await GetAsync(http, Address, Timeout, new SignallingTimeProvider(), HttpCompletionOption.ResponseContentRead, CancellationToken.None);
-        var (status, body, failure) = Read(outcome);
+        var outcome = await ProbeTransport.GetAsync(http, Address, Timeout, new SignallingTimeProvider(), HttpCompletionOption.ResponseContentRead, CancellationToken.None);
+        var (status, body, failure) = outcome;
 
         Assert.Null(status);
         Assert.Null(body);
@@ -162,7 +102,7 @@ public class ProbeTransportEdgeCaseTests
         using var http = new HttpClient(new StubHandler((_, cancellation) => StubHandler.NeverAsync(cancellation)));
         using var caller = new CancellationTokenSource();
 
-        var task = GetAsync(http, Address, Timeout, time, HttpCompletionOption.ResponseContentRead, caller.Token);
+        var task = ProbeTransport.GetAsync(http, Address, Timeout, time, HttpCompletionOption.ResponseContentRead, caller.Token);
         await time.TimerCreatedAsync();
         caller.Cancel();
 
@@ -176,7 +116,7 @@ public class ProbeTransportEdgeCaseTests
         var handler = new StubHandler(_ => StubHandler.Answer(HttpStatusCode.OK));
         using var http = new HttpClient(handler);
 
-        await GetAsync(http, Address, Timeout, new SignallingTimeProvider(), HttpCompletionOption.ResponseContentRead, CancellationToken.None);
+        await ProbeTransport.GetAsync(http, Address, Timeout, new SignallingTimeProvider(), HttpCompletionOption.ResponseContentRead, CancellationToken.None);
 
         Assert.Equal([Address.ToString()], handler.RequestedUrls.ToArray());
         Assert.Equal(HttpMethod.Get, handler.Requests[0].Method);

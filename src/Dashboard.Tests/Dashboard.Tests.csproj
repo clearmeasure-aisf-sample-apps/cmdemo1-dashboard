@@ -19,58 +19,6 @@
     <ProjectReference Include="..\Dashboard\Dashboard.csproj" />
   </ItemGroup>
 
-  <!-- JsonRead is internal to the app, and the app declares no InternalsVisibleTo: rather than open the app up, the
-       tests compile that one file themselves, so they read the very source the app runs. -->
-  <ItemGroup>
-    <Compile Include="..\Dashboard\Health\JsonRead.cs" Link="Health\JsonRead.cs" />
-  </ItemGroup>
-
-  <!-- FileProblems is internal to the app for the same reason: the tests quote the three refusal sentences by name,
-       so they compile this one file too and assert against the source the app runs. -->
-  <ItemGroup>
-    <Compile Include="..\Dashboard\Health\FileProblems.cs" Link="Health\FileProblems.cs" />
-  </ItemGroup>
-
-  <!-- KustomizationPinLine is internal to the app for the same reason: the tests pin the newTag line grammar directly,
-       so they compile this one file too and assert against the source the app runs. -->
-  <ItemGroup>
-    <Compile Include="..\Dashboard\Health\KustomizationPinLine.cs" Link="Health\KustomizationPinLine.cs" />
-  </ItemGroup>
-
-  <!-- Sums is internal to the app for the same reason: the tests pin the cluster's adding rule directly, so they
-       compile this one file too and assert against the source the app runs. -->
-  <ItemGroup>
-    <Compile Include="..\Dashboard\Sums.cs" Link="Sums.cs" />
-  </ItemGroup>
-
-  <!-- Ellipsis is internal to the app for the same reason: the tests pin the one end-of-line cut the diagram's health
-       lines and a node's deployment lines share, so they compile this one file too and assert against the source
-       the app runs. -->
-  <ItemGroup>
-    <Compile Include="..\Dashboard\Ellipsis.cs" Link="Ellipsis.cs" />
-  </ItemGroup>
-
-  <!-- Clip is internal to the app for the same reason: the tests pin the one no-mark keep-the-head cut the runtime
-       parsers and the application view share, so they compile this one file too and assert against the source the
-       app runs. -->
-  <ItemGroup>
-    <Compile Include="..\Dashboard\Clip.cs" Link="Clip.cs" />
-  </ItemGroup>
-
-  <!-- Shares is internal to the app for the same reason: the tests pin the percent a part holds of a whole - the
-       one rule the bar of the "Code" card, the cluster's share and the cost estimate cut their percents in - so
-       they compile this one file too and assert against the source the app runs. -->
-  <ItemGroup>
-    <Compile Include="..\Dashboard\Shares.cs" Link="Shares.cs" />
-  </ItemGroup>
-
-  <!-- SelectChange is internal to the app for the same reason: the tests pin the one read of a select's change -
-       the parse, the "is offered" check and the values both selects keep or ignore - so they compile this one file
-       too and assert against the source the app runs. -->
-  <ItemGroup>
-    <Compile Include="..\Dashboard\SelectChange.cs" Link="SelectChange.cs" />
-  </ItemGroup>
-
   <ItemGroup>
     <Using Include="Dashboard.Cluster" />
     <Using Include="Dashboard.Health" />

@@ -41,4 +41,15 @@ internal static class ProbeDefaults
     /// </summary>
     public static string NoAnswerWithin(TimeSpan timeout) =>
         string.Create(CultureInfo.InvariantCulture, $"{NoAnswer} within {timeout.TotalSeconds:0} {TimeText.SecondsUnit}");
+
+    /// <summary>
+    /// The timeout clause (<see cref="NoAnswerWithin" />) as a sentence of its own, capitalised and full-stopped:
+    /// <c>No answer within 10 s.</c> A tile that says the silence as a whole sentence reads it here, so no caller
+    /// transforms the shared words.
+    /// </summary>
+    public static string NoAnswerSentence(TimeSpan timeout)
+    {
+        var clause = NoAnswerWithin(timeout);
+        return $"{char.ToUpperInvariant(clause[0])}{clause[1..]}.";
+    }
 }

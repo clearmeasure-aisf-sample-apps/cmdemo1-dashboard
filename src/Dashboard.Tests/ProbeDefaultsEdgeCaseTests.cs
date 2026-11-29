@@ -52,6 +52,29 @@ public class ProbeDefaultsEdgeCaseTests
             Assert.NotNull(method);
             return (string)method.Invoke(null, [timeout])!;
         }
+
+        public static string NoAnswerSentence(TimeSpan timeout)
+        {
+            var type = typeof(NodeProber).Assembly.GetType("Dashboard.Health.ProbeDefaults", throwOnError: true)!;
+            var method = type.GetMethod("NoAnswerSentence", BindingFlags.Public | BindingFlags.Static, [typeof(TimeSpan)]);
+            Assert.NotNull(method);
+            return (string)method.Invoke(null, [timeout])!;
+        }
+    }
+
+    /// <summary>The sentence form of the timeout clause is the clause itself, capitalised and full-stopped, so a tile
+    /// that says the silence as a sentence never transforms the shared words itself.</summary>
+    [Theory]
+    [InlineData(10, "No answer within 10 s.")]
+    [InlineData(2.5, "No answer within 3 s.")]
+    [InlineData(0, "No answer within 0 s.")]
+    public void TheNoAnswerSentenceIsTheClauseCapitalisedAndFullStopped(double seconds, string expected)
+    {
+        var timeout = TimeSpan.FromSeconds(seconds);
+        var sentence = ProbeDefaults.NoAnswerSentence(timeout);
+
+        Assert.Equal(expected, sentence);
+        Assert.Equal(ProbeDefaults.NoAnswerWithin(timeout)[1..] + ".", sentence[1..]);
     }
 
     /// <summary>The timeout clause reads the timeout in whole seconds, rounded: ten says ten, two and a half says

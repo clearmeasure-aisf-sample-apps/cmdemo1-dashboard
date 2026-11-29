@@ -16,8 +16,8 @@ public static class HealthClassifier
     /// <summary>The word for <see cref="HealthState.Unreachable" />.</summary>
     private const string UnreachableWord = "Unreachable";
 
-    /// <summary>The sentence's word for a state not yet checked: not the lowercase of <see cref="CheckingWord" />.</summary>
-    private const string NotCheckedWord = "not checked";
+    /// <summary>The sentence's word for a state not yet checked, and the single copy of it: the region mark with no web app the topology has reads it from here. Not the lowercase of <see cref="CheckingWord" />.</summary>
+    internal const string NotCheckedWord = "not checked";
 
     /// <summary>Healthy is HTTP 200 and nothing else; every other status is an answer, but not a healthy one.</summary>
     public static HealthState FromStatusCode(int statusCode) =>

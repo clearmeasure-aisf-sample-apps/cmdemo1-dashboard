@@ -8,13 +8,7 @@ namespace Dashboard.Tests;
 /// <c>NotHealthy</c> is subtracted from them, and whose <c>Level</c> is the one the current constructor falls on
 /// for the same counts.
 /// <para>
-/// The counts are pinned where they are used: <see cref="HealthSummaryTests" /> pins the level, the words and
-/// <c>NotHealthy</c> for every combination a round produces, and <see cref="HealthSummaryEdgeCaseTests" /> pins the
-/// boundary counts and the refusal - the exact parameter names the constructor gives the counts a round could never
-/// produce in <see cref="HealthSummaryEdgeCaseTests.TheConstructorRefusesTheCountsARoundCouldNeverProduce" />.
-/// </para>
-/// <para>
-/// What those leave to the factory itself is pinned here, and only that: the valid triples - from the empty
+/// What this file pins: the valid triples - from the empty
 /// topology to the largest count there is, healthy throughout - come out of the factory unchanged, with their
 /// difference subtracted from them and their level fallen out of the three; and the impossible triples die in the
 /// factory the way they die in the constructor, with the same exception and the same name for the argument that is

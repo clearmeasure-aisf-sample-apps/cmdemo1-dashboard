@@ -2,10 +2,9 @@ namespace Dashboard.Tests;
 
 /// <summary>
 /// The boundary, degenerate and fixed-value tests of <see cref="SummaryLevel" />, the four words the header
-/// uses to weigh what it has checked, declared in <c>src/Dashboard/Health/HealthSummary.cs</c>. How each count
-/// shapes the level is pinned where the counts live - <see cref="HealthSummaryTests" /> - and what they leave
-/// open is pinned here: the four levels as the numbers, the names and the order they are declared in, the unset
-/// level, nothing outside the four, and text that is or is not a level.
+/// uses to weigh what it has checked, declared in <c>src/Dashboard/Health/HealthSummary.cs</c>: the four levels as
+/// the numbers, the names and the order they are declared in, the unset level, nothing outside the four, and text
+/// that is or is not a level.
 /// <para>
 /// Nothing here reaches the network or asks a clock what time it is: every count is one the test brings.
 /// </para>

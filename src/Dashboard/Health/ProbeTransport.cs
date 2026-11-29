@@ -2,6 +2,15 @@ using Microsoft.AspNetCore.Components.WebAssembly.Http;
 
 namespace Dashboard.Health;
 
+/// <summary>The kind of a probe failure: the probe's own wait ended before any answer came, or the browser could not read an answer.</summary>
+internal enum ProbeFailureKind
+{
+    /// <summary>The probe's own wait ended before any answer came.</summary>
+    Timeout,
+    /// <summary>The browser could not read an answer (network or CORS).</summary>
+    NotReadable,
+}
+
 /// <summary>
 /// The one shared HTTP send every probe of the dashboard uses: a GET the browser neither answers from its cache nor
 /// stores in it (<see cref="NewRequest" />), sent with the probe's own wait linked to the caller's
@@ -163,11 +172,11 @@ internal static class ProbeTransport
         }
         catch (OperationCanceledException oce)
         {
-            return Outcome.OfFailure(noAnswerClause(oce));
+            return Outcome.OfFailure(ProbeFailureKind.Timeout, noAnswerClause(oce));
         }
         catch (HttpRequestException)
         {
-            return Outcome.OfFailure(ProbeDefaults.NotReadable);
+            return Outcome.OfFailure(ProbeFailureKind.NotReadable, ProbeDefaults.NotReadable);
         }
     }
 
@@ -216,7 +225,7 @@ internal static class ProbeTransport
     /// <see cref="Status" /> and, where the completion option read it, the <see cref="Body" /> - or
     /// <see cref="FailureOutcome" /> - the shared <see cref="Failure" /> clause saying why no answer was usable.
     /// The two shapes are mutually exclusive: the outcome is one or the other, never both, never neither.
-    /// The three exposed read-only properties (<see cref="Status" />, <see cref="Body" />, <see cref="Failure" />)
+    /// The four exposed read-only properties (<see cref="Status" />, <see cref="Body" />, <see cref="Failure" />, <see cref="FailureKind" />)
     /// are the same names the callers and the reflection-based tests read, and each concrete record sets only the
     /// properties of its own shape, so the impossible combinations are unconstructible.
     /// </summary>
@@ -231,6 +240,9 @@ internal static class ProbeTransport
         /// <summary>The clause saying why no answer was usable (absent where an answer came).</summary>
         public virtual string? Failure => null;
 
+        /// <summary>The kind of the failure (<see cref="ProbeFailureKind.Timeout" /> or <see cref="ProbeFailureKind.NotReadable" />), absent where an answer came.</summary>
+        public virtual ProbeFailureKind? FailureKind => null;
+
         /// <summary>
         /// The answer shape: a non-null <paramref name="status" /> and an optional <paramref name="body" />
         /// (absent where the completion option did not read one). No failure.
@@ -238,10 +250,10 @@ internal static class ProbeTransport
         internal static Outcome Answer(int status, string? body) => new AnswerOutcome(status, body);
 
         /// <summary>
-        /// The failure shape: the shared <paramref name="clause" /> saying why no answer was usable - the probe's own
-        /// wait ended first or the browser could not read one. No status, no body.
+        /// The failure shape: the <paramref name="kind" /> and the shared <paramref name="clause" /> saying why no answer was
+        /// usable - the probe's own wait ended first or the browser could not read one. No status, no body.
         /// </summary>
-        internal static Outcome OfFailure(string clause) => new FailureOutcome(clause);
+        internal static Outcome OfFailure(ProbeFailureKind kind, string clause) => new FailureOutcome(kind, clause);
 
         /// <summary>
         /// The answer shape of the <see cref="Outcome" /> hierarchy: the non-null <paramref name="status" /> and, where
@@ -258,9 +270,11 @@ internal static class ProbeTransport
         /// The failure shape of the <see cref="Outcome" /> hierarchy: the shared <paramref name="clause" /> saying why no
         /// answer was usable - the probe's own wait ended first or the browser could not read one. No status, no body.
         /// </summary>
-        internal sealed record FailureOutcome(string clause) : Outcome
+        internal sealed record FailureOutcome(ProbeFailureKind kind, string clause) : Outcome
         {
             public override string? Failure => clause;
+
+            public override ProbeFailureKind? FailureKind => kind;
         }
 
     }

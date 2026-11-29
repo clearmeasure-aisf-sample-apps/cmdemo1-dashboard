@@ -44,7 +44,7 @@ public class DependencyCheckNameLengthTests
     }
 
     private static RuntimeTile Tile(string healthCheck, EnvironmentStatus uat) =>
-        RuntimePayloadBuilder.Build(Manifest(healthCheck), uat, Page, TimeZoneInfo.Utc).Nodes.Single(tile => tile.Alias == Gateway);
+        RuntimePayloadBuilder.Build(Manifest(healthCheck), new RuntimePayloadBuilder.RuntimeUpdate(uat, Page, TimeZoneInfo.Utc)).Nodes.Single(tile => tile.Alias == Gateway);
 
     [Fact]
     public void ALongNameWithoutAnEntryIsCutOnTheNotKnownLine()

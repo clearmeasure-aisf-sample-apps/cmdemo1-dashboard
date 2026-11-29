@@ -21,7 +21,7 @@ public class RuntimePayloadNeutralLabelTests
             [],
             [new RuntimeEdge("browser-to-other_service", "browser", "other_service", RuntimeEdgeKind.Other)]);
 
-        var tile = Tile(RuntimePayloadBuilder.Build(manifest, null, Page, TimeZoneInfo.Utc), "other_service");
+        var tile = Tile(RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(null, Page, TimeZoneInfo.Utc)), "other_service");
 
         Assert.Equal(("neutral", "Not probed"), (tile.State, tile.Label));
         Assert.Equal(new RuntimeTileLine("ai-factory.example.net", "muted"), Assert.Single(tile.Lines));
@@ -41,7 +41,7 @@ public class RuntimePayloadNeutralLabelTests
             [new RuntimeEdge("browser-to-swa_dashboard", "browser", "swa_dashboard", RuntimeEdgeKind.Dashboard)]);
 
         // The page is read somewhere else, and the topology holds no deployable for the site, so nothing checks it.
-        var tile = Tile(RuntimePayloadBuilder.Build(manifest, null, Page, TimeZoneInfo.Utc), "swa_dashboard");
+        var tile = Tile(RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(null, Page, TimeZoneInfo.Utc)), "swa_dashboard");
 
         Assert.Equal(("neutral", "Not probed"), (tile.State, tile.Label));
         Assert.Equal(new RuntimeTileLine("dashboard.uat.example.net", "muted"), Assert.Single(tile.Lines));

@@ -85,7 +85,7 @@ public class ViewLinksTests
     [Fact]
     public void TheNameOfABoxThatZoomsIsNoLinkAndABoxWithoutAViewKeepsItsLink()
     {
-        var built = RuntimePayloadBuilder.Build(WithArchitecture, Uat(), null, TimeZoneInfo.Utc);
+        var built = RuntimePayloadBuilder.Build(WithArchitecture, new RuntimePayloadBuilder.RuntimeUpdate(Uat(), null, TimeZoneInfo.Utc));
         Assert.All(built.Nodes, tile => Assert.NotNull(tile.NameLink));
 
         var zoomable = RuntimeZoom.Boxes(WithArchitecture, database: true).Select(box => box.Alias).ToHashSet(StringComparer.Ordinal);
@@ -105,7 +105,7 @@ public class ViewLinksTests
     [Fact]
     public void WithoutAViewEveryBoxKeepsItsLink()
     {
-        var built = RuntimePayloadBuilder.Build(Sample, Uat(), null, TimeZoneInfo.Utc);
+        var built = RuntimePayloadBuilder.Build(Sample, new RuntimePayloadBuilder.RuntimeUpdate(Uat(), null, TimeZoneInfo.Utc));
 
         Assert.Same(built, RuntimeZoom.WithoutNameLinks(built, RuntimeZoom.Boxes(Sample, database: false).Select(box => box.Alias).ToList()));
         Assert.All(built.Nodes, tile => Assert.NotNull(tile.NameLink));
@@ -116,7 +116,7 @@ public class ViewLinksTests
     {
         var uat = Uat();
         var box = DatabaseText.Box(Sample)!;
-        var name = RuntimePayloadBuilder.Build(Sample, uat, null, TimeZoneInfo.Utc).Nodes.Single(tile => tile.Alias == box.Alias).NameLink!;
+        var name = RuntimePayloadBuilder.Build(Sample, new RuntimePayloadBuilder.RuntimeUpdate(uat, null, TimeZoneInfo.Utc)).Nodes.Single(tile => tile.Alias == box.Alias).NameLink!;
 
         var link = Assert.Single(DatabaseText.Links(box, uat.Info.Links));
 

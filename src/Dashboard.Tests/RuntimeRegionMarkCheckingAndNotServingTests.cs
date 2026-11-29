@@ -78,7 +78,7 @@ public class RuntimeRegionMarkCheckingAndNotServingTests
     public void ARegionWhoseWebAppIsStillBeingCheckedGetsTheCheckingLabelFromTheBuilder()
     {
         // A node nobody has checked yet is Pending, and a single Pending node serves no traffic: the region is checking.
-        var payload = RuntimePayloadBuilder.Build(Manifest(), Environment(), Page, TimeZoneInfo.Utc);
+        var payload = RuntimePayloadBuilder.Build(Manifest(), new RuntimePayloadBuilder.RuntimeUpdate(Environment(), Page, TimeZoneInfo.Utc));
         var mark = RegionOf(payload);
 
         Assert.Equal(RuntimePayloadBuilder.Checking, mark.Label);
@@ -96,7 +96,7 @@ public class RuntimeRegionMarkCheckingAndNotServingTests
         var environment = Environment();
         environment.Deployables[0].Nodes[0].Record(new ProbeResult(HealthState.Unreachable, null, null, Now, Detail: "No answer within 10 s."));
 
-        var payload = RuntimePayloadBuilder.Build(Manifest(), environment, Page, TimeZoneInfo.Utc);
+        var payload = RuntimePayloadBuilder.Build(Manifest(), new RuntimePayloadBuilder.RuntimeUpdate(environment, Page, TimeZoneInfo.Utc));
         var mark = RegionOf(payload);
 
         Assert.Equal(NotServingWord(), mark.Label);

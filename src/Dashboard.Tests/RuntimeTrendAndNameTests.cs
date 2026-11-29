@@ -207,7 +207,7 @@ public class RuntimeTrendAndNameTests
               ]
             }
             """).Value!;
-        var names = RuntimePayloadBuilder.Build(manifest, null, null, TimeZoneInfo.Utc).Names!;
+        var names = RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(null, null, TimeZoneInfo.Utc)).Names!;
 
         Assert.Equal(
             [

@@ -61,7 +61,7 @@ public class RuntimeRegionMarkNotCheckedWordTests
     {
         // No environment at all: the topology has none of the manifest's web app, so the region's web apps are all
         // unknown and the mark is not checked.
-        var payload = RuntimePayloadBuilder.Build(Manifest(), null, Page, TimeZoneInfo.Utc);
+        var payload = RuntimePayloadBuilder.Build(Manifest(), new RuntimePayloadBuilder.RuntimeUpdate(null, Page, TimeZoneInfo.Utc));
         var mark = RegionOf(payload);
 
         Assert.Equal(NotCheckedWord(), mark.Label);
@@ -74,7 +74,7 @@ public class RuntimeRegionMarkNotCheckedWordTests
     [Fact]
     public void TheRegionNotCheckedLabelEqualsTheClassifierSentenceForTheUncheckedState()
     {
-        var payload = RuntimePayloadBuilder.Build(Manifest(), null, Page, TimeZoneInfo.Utc);
+        var payload = RuntimePayloadBuilder.Build(Manifest(), new RuntimePayloadBuilder.RuntimeUpdate(null, Page, TimeZoneInfo.Utc));
         var mark = RegionOf(payload);
 
         Assert.Equal(HealthClassifier.Sentence(HealthState.Pending), mark.Label);

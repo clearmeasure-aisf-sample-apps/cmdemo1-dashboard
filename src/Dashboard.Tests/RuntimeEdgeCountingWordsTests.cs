@@ -25,7 +25,7 @@ public class RuntimeEdgeCountingWordsTests
         new(HealthClassifier.FromStatusCode(status), status, 40, Now, "2.4.21");
 
     private static string Title(EnvironmentStatus uat, string id, RuntimeManifest? manifest = null) =>
-        RuntimePayloadBuilder.Build(manifest ?? Manifest(), uat, Page, TimeZoneInfo.Utc).Edges.Single(edge => edge.Id == id).Title;
+        RuntimePayloadBuilder.Build(manifest ?? Manifest(), new RuntimePayloadBuilder.RuntimeUpdate(uat, Page, TimeZoneInfo.Utc)).Edges.Single(edge => edge.Id == id).Title;
 
     private static EnvironmentStatus Counting(TelemetrySnapshot telemetry)
     {

@@ -62,7 +62,7 @@ public class RuntimePayloadLabelVocabularyTests
             [],
             [new RuntimeEdge("browser-to-fd_ui", "browser", "fd_ui", RuntimeEdgeKind.Public)]);
 
-        var tile = Tile(RuntimePayloadBuilder.Build(manifest, null, Page, TimeZoneInfo.Utc), "fd_ui");
+        var tile = Tile(RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(null, Page, TimeZoneInfo.Utc)), "fd_ui");
 
         Assert.Equal(("neutral", "Not checked"), (tile.State, tile.Label));
         Assert.Equal(new RuntimeTileLine("not in topology.json", "muted"), Assert.Single(tile.Lines));

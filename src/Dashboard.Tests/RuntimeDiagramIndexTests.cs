@@ -20,7 +20,7 @@ public class RuntimeDiagramIndexTests
             [ManifestNodes.WebApp("app_1", "app1"), ManifestNodes.Dependency("api", "Weather API"), ManifestNodes.Dependency("api", "Maps API")],
             [ManifestEdges.ToDependency("app_1", "api")]);
 
-        var payload = RuntimePayloadBuilder.Build(manifest, null, Page, TimeZoneInfo.Utc);
+        var payload = RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(null, Page, TimeZoneInfo.Utc));
 
         Assert.StartsWith("app_1 to Weather API. ", Edge(payload, ManifestEdges.Id("api", "app_1")).Title, StringComparison.Ordinal);
     }
@@ -33,7 +33,7 @@ public class RuntimeDiagramIndexTests
             [ManifestNodes.WebApp("app_1", "app1"), ManifestNodes.WebApp("app_2", "app2"), ManifestNodes.Dependency("api", "Weather API"), ManifestNodes.Dependency("maps", "Maps API")],
             [ManifestEdges.ToDependency("app_1", "api"), ManifestEdges.ToDependency("app_2", "api"), ManifestEdges.ToDependency("app_1", "maps")]);
 
-        var payload = RuntimePayloadBuilder.Build(manifest, null, Page, TimeZoneInfo.Utc);
+        var payload = RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(null, Page, TimeZoneInfo.Utc));
 
         Assert.Equal("not counted apart", Edge(payload, ManifestEdges.Id("api", "app_1")).Text);
         Assert.Equal("not counted apart", Edge(payload, ManifestEdges.Id("maps", "app_1")).Text);
@@ -49,7 +49,7 @@ public class RuntimeDiagramIndexTests
             [],
             [new RuntimeRegion("east", "East US", [RuntimeRegionRole.Primary]), new RuntimeRegion("west", "West US", [RuntimeRegionRole.Standby])]);
 
-        var payload = RuntimePayloadBuilder.Build(manifest, null, Page, TimeZoneInfo.Utc);
+        var payload = RuntimePayloadBuilder.Build(manifest, new RuntimePayloadBuilder.RuntimeUpdate(null, Page, TimeZoneInfo.Utc));
 
         Assert.Equal("not checked", payload.Regions.Single(region => region.Alias == "east").Label);
         Assert.Equal("standby: not probed", payload.Regions.Single(region => region.Alias == "west").Label);

@@ -22,7 +22,7 @@ public class ProbeTransportEdgeCaseTests
         using var http = new HttpClient(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.OK, "ok, the node is here")));
 
         var outcome = await ProbeTransport.GetAsync(http, Address, Timeout, new SignallingTimeProvider(), HttpCompletionOption.ResponseContentRead, CancellationToken.None);
-        var (status, body, failure) = outcome;
+        var (status, body, failure) = (outcome.Status, outcome.Body, outcome.Failure);
 
         Assert.Equal(200, status);
         Assert.Equal("ok, the node is here", body);
@@ -37,7 +37,7 @@ public class ProbeTransportEdgeCaseTests
         using var http = new HttpClient(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.NotFound)));
 
         var outcome = await ProbeTransport.GetAsync(http, Address, Timeout, new SignallingTimeProvider(), HttpCompletionOption.ResponseHeadersRead, CancellationToken.None);
-        var (status, body, failure) = outcome;
+        var (status, body, failure) = (outcome.Status, outcome.Body, outcome.Failure);
 
         Assert.Equal(404, status);
         Assert.Null(body);
@@ -52,7 +52,7 @@ public class ProbeTransportEdgeCaseTests
         using var http = new HttpClient(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.NotFound, "no such file")));
 
         var outcome = await ProbeTransport.GetAsync(http, Address, Timeout, new SignallingTimeProvider(), HttpCompletionOption.ResponseContentRead, CancellationToken.None);
-        var (status, body, failure) = outcome;
+        var (status, body, failure) = (outcome.Status, outcome.Body, outcome.Failure);
 
         Assert.Equal(404, status);
         Assert.Equal("no such file", body);
@@ -71,7 +71,7 @@ public class ProbeTransportEdgeCaseTests
         await time.TimerCreatedAsync();
         time.Advance(Timeout);
         var outcome = await task;
-        var (status, body, failure) = outcome;
+        var (status, body, failure) = (outcome.Status, outcome.Body, outcome.Failure);
 
         Assert.Null(status);
         Assert.Null(body);
@@ -86,7 +86,7 @@ public class ProbeTransportEdgeCaseTests
         using var http = new HttpClient(new StubHandler((_, _) => throw new HttpRequestException("the network failed")));
 
         var outcome = await ProbeTransport.GetAsync(http, Address, Timeout, new SignallingTimeProvider(), HttpCompletionOption.ResponseContentRead, CancellationToken.None);
-        var (status, body, failure) = outcome;
+        var (status, body, failure) = (outcome.Status, outcome.Body, outcome.Failure);
 
         Assert.Null(status);
         Assert.Null(body);

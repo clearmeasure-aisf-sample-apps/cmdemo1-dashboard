@@ -14,7 +14,11 @@ public class RuntimePayloadDatabaseReachedReadingTests
     [Fact]
     public void BothClientSourcesReachTheDatabaseThroughOneReading()
     {
-        var source = File.ReadAllText(MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimePayloadBuilder.cs")));
+        var builder = File.ReadAllText(MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimePayloadBuilder.cs")));
+        // #2555: the database tile family moved to RuntimeDatabaseTiles.cs; the builder keeps no copy of it.
+        var source = builder + "\n" + File.ReadAllText(MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimeDatabaseTiles.cs")));
+        Assert.Equal(0, Count(builder, "DatabaseReachedTile("));
+        Assert.Equal(0, Count(builder, "new Reached("));
 
         // A guard that read nothing proved nothing: the builder is a thousand lines of tile and arrow.
         Assert.True(source.Length > 10_000, "only a few characters read from the builder: the guard is checking nothing");

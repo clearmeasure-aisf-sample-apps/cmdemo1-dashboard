@@ -56,11 +56,13 @@ public class OnlyProbesLivenessTests
     {
         var builder = File.ReadAllText(MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimePayloadBuilder.cs")));
         var dependencyTiles = File.ReadAllText(MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimeDependencyTiles.cs")));
-        var source = builder + "\n" + dependencyTiles;
+        var databaseTiles = File.ReadAllText(MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimeDatabaseTiles.cs")));
+        var source = builder + "\n" + dependencyTiles + "\n" + databaseTiles;
 
         Assert.Equal(1, Count(source, "Last is { Probe: ProbeKind.Liveness }"));
-        // Both arms still ask it: the dependency's tile in RuntimeDependencyTiles, the database's through the dependency tiles.
+        // Both arms still ask it: the dependency's tile in RuntimeDependencyTiles, the database's (RuntimeDatabaseTiles) through the dependency tiles.
         Assert.Equal(2, Count(source, "OnlyProbesLiveness(clients)"));
+        Assert.Equal(1, Count(databaseTiles, "RuntimeDependencyTiles.OnlyProbesLiveness(clients)"));
     }
 
     private static int Count(string text, string part) =>

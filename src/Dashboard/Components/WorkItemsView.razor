@@ -190,8 +190,8 @@
             var done = WorkItemsText.RecentlyDone(shown);
             if (done.Count > 0)
             {
-                <section class="work-column" aria-labelledby="work-col-done">
-                    <h3 id="work-col-done">Recently done <span class="work__count">@done.Count</span></h3>
+                <section class="work-column" aria-labelledby="@WorkItemsText.DoneColumnId">
+                    <h3 id="@WorkItemsText.DoneColumnId">@WorkItemsText.RecentlyDoneHeading <span class="work__count">@done.Count</span></h3>
                     <WorkRows Items="done" Zone="Zone" Now="Now" />
                 </section>
             }

@@ -84,15 +84,7 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     private static ProbeResult Unreachable(DateTimeOffset checkedAt, string detail) =>
         new(HealthState.Unreachable, StatusCode: null, LatencyMs: null, checkedAt, Detail: detail);
 
-    /// <summary>
-    /// Asks a container app (<see cref="ContainerAppProbe"/>) at its health path (<c>/_healthcheck</c> by default), never
-    /// the root page, and selects one of two strategies by the named <paramref name="mode"/>: the
-    /// <see cref="ContainerAppAskMode.Opaque"/> mode runs the opaque-only ask (<see cref="ProbeOpaqueOnly"/>) at once, one
-    /// request per probe; the <see cref="ContainerAppAskMode.Readable"/> mode runs the readable-then-opaque ask
-    /// (<see cref="ProbeReadableThenOpaque"/>), whose not-readable result is asked again without reading. A mode
-    /// outside the two throws <see cref="ArgumentOutOfRangeException"/>. Never throws for a failing app: no answer is an answer without a status. Only the caller's
-    /// cancellation throws.
-    /// </summary>
+    /// <summary>Asks a container app at its health path, choosing the opaque-only (<see cref="ProbeOpaqueOnly"/>) or readable-then-opaque (<see cref="ProbeReadableThenOpaque"/>) strategy by <paramref name="mode"/>.</summary>
     public async Task<ContainerAppAnswer> ProbeContainerAppAsync(ContainerAppTarget target, ProbeKind probe, ContainerAppAskMode mode, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(target);

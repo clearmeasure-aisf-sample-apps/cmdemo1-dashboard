@@ -55,4 +55,20 @@ public class RuntimeDiagramLacksTests
         // The separator is a comma and a space, never an and - NamedList would have written "api and db".
         Assert.DoesNotContain("api and db", two, StringComparison.Ordinal);
     }
+
+    /// <summary>Four missing boxes are all joined with a comma and a space in order, and the last name is still not
+    /// preceded by an <c>and</c> - NamedList.Join would have written <c>a, b, c and d</c>.</summary>
+    [Fact]
+    public void FourMissingBoxesJoinWithCommaAndSpaceAndNoAnd()
+    {
+        var four = RuntimeDiagram.Lacks(["api", "db", "cache", "queue"]);
+
+        Assert.Equal(
+            "The diagram lacks api, db, cache, queue: the manifest and the SVG of this deployment do not match.",
+            four);
+        // NamedList.Join would have written "api, db, cache and queue".
+        Assert.DoesNotContain("cache and queue", four, StringComparison.Ordinal);
+        // The last name is joined with ", " like every other, not with an and.
+        Assert.Contains("cache, queue:", four, StringComparison.Ordinal);
+    }
 }

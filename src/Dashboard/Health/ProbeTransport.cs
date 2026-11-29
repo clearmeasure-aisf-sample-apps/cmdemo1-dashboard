@@ -1,8 +1,10 @@
+using Microsoft.AspNetCore.Components.WebAssembly.Http;
+
 namespace Dashboard.Health;
 
 /// <summary>
 /// The one shared HTTP send every probe of the dashboard uses: a GET the browser neither answers from its cache nor
-/// stores in it (<see cref="NodeProber.NewRequest" />), sent with the probe's own wait linked to the caller's
+/// stores in it (<see cref="NewRequest" />), sent with the probe's own wait linked to the caller's
 /// cancellation. The answer comes back as the <see cref="Outcome" />: the status code and, where the completion
 /// option read the body, the body - or, where no answer was usable, the shared word for why: the probe's own wait
 /// ended first (<see cref="ProbeDefaults.NoAnswerWithin" />) or the browser could not read one
@@ -10,6 +12,14 @@ namespace Dashboard.Health;
 /// </summary>
 internal static class ProbeTransport
 {
+    /// <summary>A GET that the browser neither answers from its cache nor stores in it.</summary>
+    internal static HttpRequestMessage NewRequest(Uri address)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, address);
+        request.SetBrowserRequestCache(BrowserRequestCache.NoStore);
+        return request;
+    }
+
     /// <summary>
     /// Sends one no-store GET to <paramref name="address" /> with <paramref name="timeout" /> linked to
     /// <paramref name="caller" />: the wait is held on <paramref name="time" />, and <paramref name="completion" />
@@ -48,7 +58,7 @@ internal static class ProbeTransport
         using var timeoutCts = new CancellationTokenSource(timeout, time);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(caller, timeoutCts.Token);
         onLinkedToken?.Invoke(linked.Token);
-        using var request = NodeProber.NewRequest(address);
+        using var request = NewRequest(address);
         configure?.Invoke(request);
         try
         {

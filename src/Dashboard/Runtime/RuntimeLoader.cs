@@ -49,22 +49,10 @@ public sealed class RuntimeLoader(HttpClient http)
     public async Task<DatabaseLive?> ReadLiveDatabaseAsync(Uri source, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(source);
-        using var timeout = new CancellationTokenSource(NodeProber.DefaultTimeout);
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
-        try
-        {
-            using var request = NodeProber.NewRequest(source);
-            using var response = await http.SendAsync(request, linked.Token);
-            return response.IsSuccessStatusCode ? DatabaseParser.ParseLive(await response.Content.ReadAsStringAsync(linked.Token)) : null;
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            return null;
-        }
-        catch (HttpRequestException)
-        {
-            return null;
-        }
+        var outcome = await ProbeTransport.GetAsync(http, source, NodeProber.DefaultTimeout, TimeProvider.System, HttpCompletionOption.ResponseContentRead, cancellationToken);
+        return outcome.Failure is null && outcome.Status is >= 200 and < 300
+            ? DatabaseParser.ParseLive(outcome.Body)
+            : null;
     }
 
     /// <summary>
@@ -79,7 +67,7 @@ public sealed class RuntimeLoader(HttpClient http)
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
         try
         {
-            using var request = NodeProber.NewRequest(address);
+            using var request = ProbeTransport.NewRequest(address);
             using var response = await http.SendAsync(request, linked.Token);
             if (response.StatusCode == HttpStatusCode.NotFound)
             {
@@ -172,7 +160,7 @@ public sealed class RuntimeLoader(HttpClient http)
 
         try
         {
-            using var request = NodeProber.NewRequest(address);
+            using var request = ProbeTransport.NewRequest(address);
             using var response = await http.SendAsync(request, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {

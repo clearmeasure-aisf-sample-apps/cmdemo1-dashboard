@@ -167,7 +167,7 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     {
         try
         {
-            using var request = NewRequest(address);
+            using var request = ProbeTransport.NewRequest(address);
             using var response = await http.SendAsync(request, cancellationToken);
             return response.IsSuccessStatusCode
                 ? VersionText.FromVersionResponse(await response.Content.ReadAsStringAsync(cancellationToken))
@@ -281,11 +281,4 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
             : null;
     }
 
-    /// <summary>A GET that the browser neither answers from its cache nor stores in it.</summary>
-    internal static HttpRequestMessage NewRequest(Uri address)
-    {
-        var request = new HttpRequestMessage(HttpMethod.Get, address);
-        request.SetBrowserRequestCache(BrowserRequestCache.NoStore);
-        return request;
-    }
 }

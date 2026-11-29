@@ -110,7 +110,7 @@ public class WorkAudienceEdgeCaseTests
         Assert.True(WorkAudience.Bot.Equals((object)WorkAudience.Bot));
         Assert.Equal(WorkAudience.Bot.GetHashCode(), ((object)WorkAudience.Bot).GetHashCode());
 
-        Assert.Equal(3, audiences.Distinct().Count());
+        Assert.Equal(audiences.Length, audiences.Distinct().Count());
         Assert.Equal(WorkAudience.All, audiences.Min());
         Assert.Equal(WorkAudience.Team, audiences.Max());
     }

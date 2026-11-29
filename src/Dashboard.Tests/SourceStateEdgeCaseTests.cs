@@ -117,13 +117,10 @@ public class SourceStateEdgeCaseTests
     [Fact]
     public void TheSourceStatesAreApartFromOneAnotherAndSortByTheirNumber()
     {
-        SourceState[] states =
-        [
-            SourceState.Pending, SourceState.Read, SourceState.Missing, SourceState.Unavailable, SourceState.Malformed,
-        ];
+        var states = Enum.GetValues<SourceState>();
 
-        Assert.All(states, state => Assert.Single(states, other => other == state));
         Assert.Equal(states.Length, states.Distinct().Count());
+        Assert.Equal(states, states.Order());
 
         Assert.True(SourceState.Pending < SourceState.Read);
         Assert.True(SourceState.Read < SourceState.Missing);

@@ -63,28 +63,17 @@ internal static class ProbeTransport
         Action<CancellationToken>? onLinkedToken,
         CancellationToken caller)
     {
-        using var timeoutCts = new CancellationTokenSource(timeout, time);
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(caller, timeoutCts.Token);
+        using var linked = LinkTimeout(caller, timeout, time);
         onLinkedToken?.Invoke(linked.Token);
         using var request = NewRequest(address);
         configure?.Invoke(request);
-        try
-        {
-            using var response = await http.SendAsync(request, completion, linked.Token);
-            var status = (int)response.StatusCode;
-            var body = completion == HttpCompletionOption.ResponseContentRead
-                ? await response.Content.ReadAsStringAsync(linked.Token)
-                : null;
-            return Outcome.Answer(status, body);
-        }
-        catch (OperationCanceledException) when (!caller.IsCancellationRequested)
-        {
-            return Outcome.OfFailure(ProbeDefaults.NoAnswerWithin(timeout));
-        }
-        catch (HttpRequestException)
-        {
-            return Outcome.OfFailure(ProbeDefaults.NotReadable);
-        }
+        // The caller's own cancellation still throws: where it is the cancellation, the clause re-throws it; only the
+        // probe's own wait ending comes back as the failure in the shared words.
+        return await ReadOutcomeAsync(http, request, completion,
+            () => caller.IsCancellationRequested
+                ? throw new OperationCanceledException(caller)
+                : ProbeDefaults.NoAnswerWithin(timeout),
+            linked.Token);
     }
 
     /// <summary>
@@ -105,8 +94,7 @@ internal static class ProbeTransport
         HttpCompletionOption completion,
         CancellationToken caller)
     {
-        using var timeoutCts = new CancellationTokenSource(timeout, time);
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(caller, timeoutCts.Token);
+        using var linked = LinkTimeout(caller, timeout, time);
         return await SendCoreAsync(http, address, completion, linked.Token);
     }
 
@@ -127,24 +115,7 @@ internal static class ProbeTransport
         HttpCompletionOption completion,
         CancellationToken caller)
     {
-        using var request = NewRequest(address);
-        try
-        {
-            using var response = await http.SendAsync(request, completion, caller);
-            var status = (int)response.StatusCode;
-            var body = completion == HttpCompletionOption.ResponseContentRead
-                ? await response.Content.ReadAsStringAsync(caller)
-                : null;
-            return Outcome.Answer(status, body);
-        }
-        catch (OperationCanceledException)
-        {
-            return Outcome.OfFailure(ProbeDefaults.NoAnswer);
-        }
-        catch (HttpRequestException)
-        {
-            return Outcome.OfFailure(ProbeDefaults.NotReadable);
-        }
+        return await ReadOutcomeAsync(http, NewRequest(address), completion, () => ProbeDefaults.NoAnswer, caller);
     }
 
     /// <summary>
@@ -178,6 +149,55 @@ internal static class ProbeTransport
         using var request = NewRequest(address);
         return await http.SendAsync(request, completion, token);
     }
+
+    /// <summary>
+    /// The one send-and-classify the shared sends make: sends <paramref name="request" /> with <paramref name="token" />,
+    /// reads the status and, where the completion option asked for it, the body, and hands back the
+    /// <see cref="Outcome" /> - an <see cref="Answer" />, or, where no answer was usable, a failure in the shared
+    /// words: <paramref name="noAnswerClause" /> where <see cref="OperationCanceledException" /> came, and
+    /// <see cref="ProbeDefaults.NotReadable" /> where the browser could not read an answer
+    /// (<see cref="HttpRequestException" />).
+    /// </summary>
+    static async Task<Outcome> ReadOutcomeAsync(
+        HttpClient http,
+        HttpRequestMessage request,
+        HttpCompletionOption completion,
+        Func<string> noAnswerClause,
+        CancellationToken token)
+    {
+        try
+        {
+            using var response = await http.SendAsync(request, completion, token);
+            var status = (int)response.StatusCode;
+            var body = completion == HttpCompletionOption.ResponseContentRead
+                ? await response.Content.ReadAsStringAsync(token)
+                : null;
+            return Outcome.Answer(status, body);
+        }
+        catch (OperationCanceledException)
+        {
+            return Outcome.OfFailure(noAnswerClause());
+        }
+        catch (HttpRequestException)
+        {
+            return Outcome.OfFailure(ProbeDefaults.NotReadable);
+        }
+    }
+
+    /// <summary>
+    /// The one linked wait both timed sends use: the caller's cancellation linked to the probe's own wait held on the
+    /// given <see cref="TimeProvider" />. The wait's <see cref="CancellationTokenSource" /> is kept alive until the
+    /// wait (or the caller) ends, then disposed with it; the returned linked source is disposed by its own <c>using</c>.
+    /// </summary>
+#pragma warning disable CA1068 // The shared waits take the caller's token first, so the helper keeps the same order.
+    private static CancellationTokenSource LinkTimeout(CancellationToken caller, TimeSpan timeout, TimeProvider time)
+    {
+        var timeoutCts = new CancellationTokenSource(timeout, time);
+        var linked = CancellationTokenSource.CreateLinkedTokenSource(caller, timeoutCts.Token);
+        linked.Token.Register(timeoutCts.Dispose);
+        return linked;
+    }
+#pragma warning restore CA1068
 
     /// <summary>
     /// The answer of one shared send: either an <see cref="Answer" /> - a non-null status and, where the completion

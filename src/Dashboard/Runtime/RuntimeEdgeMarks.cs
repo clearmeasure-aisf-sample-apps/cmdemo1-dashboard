@@ -31,10 +31,7 @@ internal static class RuntimeEdgeMarks
     /// <summary>Front Door's arrow to one of its origins: its role in the origin group and the calls it forwarded.</summary>
     private static RuntimeEdgeMark OriginEdge(RuntimeEdge edge, Entry? to)
     {
-        // In a rotation the origins of the primary nodes share the traffic: none of them is the first.
-        var role = to is { Assessment.IsRotation: true, Target.IsPrimary: true } ? "in the rotation, while healthy"
-            : edge.IsFirstOrigin ? "first, while healthy"
-            : "when priority 1 is down";
+        var role = OriginRole(edge, to);
         var state = to is null ? EdgeState.Neutral : Carries(to);
         var telemetry = to?.Target.Telemetry;
         var text = telemetry is { FrontDoorProbes: > 0 } ? string.Create(CultureInfo.InvariantCulture, $"{role}{RuntimePayloadBuilder.PartSeparator}{telemetry.FrontDoorProbes} probes") : role;
@@ -51,6 +48,13 @@ internal static class RuntimeEdgeMarks
             Link: to is null || telemetry is null ? null : RuntimeTargetLink.To(to.Target, LinkSet.Performance, to.Target.Name),
             Trend: to is null ? null : RuntimeTrend.Of(Trends.FromFrontDoor(to.Target)));
     }
+
+    /// <summary>An origin's role in Front Door's origin group, as its arrow and tooltip say it.</summary>
+    private static string OriginRole(RuntimeEdge edge, Entry? to) =>
+        // In a rotation the origins of the primary nodes share the traffic: none of them is the first.
+        to is { Assessment.IsRotation: true, Target.IsPrimary: true } ? RotationRole
+        : edge.IsFirstOrigin ? FirstRole
+        : FallbackRole;
 
     /// <summary>A web app's (or a container app's) arrow to the database: the SQL commands the app counted.</summary>
     private static RuntimeEdgeMark SqlEdge(RuntimeEdge edge, Entry? from, RuntimeDiagramIndex<Entry> index, Dictionary<string, ContainerAppStatus> probed)
@@ -69,14 +73,12 @@ internal static class RuntimeEdgeMarks
             { SplitsSql: true } => string.Create(CultureInfo.InvariantCulture, $"{telemetry.SqlRequests} SQL commands while handling requests (the number shown: what traffic causes) and {telemetry.SqlBackground} {RuntimeTileShared.BackgroundSql}, {telemetry.Sql} in all{latency}; its health checks query the database too"),
             _ => string.Create(CultureInfo.InvariantCulture, $"{telemetry.Sql} SQL commands{latency}; its health checks query the database too"),
         });
-        // Short words: they stand under the number, in the narrow column between two frames of the diagram.
-        const string Queries = "app queries";
         return new RuntimeEdgeMark(
             Id: edge.Id,
             State: state.Word(),
             Number: Number(telemetry?.SqlOfTraffic),
             Unit: RuntimePayloadBuilder.CallsUnit,
-            Text: telemetry is { SplitsSql: true } ? string.Create(CultureInfo.InvariantCulture, $"{Queries}{RuntimePayloadBuilder.PartSeparator}{telemetry.SqlBackground} background") : Queries,
+            Text: telemetry is { SplitsSql: true } ? string.Create(CultureInfo.InvariantCulture, $"{AppQueries}{RuntimePayloadBuilder.PartSeparator}{telemetry.SqlBackground} background") : AppQueries,
             Title: $"{edge.From} to the database. {state.Sentence()} {counted}",
             Link: from is null || telemetry is null ? null : RuntimeTargetLink.To(from.Target, LinkSet.Dependencies, from.Target.Name),
             Trend: from is null ? null : RuntimeTrend.Of(Trends.Sql(from.Target)));
@@ -102,7 +104,7 @@ internal static class RuntimeEdgeMarks
             State: state.Word(),
             Number: only ? Number(telemetry?.Http) : RuntimePayloadBuilder.NoNumber,
             Unit: RuntimePayloadBuilder.CallsUnit,
-            Text: only ? "outgoing HTTP calls" : "not counted apart",
+            Text: only ? OutgoingCalls : NotCountedApart,
             Title: $"{edge.From} to {index.Node(edge.To)?.Name ?? edge.To}. {state.Sentence()} {counted}",
             Link: null,
             Trend: only && from is not null ? RuntimeTrend.Of(Trends.Http(from.Target)) : null);
@@ -206,6 +208,15 @@ internal static class RuntimeEdgeMarks
     // web app counted is framed as the last minute's. One home for each, so the edges cannot drift apart.
     private const string CallsWord = "Calls";
     private const string QueriesWord = "Queries";
+
+    // The short words under an arrow's number: they stand in the narrow column between two frames of the diagram.
+    // An origin's three roles in Front Door's origin group, then the database's and a dependency's arrow words.
+    private const string RotationRole = "in the rotation, while healthy";
+    private const string FirstRole = "first, while healthy";
+    private const string FallbackRole = "when priority 1 is down";
+    private const string AppQueries = "app queries";
+    private const string OutgoingCalls = "outgoing HTTP calls";
+    private const string NotCountedApart = "not counted apart";
 
     /// <summary>A sentence about the unit's rate: the unit word, "per minute", then the words.</summary>
     private static string PerMinute(string unit, string words) => $"{unit} per minute: {words}";

@@ -25,12 +25,17 @@ namespace Dashboard.Tests;
 /// </para>
 /// <para>
 /// Nothing here reaches the network and nothing asks a clock what time it is: the state of every row is one the test
-/// hands the <see cref="PodRow" /> itself, so <c>PodRules.StateOf</c> is never consulted and no age enters. The two
-/// members that do the ordering and the adding - <c>NamespaceGroup.Of</c> and <c>NamespaceGroup.Sum</c> - are
-/// internal to an app that declares no <c>InternalsVisibleTo</c> (as <c>Dashboard.Tests.csproj</c> notes of
-/// <c>JsonRead</c>), so they are pinned through what the page can reach: <see cref="ClusterGroups.Of" /> for the
-/// order of the rows, and the two usage sums for the adding. The cluster card reaches the same internal sum through
-/// <c>ClusterTotals.Of</c> and <c>ClusterSample.Of</c>, which <see cref="ClusterGroupsTests" /> holds.
+/// hands the <see cref="PodRow" /> itself, so <c>PodRules.StateOf</c> is never consulted and no age enters. The
+/// two members that do the ordering and the counting are pinned where they can be reached: <c>NamespaceGroup.Of</c>
+/// is internal to an app that declares no <c>InternalsVisibleTo</c> (as <c>Dashboard.Tests.csproj</c> notes of
+/// <c>JsonRead</c>), so the row order it applies is pinned through what the page can reach, <see cref="ClusterGroups.Of" />
+/// - while the counts and the two usage sums are computed by the public <c>PodTally</c> (in
+/// <c>src/Dashboard/Cluster/ClusterGroups.cs</c>), which each <c>NamespaceGroup</c> count property constructs over its
+/// <c>Pods</c> and which the tests construct directly, its add-what-is-known rule living in the internal
+/// <c>Sums</c> (<c>src/Dashboard/Sums.cs</c>) that <c>PodTally</c> uses through <c>Sums.Add</c> - the same file
+/// <c>Dashboard.Tests.csproj</c> compiles straight into the tests, the way it does <c>JsonRead</c>. The cluster card
+/// reaches the same internal sum through <c>ClusterTotals.Of</c> and <c>ClusterSample.Of</c>, which
+/// <see cref="ClusterGroupsTests" /> holds.
 /// </para>
 /// </summary>
 public class NamespaceGroupEdgeCaseTests

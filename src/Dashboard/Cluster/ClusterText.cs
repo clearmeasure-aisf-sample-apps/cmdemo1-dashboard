@@ -81,8 +81,11 @@ public static class ClusterText
     /// <summary>The word a node's or pod's memory meter says: <c>Memory</c>.</summary>
     private const string MemoryWord = "Memory";
 
-    /// <summary>The separator between the parts of one cluster line: <c>3 of 3 ready · 1 restart</c>.</summary>
-    private const string PartSeparator = " · ";
+    /// <summary>
+    /// The separator between the parts of one cluster line: <c>3 of 3 ready · 1 restart</c> - the value the one
+    /// <see cref="HourlyCheckText.PartSeparator" /> holds; the name is kept so a cluster line reads as a cluster line.
+    /// </summary>
+    private const string PartSeparator = HourlyCheckText.PartSeparator;
 
     /// <summary>The separator between the words of a list: <c>Running, Succeeded</c>.</summary>
     private const string ListSeparator = ", ";

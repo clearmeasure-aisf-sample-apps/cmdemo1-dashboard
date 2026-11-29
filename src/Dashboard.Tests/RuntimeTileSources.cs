@@ -27,11 +27,14 @@ internal static class RuntimeTileSources
     ];
 
     /// <summary>The text of one file under <c>Runtime/</c>.</summary>
-    public static string Text(string file) => File.ReadAllText(MarkupGuards.SourcePath(Path.Combine("Runtime", file)));
+    public static string Text(string file) => File.ReadAllText(PathOf(file));
 
     /// <summary>The lines of every tile source, in the order of <see cref="Files"/>.</summary>
     public static string[] Lines() =>
-        [.. Files.SelectMany(file => File.ReadAllLines(MarkupGuards.SourcePath(Path.Combine("Runtime", file))))];
+        [.. Files.SelectMany(file => File.ReadAllLines(PathOf(file)))];
+
+    /// <summary>The full path of one file under <c>Runtime/</c>, the one path rule <see cref="Text"/> and <see cref="Lines"/> share.</summary>
+    private static string PathOf(string file) => MarkupGuards.SourcePath(Path.Combine("Runtime", file));
 
     /// <summary>The text of every tile source, one file after another.</summary>
     public static string AllText() => string.Join("\n", Files.Select(Text));

@@ -32,7 +32,7 @@ public class WorkBotTextPartSeparatorOwnerTests
     public void TheWorkBotFileHoldsNoQuotedCopyOfTheDot()
     {
         const string literal = "\" · \"";
-        var source = File.ReadAllText(Path.Combine(RepoRoot(), "src", "Dashboard", "Work", "WorkBotText.cs"));
+        var source = File.ReadAllText(Path.Combine(TestPaths.RepoRoot(), "src", "Dashboard", "Work", "WorkBotText.cs"));
 
         Assert.DoesNotContain(literal, source, StringComparison.Ordinal);
         Assert.Contains("WorkMeasureText.PartSeparator", source, StringComparison.Ordinal);
@@ -69,16 +69,5 @@ public class WorkBotTextPartSeparatorOwnerTests
         Assert.Equal(
             $"#912{separator}closed{separator}checks passed{separator}merged 2 h ago{separator}abcdef1",
             WorkBotText.PullLine(pull, now));
-    }
-
-    private static string RepoRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Dashboard.sln")))
-        {
-            directory = directory.Parent;
-        }
-
-        return directory?.FullName ?? throw new InvalidOperationException("Dashboard.sln not found above the test output.");
     }
 }

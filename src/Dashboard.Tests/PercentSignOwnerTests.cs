@@ -36,7 +36,7 @@ public class PercentSignOwnerTests
     [InlineData("WorkMeasureText.cs", "Dashboard/Work")]
     public void TheSourceReadsSharesPercentSignAndHoldsNoLiteral(string file, string folder)
     {
-        var source = File.ReadAllText(Path.Combine(RepoRoot(), "src", folder, file));
+        var source = File.ReadAllText(Path.Combine(TestPaths.RepoRoot(), "src", folder, file));
 
         Assert.Contains("Shares.PercentSign", source, StringComparison.Ordinal);
         Assert.DoesNotContain("\" %\"", source, StringComparison.Ordinal);
@@ -70,15 +70,4 @@ public class PercentSignOwnerTests
     [Fact]
     public void TheWorkReworkRateEndsWithTheOnePercentSign() =>
         Assert.Equal("12.5" + Shares.PercentSign, WorkItemsText.Rework(new WorkRework(null, null, 0.125)));
-
-    private static string RepoRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Dashboard.sln")))
-        {
-            directory = directory.Parent;
-        }
-
-        return directory?.FullName ?? throw new InvalidOperationException("Dashboard.sln not found above the test output.");
-    }
 }

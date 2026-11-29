@@ -3,7 +3,8 @@ namespace Dashboard.Tests;
 /// <summary>
 /// "Every app that reports was probed for liveness only" is one specification of <c>RuntimePayloadBuilder</c>
 /// (<c>OnlyProbesLiveness</c>, #1728), asked by the database's tile and by a dependency's. These tests pin where it
-/// stops holding - one client probed for health, or one not answered yet - and that the question is written once.
+/// stops holding - one client probed for health, or one not answered yet - and that the question is written once in
+/// the dependency tile file and asked by both arms.
 /// </summary>
 public class OnlyProbesLivenessTests
 {
@@ -53,10 +54,13 @@ public class OnlyProbesLivenessTests
     [Fact]
     public void TheLivenessQuestionIsWrittenOnceAndAskedByBothArms()
     {
-        var source = File.ReadAllText(MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimePayloadBuilder.cs")));
+        var builder = File.ReadAllText(MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimePayloadBuilder.cs")));
+        var dependencyTiles = File.ReadAllText(MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimeDependencyTiles.cs")));
+        var source = builder + "\n" + dependencyTiles;
 
         Assert.Equal(1, Count(source, "Last is { Probe: ProbeKind.Liveness }"));
-        Assert.Equal(2, Count(source, "if (OnlyProbesLiveness(clients))"));
+        // Both arms still ask it: the dependency's tile in RuntimeDependencyTiles, the database's through the dependency tiles.
+        Assert.Equal(2, Count(source, "OnlyProbesLiveness(clients)"));
     }
 
     private static int Count(string text, string part) =>

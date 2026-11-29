@@ -192,7 +192,7 @@ public sealed class DashboardMonitor
     public ResourceHealthReport? ResourceHealth => _resourceHealth.Last;
 
     /// <summary>The six last system-file reads in one object: delivery, work items, cost, deployments, build, resource health.</summary>
-    public SystemReads Reads => new(Delivery, WorkItems, WorkItemsAsked, WorkItemsRead, Cost, Deployments, DashboardBuild, ResourceHealth);
+    public SystemReads Reads => new(Delivery, WorkItemsRead, Cost, Deployments, DashboardBuild, ResourceHealth);
 
     /// <summary>
     /// The container apps and resources the runtime view shows: from the next round on, the page probes those apps

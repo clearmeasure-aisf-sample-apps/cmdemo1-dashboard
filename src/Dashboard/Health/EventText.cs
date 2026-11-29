@@ -9,6 +9,18 @@ public static class EventText
     /// <summary>The separator between the environment and the node of an event's place: <c>production · eu-west1</c>.</summary>
     private const string Separator = " · ";
 
+    /// <summary>The tooltip word of a <see cref="EventLevel.Good" /> mark: <c>Good news</c>.</summary>
+    private const string GoodWord = "Good news";
+
+    /// <summary>The tooltip word of a <see cref="EventLevel.Warning" /> mark: <c>Worth a look</c>.</summary>
+    private const string WarningWord = "Worth a look";
+
+    /// <summary>The tooltip word of a <see cref="EventLevel.Problem" /> mark: <c>A problem</c>.</summary>
+    private const string ProblemWord = "A problem";
+
+    /// <summary>The tooltip word of an <see cref="EventLevel.Info" /> mark, and of a level the detectors do not hand out: <c>For information</c>.</summary>
+    private const string InformationWord = "For information";
+
     /// <summary>
     /// Where the event is, in words: both parts joined by a separator, the one that is there on its own, and the
     /// page's own word when an event is of the page itself - the <c>null</c> <see cref="DashboardEvent.Environment" />
@@ -32,10 +44,10 @@ public static class EventText
     /// </summary>
     public static string LevelWord(EventLevel level) => level switch
     {
-        EventLevel.Good => "Good news",
-        EventLevel.Warning => "Worth a look",
-        EventLevel.Problem => "A problem",
-        _ => "For information",
+        EventLevel.Good => GoodWord,
+        EventLevel.Warning => WarningWord,
+        EventLevel.Problem => ProblemWord,
+        _ => InformationWord,
     };
 
     /// <summary>

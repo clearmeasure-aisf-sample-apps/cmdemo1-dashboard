@@ -1,8 +1,19 @@
+using System.Net;
+
 namespace Dashboard.Tests;
 
-/// <summary>The cluster view's two sample files, and the parts of a status the tests build their own from.</summary>
+/// <summary>
+/// The one home of the cluster view's two addresses - the status and the service files the browser reads - and the
+/// answer each of the two addresses gets. The topology-pinning tests keep their own URLs and do not read these.
+/// </summary>
 internal static class ClusterFixture
 {
+    /// <summary>The address the browser reads the cluster's live status (<c>cluster.json</c>) from.</summary>
+    public const string StatusUrl = "https://cluster.example.net/cluster.json";
+
+    /// <summary>The address the browser reads Azure's own AKS service (<c>aks.json</c>) from.</summary>
+    public const string ServiceUrl = "https://raw.example.net/org/repo/cluster-status/aks.json";
+
     /// <summary>The moment the sample <c>cluster.json</c> was written.</summary>
     public static readonly DateTimeOffset Generated = new(2026, 10, 6, 20, 15, 30, TimeSpan.Zero);
 
@@ -119,6 +130,23 @@ internal static class ClusterFixture
 
     public static ClusterStatus Status(IReadOnlyList<ClusterNode>? nodes = null, params ClusterNamespace[] spaces) =>
         new(Generated, 15, "v1.33.3", nodes ?? [Node()], spaces);
+
+    /// <summary>
+    /// The answer a request to one of the two addresses gets: the status the request's address names, or the
+    /// service the request's address names, or the nothing the caller left in place. A request to neither address
+    /// gets the nothing it stands on or the word the caller left there.
+    /// </summary>
+    /// <param name="request">The request answered.</param>
+    /// <param name="status">The status <paramref name="StatusUrl" /> answers with, or <c>null</c> for not there.</param>
+    /// <param name="service">The service <paramref name="ServiceUrl" /> answers with, or <c>null</c> for not there.</param>
+    /// <param name="other">The word an address other than the two answers with, or <c>null</c> for a bare answer.</param>
+    public static HttpResponseMessage Answer(HttpRequestMessage request, string? status, string? service, string? other = null) =>
+        request.RequestUri!.AbsoluteUri switch
+        {
+            StatusUrl => status is null ? StubHandler.Answer(HttpStatusCode.NotFound) : StubHandler.Answer(HttpStatusCode.OK, status),
+            ServiceUrl => service is null ? StubHandler.Answer(HttpStatusCode.NotFound) : StubHandler.Answer(HttpStatusCode.OK, service),
+            _ => other is null ? StubHandler.Answer(HttpStatusCode.OK) : StubHandler.Answer(HttpStatusCode.OK, other),
+        };
 
     /// <summary>The least a file may say and still be a file: one empty list of nodes, and nothing else.</summary>
     public const string NoNodes = """{ "nodes": [] }""";

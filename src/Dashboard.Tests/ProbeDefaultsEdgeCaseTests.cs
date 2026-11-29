@@ -85,7 +85,7 @@ public class ProbeDefaultsEdgeCaseTests
         }
 
         var node = await LetTheTimeoutPass(time => new NodeProber(http, time) { Timeout = timeout }
-            .ProbeAsync(new ProbeTarget(new Uri("https://node.example/"), "/_healthcheck", null), CancellationToken.None));
+            .ProbeAsync(new ProbeTarget(new Uri("https://node.example/"), new NodePath("/_healthcheck"), null), CancellationToken.None));
 
         var pinned = await LetTheTimeoutPass(time => new PinnedVersionsReader(http, time) { Timeout = timeout }
             .ReadAsync(new Uri("https://pins.example/versions.json"), CancellationToken.None));

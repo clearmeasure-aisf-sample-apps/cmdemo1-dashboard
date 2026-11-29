@@ -10,7 +10,7 @@ public static class DeploymentText
     public const string TaskTitle = "The deployment's task in Octopus Deploy" + LinkText.OctopusSuffix;
 
     /// <summary>An age is said in minutes below this many of them.</summary>
-    private const int MinutesBeforeHours = 60;
+    private const int MinutesBeforeHours = (int)TimeSpan.MinutesPerHour;
 
     /// <summary>An age is said in hours below this many of them (two days), then in days: <see cref="TimeText" />'s boundary.</summary>
     private const double HoursBeforeDays = TimeText.HoursUntilDays;

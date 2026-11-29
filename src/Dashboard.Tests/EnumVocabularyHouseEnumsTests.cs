@@ -1,7 +1,7 @@
 namespace Dashboard.Tests;
 
 /// <summary>
-/// The house's own enums run through <see cref="EnumVocabulary" />: the fourteen vocabularies whose edge-case
+/// The house's own enums run through <see cref="EnumVocabulary" />: the fifteen vocabularies whose edge-case
 /// files pin the ends of <see cref="int" /> by hand, each with its names, in its declared order, and its unset value.
 /// The per-enum files keep their own prose and their own claims; this file is the one place the BCL half of the claim
 /// is made for all of them at once, so a new word slipped into one of them, a <see cref="FlagsAttribute" /> put on
@@ -148,5 +148,15 @@ public class EnumVocabularyHouseEnumsTests
         EnumVocabulary.AssertUnderlyingTypeAndNotFlags<WorkAudience>();
         EnumVocabulary.AssertNothingOutsideTheVocabularyIsDefined<WorkAudience>(WorkAudience.All, WorkAudience.Team);
         EnumVocabulary.AssertSaysItsOwnNumberOutsideTheVocabulary<WorkAudience>(WorkAudience.All, WorkAudience.Team);
+    }
+
+    /// <summary>The 5 words of <see cref="ClusterLiveness" />, and nothing outside them.</summary>
+    [Fact]
+    public void ClusterLivenessIsAClosedIntVocabulary()
+    {
+        EnumVocabulary.AssertWholeVocabulary<ClusterLiveness>([ClusterLiveness.Pending, ClusterLiveness.Live, ClusterLiveness.Stale, ClusterLiveness.Silent, ClusterLiveness.Unreadable], ["Pending", "Live", "Stale", "Silent", "Unreadable"], ClusterLiveness.Pending);
+        EnumVocabulary.AssertUnderlyingTypeAndNotFlags<ClusterLiveness>();
+        EnumVocabulary.AssertNothingOutsideTheVocabularyIsDefined<ClusterLiveness>(ClusterLiveness.Pending, ClusterLiveness.Unreadable);
+        EnumVocabulary.AssertSaysItsOwnNumberOutsideTheVocabulary<ClusterLiveness>(ClusterLiveness.Pending, ClusterLiveness.Unreadable);
     }
 }

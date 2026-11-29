@@ -3,9 +3,10 @@ namespace Dashboard.Health;
 /// <summary>
 /// What a <see cref="SummaryLevel" /> says: the sentence shown to the reader, the badge's health state and the
 /// summary's CSS class. Every per-level saying lives here and nowhere else, so the four levels carry one meaning
-/// each rather than three copies that drift apart. Each switch names every level and nothing else: a level the
-/// enum does not name is refused by the <see cref="Enum.IsDefined(Enum)" /> guard first, and a new member of
-/// <see cref="SummaryLevel" /> is a build error (CS8509, and warnings are errors) until its saying is added.
+/// each rather than three copies that drift apart. The level is always read from a validated
+/// <see cref="HealthSummary" />, whose <see cref="HealthSummary.Level" /> can only fall on the four named members;
+/// a new member of <see cref="SummaryLevel" /> is a build error (CS8509, and warnings are errors) until its saying
+/// is added.
 /// </summary>
 public static class SummaryWords
 {
@@ -40,19 +41,14 @@ public static class SummaryWords
     }
 
     /// <summary>
-    /// The <see cref="HealthState" /> the header's badge shows for the given level. Healthy is the level's own word and
+    /// The <see cref="HealthState" /> the header's badge shows for the summary's level. Healthy is the level's own word and
     /// holds even while the topology could not be read (<paramref name="hasErrors" />): that level is only ever read
     /// from a monitor that counted the nodes healthy. A problem, or a topology that could not be read, is unhealthy;
     /// while the checks run and nothing is known, the badge is pending.
     /// </summary>
-    public static HealthState BadgeState(SummaryLevel level, bool hasErrors)
+    public static HealthState BadgeState(HealthSummary summary, bool hasErrors)
     {
-        if (!Enum.IsDefined(level))
-        {
-            throw new ArgumentOutOfRangeException(nameof(level), level, null);
-        }
-
-#pragma warning disable CS8524 // Every named level has its arm below; the guard refused every value that is not one.
+        var level = summary.Level;
         return level switch
         {
             SummaryLevel.AllHealthy => HealthState.Healthy,
@@ -61,8 +57,8 @@ public static class SummaryWords
             SummaryLevel.Empty => HealthState.Pending,
             SummaryLevel.Pending when hasErrors => HealthState.Unhealthy,
             SummaryLevel.Pending => HealthState.Pending,
+            _ => throw new ArgumentOutOfRangeException(nameof(summary)),
         };
-#pragma warning restore CS8524
     }
 
     /// <summary>
@@ -72,21 +68,16 @@ public static class SummaryWords
     /// and any <c>.summary--*</c> rule <c>app.css</c> adds must name one of these words (pinned by
     /// <c>SummaryClassGuardTests</c>).
     /// </summary>
-    public static string CssClass(SummaryLevel level)
+    public static string CssClass(HealthSummary summary)
     {
-        if (!Enum.IsDefined(level))
-        {
-            throw new ArgumentOutOfRangeException(nameof(level), level, null);
-        }
-
-#pragma warning disable CS8524 // Every named level has its arm below; the guard refused every value that is not one.
+        var level = summary.Level;
         return level switch
         {
             SummaryLevel.Empty => "empty",
             SummaryLevel.Pending => "pending",
             SummaryLevel.AllHealthy => "allhealthy",
             SummaryLevel.Problems => "problems",
+            _ => throw new ArgumentOutOfRangeException(nameof(summary)),
         };
-#pragma warning restore CS8524
     }
 }

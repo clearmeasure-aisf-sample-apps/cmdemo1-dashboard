@@ -175,13 +175,20 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
             new(Path, ReadsHealth, StatusCode: null, Opaque: false, LatencyMs: null, CheckedAt, Detail: detail);
     }
 
-    /// <summary>The version is a courtesy: when it cannot be read, the node has no version, not a failure.</summary>
+    /// <summary>
+    /// The version is a courtesy: when it cannot be read, the node has no version, not a failure.
+    /// Unwaited by design: the <paramref name="cancellationToken" /> is the probe's linked token (caller + probe
+    /// wait), so the version read shares the probe's one timeout; creating a second <see cref="TimeProvider" /> wait
+    /// here would add a second timeout to the same node. The shared no-store send
+    /// (<see cref="ProbeTransport.SendAsync"/>) is used for the request construction; the raw exceptions are
+    /// swallowed to null here rather than routed through <see cref="ProbeTransport.Outcome" /> because the version
+    /// is a courtesy: any failure, including the caller's own cancellation, is no version, not a throw.
+    /// </summary>
     private async Task<string?> ReadVersionAsync(Uri address, CancellationToken cancellationToken)
     {
         try
         {
-            using var request = ProbeTransport.NewRequest(address);
-            using var response = await http.SendAsync(request, cancellationToken);
+            using var response = await ProbeTransport.SendAsync(http, address, HttpCompletionOption.ResponseContentRead, cancellationToken);
             return response.IsSuccessStatusCode
                 ? VersionText.FromVersionResponse(await response.Content.ReadAsStringAsync(cancellationToken))
                 : null;

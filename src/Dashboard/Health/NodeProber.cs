@@ -44,7 +44,7 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     {
         var checkedAt = time.GetUtcNow();
 
-        var version = new DeferredVersionRead(this, versionPath is null ? null : ProbeUrl.Combine(baseAddress, versionPath));
+        Task<string?>? version = null;
 
         var started = time.GetTimestamp();
         var outcome = await ProbeTransport.GetAsync(
@@ -54,7 +54,7 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
             time,
             HttpCompletionOption.ResponseHeadersRead,
             configure: null,
-            onLinkedToken: linkedToken => version.Start(linkedToken),
+            onLinkedToken: linkedToken => version = StartVersionRead(baseAddress, versionPath, linkedToken),
             caller: cancellationToken);
 
         ProbeResult result;
@@ -70,26 +70,9 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
             result = new ProbeResult(HealthClassifier.FromStatusCode(status), status, Elapsed(started), checkedAt);
         }
 
-        var reported = await version.Task;
+        var reported = await version!;
         cancellationToken.ThrowIfCancellationRequested();
         return result with { Version = reported };
-    }
-
-    /// <summary>The deferred version read of <see cref="ProbeAsync" />: started now, awaited last.</summary>
-    private sealed class DeferredVersionRead(NodeProber prober, Uri? address)
-    {
-        private System.Threading.Tasks.Task<string?> task = System.Threading.Tasks.Task.FromResult<string?>(null);
-
-        /// <summary>The deferred version task, to be awaited only after the probe outcome has been classified.</summary>
-        public Task<string?> Task => task;
-
-        /// <summary>Starts the one-time version read, linked to the probe's own wait through <paramref name="linkedToken" />.</summary>
-        public void Start(CancellationToken linkedToken)
-        {
-            if (address is null)
-                return;
-            task = prober.ReadVersionAsync(address, linkedToken);
-        }
     }
 
     /// <summary>
@@ -231,6 +214,15 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
             ? VersionText.FromVersionResponse(body)
             : null;
     }
+
+    /// <summary>
+    /// Starts the one-time courtesy version read bound to the probe's linked token: it shares the probe's one
+    /// timeout, and nothing is sent when <paramref name="versionPath" /> is null.
+    /// </summary>
+    private Task<string?> StartVersionRead(Uri baseAddress, string? versionPath, CancellationToken linkedToken) =>
+        versionPath is null
+            ? Task.FromResult<string?>(null)
+            : ReadVersionAsync(ProbeUrl.Combine(baseAddress, versionPath), linkedToken);
 
     /// <summary>Telemetry: status-gated (only a 2xx answer is read).</summary>
     private static readonly OptionalRead<TelemetrySnapshot> TelemetryRead =

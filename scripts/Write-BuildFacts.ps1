@@ -82,7 +82,10 @@ param(
     [string]$CoveragePath = ''
 )
 
-# Named replacement for the tuple dictionary key (File, Class, Line).
+# The keys of the merge, as classes with value semantics (LineKey for File, Class, Line; MethodKey for
+# File, Class, Name, Signature): a PSCustomObject has reference equality and cannot key a .NET Dictionary,
+# so the Equals and GetHashCode of the parts decide. They are internal to the merge: the keys never leave
+# the script's memory.
 class LineKey {
     [string]$File
     [string]$Class
@@ -313,58 +316,6 @@ function Merge-DictionaryValue {
 $mergeMax = { param($known, $incoming) if ($incoming -gt $known) { $incoming } else { $known } }
 $mergeFirstOrTrue = { param($known, $incoming) if ($incoming) { $true } else { $known } }
 
-# The keys of the merge, as classes with value semantics: a PSCustomObject has reference equality and cannot key
-# a .NET Dictionary, so the Equals and GetHashCode of the parts decide. They are internal to the merge: the keys
-# never leave the script's memory.
-class CoberturaLineKey {
-    [string]$FileName
-    [string]$ClassName
-    [string]$LineNumber
-
-    CoberturaLineKey([string]$fileName, [string]$className, [string]$lineNumber) {
-        $this.FileName = $fileName
-        $this.ClassName = $className
-        $this.LineNumber = $lineNumber
-    }
-
-    [bool] Equals([object]$other) {
-        if ($null -eq $other) { return $false }
-        $that = $other -as [CoberturaLineKey]
-        if ($null -eq $that) { return $false }
-        return $this.FileName -ceq $that.FileName -and $this.ClassName -ceq $that.ClassName -and $this.LineNumber -ceq $that.LineNumber
-    }
-
-    [int] GetHashCode() {
-        return [System.HashCode]::Combine($this.FileName, $this.ClassName, $this.LineNumber)
-    }
-}
-
-class CoberturaMethodKey {
-    [string]$FileName
-    [string]$ClassName
-    [string]$MethodName
-    [string]$Signature
-
-    CoberturaMethodKey([string]$fileName, [string]$className, [string]$methodName, [string]$signature) {
-        $this.FileName = $fileName
-        $this.ClassName = $className
-        $this.MethodName = $methodName
-        $this.Signature = $signature
-    }
-
-    [bool] Equals([object]$other) {
-        if ($null -eq $other) { return $false }
-        $that = $other -as [CoberturaMethodKey]
-        if ($null -eq $that) { return $false }
-        return $this.FileName -ceq $that.FileName -and $this.ClassName -ceq $that.ClassName -and
-               $this.MethodName -ceq $that.MethodName -and $this.Signature -ceq $that.Signature
-    }
-
-    [int] GetHashCode() {
-        return [System.HashCode]::Combine($this.FileName, $this.ClassName, $this.MethodName, $this.Signature)
-    }
-}
-
 function New-CoverageTotals {
     return [PSCustomObject]@{
         LineHits        = [System.Collections.Generic.Dictionary[[LineKey], bool]]::new()
@@ -380,6 +331,7 @@ function Merge-CoberturaClass {
     # The key is the file's parts as a value object, never a '|'-joined string: a class name that contains '|' is
     # one part, and it can no longer read as a different file/class pair.
     # What the build generates (the JSON source generator's files under obj/) is nobody's code to test.
+    # ($generatedOrVendored still rides in from script scope; passing it as a parameter is a later, optional step.)
     $fileName = $class.GetAttribute('filename').Replace('\', '/')
     if ($generatedOrVendored.IsMatch($fileName)) { return }
     $className = $class.GetAttribute('name')

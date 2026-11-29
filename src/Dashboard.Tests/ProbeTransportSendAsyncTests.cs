@@ -1,4 +1,5 @@
 using System.Net;
+using Dashboard.Health;
 
 namespace Dashboard.Tests;
 
@@ -48,7 +49,7 @@ public class ProbeTransportSendAsyncTests
         HttpCompletionOption completionOption,
         CancellationToken cancellationToken)
     {
-        return await ProbeTransport.SendAsync(http, address, timeout, time, new ProbeTransport.ProbeSendOptions(completionOption), cancellationToken);
+        return await ProbeTransport.SendAsync(http, new ProbeTransport.ProbeRequest(address, completionOption, timeout), time, cancellationToken);
     }
 
     /// <summary>
@@ -65,7 +66,7 @@ public class ProbeTransportSendAsyncTests
         HttpCompletionOption completionOption,
         CancellationToken cancellationToken)
     {
-        return await ProbeTransport.SendAsync(http, address, new ProbeTransport.ProbeSendOptions(completionOption), cancellationToken);
+        return await ProbeTransport.SendAsync(http, new ProbeTransport.ProbeRequest(address, completionOption, NoWait: true), null, cancellationToken);
     }
 
     // ── Timed overload ──────────────────────────────────────────────────────────────────────

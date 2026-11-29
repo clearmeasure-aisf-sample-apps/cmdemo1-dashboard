@@ -22,14 +22,66 @@ internal enum ProbeFailureKind
 internal static class ProbeTransport
 {
     /// <summary>
-    /// The options of one shared send: <see cref="Completion" /> says whether the body is read, and the two
-    /// optional courtesies that run beside the send: <see cref="Configure" /> shapes the request the shared send makes
-    /// (absent where the plain no-store GET is asked for), and <see cref="OnLinkedToken" /> is handed the wait's linked
-    /// token before the send is made, so a parallel read started there is bound to the same wait the send is (run
-    /// only by the timed send, which is the one that links the wait). The courtesy it started is the caller's to
-    /// await.
+    /// The one value object a probe send is described by: the <see cref="Address" /> the probe reads, the probe's own
+    /// wait (<see cref="Timeout" />, absent where <see cref="NoWait" />), whether the body is read
+    /// (<see cref="Completion" />), and the two optional courtesies: <see cref="Configure" /> shapes the request the
+    /// shared send makes (absent where the plain no-store GET is asked for), and <see cref="OnLinkedToken" /> is
+    /// handed the wait's linked token before the send is made, so a parallel read started there is bound to the same
+    /// wait the send is (run only by the timed send, which is the one that links the wait). The courtesy it started
+    /// is the caller's to await.
     /// </summary>
-    internal sealed record ProbeSendOptions(HttpCompletionOption Completion, Action<HttpRequestMessage>? Configure = null, Action<CancellationToken>? OnLinkedToken = null);
+    internal sealed record ProbeRequest(Uri Address, HttpCompletionOption Completion = HttpCompletionOption.ResponseHeadersRead, TimeSpan? Timeout = null, Action<HttpRequestMessage>? Configure = null, Action<CancellationToken>? OnLinkedToken = null, bool NoWait = false);
+
+    /// <summary>
+    /// The one entry point that classifies the shared send: sends the no-store GET described by
+    /// <paramref name="request" /> and hands back the <see cref="Outcome" />. Where <see cref="ProbeRequest.NoWait" />
+    /// is true it creates no <see cref="CancellationTokenSource" />, takes no probe wait, and returns the shared
+    /// no-answer word (<see cref="ProbeDefaults.NoAnswer" />) for any <see cref="OperationCanceledException" /> (the
+    /// caller's included); otherwise it links the probe's own wait (<see cref="ProbeRequest.Timeout" />, required) to
+    /// <paramref name="caller" /> on <paramref name="time" />, invokes <see cref="ProbeRequest.OnLinkedToken" /> with
+    /// the linked token, re-throws the caller's own cancellation, and uses
+    /// <see cref="ProbeDefaults.NoAnswerWithin" /> for the probe's own wait ending.
+    /// </summary>
+    static public async Task<ProbeTransport.Outcome> GetAsync(HttpClient http, ProbeRequest request, TimeProvider? time, CancellationToken caller)
+    {
+        using var requestMessage = NewRequest(request.Address);
+        request.Configure?.Invoke(requestMessage);
+        if (request.NoWait)
+        {
+            return await ReadOutcomeAsync(http, requestMessage, request.Completion, _ => ProbeDefaults.NoAnswer, caller);
+        }
+
+        var timeout = request.Timeout ?? throw new ArgumentException("A timed probe needs a timeout.", nameof(request));
+        using var linked = LinkTimeout(caller, timeout, time ?? TimeProvider.System);
+        request.OnLinkedToken?.Invoke(linked.Token);
+        return await ReadOutcomeAsync(http, requestMessage, request.Completion,
+            oce => caller.IsCancellationRequested
+                ? throw oce
+                : ProbeDefaults.NoAnswerWithin(timeout),
+            linked.Token);
+    }
+
+    /// <summary>
+    /// The one entry point that hands the raw answer: sends the no-store GET described by
+    /// <paramref name="request" /> and hands the caller the raw <see cref="HttpResponseMessage" /> and the raw
+    /// exceptions to interpret. Where <see cref="ProbeRequest.NoWait" /> is true it delegates to the shared send with
+    /// the <paramref name="caller" /> token (raw exceptions propagate); otherwise it links the probe's own wait
+    /// (<see cref="ProbeRequest.Timeout" />, required) to <paramref name="caller" /> on <paramref name="time" />, invokes
+    /// <see cref="ProbeRequest.OnLinkedToken" /> with the linked token, and delegates to the shared send with the
+    /// linked token.
+    /// </summary>
+    static public async Task<HttpResponseMessage> SendAsync(HttpClient http, ProbeRequest request, TimeProvider? time, CancellationToken caller)
+    {
+        if (request.NoWait)
+        {
+            return await SendCoreAsync(http, request.Address, request.Completion, request.Configure, caller);
+        }
+
+        var timeout = request.Timeout ?? throw new ArgumentException("A timed probe needs a timeout.", nameof(request));
+        using var linked = LinkTimeout(caller, timeout, time ?? TimeProvider.System);
+        request.OnLinkedToken?.Invoke(linked.Token);
+        return await SendCoreAsync(http, request.Address, request.Completion, request.Configure, linked.Token);
+    }
 
     /// <summary>A GET that the browser neither answers from its cache nor stores in it.</summary>
     internal static HttpRequestMessage NewRequest(Uri address)
@@ -38,105 +90,6 @@ internal static class ProbeTransport
         request.SetBrowserRequestCache(BrowserRequestCache.NoStore);
         return request;
     }
-
-    /// <summary>
-    /// The shared send: one no-store GET to <paramref name="address" /> with <paramref name="timeout" /> linked to
-    /// <paramref name="caller" />: the wait is held on <paramref name="time" />, and <paramref name="options" />
-    /// carries the options of the send: <see cref="ProbeSendOptions.Completion" /> says whether the body is read, and
-    /// the two optional courtesies that run beside the send: <see cref="ProbeSendOptions.Configure" /> shapes the
-    /// request the shared send makes (absent where the plain no-store GET is asked for), and
-    /// <see cref="ProbeSendOptions.OnLinkedToken" /> is handed the wait's linked token - the caller's cancellation and
-    /// the probe's own wait held on <paramref name="time" /> - before the send is made, so a parallel read started
-    /// there is bound to the same wait the send is. Never throws for the wait ending or the browser failing to read
-    /// an answer: both come back as a failure outcome in the shared words. Only the caller's own cancellation throws
-    /// <see cref="OperationCanceledException" />.
-    /// </summary>
-    static public async Task<Outcome> GetAsync(
-        HttpClient http,
-        Uri address,
-        TimeSpan timeout,
-        TimeProvider time,
-        ProbeSendOptions options,
-        CancellationToken caller)
-    {
-        using var linked = LinkTimeout(caller, timeout, time);
-        options.OnLinkedToken?.Invoke(linked.Token);
-        using var request = NewRequest(address);
-        options.Configure?.Invoke(request);
-        // The caller's own cancellation still throws: where it is the cancellation, the clause re-throws the caught
-        // exception; only the probe's own wait ending comes back as the failure in the shared words.
-        return await ReadOutcomeAsync(http, request, options.Completion,
-            oce => caller.IsCancellationRequested
-                ? throw oce
-                : ProbeDefaults.NoAnswerWithin(timeout),
-            linked.Token);
-    }
-
-    /// <summary>
-    /// The shared send with the raw answer: unlike <see cref="GetAsync" /> (which classifies into the
-    /// <see cref="Outcome" />), this hands the caller the raw <see cref="HttpResponseMessage" /> and the raw
-    /// exceptions to interpret, so a caller needing a 404-versus-other split or the raw
-    /// <see cref="HttpRequestException" /> reason can still share exactly one no-store construction and
-    /// timeout-linking. The wait is held on <paramref name="time" /> and linked to <paramref name="caller" />;
-    /// <paramref name="options" /> carries the send's shape: <see cref="ProbeSendOptions.Completion" /> says
-    /// whether the body is read, <see cref="ProbeSendOptions.Configure" /> shapes the request the send makes,
-    /// and <see cref="ProbeSendOptions.OnLinkedToken" /> is handed the wait's linked token before the send is
-    /// made, so a parallel read started there is bound to the same wait the send is. Both the wait ending
-    /// (<see cref="OperationCanceledException" />) and the browser failing to read an answer
-    /// (<see cref="HttpRequestException" />) propagate to the caller, as does the caller's own cancellation.
-    /// </summary>
-    static public async Task<HttpResponseMessage> SendAsync(
-        HttpClient http,
-        Uri address,
-        TimeSpan timeout,
-        TimeProvider time,
-        ProbeSendOptions options,
-        CancellationToken caller)
-    {
-        using var linked = LinkTimeout(caller, timeout, time);
-        options.OnLinkedToken?.Invoke(linked.Token);
-        return await SendCoreAsync(http, address, options.Completion, options.Configure, linked.Token);
-    }
-
-    /// <summary>
-    /// The shared send with the classified answer and no probe wait: unlike <see cref="SendAsync" /> (which hands the
-    /// caller the raw <see cref="HttpResponseMessage" /> and the raw exceptions to interpret), this classifies the
-    /// answer into the <see cref="Outcome" /> - the status and, where the completion option read the body, the body -
-    /// or, where no answer was usable, the shared word for why (<see cref="ProbeDefaults.NoAnswer" /> or
-    /// <see cref="ProbeDefaults.NotReadable" />). It creates no <see cref="CancellationTokenSource" /> and takes no
-    /// <see cref="TimeProvider" />: the <paramref name="caller" /> token already carries the probe's wait - it is the
-    /// probe's linked token - so creating a second <see cref="TimeProvider" /> wait would add a second timeout to the
-    /// same node. No cancellation throws, whatever it is - the wait's or the caller's: it comes back as the shared no-
-    /// answer word, and a browser that cannot read an answer comes back as the shared not-readable word.
-    /// </summary>
-    static public async Task<Outcome> GetAsync(
-        HttpClient http,
-        Uri address,
-        HttpCompletionOption completion,
-        CancellationToken caller)
-    {
-        using var request = NewRequest(address);
-        return await ReadOutcomeAsync(http, request, completion, _ => ProbeDefaults.NoAnswer, caller);
-    }
-
-    /// <summary>
-    /// The shared send with the raw answer and no probe wait: unlike <see cref="GetAsync" /> (which classifies into
-    /// the <see cref="Outcome" />), this hands the caller the raw <see cref="HttpResponseMessage" /> and the raw
-    /// exceptions to interpret, so a caller needing a 404-versus-other split or the raw
-    /// <see cref="HttpRequestException" /> reason can still share exactly one no-store construction. The
-    /// <paramref name="options" /> carries the send's shape: <see cref="ProbeSendOptions.Completion" /> says
-    /// whether the body is read, and <see cref="ProbeSendOptions.Configure" /> shapes the request; the send makes
-    /// no probe wait, so <see cref="ProbeSendOptions.OnLinkedToken" /> is not run. The
-    /// <paramref name="caller" />'s own cancellation propagates, as do the wait ending
-    /// (<see cref="OperationCanceledException" />) and the browser failing to read an answer
-    /// (<see cref="HttpRequestException" />).
-    /// </summary>
-    static public Task<HttpResponseMessage> SendAsync(
-        HttpClient http,
-        Uri address,
-        ProbeSendOptions options,
-        CancellationToken caller)
-        => SendCoreAsync(http, address, options.Completion, options.Configure, caller);
 
     /// <summary>
     /// The one no-store construction the shared sends make: builds the no-store GET

@@ -6,7 +6,8 @@ namespace Dashboard.Runtime;
 /// The tile of a container app: the page's own probe of it (<see cref="ContainerAppProbe"/>) and, under its address,
 /// what the pipeline's hourly health report last found there (<see cref="HourlyCheckText"/>) (#2569, after #2526). It
 /// also keeps what the page's probes last saw of each container app (<see cref="Probes"/>), which the database tiles
-/// and the edge marks read. It builds on the builder's tile words and helpers of <see cref="RuntimePayloadBuilder"/>.
+/// and the edge marks read. It takes the shared tile vocabulary from <see cref="RuntimeTileShared"/> and the shared
+/// types from <see cref="RuntimePayloadBuilder"/>.
 /// </summary>
 internal static class RuntimeContainerAppTiles
 {
@@ -42,7 +43,7 @@ internal static class RuntimeContainerAppTiles
         if (ContainerTarget(node) is not { } target)
         {
             const string Why = "a container app without a public address this page knows: the browser cannot ask it.";
-            return RuntimePayloadBuilder.HealthOrNeutral(ctx, node, Why, RuntimePayloadBuilder.NoAddress, "no public address known");
+            return RuntimeTileShared.HealthOrNeutral(ctx, node, Why, RuntimeTileShared.NoAddress, "no public address known");
         }
 
         var status = ctx.Probes?.Invoke(target) ?? ContainerAppStatus.NotYet;

@@ -1,7 +1,8 @@
 namespace Dashboard.Tests;
 
 /// <summary>
-/// The source files that build the runtime page's tiles: the builder and each tile family it asks (#2569). The
+/// The source files that build the runtime page's tiles: the builder, the shared tile vocabulary, and each tile
+/// family it asks (#2569). The
 /// source-scan guards (<see cref="RuntimePayloadLabelVocabularyTests"/>, <see cref="RuntimePayloadAppKindWordsTests"/>,
 /// <see cref="RuntimeLineToneTests"/>, <see cref="OnlyProbesLivenessTests"/>,
 /// <see cref="RuntimePayloadDatabaseReachedReadingTests"/>) read them through this one list, so a tile family moved
@@ -16,6 +17,7 @@ internal static class RuntimeTileSources
     public static readonly string[] Files =
     [
         Builder,
+        "RuntimeTileShared.cs",
         "RuntimeDependencyTiles.cs",
         "RuntimeDatabaseTiles.cs",
         "RuntimeFrontDoorTiles.cs",

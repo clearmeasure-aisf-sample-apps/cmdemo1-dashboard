@@ -6,7 +6,8 @@ namespace Dashboard.Runtime;
 /// <summary>
 /// The tile of the database: it takes no call from a browser, so the health checks of the apps that connect to it
 /// say its state (#2555, slice 2 of #2526). It shares the clients, liveness and reachable helpers with
-/// <see cref="RuntimeDependencyTiles"/>, and the builder's tile words with <see cref="RuntimePayloadBuilder"/>.
+/// <see cref="RuntimeDependencyTiles"/>. It takes the shared tile vocabulary from <see cref="RuntimeTileShared"/>
+/// and the shared types from <see cref="RuntimePayloadBuilder"/>.
 /// </summary>
 internal static class RuntimeDatabaseTiles
 {
@@ -77,19 +78,19 @@ internal static class RuntimeDatabaseTiles
                 ctx,
                 node,
                 reached,
-                PassedLine(reached.Count, reached[0].Label, RuntimePayloadBuilder.WebApps),
+                PassedLine(reached.Count, reached[0].Label, RuntimeTileShared.WebApps),
                 queries.Count == 0 ? null : RuntimeWebAppTiles.PerMinuteRate(queries.Sum(telemetry => telemetry.SqlOfTraffic), "queries"),
                 queries);
         }
 
         if (RuntimeDependencyTiles.OnlyProbesLiveness(clients))
         {
-            return RuntimePayloadBuilder.UnprobedUnder(ctx, node, RuntimeDependencyTiles.LivenessWhy("connect to the database", "whether it answers"), RuntimePayloadBuilder.LivenessLine);
+            return RuntimeTileShared.UnprobedUnder(ctx, node, RuntimeDependencyTiles.LivenessWhy("connect to the database", "whether it answers"), RuntimeTileShared.LivenessLine);
         }
 
         if (clients.Any(entry => entry.Target.State == HealthState.Pending))
         {
-            return RuntimePayloadBuilder.WaitingTile(node, RuntimePayloadBuilder.WebApps);
+            return RuntimeTileShared.WaitingTile(node, RuntimeTileShared.WebApps);
         }
 
         return DatabaseUnconfirmed(node, WebApp, WebApp);
@@ -99,7 +100,7 @@ internal static class RuntimeDatabaseTiles
     private static RuntimeTile DatabaseUnprobed(RuntimePayloadBuilder.RuntimeTileContext ctx, RuntimeNode node)
     {
         const string Why = "the database takes no call from a browser, and this page checks no web app that uses it.";
-        return RuntimePayloadBuilder.UnprobedUnder(ctx, node, Why, "not probed from the browser");
+        return RuntimeTileShared.UnprobedUnder(ctx, node, Why, "not probed from the browser");
     }
 
     /// <summary>
@@ -108,9 +109,9 @@ internal static class RuntimeDatabaseTiles
     /// <paramref name="cause"/> names the other possible cause of a failed check (<see cref="WebApp"/>, <see cref="App"/>).
     /// </summary>
     private static RuntimeTile DatabaseUnconfirmed(RuntimeNode node, string user, string cause) =>
-        RuntimePayloadBuilder.NeutralTile(
+        RuntimeTileShared.NeutralTile(
             node,
-            RuntimePayloadBuilder.NotConfirmed,
+            RuntimeTileShared.NotConfirmed,
             "no health check of its apps passes",
             $"{node.Name}: no {user} that uses it passes its health check, so this page cannot tell whether it answers: the database or the {cause} may be the cause.");
 
@@ -134,7 +135,7 @@ internal static class RuntimeDatabaseTiles
     /// </summary>
     private static string QueriesSentence(IReadOnlyList<TelemetrySnapshot> queries) =>
         queries.Any(telemetry => telemetry.SplitsSql)
-            ? string.Create(CultureInfo.InvariantCulture, $" Queries per minute, counted by the web apps: {queries.Sum(telemetry => telemetry.SqlOfTraffic)} while handling requests, {queries.Sum(telemetry => telemetry.SqlBackground ?? 0)} {RuntimePayloadBuilder.BackgroundSql}.")
+            ? string.Create(CultureInfo.InvariantCulture, $" Queries per minute, counted by the web apps: {queries.Sum(telemetry => telemetry.SqlOfTraffic)} while handling requests, {queries.Sum(telemetry => telemetry.SqlBackground ?? 0)} {RuntimeTileShared.BackgroundSql}.")
             : string.Empty;
 
     /// <summary>
@@ -147,7 +148,7 @@ internal static class RuntimeDatabaseTiles
     /// </summary>
     private static RuntimeTile DatabaseReachedTile(RuntimePayloadBuilder.RuntimeTileContext ctx, RuntimeNode node, IReadOnlyList<Reached> reached, string line, string? facts, IReadOnlyList<TelemetrySnapshot> queries)
     {
-        var names = RuntimePayloadBuilder.Names(reached.Select(app => app.Name));
+        var names = RuntimeTileShared.Names(reached.Select(app => app.Name));
         var latest = reached.Max(app => app.CheckedAt);
         return RuntimeDependencyTiles.ReachableTile(node, new RuntimeTileLine(line, RuntimeLineTone.Ok), facts, DatabaseReachedTitle(node, names, latest, ctx.Zone, queries));
     }
@@ -171,14 +172,14 @@ internal static class RuntimeDatabaseTiles
 
         if (apps.Any(app => app.Status is null or { State: ContainerAppState.Probing or ContainerAppState.Waking }))
         {
-            return RuntimePayloadBuilder.WaitingTile(node, ContainerApps);
+            return RuntimeTileShared.WaitingTile(node, ContainerApps);
         }
 
         if (apps.All(app => app.Status!.State == ContainerAppState.Responding))
         {
             var who = Plural.Noun(apps.Count, "the container app that uses it", "the container apps that use it");
             var why = $"{who} answered without a health check (the probe was Liveness, or the app does not allow this page's origin), so this page cannot tell whether the database answers.";
-            return RuntimePayloadBuilder.UnprobedUnder(ctx, node, why, "health check not read");
+            return RuntimeTileShared.UnprobedUnder(ctx, node, why, "health check not read");
         }
 
         return DatabaseUnconfirmed(node, ContainerApp, App);

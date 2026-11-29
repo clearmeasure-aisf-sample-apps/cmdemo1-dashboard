@@ -36,16 +36,21 @@ public static class RuntimePayloadBuilder
     internal const string PerMinute = "/min";
 
     /// <summary>What the background SQL commands are (<see cref="TelemetrySnapshot.SqlBackground" />), said after their count.</summary>
-    public const string BackgroundSql = "in the background (mostly the message bus polling the database)";
-
-    /// <summary>The label of a neutral tile this page does not check.</summary>
-    private const string NotProbed = "Not probed";
+    public const string BackgroundSql = RuntimeTileShared.BackgroundSql;
 
     /// <summary>The label of a neutral tile whose address is not known.</summary>
-    internal const string NoAddress = "No address";
+    internal const string NoAddress = RuntimeTileShared.NoAddress;
 
-    /// <summary>The muted line of a node tile whose clients are all probed for liveness only (<see cref="RuntimeDependencyTiles.OnlyProbesLiveness"/>).</summary>
-    internal const string LivenessLine = "probe Liveness leaves it alone";
+    internal static RuntimeTile NeutralTile(RuntimeNode node, string label, string line, string title) =>
+        RuntimeTileShared.NeutralTile(node, label, line, title);
+
+    /// <summary>A node this page does not check: neutral, labelled Not probed.</summary>
+    internal static RuntimeTile NotProbedTile(RuntimeNode node, string line, string title) =>
+        RuntimeTileShared.NotProbedTile(node, line, title);
+
+    /// <summary>What Resource Health said of a node, or else not probed under <paramref name="why"/> (#1709).</summary>
+    internal static RuntimeTile UnprobedUnder(RuntimeTileContext ctx, RuntimeNode node, string why, string line) =>
+        RuntimeTileShared.UnprobedUnder(ctx, node, why, line);
 
     // The rest of this page's tile-label vocabulary, one name per word (#1672): a word is one word here, so a typo
     // at a call site cannot silently split the page's vocabulary. "Not known" (the checks say nothing about it) and
@@ -59,9 +64,6 @@ public static class RuntimePayloadBuilder
     // boundary (RuntimeStateWords) are other vocabularies still, deliberately kept apart. The state-word mappings
     // (StateOf, TileStateOf, MarkOf) live on RuntimeStateMapping.
 
-    /// <summary>The label of a neutral tile that no passing health check confirms: the entry may be healthy while every app that reports it fails its own check, so neither side is called the cause.</summary>
-    internal const string NotConfirmed = "Not confirmed";
-
     /// <summary>The label of a neutral tile for an address the topology this page loaded does not name, so no check runs against it.</summary>
     internal const string NotChecked = "Not checked";
 
@@ -71,15 +73,6 @@ public static class RuntimePayloadBuilder
     /// <summary>The line of a checked node the serving decision does not send traffic through, in its failed or unreachable state; the healthy-but-unrouted node says "ready, no traffic" instead. <see cref="RuntimeRegionMarks" /> reads it too, for the label of a region whose web apps are all in a failed or unreachable state and none serves.</summary>
     internal const string NotServing = "not serving";
 
-    // The nouns naming which apps a tile waits for or was reached through (#1708): WaitingTile and the database's
-    // PassedLine say the same pair in two sentences, so each noun has one name and a typo cannot split them. The
-    // web apps' noun is here, shared by the dependency and database tiles; the container apps' noun and the database's
-    // singular unconfirmed words (#1790) live with the database tiles (RuntimeDatabaseTiles), and the call sites
-    // pass the names, never the words.
-
-    /// <summary>The apps a web app's health check speaks for, as a tile's words name them.</summary>
-    internal const string WebApps = "web apps";
-
     /// <summary>How many marks of a detailed health check a tile's line holds; the entries that are not healthy come first.</summary>
     public const int MostMarks = 8;
 
@@ -88,9 +81,6 @@ public static class RuntimePayloadBuilder
 
     /// <summary>The mark between the parts of one tile line: the request rate, then ` · p95 40 ms`.</summary>
     internal const string PartSeparator = " · ";
-
-    /// <summary>The mark between the app names a reachable title speaks: `app1, app2`.</summary>
-    private const string NameSeparator = ", ";
 
     /// <summary>
     /// A monitor target as the payload reads it: its deployable, the target, the serving decision of the deployable,
@@ -365,7 +355,7 @@ public static class RuntimePayloadBuilder
         // would be reading this.
         if (node.Kind == RuntimeNodeKind.StaticSite && node.Url is not null && ctx.Page is not null && RuntimeEdgeMarks.SameSite(node.Url, ctx.Page))
         {
-            return NeutralTile(
+            return RuntimeTileShared.NeutralTile(
                 node,
                 ThisPage,
                 "serves this dashboard",
@@ -385,39 +375,6 @@ public static class RuntimePayloadBuilder
 
     /// <summary>What the page probes and reads for a diagram: its container apps, and Resource Health where a box shows it.</summary>
     public static RuntimeWatch Watch(RuntimeManifest manifest) => RuntimeContainerAppTiles.Watch(manifest);
-
-    internal static RuntimeTile NeutralTile(RuntimeNode node, string label, string line, string title) =>
-        new(node.Alias, TileState.Neutral.Word(), label, null, line.Length > 0 ? [new RuntimeTileLine(line, RuntimeLineTone.Muted)] : [], null, title);
-
-    /// <summary>A node this page does not check: neutral, labelled <see cref="NotProbed"/>.</summary>
-    internal static RuntimeTile NotProbedTile(RuntimeNode node, string line, string title) =>
-        NeutralTile(node, NotProbed, line, title);
-
-    /// <summary>
-    /// What Resource Health said of a node, or else a neutral tile under <paramref name="label"/> with
-    /// <paramref name="line"/>, titled with the node's name and <paramref name="why"/> - the reason this page has just
-    /// worked out for not checking it (#1709).
-    /// </summary>
-    internal static RuntimeTile HealthOrNeutral(RuntimeTileContext ctx, RuntimeNode node, string why, string label, string line) =>
-        ctx.Health.Tile(node, why) ?? NeutralTile(node, label, line, $"{node.Name}: {why}");
-
-    /// <summary>What Resource Health said of a node, or else not probed under <paramref name="why"/> (#1709).</summary>
-    internal static RuntimeTile UnprobedUnder(RuntimeTileContext ctx, RuntimeNode node, string why, string line) =>
-        HealthOrNeutral(ctx, node, why, NotProbed, line);
-
-    /// <summary>A tile still waiting for the health checks of the apps that use the node; <paramref name="users"/> names those apps (<see cref="WebApps"/>, and the database tiles' container apps).</summary>
-    internal static RuntimeTile WaitingTile(RuntimeNode node, string users)
-    {
-        // The label is the dashboard's pending badge word, owned by HealthClassifier; the lowercase state word
-        // "checking" is a different word, at the JSON boundary, from TileState.Checking.Word().
-        return new(node.Alias, TileState.Checking.Word(), HealthClassifier.CheckingWord, null, [new RuntimeTileLine("waiting for the health checks", RuntimeLineTone.Muted)], null, $"{node.Name}: waiting for the health checks of the {users} that use it.");
-    }
-
-    /// <summary>
-    /// The list of app names that the reachable titles (<see cref="RuntimeDependencyTiles.ReadTitle"/>, <see cref="RuntimeDatabaseTiles.DatabaseReachedTitle"/>) speak,
-    /// joined with <see cref="NameSeparator"/>.
-    /// </summary>
-    internal static string Names(IEnumerable<string> names) => string.Join(NameSeparator, names);
 
     /// <summary>
     /// Where a version leads: the release in Octopus Deploy, or else the commit of the build with that version.

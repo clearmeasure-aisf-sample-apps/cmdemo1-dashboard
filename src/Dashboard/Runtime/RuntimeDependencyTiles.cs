@@ -5,6 +5,8 @@ namespace Dashboard.Runtime;
 /// <summary>
 /// The tile of a dependency node: the entry of the web apps' detailed health checks the manifest names says its state.
 /// Its clients, liveness and reachable helpers are shared with the database's tile (<see cref="RuntimeDatabaseTiles"/>, #2555).
+/// It takes the shared tile vocabulary from <see cref="RuntimeTileShared"/> and the shared types from
+/// <see cref="RuntimePayloadBuilder"/>.
 /// </summary>
 internal static class RuntimeDependencyTiles
 {
@@ -44,12 +46,12 @@ internal static class RuntimeDependencyTiles
     {
         if (clients.Count == 0)
         {
-            return RuntimePayloadBuilder.NotProbedTile(node, "no web app that uses it is checked", $"{node.Name}: this page checks no web app that uses it.");
+            return RuntimeTileShared.NotProbedTile(node, "no web app that uses it is checked", $"{node.Name}: this page checks no web app that uses it.");
         }
 
         if (node.HealthCheck is not { } check)
         {
-            return RuntimePayloadBuilder.NotProbedTile(
+            return RuntimeTileShared.NotProbedTile(
                 node,
                 "no health check names it",
                 $"{node.Name}: the system names no entry of the web apps' detailed health check for it (dependencies[].healthCheck in system.json), so this page cannot tell its state.");
@@ -57,9 +59,9 @@ internal static class RuntimeDependencyTiles
 
         if (OnlyProbesLiveness(clients))
         {
-            return RuntimePayloadBuilder.NotProbedTile(
+            return RuntimeTileShared.NotProbedTile(
                 node,
-                RuntimePayloadBuilder.LivenessLine,
+                RuntimeTileShared.LivenessLine,
                 $"{node.Name}: {LivenessWhy("read what the web apps' health checks found", "its state")}");
         }
 
@@ -81,19 +83,19 @@ internal static class RuntimeDependencyTiles
     {
         if (clients.Any(entry => entry.Target.State == HealthState.Pending))
         {
-            return RuntimePayloadBuilder.WaitingTile(node, RuntimePayloadBuilder.WebApps);
+            return RuntimeTileShared.WaitingTile(node, RuntimeTileShared.WebApps);
         }
 
         if (clients.Any(entry => entry.Target.HealthDetail is not null))
         {
-            return RuntimePayloadBuilder.NeutralTile(
+            return RuntimeTileShared.NeutralTile(
                 node,
                 NotKnown,
                 $"no health check entry {HealthDetailText.Brief(check, CheckNameLength)}",
                 $"{node.Name}: the detailed health check of the web apps that use it has no entry named {check}, so this page cannot tell its state.");
         }
 
-        return RuntimePayloadBuilder.NeutralTile(
+        return RuntimeTileShared.NeutralTile(
             node,
             NotKnown,
             "no detailed health check answers",
@@ -107,7 +109,7 @@ internal static class RuntimeDependencyTiles
     private static RuntimeTile ReachedTile(RuntimePayloadBuilder.RuntimeTileContext ctx, RuntimeNode node, string check, List<DependencyReading> passed, DependencyReading worst)
     {
         var first = passed[0];
-        var names = RuntimePayloadBuilder.Names(passed.Select(reading => reading.Target.Name));
+        var names = RuntimeTileShared.Names(passed.Select(reading => reading.Target.Name));
         var reachable = ReadTitle(node, "reachable, ", names, first.At, ctx.Zone, first.Check);
 
         // One web app reaches it and another says otherwise: reachable, and the line names the one that differs.
@@ -136,10 +138,10 @@ internal static class RuntimeDependencyTiles
         return worst.Check.State switch
         {
             CheckState.Unhealthy or CheckState.Degraded => new RuntimeTile(node.Alias, TileState.Unhealthy.Word(), label, null, [new RuntimeTileLine(words, RuntimeLineTone.Warn)], null, title),
-            CheckState.Unknown => RuntimePayloadBuilder.NeutralTile(node, NotKnown, words, title),
-            _ => RuntimePayloadBuilder.NeutralTile(
+            CheckState.Unknown => RuntimeTileShared.NeutralTile(node, NotKnown, words, title),
+            _ => RuntimeTileShared.NeutralTile(
                 node,
-                RuntimePayloadBuilder.NotConfirmed,
+                RuntimeTileShared.NotConfirmed,
                 "no web app that reports it passes",
                 $"{node.Name}: the entry {check} is healthy, but no web app that reports it passes its own health check, so this page does not call it reachable."),
         };

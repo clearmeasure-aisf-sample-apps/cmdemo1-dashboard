@@ -1,5 +1,5 @@
 using System.Net;
-using System.Reflection;
+using Dashboard.Health;
 
 namespace Dashboard.Tests;
 
@@ -8,73 +8,42 @@ namespace Dashboard.Tests;
 /// back classified into the <see cref="Outcome" />. Unlike the timed overload, there is no <see cref="TimeProvider" />
 /// and no probe wait - the caller's token already carries the wait it holds, the probe's linked token, so a
 /// cancellation of that token - the probe's own wait expiring - comes back as the shared no-answer word
-/// (<see cref="ProbeDefaults.NoAnswer" />), not a throw. The answer comes back as the <see cref="Outcome" />:
-/// the status and, where the completion option read the body, the body - or, where no answer was usable, the
-/// shared word for why: the browser could not read one (<see cref="ProbeDefaults.NotReadable" />).
+/// (<see cref="ProbeDefaults.NoAnswer" />), not a throw. The answer comes back as the <see cref="ProbeTransport.Outcome" />
+/// record hierarchy: the <see cref="ProbeTransport.Outcome.AnswerOutcome" /> - the status and, where the completion
+/// option read the body, the body - or, where no answer was usable, the <see cref="ProbeTransport.Outcome.FailureOutcome" />
+/// in the shared word for why: the browser could not read one (<see cref="ProbeDefaults.NotReadable" />).
 /// <para>
-/// The <c>ProbeTransport</c> class is internal to an app that declares no <c>InternalsVisibleTo</c>, so the test
-/// finds it by name in the <see cref="NodeProber" /> assembly - the way <see cref="ProbeTransportSendAsyncTests" />
-/// and <see cref="ProbeTransportEdgeCaseTests" /> find it - and calls the no-wait <c>GetAsync</c> overload by
-/// reflection, reading the answer's <c>Status</c>, <c>Body</c> and <c>Failure</c> by reflection.
-/// The overload the tests call does not exist yet: the reflection lookup asserts <c>NotNull</c>, and these are the
-/// tests it must turn green.
+/// The app declares <c>InternalsVisibleTo</c> for <c>Dashboard.Tests</c> (as <see cref="ProbeTransportEdgeCaseTests" />
+/// and <see cref="ProbeTransportSendAsyncTests" /> rely on), so these tests call the no-wait <c>GetAsync</c> overload
+/// and read the answer's <c>Status</c>, <c>Body</c> and <c>Failure</c> directly, and read the shared words straight
+/// from <see cref="ProbeDefaults" />.
 /// </summary>
 public class ProbeTransportNoWaitGetAsyncTests
 {
     private static readonly Uri Address = new("https://node.example.net/");
 
-    private static Type TransportType =>
-        typeof(NodeProber).Assembly.GetType("Dashboard.Health.ProbeTransport", throwOnError: true)!;
-
     /// <summary>
-    /// The no-wait overload, called by name: the address, the completion option named, the caller's cancellation
-    /// tied in. No <see cref="TimeProvider" /> and no probe wait - the send is bound only to the caller's token,
-    /// which already carries the wait. The call's own task is awaited, and the answer it holds - the <c>Result</c>
-    /// of the contract's own <c>Task&lt;Outcome&gt;</c> - is what comes back, to be read in <see cref="Read(object)" />.
+    /// The no-wait overload: the address, the completion option named, the caller's cancellation tied in. No
+    /// <see cref="TimeProvider" /> and no probe wait - the send is bound only to the caller's token, which already
+    /// carries the wait. The call's own task is awaited, and the answer it holds - the <see cref="ProbeTransport.Outcome" /> -
+    /// is what comes back, to be read in <see cref="Read(ProbeTransport.Outcome)" />.
     /// </summary>
-    private static async Task<object> GetAsyncNoWait(
+    private static Task<ProbeTransport.Outcome> GetAsyncNoWait(
         HttpClient http,
         Uri address,
         HttpCompletionOption completionOption,
         CancellationToken cancellationToken)
-    {
-        var method = TransportType.GetMethod(
-            "GetAsync",
-            BindingFlags.Public | BindingFlags.Static,
-            [typeof(HttpClient), typeof(Uri), typeof(HttpCompletionOption), typeof(CancellationToken)]);
-        Assert.NotNull(method);
-        var task = (Task)method.Invoke(null, [http, address, completionOption, cancellationToken])!;
-        await task;
-        return (object)task.GetType().GetProperty("Result", BindingFlags.Public | BindingFlags.Instance)!.GetValue(task)!;
-    }
+        => ProbeTransport.GetAsync(http, address, completionOption, cancellationToken);
 
     /// <summary>
-    /// The answer of one GET, read by the names the contract gives its parts: the <c>Status</c> (absent where no
-    /// answer came), the <c>Body</c> (absent where the completion option did not read one) and the <c>Failure</c>
-    /// (absent where an answer came).
+    /// The answer of one GET, read by the names the contract gives its parts on the abstract <see cref="ProbeTransport.Outcome" />:
+    /// the <c>Status</c> (absent where no answer came - the <c>FailureOutcome</c> shape), the <c>Body</c> (absent where the
+    /// completion option did not read one) and the <c>Failure</c> (absent where an answer came - the <c>AnswerOutcome</c>
+    /// shape). The three read-only properties live on the abstract base record, so reading them on the base reference
+    /// reaches whichever concrete record the send produced.
     /// </summary>
-    private static (int? Status, string? Body, string? Failure) Read(object outcome)
-    {
-        var type = outcome.GetType();
-        return (
-            (int?)type.GetProperty("Status", BindingFlags.Public | BindingFlags.Instance)!.GetValue(outcome),
-            (string?)type.GetProperty("Body", BindingFlags.Public | BindingFlags.Instance)!.GetValue(outcome),
-            (string?)type.GetProperty("Failure", BindingFlags.Public | BindingFlags.Instance)!.GetValue(outcome));
-    }
-
-    /// <summary>The internal <c>Dashboard.Health.ProbeDefaults</c>, reached by reflection under its own name, so the
-    /// tests below write <c>ProbeDefaults.NotReadable</c> and <c>ProbeDefaults.NoAnswer</c> as the app does.</summary>
-    private static class ProbeDefaults
-    {
-        private static Type Type =>
-            typeof(NodeProber).Assembly.GetType("Dashboard.Health.ProbeDefaults", throwOnError: true)!;
-
-        public static string NotReadable =>
-            (string)Type.GetField("NotReadable", BindingFlags.Public | BindingFlags.Static)!.GetValue(null)!;
-
-        public static string NoAnswer =>
-            (string)Type.GetField("NoAnswer", BindingFlags.Public | BindingFlags.Static)!.GetValue(null)!;
-    }
+    private static (int? Status, string? Body, string? Failure) Read(ProbeTransport.Outcome outcome)
+        => (outcome.Status, outcome.Body, outcome.Failure);
 
     /// <summary>A 200 answer, asked to read the body under <see cref="HttpCompletionOption.ResponseContentRead" />:
     /// the Outcome holds the status 200 and the body read, and no word for why - an answer is not a failure. No probe

@@ -381,7 +381,7 @@ public static class DeploymentActivity
     }
 
     /// <summary>The lead to who started a deployment, on the last ended deployment's line and its tooltip (<c>, started by ai-ops</c>).</summary>
-    private const string StartedByLead = ", started by ";
+    private const string StartedByLead = ", " + DeploymentText.StartedByWords;
 
     /// <summary>The lead to who started a deployment, on the line of a deployment that is executing (<c>, by ai-ops</c>).</summary>
     private const string ByLead = ", by ";

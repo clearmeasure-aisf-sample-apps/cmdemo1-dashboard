@@ -6,8 +6,8 @@ namespace Dashboard.Tests;
 
 /// <summary>
 /// #2417: the words of a region mark that is checking, or that is not serving, are the page's own words, owned by
-/// <see cref="RuntimePayloadBuilder" /> and <see cref="RuntimeStateMapping" /> - the checking word
-/// <c>RuntimeStateMapping.Checking</c> and the not-serving word <c>RuntimePayloadBuilder.NotServing</c> - so a
+/// <see cref="RuntimePayloadBuilder" /> and <see cref="RuntimeStateWords" /> - the checking word
+/// <c>RuntimeStateWords.Checking</c> and the not-serving word <c>RuntimePayloadBuilder.NotServing</c> - so a
 /// reword of either on the tiles is one edit, not two, and the region labels cannot drift from the tile lines that
 /// say the same thing. These drive the whole builder, from the public <see cref="RuntimePayloadBuilder.Build" /> entry
 /// point, over a manifest and an environment of one web app in one region each: one region whose app is still being
@@ -81,7 +81,7 @@ public class RuntimeRegionMarkCheckingAndNotServingTests
         var payload = RuntimePayloadBuilder.Build(Manifest(), new RuntimePayloadBuilder.RuntimeUpdate(Environment(), Page, TimeZoneInfo.Utc));
         var mark = RegionOf(payload);
 
-        Assert.Equal(RuntimeStateMapping.Checking, mark.Label);
+        Assert.Equal(RuntimeStateWords.Checking, mark.Label);
         Assert.Equal("checking", mark.Label);
         Assert.Equal(RegionState.Checking.Word(), mark.State);
     }

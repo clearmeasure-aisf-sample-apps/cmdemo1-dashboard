@@ -60,7 +60,7 @@ public class RuntimeRegionMarksFileTests
         Assert.DoesNotContain("record Entry(", regionMarks, StringComparison.Ordinal);
 
         // The region marks read the builder's entry type and the not-serving word it says (the checking word now
-        // lives in RuntimeStateMapping), never one of its private helpers.
+        // lives in RuntimeStateWords), never one of its private helpers.
         var reaches = System.Text.RegularExpressions.Regex.Matches(regionMarks, @"RuntimePayloadBuilder\.(\w+)")
             .Select(match => match.Groups[1].Value)
             .Distinct(StringComparer.Ordinal)

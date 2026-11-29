@@ -4,8 +4,7 @@ namespace Dashboard.Tests;
 
 /// <summary>
 /// The words a detailed health check's entry carries as a mark (<see cref="RuntimeStateMapping.MarkOf"/>): the four
-/// mark words are named once (<see cref="RuntimeStateMapping.Healthy"/> and the check-mark consts of
-/// <see cref="RuntimeStateWords"/>) and the mark of each state is that word.
+/// mark words are named once (the consts of <see cref="RuntimeStateWords"/>) and the mark of each state is that word.
 /// </summary>
 public sealed class RuntimeCheckMarkWordsTests
 {
@@ -28,7 +27,7 @@ public sealed class RuntimeCheckMarkWordsTests
     {
         var named = state switch
         {
-            CheckState.Healthy => RuntimeStateMapping.Healthy,
+            CheckState.Healthy => RuntimeStateWords.Healthy,
             CheckState.Degraded => RuntimeStateWords.Degraded,
             CheckState.Unhealthy => RuntimeStateWords.Failed,
             _ => throw new ArgumentOutOfRangeException(nameof(state)),

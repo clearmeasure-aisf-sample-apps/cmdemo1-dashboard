@@ -4,7 +4,7 @@ namespace Dashboard.Tests;
 
 /// <summary>
 /// The words a detailed health check's entry carries as a mark (<see cref="RuntimeStateMapping.MarkOf"/>): the four
-/// mark words are named once (<see cref="RuntimePayloadBuilder.Healthy"/> and the check-mark consts of
+/// mark words are named once (<see cref="RuntimeStateMapping.Healthy"/> and the check-mark consts of
 /// <see cref="RuntimeStateWords"/>) and the mark of each state is that word.
 /// </summary>
 public sealed class RuntimeCheckMarkWordsTests

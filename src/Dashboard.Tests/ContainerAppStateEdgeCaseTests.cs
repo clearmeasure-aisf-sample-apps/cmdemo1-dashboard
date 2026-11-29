@@ -211,7 +211,7 @@ public class ContainerAppStateEdgeCaseTests
     public void AStateTextIsTheStateItNamesAndTheRefusalsAreRefused()
     {
         EnumVocabulary.AssertTextOf<ContainerAppState>(
-            ["Probing", "Waking", "Responding", "Healthy", "Unhealthy", "NotResponding"],
+            EnumVocabulary.Names<ContainerAppState>(),
             [null!, "", " ", "\t", "healthy", "NOTRESPONDING", "Probing?", "Not responding", "2.0", "0x2", "Answered"]);
     }
 

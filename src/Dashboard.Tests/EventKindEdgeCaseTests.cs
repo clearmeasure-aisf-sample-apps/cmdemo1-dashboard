@@ -123,7 +123,7 @@ public class EventKindEdgeCaseTests
     public void AnEventKindTextIsTheKindItNamesOrTheRefusalsAreRefused()
     {
         EnumVocabulary.AssertTextOf<EventKind>(
-            ["Health", "HealthCheck", "Restart", "Version", "Serving", "Pinned", "Traffic", "Cluster"],
+            EnumVocabulary.Names<EventKind>(),
             ["", " ", "\t", "health", "CLUSTER", "Health Check", "HealthChecks", "Restart!", "3.0", "0x3", "Deployment"]);
     }
 

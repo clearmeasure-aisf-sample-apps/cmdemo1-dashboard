@@ -155,7 +155,7 @@ public class PodStateEdgeCaseTests
     public void AStateTextIsTheStateItNamesAndTheRefusalsAreRefused()
     {
         EnumVocabulary.AssertTextOf<PodState>(
-            ["Ready", "Starting", "Unhealthy", "Finished"],
+            EnumVocabulary.Names<PodState>(),
             [null!, "", " ", "\t", "ready", "FINISHED", "Ready?", "2.0", "0x0", "One"]);
     }
 

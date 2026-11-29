@@ -12,6 +12,15 @@ namespace Dashboard.Health;
 /// </summary>
 internal static class ProbeTransport
 {
+    /// <summary>
+    /// The three parts of one shared send a caller names together - the probe's own wait <paramref name="Timeout" />
+    /// held on <paramref name="Time" /> and the <paramref name="Completion" /> that says whether the body is read -
+    /// so a caller that stands on the same three sends them by one name and not as three loose arguments that a new
+    /// send might re-order. The wait is held on the <see cref="TimeProvider" /> the caller gives, so a probe that
+    /// stands on a fake time stands on the same wait it always stood on; the send itself is the shared one, word for
+    /// word the send the three parts name.
+    /// </summary>
+    internal readonly record struct ProbeSendOptions(TimeSpan Timeout, TimeProvider Time, HttpCompletionOption Completion);
 
     /// <summary>A GET that the browser neither answers from its cache nor stores in it.</summary>
     internal static HttpRequestMessage NewRequest(Uri address)
@@ -36,6 +45,26 @@ internal static class ProbeTransport
         HttpCompletionOption completion,
         CancellationToken caller)
         => GetAsync(http, address, timeout, time, completion, configure: null, onLinkedToken: null, caller);
+
+    /// <summary>
+    /// The shared send the caller names by its three parts at once: <paramref name="options" /> carries the probe's
+    /// own wait - <see cref="ProbeSendOptions.Timeout" /> held on <see cref="ProbeSendOptions.Time" /> - and the
+    /// <see cref="ProbeSendOptions.Completion" /> that says whether the body is read, and the send goes out as the
+    /// shared one: <paramref name="configure" /> shapes the request the shared send makes (absent where the plain
+    /// no-store GET is asked for), and <paramref name="onLinkedToken" /> is handed the wait's linked token - the
+    /// caller's cancellation and the probe's own wait - before the send is made, so a parallel read started there is
+    /// bound to the same wait the send is. The answer comes back as the <see cref="Outcome" />: never a throw for the
+    /// wait ending or the browser failing to read an answer; only the caller's own cancellation throws
+    /// <see cref="OperationCanceledException" />.
+    /// </summary>
+    static public Task<Outcome> GetAsync(
+        HttpClient http,
+        Uri address,
+        ProbeSendOptions options,
+        Action<HttpRequestMessage>? configure,
+        Action<CancellationToken>? onLinkedToken,
+        CancellationToken caller)
+        => GetAsync(http, address, options.Timeout, options.Time, options.Completion, configure, onLinkedToken, caller);
 
     /// <summary>
     /// The shared send with a courtesy that runs beside it: <paramref name="configure" /> shapes the request the

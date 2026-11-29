@@ -185,7 +185,7 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
         Action<HttpRequestMessage>? configure,
         Action<CancellationToken>? onLinkedToken,
         CancellationToken caller) =>
-        ProbeTransport.GetAsync(http, address, Timeout, time, completion, configure, onLinkedToken, caller);
+        ProbeTransport.GetAsync(http, address, new ProbeTransport.ProbeSendOptions(Timeout, time, completion), configure, onLinkedToken, caller);
 
     /// <summary>
     /// Starts the one-time courtesy version read, routed through the <see cref="VersionRead" /> spec like the other

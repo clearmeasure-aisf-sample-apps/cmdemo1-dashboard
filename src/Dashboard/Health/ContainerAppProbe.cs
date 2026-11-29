@@ -13,10 +13,12 @@ public sealed record ContainerAppTarget(Uri Url, string? HealthPath = null)
     public const string DefaultHealthPath = HealthPaths.DefaultHealthPath;
 
     /// <summary>The path a probe asks: the app's health path, or <see cref="DefaultHealthPath"/>. Never the root.</summary>
-    public string PathFor(ProbeKind _) => EffectiveHealthPath;
+    /// <remarks>Unlike <see cref="DeployableInfo.PathFor(ProbeKind)"/>, which varies by kind, a container app is
+    /// always asked at its health path, so no probe kind takes part.</remarks>
+    public string PathFor() => EffectiveHealthPath;
 
     /// <summary>True: every probe of a container app reads its health endpoint, never the root page.</summary>
-    public bool ReadsHealth(ProbeKind _) => EffectiveHealthPath.Length > 0;
+    public bool ReadsHealth() => EffectiveHealthPath.Length > 0;
 
     /// <summary>The health path the page asks: the deployable's, or <see cref="DefaultHealthPath"/>.</summary>
     public string EffectiveHealthPath => HealthPath ?? DefaultHealthPath;

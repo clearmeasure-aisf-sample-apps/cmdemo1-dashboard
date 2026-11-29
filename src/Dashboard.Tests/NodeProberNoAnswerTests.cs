@@ -22,7 +22,7 @@ public class NodeProberNoAnswerTests
     {
         var handler = new StubHandler(_ => throw new HttpRequestException("TypeError: Failed to fetch"));
 
-        var answer = await NodeProberMother.Prober(handler, _time).ProbeContainerAppAsync(NodeProberMother.Target, ProbeKind.Health, ContainerAppAskMode.Readable, CancellationToken.None);
+        var answer = await NodeProberMother.Prober(handler, _time).ProbeContainerAppAsync(NodeProberMother.Target, ContainerAppAskMode.Readable, CancellationToken.None);
 
         AssertNoAnswerShape(answer, "The browser got no answer: the network failed, or nothing answers at the address.");
     }
@@ -36,7 +36,7 @@ public class NodeProberNoAnswerTests
     {
         var handler = new StubHandler((_, cancellationToken) => StubHandler.NeverAsync(cancellationToken));
 
-        var probe = NodeProberMother.Prober(handler, _time).ProbeContainerAppAsync(NodeProberMother.Target, ProbeKind.Health, ContainerAppAskMode.Readable, CancellationToken.None);
+        var probe = NodeProberMother.Prober(handler, _time).ProbeContainerAppAsync(NodeProberMother.Target, ContainerAppAskMode.Readable, CancellationToken.None);
         await _time.TimerCreatedAsync();
         _time.Advance(NodeProber.DefaultTimeout);
         var answer = await probe.WaitAsync(TimeSpan.FromSeconds(10));
@@ -86,7 +86,7 @@ public class NodeProberNoAnswerTests
     {
         var handler = new StubHandler(_ => StubHandler.Answer(HttpStatusCode.OK, "Healthy"));
 
-        var answer = await NodeProberMother.Prober(handler, _time).ProbeContainerAppAsync(NodeProberMother.Target, ProbeKind.Health, ContainerAppAskMode.Readable, CancellationToken.None);
+        var answer = await NodeProberMother.Prober(handler, _time).ProbeContainerAppAsync(NodeProberMother.Target, ContainerAppAskMode.Readable, CancellationToken.None);
 
         Assert.Single(handler.Requests);
         Assert.False(answer.Opaque);
@@ -110,7 +110,7 @@ public class NodeProberNoAnswerTests
                 : StubHandler.Answer(HttpStatusCode.OK);
         });
 
-        var answer = await NodeProberMother.Prober(handler, _time).ProbeContainerAppAsync(NodeProberMother.Target, ProbeKind.Health, ContainerAppAskMode.Readable, CancellationToken.None);
+        var answer = await NodeProberMother.Prober(handler, _time).ProbeContainerAppAsync(NodeProberMother.Target, ContainerAppAskMode.Readable, CancellationToken.None);
 
         Assert.True(handler.Requests.Count == 2);
         Assert.True(answer.Opaque);
@@ -127,7 +127,7 @@ public class NodeProberNoAnswerTests
     {
         var handler = new StubHandler(_ => StubHandler.Answer(HttpStatusCode.OK, "Healthy"));
 
-        var answer = await NodeProberMother.Prober(handler, _time).ProbeContainerAppAsync(NodeProberMother.Target, ProbeKind.Health, ContainerAppAskMode.Opaque, CancellationToken.None);
+        var answer = await NodeProberMother.Prober(handler, _time).ProbeContainerAppAsync(NodeProberMother.Target, ContainerAppAskMode.Opaque, CancellationToken.None);
 
         Assert.Single(handler.Requests);
         Assert.True(answer.Opaque);

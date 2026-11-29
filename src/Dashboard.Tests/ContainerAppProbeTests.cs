@@ -285,8 +285,7 @@ public class ContainerAppProbeTests
         var handler = new StubHandler((_, cancellationToken) => StubHandler.NeverAsync(cancellationToken));
 
         var probe = new NodeProber(new HttpClient(handler), _time).ProbeContainerAppAsync(Declared, ProbeKind.Health, ContainerAppAskMode.Readable, CancellationToken.None);
-        await _time.TimerCreatedAsync();
-        _time.Advance(NodeProber.DefaultTimeout);
+        await _time.AwaitTimerAndAdvance(NodeProber.DefaultTimeout);
         var answer = await probe.WaitAsync(Patience);
 
         Assert.False(answer.Answered);

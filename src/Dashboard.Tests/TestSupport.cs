@@ -91,6 +91,13 @@ internal sealed class SignallingTimeProvider : FakeTimeProvider
     public async Task TimerCreatedAsync() =>
         Assert.True(await TimerCreatedWithinAsync(Patience), "No timer was created: the code under test is not waiting.");
 
+    /// <summary>Waits until a timer was created and then advances the clock by <paramref name="by" />.</summary>
+    public async Task AwaitTimerAndAdvance(TimeSpan by)
+    {
+        await TimerCreatedAsync();
+        Advance(by);
+    }
+
     /// <summary>True when a timer is created within <paramref name="window"/> (real time).</summary>
     public async Task<bool> TimerCreatedWithinAsync(TimeSpan window)
     {

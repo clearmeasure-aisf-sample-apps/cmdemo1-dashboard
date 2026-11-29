@@ -144,8 +144,7 @@ public class ClusterMonitorTests
             _time);
 
         var status = reader.ReadStatusAsync(new Uri(StatusUrl), CancellationToken.None);
-        await _time.TimerCreatedAsync();
-        _time.Advance(NodeProber.DefaultTimeout);
+        await _time.AwaitTimerAndAdvance(NodeProber.DefaultTimeout);
 
         Assert.Equal(new SourceReading<ClusterStatus>(SourceState.Unavailable, Detail: "no answer within 10 s"), await status);
         Assert.Equal(

@@ -80,8 +80,7 @@ public class ProbeDefaultsEdgeCaseTests
         {
             var time = new SignallingTimeProvider();
             var read = start(time);
-            await time.TimerCreatedAsync();
-            time.Advance(timeout);
+            await time.AwaitTimerAndAdvance(timeout);
             return read;
         }
 

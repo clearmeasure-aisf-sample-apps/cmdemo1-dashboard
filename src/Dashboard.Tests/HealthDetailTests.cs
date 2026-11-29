@@ -208,8 +208,7 @@ public class HealthDetailTests
         var silent = new NodeProber(new HttpClient(new StubHandler((_, cancellation) => StubHandler.NeverAsync(cancellation))), _time);
 
         var reading = silent.ReadHealthDetailAsync(new Uri("https://uat-west.example.net"), DetailPath, CancellationToken.None);
-        await _time.TimerCreatedAsync();
-        _time.Advance(NodeProber.DefaultTimeout);
+        await _time.AwaitTimerAndAdvance(NodeProber.DefaultTimeout);
 
         Assert.Null(await reading);
     }

@@ -788,11 +788,11 @@ public class DeployableStatusEdgeCaseTests
 
     // ----- the surface
 
-    /// <summary>The whole public surface the class declares for itself: its twelve parts named in the order they
-    /// stand, the eight members that decide or record something, the one argument of its constructor, no field, no
-    /// event, no nested type and no interface - and the six parts a round writes kept to the class alone. A member
-    /// added here has to be written down here too, which is the point: a part of a deployable nobody decided the
-    /// meaning of cannot be shown on a page.</summary>
+    /// <summary>The whole public surface the class declares for itself: its thirteen parts named in the order they
+    /// stand, the ten members that decide or record something, the one argument of its constructor, no field, no
+    /// event, no nested type, and the one interface it implements (<see cref="IPinMemory"/>) - and the six parts a
+    /// round writes kept to the class alone. A member added here has to be written down here too, which is the
+    /// point: a part of a deployable nobody decided the meaning of cannot be shown on a page.</summary>
     [Fact]
     public void TheDeployableDeclaresTheMembersListedHereAndNothingElse()
     {
@@ -802,17 +802,18 @@ public class DeployableStatusEdgeCaseTests
 
         Assert.Equal(
             [
-                "Pinned", "LastReadPinned", "BuildSource", "Build", "BuildWasRead", "BuildReadForVersion",
+                "Pinned", "LastGood", "LastReadPinned", "BuildSource", "Build", "BuildWasRead", "BuildReadForVersion",
                 "LastServing", "Info", "FrontDoor", "HasFrontDoor", "Nodes", "Targets",
             ],
             [.. properties.Keys]);
 
         Assert.Equal(
-            ["Assess", "AssessServing", "BuildIsDue", "RecordBuild", "RecordGoodPin", "RecordPin", "RecordServing", "ServingTiles"],
+            ["Assess", "AssessServing", "BuildIsDue", "RecordBuild", "RecordGoodPin", "RecordPin", "RecordServing", "Remember", "ServingTiles", "Show"],
             PublicMembers());
 
-        // The twelve parts, each of the type the class says it is.
+        // The thirteen parts, each of the type the class says it is.
         Assert.Equal(typeof(PinnedVersions), properties["Pinned"].PropertyType);
+        Assert.Equal(typeof(PinnedVersions), properties["LastGood"].PropertyType);
         Assert.Equal(typeof(PinnedVersions), properties["LastReadPinned"].PropertyType);
         Assert.Equal(typeof(TargetStatus), properties["BuildSource"].PropertyType);
         Assert.Equal(typeof(BuildInfo), properties["Build"].PropertyType);
@@ -845,7 +846,7 @@ public class DeployableStatusEdgeCaseTests
         Assert.Empty(typeof(DeployableStatus).GetFields(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly));
         Assert.Empty(typeof(DeployableStatus).GetEvents(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly));
         Assert.Empty(typeof(DeployableStatus).GetNestedTypes(BindingFlags.Public));
-        Assert.Empty(typeof(DeployableStatus).GetInterfaces());
+        Assert.Equal([typeof(IPinMemory)], [.. typeof(DeployableStatus).GetInterfaces()]);
     }
 
     /// <summary>The public members the deployable declares itself beyond its parts: the methods that are not the get

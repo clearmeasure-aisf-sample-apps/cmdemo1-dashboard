@@ -113,4 +113,90 @@ public sealed class RuntimeStatesTests
         Assert.Throws<ArgumentOutOfRangeException>(() => RuntimeStateMapping.TileStateOf((HealthState)99));
         Assert.Throws<ArgumentOutOfRangeException>(() => RuntimeStateMapping.TileStateOf((ContainerAppState)99));
     }
+
+    // ---------------------------------------------------------------- HealthState word pins
+
+    /// <summary>
+    /// Each current state of a health check, pinned to the word <see cref="RuntimeStateMapping.StateOf"/>
+    /// gives it: Healthy gives healthy, Unhealthy gives unhealthy, Unreachable gives unreachable, and Pending
+    /// gives checking.
+    /// </summary>
+    [Theory]
+    [InlineData(HealthState.Pending, "checking")]
+    [InlineData(HealthState.Healthy, "healthy")]
+    [InlineData(HealthState.Unhealthy, "unhealthy")]
+    [InlineData(HealthState.Unreachable, "unreachable")]
+    public void TheWordOfEachHealthStateIsPinned(HealthState state, string word) =>
+        Assert.Equal(word, RuntimeStateMapping.StateOf(state));
+
+    /// <summary>
+    /// Every state of a health check yields a word that is not empty, and a value outside the enum is no
+    /// state of it: the builder throws, naming the value it was given.
+    /// </summary>
+    [Fact]
+    public void EveryHealthStateYieldsAWordAndAValueOutsideTheEnumThrows()
+    {
+        Assert.All(
+            Enum.GetValues<HealthState>(),
+            state => Assert.False(string.IsNullOrWhiteSpace(RuntimeStateMapping.StateOf(state))));
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => RuntimeStateMapping.StateOf((HealthState)999));
+    }
+
+    /// <summary>
+    /// A state the health check cannot record is no state of the enum: the word of it is not a fall-through but an error
+    /// naming the value. <see cref="HealthCheck.Record"/> produces only the enum's own states, so in
+    /// production no undefined state reaches the word.
+    /// </summary>
+    [Fact]
+    public void AnUndefinedHealthStateThrowsWithTheValueItWasGiven()
+    {
+        var ex = Assert.Throws<ArgumentOutOfRangeException>(() => RuntimeStateMapping.StateOf((HealthState)7));
+
+        Assert.Equal((HealthState)7, ex.ActualValue);
+    }
+
+    // ---------------------------------------------------------------- ContainerAppState word pins
+
+    /// <summary>
+    /// Each current state of a container app, pinned to the word <see cref="RuntimeStateMapping.StateOf"/>
+    /// gives it: Probing and Waking give checking, Healthy and Responding give healthy, Unhealthy gives
+    /// unhealthy, and NotResponding gives unreachable.
+    /// </summary>
+    [Theory]
+    [InlineData(ContainerAppState.Probing, "checking")]
+    [InlineData(ContainerAppState.Waking, "checking")]
+    [InlineData(ContainerAppState.Healthy, "healthy")]
+    [InlineData(ContainerAppState.Responding, "healthy")]
+    [InlineData(ContainerAppState.Unhealthy, "unhealthy")]
+    [InlineData(ContainerAppState.NotResponding, "unreachable")]
+    public void TheWordOfEachContainerAppStateIsPinned(ContainerAppState state, string word) =>
+        Assert.Equal(word, RuntimeStateMapping.StateOf(state));
+
+    /// <summary>
+    /// Every state of a container app yields a word that is not empty, and a value outside the enum is no
+    /// state of it: the builder throws, naming the value it was given.
+    /// </summary>
+    [Fact]
+    public void EveryContainerAppStateYieldsAWordAndAValueOutsideTheEnumThrows()
+    {
+        Assert.All(
+            Enum.GetValues<ContainerAppState>(),
+            state => Assert.False(string.IsNullOrWhiteSpace(RuntimeStateMapping.StateOf(state))));
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => RuntimeStateMapping.StateOf((ContainerAppState)999));
+    }
+
+    /// <summary>
+    /// A state the container app cannot hold is no state of the enum: the word of it is not a fall-through but an error
+    /// naming the value. <see cref="ContainerAppProbe"/> produces only the enum's own states, so in
+    /// production no undefined state reaches the word.
+    /// </summary>
+    [Fact]
+    public void AnUndefinedContainerAppStateThrowsWithTheValueItWasGiven()
+    {
+        var ex = Assert.Throws<ArgumentOutOfRangeException>(() => RuntimeStateMapping.StateOf((ContainerAppState)7));
+
+        Assert.Equal((ContainerAppState)7, ex.ActualValue);
+    }
 }

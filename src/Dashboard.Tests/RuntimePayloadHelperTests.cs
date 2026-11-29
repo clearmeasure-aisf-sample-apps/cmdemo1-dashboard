@@ -2,8 +2,8 @@ namespace Dashboard.Tests;
 
 /// <summary>
 /// The small public helpers the runtime payload is built from: which node of a diagram this page probes and at what
-/// path, the word a mark of a detailed health check carries, where a version leads, and the number line a container
-/// app's badge carries. Read straight, without a manifest or a monitor around them.
+/// path, where a version leads, and the number line a container app's badge carries. Read straight, without a
+/// manifest or a monitor around them.
 /// </summary>
 public class RuntimePayloadHelperTests
 {
@@ -86,49 +86,6 @@ public class RuntimePayloadHelperTests
 
     // ---------------------------------------------------------------- MarkOf
 
-    [Theory]
-    [InlineData(CheckState.Healthy, "healthy")]
-    [InlineData(CheckState.Degraded, "degraded")]
-    [InlineData(CheckState.Unhealthy, "failed")]
-    [InlineData(CheckState.Unknown, "unknown")]
-    public void AMarkCarriesTheWordOfItsState(CheckState state, string word) =>
-        Assert.Equal(word, RuntimeStateMapping.MarkOf(state));
-
-    [Fact]
-    public void EveryStateOfACheckHasAWordOfItsOwn() =>
-        Assert.Equal(
-            ["degraded", "failed", "healthy", "unknown"],
-            Enum.GetValues<CheckState>().Select(RuntimeStateMapping.MarkOf).Order(StringComparer.Ordinal));
-
-    /// <summary>
-    /// Each current state of a container app's probe, pinned to the word <see cref="RuntimeStateMapping.StateOf"/>
-    /// gives it: Healthy and Responding give healthy, Unhealthy gives unhealthy, NotResponding gives unreachable, and
-    /// the other states give checking.
-    /// </summary>
-    [Theory]
-    [InlineData(ContainerAppState.Probing, "checking")]
-    [InlineData(ContainerAppState.Waking, "checking")]
-    [InlineData(ContainerAppState.Healthy, "healthy")]
-    [InlineData(ContainerAppState.Responding, "healthy")]
-    [InlineData(ContainerAppState.Unhealthy, "unhealthy")]
-    [InlineData(ContainerAppState.NotResponding, "unreachable")]
-    public void TheWordOfEachStateOfAContainerAppIsPinned(ContainerAppState state, string word) =>
-        Assert.Equal(word, RuntimeStateMapping.StateOf(state));
-
-    /// <summary>
-    /// Every state of a container app's probe yields a word that is not empty, and a value outside the enum is no
-    /// state of it: the builder throws, naming the value it was given.
-    /// </summary>
-    [Fact]
-    public void EveryStateOfAContainerAppYieldsAWordAndAValueOutsideTheEnumThrows()
-    {
-        Assert.All(
-            Enum.GetValues<ContainerAppState>(),
-            state => Assert.False(string.IsNullOrWhiteSpace(RuntimeStateMapping.StateOf(state))));
-
-        Assert.Throws<ArgumentOutOfRangeException>(() => RuntimeStateMapping.StateOf((ContainerAppState)999));
-    }
-
     [Fact]
     public void AFailingCheckIsMarkedFailedAndNotWithTheWordOfATile()
     {
@@ -146,90 +103,6 @@ public class RuntimePayloadHelperTests
 
         Assert.Equal(CheckState.Unknown, entry.State);
         Assert.Equal("unknown", RuntimeStateMapping.MarkOf(entry.State));
-    }
-
-    // ---------------------------------------------------------------- StateOf
-
-    /// <summary>
-    /// The word each state of a container app's probe carries, one row per state, walked over the enum so a new
-    /// state is pinned the day it is added; the words are the tiles' own, so a state the payload does not know of
-    /// fails the build.
-    /// </summary>
-    [Theory]
-    [MemberData(nameof(StatesOfContainerApps))]
-    public void EveryStateOfAContainerAppHasAWordOfItsOwn(ContainerAppState state, string word) =>
-        Assert.Equal(word, RuntimeStateMapping.StateOf(state));
-
-    public static IEnumerable<object[]> StatesOfContainerApps()
-    {
-        foreach (var state in Enum.GetValues<ContainerAppState>())
-        {
-            yield return state switch
-            {
-                ContainerAppState.Probing => [state, "checking"],
-                ContainerAppState.Waking => [state, "checking"],
-                ContainerAppState.Healthy => [state, "healthy"],
-                ContainerAppState.Responding => [state, "healthy"],
-                ContainerAppState.Unhealthy => [state, "unhealthy"],
-                ContainerAppState.NotResponding => [state, "unreachable"],
-                _ => throw new ArgumentOutOfRangeException(nameof(state), state, null),
-            };
-        }
-    }
-
-    /// <summary>
-    /// A state the probe cannot record is no state of the enum: the word of it is not a fall-through but an error
-    /// naming the value. <see cref="ContainerAppProbe.Record"/> produces only the enum's own states, so in
-    /// production no undefined state reaches the word.
-    /// </summary>
-    [Fact]
-    public void AnUndefinedStateThrowsWithTheValueItWasGiven()
-    {
-        var ex = Assert.Throws<ArgumentOutOfRangeException>(() => RuntimeStateMapping.StateOf((ContainerAppState)7));
-
-        Assert.Equal((ContainerAppState)7, ex.ActualValue);
-    }
-
-    // ---------------------------------------------------------------- StateOf (HealthState)
-
-    /// <summary>
-    /// Each current state of a health check, pinned to the word <see cref="RuntimeStateMapping.StateOf"/>
-    /// gives it: Healthy gives healthy, Unhealthy gives unhealthy, Unreachable gives unreachable, and Pending
-    /// gives checking.
-    /// </summary>
-    [Theory]
-    [InlineData(HealthState.Pending, "checking")]
-    [InlineData(HealthState.Healthy, "healthy")]
-    [InlineData(HealthState.Unhealthy, "unhealthy")]
-    [InlineData(HealthState.Unreachable, "unreachable")]
-    public void TheWordOfEachHealthStateIsPinned(HealthState state, string word) =>
-        Assert.Equal(word, RuntimeStateMapping.StateOf(state));
-
-    /// <summary>
-    /// Every state of a health check yields a word that is not empty, and a value outside the enum is no
-    /// state of it: the builder throws, naming the value it was given.
-    /// </summary>
-    [Fact]
-    public void EveryHealthStateYieldsAWordAndAValueOutsideTheEnumThrows()
-    {
-        Assert.All(
-            Enum.GetValues<HealthState>(),
-            state => Assert.False(string.IsNullOrWhiteSpace(RuntimeStateMapping.StateOf(state))));
-
-        Assert.Throws<ArgumentOutOfRangeException>(() => RuntimeStateMapping.StateOf((HealthState)999));
-    }
-
-    /// <summary>
-    /// A state the health check cannot record is no state of the enum: the word of it is not a fall-through but an error
-    /// naming the value. <see cref="HealthCheck.Record"/> produces only the enum's own states, so in
-    /// production no undefined state reaches the word.
-    /// </summary>
-    [Fact]
-    public void AnUndefinedHealthStateThrowsWithTheValueItWasGiven()
-    {
-        var ex = Assert.Throws<ArgumentOutOfRangeException>(() => RuntimeStateMapping.StateOf((HealthState)7));
-
-        Assert.Equal((HealthState)7, ex.ActualValue);
     }
 
     // ---------------------------------------------------------------- VersionLink

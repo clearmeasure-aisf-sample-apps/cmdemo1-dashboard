@@ -12,6 +12,7 @@ public sealed class RuntimeCheckMarkWordsTests
     [InlineData(CheckState.Healthy, "healthy")]
     [InlineData(CheckState.Degraded, "degraded")]
     [InlineData(CheckState.Unhealthy, "failed")]
+    [InlineData(CheckState.Unknown, "unknown")]
     public void TheMarkOfANamedStateIsTheLiteralWordTheScriptDrawsBy(CheckState state, string word) =>
         Assert.Equal(word, RuntimeStateMapping.MarkOf(state));
 
@@ -38,6 +39,16 @@ public sealed class RuntimeCheckMarkWordsTests
     [Fact]
     public void TheMarkOfAnOutOfRangeStateIsTheNamedConstUnknown() =>
         Assert.Equal(RuntimeStateWords.Unknown, RuntimeStateMapping.MarkOf((CheckState)999));
+
+    private static readonly string[] AllMarkWords = { "degraded", "failed", "healthy", "unknown" };
+
+    [Fact]
+    public void EveryStateOfACheckHasAWordOfItsOwn()
+    {
+        Assert.Equal(
+            AllMarkWords,
+            Enum.GetValues<CheckState>().OrderBy(state => RuntimeStateMapping.MarkOf(state)).Select(RuntimeStateMapping.MarkOf).ToArray());
+    }
 
     [Fact]
     public void TheFourMarkWordsAreDistinct()

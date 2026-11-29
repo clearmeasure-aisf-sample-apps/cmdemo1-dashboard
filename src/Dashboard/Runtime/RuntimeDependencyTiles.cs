@@ -101,7 +101,7 @@ internal static class RuntimeDependencyTiles
         var title = ReadTitle(node, string.Empty, worst.Target.Name, worst.Target.Last?.CheckedAt ?? worst.Target.HealthDetail!.ReadAt, ctx.Zone, worst.Check);
         return worst.Check.State switch
         {
-            CheckState.Unhealthy or CheckState.Degraded => new RuntimeTile(node.Alias, TileState.Unhealthy.Word(), label, null, [new RuntimeTileLine(words, RuntimeLineTone.Warn)], null, title),
+            CheckState.Unhealthy or CheckState.Degraded => RuntimeTile.Checked(node.Alias, TileState.Unhealthy.Word(), label, null, [new RuntimeTileLine(words, RuntimeLineTone.Warn)], null, title),
             CheckState.Unknown => RuntimePayloadBuilder.NeutralTile(node, NotKnown, words, title),
             _ => RuntimePayloadBuilder.NeutralTile(
                 node,
@@ -130,7 +130,7 @@ internal static class RuntimeDependencyTiles
     /// with one line. The database's exits and the dependency's reachable exits all build it (#1749, #1753).
     /// </summary>
     internal static RuntimeTile ReachableTile(RuntimeNode node, RuntimeTileLine line, string? facts, string title) =>
-        new(node.Alias, TileState.Healthy.Word(), Reachable, facts, [line], null, title);
+        RuntimeTile.Reachable(node.Alias, line, facts, title);
 
     /// <summary>The checked web apps with a relationship of that kind to the node (the database, a dependency).</summary>
     internal static List<RuntimePayloadBuilder.Entry> Clients(RuntimeDiagramIndex<RuntimePayloadBuilder.Entry> index, RuntimeNode node, RuntimeEdgeKind kind) =>

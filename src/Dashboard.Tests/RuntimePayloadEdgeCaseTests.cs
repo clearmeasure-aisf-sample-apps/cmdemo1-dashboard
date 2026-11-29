@@ -1232,6 +1232,88 @@ public class RuntimePayloadEdgeCaseTests
         Assert.Equal(refused.Message, releaseRefused.Message);
     }
 
+    // ---------------------------------------------------------------------- the named factories of RuntimeTile
+
+    /// <summary>The <c>Checked</c> factory is the general monitored shape: all seven required fields named, no links,
+    /// no deployment. The result is one tile whose parts are exactly the arguments handed to the factory, and whose
+    /// three optional parts are the nothing the factory does not set.</summary>
+    [Fact]
+    public void TheCheckedFactoryNamesItsShapeInsteadOfAPositionalList()
+    {
+        var lines = new[] { new RuntimeTileLine("2.4.43 reaches uat", "deploying") };
+        var history = new[] { "checking", "healthy" };
+
+        var tile = RuntimeTile.Checked("app_ui_primary", "healthy", "Healthy", "200 · 38 ms", lines, history, "the app");
+
+        Assert.Equal("app_ui_primary", tile.Alias);
+        Assert.Equal("healthy", tile.State);
+        Assert.Equal("Healthy", tile.Label);
+        Assert.Equal("200 · 38 ms", tile.Facts);
+        Assert.Same(lines, tile.Lines);
+        Assert.Same(history, tile.History);
+        Assert.Equal("the app", tile.Title);
+        Assert.Null(tile.Link);
+        Assert.Null(tile.NameLink);
+        Assert.Null(tile.Deployment);
+
+        // The factory's result is one tile the positional constructor would have made: the same parts, the same lists.
+        Assert.Equal(tile, new RuntimeTile("app_ui_primary", "healthy", "Healthy", "200 · 38 ms", lines, history, "the app"));
+    }
+
+    /// <summary>The <c>Neutral</c> factory is the not-probed shape: the state is the neutral word, the facts and the
+    /// history are the nothing the factory does not set, and the label, the lines and the title are what the caller
+    /// named. A neutral tile is one the browser cannot ask, or one the dashboard has not probed.</summary>
+    [Fact]
+    public void TheNeutralFactoryNamesItsShapeInsteadOfAPositionalList()
+    {
+        var lines = new[] { new RuntimeTileLine("not probed", RuntimeLineTone.Muted) };
+
+        var tile = RuntimeTile.Neutral("db_orders", "Not probed", lines, "the database is not probed");
+
+        Assert.Equal("db_orders", tile.Alias);
+        Assert.Equal("neutral", tile.State);
+        Assert.Equal("Not probed", tile.Label);
+        Assert.Null(tile.Facts);
+        Assert.Same(lines, tile.Lines);
+        Assert.Null(tile.History);
+        Assert.Equal("the database is not probed", tile.Title);
+        Assert.Null(tile.Link);
+        Assert.Null(tile.NameLink);
+        Assert.Null(tile.Deployment);
+
+        Assert.Equal(tile, new RuntimeTile("db_orders", "neutral", "Not probed", null, lines, null, "the database is not probed"));
+    }
+
+    /// <summary>The <c>Reachable</c> factory is the passing-check shape: the state is the healthy word, the label is
+    /// the badge word <c>Reachable</c>, the lines are the one line the caller named, the history is nothing, and the
+    /// facts are what the caller had. A reachable tile is one the health check reached and it answered.</summary>
+    [Fact]
+    public void TheReachableFactoryNamesItsShapeInsteadOfAPositionalList()
+    {
+        var line = new RuntimeTileLine("the check reached the box", RuntimeLineTone.Muted);
+
+        var tile = RuntimeTile.Reachable("web_app", line, "200 · 12 ms", "the web app answered the check");
+
+        Assert.Equal("web_app", tile.Alias);
+        Assert.Equal("healthy", tile.State);
+        Assert.Equal("Reachable", tile.Label);
+        Assert.Equal("200 · 12 ms", tile.Facts);
+        Assert.Single(tile.Lines);
+        Assert.Same(line, tile.Lines[0]);
+        Assert.Null(tile.History);
+        Assert.Equal("the web app answered the check", tile.Title);
+        Assert.Null(tile.Link);
+        Assert.Null(tile.NameLink);
+        Assert.Null(tile.Deployment);
+
+        // The factory's lines are a list of the one line handed in: the line is the very instance, and the list
+        // holds nothing else. A second tile made by the positional constructor with the same parts is one tile
+        // only while it is handed the very same list - the parts that are lists are weighed as lists, not entries.
+        var sameLines = tile.Lines;
+        Assert.Same(line, sameLines[0]);
+        Assert.Equal(tile, new RuntimeTile("web_app", "healthy", "Reachable", "200 · 12 ms", sameLines, null, "the web app answered the check"));
+    }
+
     // ---------------------------------------------------------------------- the surface of every record
 
     /// <summary>The declared shape of one record of the payload - a row of the table below, not the surface
@@ -1260,7 +1342,7 @@ public class RuntimePayloadEdgeCaseTests
             ["Alias", "State", "Label", "Facts", "Lines", "History", "Title", "Link", "NameLink", "Deployment"],
             ["Link", "NameLink", "Deployment"],
             ["Facts", "History", "Link", "NameLink", "Deployment"],
-            []),
+            ["Checked", "Neutral", "Reachable"]),
         new(
             typeof(RuntimeTileLine),
             ["Text", "Tone", "Parts", "Trend", "Marks"],

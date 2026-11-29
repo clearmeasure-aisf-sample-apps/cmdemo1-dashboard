@@ -340,7 +340,7 @@ public static class RuntimePayloadBuilder
             }
 
             var title = why.Length > 0 ? $"{node.Name}: {why}\n{words.Title}" : $"{node.Name}\n{words.Title}";
-            return new RuntimeTile(node.Alias, TileState.Neutral.Word(), words.Label, null, [new RuntimeTileLine(words.Line, words.Tone)], null, title);
+            return RuntimeTile.Neutral(node.Alias, words.Label, [new RuntimeTileLine(words.Line, words.Tone)], title);
         }
     }
 
@@ -459,7 +459,7 @@ public static class RuntimePayloadBuilder
             title = $"{title}\n{HourlyCheckText.Title(reports, moment, ctx.Zone)}";
         }
 
-        return new RuntimeTile(node.Alias, RuntimeStateMapping.StateOf(status.State), ContainerAppText.Label(status.State), ContainerAppText.Facts(status), lines, null, title);
+        return RuntimeTile.Checked(node.Alias, RuntimeStateMapping.StateOf(status.State), ContainerAppText.Label(status.State), ContainerAppText.Facts(status), lines, null, title);
     }
 
     /// <summary>What the page's probes last saw of each container app, by the node's alias.</summary>
@@ -483,7 +483,7 @@ public static class RuntimePayloadBuilder
     }
 
     internal static RuntimeTile NeutralTile(RuntimeNode node, string label, string line, string title) =>
-        new(node.Alias, TileState.Neutral.Word(), label, null, line.Length > 0 ? [new RuntimeTileLine(line, RuntimeLineTone.Muted)] : [], null, title);
+        RuntimeTile.Neutral(node.Alias, label, line.Length > 0 ? [new RuntimeTileLine(line, RuntimeLineTone.Muted)] : [], title);
 
     /// <summary>A node this page does not check: neutral, labelled <see cref="NotProbed"/>.</summary>
     internal static RuntimeTile NotProbedTile(RuntimeNode node, string line, string title) =>
@@ -513,7 +513,7 @@ public static class RuntimePayloadBuilder
     {
         // The label is the dashboard's pending badge word, owned by HealthClassifier; the lowercase state word
         // "checking" is a different word, at the JSON boundary, from TileState.Checking.Word().
-        return new(node.Alias, TileState.Checking.Word(), HealthClassifier.CheckingWord, null, [new RuntimeTileLine("waiting for the health checks", RuntimeLineTone.Muted)], null, $"{node.Name}: waiting for the health checks of the {users} that use it.");
+        return RuntimeTile.Checked(node.Alias, TileState.Checking.Word(), HealthClassifier.CheckingWord, null, [new RuntimeTileLine("waiting for the health checks", RuntimeLineTone.Muted)], null, $"{node.Name}: waiting for the health checks of the {users} that use it.");
     }
 
     /// <summary>

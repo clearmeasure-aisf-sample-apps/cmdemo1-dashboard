@@ -66,7 +66,7 @@ internal static class RuntimeFrontDoorTiles
             _ => HistoryText.ResultFacts(last, RuntimePayloadBuilder.PartSeparator),
         };
 
-        return new RuntimeTile(
+        return RuntimeTile.Checked(
             node.Alias,
             RuntimeStateMapping.StateOf(target.State),
             HealthClassifier.Label(target.State),

@@ -33,20 +33,9 @@ public class ClusterMonitorCoresUnitTests
     [Fact]
     public void TheClusterMonitorSourceDoesNotSpellTheCoresWordByHand()
     {
-        var source = File.ReadAllText(Path.Combine(RepoRoot(), "src", "Dashboard", "Cluster", "ClusterMonitor.cs"));
+        var source = File.ReadAllText(Path.Combine(TestPaths.RepoRoot(), "src", "Dashboard", "Cluster", "ClusterMonitor.cs"));
 
         Assert.DoesNotContain("\" cores\"", source, StringComparison.Ordinal);
         Assert.Contains("ClusterText.CoresUnit", source, StringComparison.Ordinal);
-    }
-
-    private static string RepoRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Dashboard.sln")))
-        {
-            directory = directory.Parent;
-        }
-
-        return directory?.FullName ?? throw new InvalidOperationException("Dashboard.sln not found above the test output.");
     }
 }

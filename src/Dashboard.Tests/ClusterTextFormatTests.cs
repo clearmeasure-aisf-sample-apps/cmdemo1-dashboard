@@ -44,7 +44,7 @@ public class ClusterTextFormatTests
     [Fact]
     public void TheNamedFormatsAndUnitsAreDeclaredInTheSource()
     {
-        var source = File.ReadAllText(Path.Combine(RepoRoot(), "src", "Dashboard", "Cluster", "ClusterText.cs"));
+        var source = File.ReadAllText(Path.Combine(TestPaths.RepoRoot(), "src", "Dashboard", "Cluster", "ClusterText.cs"));
 
         Assert.Contains("private const string WholeFormat", source, StringComparison.Ordinal);
         Assert.Contains("private const string GibibyteFormat", source, StringComparison.Ordinal);
@@ -52,7 +52,7 @@ public class ClusterTextFormatTests
         Assert.Contains("private const string MebibyteUnit", source, StringComparison.Ordinal);
         Assert.Contains("private const string KibibyteUnit", source, StringComparison.Ordinal);
 
-        var shares = File.ReadAllText(Path.Combine(RepoRoot(), "src", "Dashboard", "Shares.cs"));
+        var shares = File.ReadAllText(Path.Combine(TestPaths.RepoRoot(), "src", "Dashboard", "Shares.cs"));
         Assert.Contains("internal const string PercentSign", shares, StringComparison.Ordinal);
         Assert.Contains("Shares.WholePercent(percent)", source, StringComparison.Ordinal);
         Assert.DoesNotContain("\" %\"", source, StringComparison.Ordinal);
@@ -76,20 +76,9 @@ public class ClusterTextFormatTests
     [Fact]
     public void TheBinaryStepIsNamedAndTheChainIsBuiltFromIt()
     {
-        var source = File.ReadAllText(Path.Combine(RepoRoot(), "src", "Dashboard", "Cluster", "ClusterText.cs"));
+        var source = File.ReadAllText(Path.Combine(TestPaths.RepoRoot(), "src", "Dashboard", "Cluster", "ClusterText.cs"));
 
         Assert.Contains("private const double BinaryStep", source, StringComparison.Ordinal);
         Assert.DoesNotContain("* 1024", source, StringComparison.Ordinal);
-    }
-
-    private static string RepoRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Dashboard.sln")))
-        {
-            directory = directory.Parent;
-        }
-
-        return directory?.FullName ?? throw new InvalidOperationException("Dashboard.sln not found above the test output.");
     }
 }

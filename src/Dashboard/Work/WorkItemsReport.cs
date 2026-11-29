@@ -608,6 +608,27 @@ public sealed record WorkPullRequest(int? Number, Uri? Url, string? State, DateT
 
     /// <summary>The word the page shows when the checks are still pending.</summary>
     public const string PendingChecks = "pending";
+    /// <summary>The field the file uses for the checks object or flat word.</summary>
+    private const string ChecksField = "checks";
+
+    /// <summary>The field the file uses for when the pull request merged.</summary>
+    private const string MergedAtField = "mergedAt";
+
+    /// <summary>The field the file uses for the commit the pull request merged as.</summary>
+    private const string MergeShaField = "mergeSha";
+
+    /// <summary>The field the checks object uses for its answer, first in the lookup.</summary>
+    private const string ChecksResultField = "result";
+
+    /// <summary>The field the checks object uses for its answer, last in the lookup.</summary>
+    private const string ChecksConclusionField = "conclusion";
+
+    /// <summary>The flat field beside <see cref="ChecksField"/> that carries the checks word.</summary>
+    private const string FlatChecksResultField = "checksResult";
+
+    /// <summary>The flat field beside <see cref="ChecksField"/> that carries the checks page.</summary>
+    private const string FlatChecksUrlField = "checksUrl";
+
     internal static WorkPullRequest? Read(JsonElement element)
     {
         if (element.ValueKind != JsonValueKind.Object)
@@ -620,25 +641,22 @@ public sealed record WorkPullRequest(int? Number, Uri? Url, string? State, DateT
             JsonRead.Count(element, WorkItemIdentity.NumberWord),
             JsonRead.Address(element, WorkItemIdentity.UrlWord),
             JsonRead.Text(element, WorkItemIdentity.StateWord),
-            JsonRead.Time(element, "mergedAt"),
-            JsonRead.Text(element, "mergeSha"),
+            JsonRead.Time(element, MergedAtField),
+            JsonRead.Text(element, MergeShaField),
             checks,
             checksUrl);
         return ReadParts.Said(pull.Number, pull.Url, pull.State, checks, checksUrl) ? pull : null;
     }
 
-    /// <summary>The field the file uses for the checks object or flat word.</summary>
-    private const string ChecksField = "checks";
-
     private static (string? Result, Uri? Url) ChecksOf(JsonElement element)
     {
         if (JsonRead.Section(element, ChecksField) is { } section)
         {
-            var word = JsonRead.Text(section, "result") ?? JsonRead.Text(section, WorkItemIdentity.StateWord) ?? JsonRead.Text(section, "conclusion");
+            var word = JsonRead.Text(section, ChecksResultField) ?? JsonRead.Text(section, WorkItemIdentity.StateWord) ?? JsonRead.Text(section, ChecksConclusionField);
             return (CheckWord(word), JsonRead.Address(section, WorkItemIdentity.UrlWord));
         }
 
-        return (CheckWord(JsonRead.Text(element, ChecksField) ?? JsonRead.Text(element, "checksResult")), JsonRead.Address(element, "checksUrl"));
+        return (CheckWord(JsonRead.Text(element, ChecksField) ?? JsonRead.Text(element, FlatChecksResultField)), JsonRead.Address(element, FlatChecksUrlField));
     }
 
     private static string? CheckWord(string? word) => word?.ToLowerInvariant() switch

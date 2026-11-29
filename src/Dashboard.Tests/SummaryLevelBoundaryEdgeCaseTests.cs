@@ -3,24 +3,9 @@ using System.Globalization;
 namespace Dashboard.Tests;
 
 /// <summary>
-/// The boundary, null/empty and fixed-value tests left open for <see cref="SummaryLevel" />, the four words the header
-/// weighs what it has checked against, declared in <c>src/Dashboard/Health/HealthSummary.cs</c>.
-/// <para>
-/// <see cref="SummaryLevelEdgeCaseTests" /> already holds the enum's own edge cases - and holds them under the name
-/// this issue asked for, so what is left over is set down under a name of its own rather than over that file, whose
-/// every test stands; the precedent is <see cref="DeploymentBoundaryEdgeCaseTests" />, set down the same way over
-/// <see cref="DeploymentEdgeCaseTests" />. Pinned there, and not pinned again here: the four levels as the numbers 0 to
-/// 3, their names, the order they are declared in, the <see cref="int" /> underneath them and the fact that they are no
-/// set; the unset level being <see cref="SummaryLevel.Empty" />; nothing outside the four being no level and saying its
-/// own number; the text that is a level and the text that is not, through <c>Enum.TryParse</c> and <c>Enum.Parse</c>;
-/// and the level of the eight exact count triples, the adding-up ones and the one triple that cannot.
-/// <see cref="HealthSummaryTests" /> pins the level and the words of the counts a round really brings;
-/// <see cref="HealthSummaryEdgeCaseTests" /> pins the words of counts that cannot be - the empty reading taken on the
-/// total alone among them - and the difference subtracted at the ends of <see cref="int" />, but never the level those
-/// counts fall on.
-/// </para>
-/// <para>
-/// Left open by all of that, and pinned here: the four levels as values - how every one of them compares with every
+/// The boundary, null/empty and fixed-value tests of <see cref="SummaryLevel" />, the four words the header
+/// weighs what it has checked against, declared in <c>src/Dashboard/Health/HealthSummary.cs</c>: the four levels as
+/// values - how every one of them compares with every
 /// other and with nothing at all, how they sort, that they stand apart from one another as keys and from the numbers and
 /// from the node's states that share their numbers, and how each one hashes; the words each level says of itself when
 /// asked how - named, numbered, or in eight hexadecimal digits which come capital whatever the case of the ask, and the
@@ -28,8 +13,9 @@ namespace Dashboard.Tests;
 /// added, and-ed, or-ed and negated as, which is nothing but the numbers under them; what the framework turns a level
 /// into - an <see cref="int" />, a <see cref="TypeCode" />, a word, and a boolean no level except the first says true to;
 /// a level that is nothing at all, which says no word and defaults to the reading of a topology with no endpoint in it;
-/// and the level a summary falls to at the counts no round ever brings, where a total of nothing outranks a problem and a
-/// pending check, a total of less than nothing is a total that is not zero, and both of the level's asks are strict.
+/// and the level a summary falls to at the counts no round ever brings that the factory still takes - where a total of
+/// nothing outranks a problem and a pending check, and both of the level's asks are strict - and the counts a round could
+/// never produce refused before they get a level, each naming the argument it cannot hold.
 /// </para>
 /// <para>
 /// Nothing here reaches the network and nothing asks a clock what time it is: every level, count, format and culture
@@ -413,58 +399,94 @@ public class SummaryLevelBoundaryEdgeCaseTests
 
     // ----- the level a summary falls to at the counts no round brings
 
-    /// <summary>The level a summary falls to at counts no round ever brings, which is all that is left of the four's
-    /// boundaries: a total of nothing is read first and outranks a difference of two and a pending check alike, the
-    /// ends of <see cref="int" /> among them; a total of less than nothing is a total that is not zero, so it is weighed
-    /// as a problem, as a pending check or as everything healthy on the difference alone; and both asks are strict, so a
-    /// difference of nothing is no problem and a pending count of nothing is no check still owed.</summary>
+    /// <summary>The level a summary falls to at the counts no round ever brings that the factory still takes, which
+    /// is all that is left of the four's boundaries: a total of nothing is read first, and the only total of nothing the
+    /// factory takes is one with nothing behind it; both asks are strict, so a difference of nothing is no problem
+    /// and a pending count of nothing is no check still owed; and the ends of <see cref="int" /> stand within the total
+    /// the round counted. The counts a round could never produce - a total of less than nothing, a difference that would
+    /// go negative, a part overrunning the total - are refused before they get a level: see
+    /// <see cref="TheLevelIsRefusedBeforeItFallsWhenTheCountsCouldNeverHaveCounted" />.</summary>
     [Theory]
-    // The empty topology reads the total and nothing else, even where the two counts behind it make a problem.
-    [InlineData(0, -1, -1, SummaryLevel.Empty)]
-    [InlineData(0, 0, 1, SummaryLevel.Empty)]
-    [InlineData(0, 1, 0, SummaryLevel.Empty)]
-    [InlineData(0, 0, int.MinValue, SummaryLevel.Empty)]
-    [InlineData(0, int.MaxValue, int.MaxValue, SummaryLevel.Empty)]
-    // A total of less than nothing is not a total of nothing: the difference and the pending count decide it.
-    [InlineData(-1, 0, 0, SummaryLevel.AllHealthy)]
-    [InlineData(-1, -1, 0, SummaryLevel.AllHealthy)]
-    [InlineData(-1, 0, 2, SummaryLevel.Pending)]
-    [InlineData(-1, 0, -2, SummaryLevel.Problems)]
+    // The only empty topology the factory takes is one with nothing behind it.
+    [InlineData(0, 0, 0, SummaryLevel.Empty)]
     // Both asks are strict: a difference of nothing is no problem, and no pending count is no check owed.
     [InlineData(5, 5, 0, SummaryLevel.AllHealthy)]
     [InlineData(5, 4, 1, SummaryLevel.Pending)]
     [InlineData(5, 4, 0, SummaryLevel.Problems)]
-    [InlineData(5, 5, 5, SummaryLevel.Pending)]
-    // The ends of int, whose words HealthSummaryEdgeCaseTests pins and whose level nobody did.
+    // The ends of int: the whole topology healthy, and a problem counted out of a total of one.
     [InlineData(int.MaxValue, int.MaxValue, 0, SummaryLevel.AllHealthy)]
-    [InlineData(int.MinValue, 0, 1, SummaryLevel.Problems)]
-    [InlineData(1, int.MaxValue, int.MaxValue, SummaryLevel.Problems)]
+    [InlineData(1, 0, 0, SummaryLevel.Problems)]
     public void TheLevelFallsOnTheCountsAndNotOnWhatTheyCouldEverHaveCounted(
         int total,
         int healthy,
         int pending,
         SummaryLevel expected)
     {
-        Assert.Equal(expected, new HealthSummary(total, healthy, pending).Level);
+        Assert.Equal(expected, HealthSummary.Of(total, healthy, pending).Level);
     }
 
-    /// <summary>However the three counts stand, the level that falls out of them is one of the four: swept over the
-    /// ends of <see cref="int" /> and the numbers about them - 343 triples, every one of them a level a page could be
-    /// asked to say - no counts land outside the vocabulary, whatever they make of the difference.</summary>
+    /// <summary>The counts a round could never produce are refused before they get a level, and the refusal names the
+    /// argument that is not a count a round could have counted out: a total of nothing cannot carry a companion of any
+    /// kind, a total of less than nothing is no total at all, a difference that would go negative is no difference, and
+    /// the ends of <see cref="int" /> whose healthy or pending count overruns the total are refused the same way. The
+    /// exception is the out-of-range one and nothing else, and its parameter name is the argument the factory
+    /// cannot hold.</summary>
+    [Theory]
+    // A total of nothing cannot carry a companion of any kind.
+    [InlineData(0, -1, -1, "healthy")]
+    [InlineData(0, 0, 1, "pending")]
+    [InlineData(0, 1, 0, "pending")]
+    [InlineData(0, 0, int.MinValue, "pending")]
+    [InlineData(0, int.MaxValue, int.MaxValue, "pending")]
+    // A total of less than nothing is no total at all.
+    [InlineData(-1, 0, 0, "total")]
+    [InlineData(-1, -1, 0, "total")]
+    [InlineData(-1, 0, 2, "total")]
+    [InlineData(-1, 0, -2, "total")]
+    // A difference that would go negative, and the ends of int whose parts overrun the total.
+    [InlineData(5, 5, 5, "pending")]
+    [InlineData(int.MinValue, 0, 1, "total")]
+    [InlineData(1, int.MaxValue, int.MaxValue, "pending")]
+    public void TheLevelIsRefusedBeforeItFallsWhenTheCountsCouldNeverHaveCounted(
+        int total,
+        int healthy,
+        int pending,
+        string paramName)
+    {
+        var fault = Assert.Throws<ArgumentOutOfRangeException>(() => HealthSummary.Of(total, healthy, pending));
+
+        Assert.Equal(paramName, fault.ParamName);
+    }
+
+    /// <summary>However the three counts stand - as long as they are counts a round could have counted out, swept over
+    /// the ends of <see cref="int" /> and the numbers about them - the level that falls out of them is one of the four:
+    /// no counts that pass the factory land outside the vocabulary, and every one of the four is reached. The
+    /// counts that do not pass the factory are refused before they get a level: see
+    /// <see cref="TheLevelIsRefusedBeforeItFallsWhenTheCountsCouldNeverHaveCounted" />.</summary>
     [Fact]
     public void EveryThreeCountsFallOnOneOfTheFourLevels()
     {
-        int[] edges = [int.MinValue, -2, -1, 0, 1, 2, int.MaxValue];
+        int[] totals = [0, 1, 2, int.MaxValue];
         var four = Enum.GetValues<SummaryLevel>();
         var seen = new HashSet<SummaryLevel>();
 
-        foreach (var total in edges)
+        foreach (var total in totals)
         {
-            foreach (var healthy in edges)
+            foreach (var healthy in new[] { 0, 1, 2, total })
             {
-                foreach (var pending in edges)
+                if (healthy > total)
                 {
-                    var level = new HealthSummary(total, healthy, pending).Level;
+                    continue;
+                }
+
+                foreach (var pending in new[] { 0, 1, 2, total - healthy })
+                {
+                    if (pending > total - healthy)
+                    {
+                        continue;
+                    }
+
+                    var level = HealthSummary.Of(total, healthy, pending).Level;
 
                     Assert.Contains(level, four);
                     seen.Add(level);

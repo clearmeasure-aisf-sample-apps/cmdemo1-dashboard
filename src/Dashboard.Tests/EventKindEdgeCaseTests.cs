@@ -18,17 +18,12 @@ public class EventKindEdgeCaseTests
     // ----- The eight kinds, as the numbers they are -----
 
     /// <summary>The eight kinds in the order the enum declares them, on the numbers 0 to 7, of an <see cref="int" />
-    /// underneath.</summary>
+    /// underneath: the whole-vocabulary claim - the values, the numbers, the names, the <see cref="int" /> underneath
+    /// and no set - is handed to the shared helper, which says it once for the house's enums.</summary>
     [Fact]
     public void TheEightEventKindsAreTheWholeVocabularyInTheirDeclaredOrder()
     {
-        Assert.Equal(
-            ["Health", "HealthCheck", "Restart", "Version", "Serving", "Pinned", "Traffic", "Cluster"],
-            EnumVocabulary<EventKind>.Names);
-        Assert.Equal([0, 1, 2, 3, 4, 5, 6, 7], EnumVocabulary<EventKind>.Numbers);
-        Assert.Equal(8, EnumVocabulary<EventKind>.Count);
-        Assert.Equal(typeof(int), EnumVocabulary<EventKind>.UnderlyingType);
-        Assert.False(EnumVocabulary<EventKind>.IsFlags);
+        EnumVocabulary.AssertDeclared<EventKind>([EventKind.Health, EventKind.HealthCheck, EventKind.Restart, EventKind.Version, EventKind.Serving, EventKind.Pinned, EventKind.Traffic, EventKind.Cluster], [0, 1, 2, 3, 4, 5, 6, 7], ["Health", "HealthCheck", "Restart", "Version", "Serving", "Pinned", "Traffic", "Cluster"]);
     }
 
     /// <summary>Each kind on its own number and its own word, both ways round.</summary>
@@ -55,10 +50,10 @@ public class EventKindEdgeCaseTests
     [Fact]
     public void AnUnsetEventKindIsHealthAndNothingOutsideTheEightIsAKind()
     {
-        var outside = EnumVocabulary<EventKind>.OutsideOf(8);
+        var outside = EnumVocabulary.OutsideOf<EventKind>(8);
 
         Assert.Equal(EventKind.Health, default);
-        Assert.Equal(EventKind.Health, EnumVocabulary<EventKind>.Of(0));
+        Assert.Equal(EventKind.Health, EnumVocabulary.Of<EventKind>(0));
 
         Assert.True(Enum.IsDefined(EventKind.Health));
         Assert.True(Enum.IsDefined(EventKind.Cluster));
@@ -119,49 +114,33 @@ public class EventKindEdgeCaseTests
 
     // ----- Text that is or is not a kind -----
 
-    /// <summary>Text that names a kind in the enum's case, surrounding spaces walked past, or holds its number is
-    /// that kind; <c>Health</c> is read whole and never as the start of <c>HealthCheck</c>.</summary>
+    /// <summary>Text that names a kind in the enum's case, its surrounding spaces walked past, is that kind -
+    /// <c>Health</c> is read whole and never as the start of <c>HealthCheck</c> - and text that is no kind is
+    /// refused: the empty string, a blank of spaces or of a tab, a name in another case, a name with something
+    /// behind it, a fraction, a hexadecimal, a near-word - and a refused parse leaves its answer standing on
+    /// <see cref="EventKind.Health" />, the first of the eight. The names and the refusals are handed to the shared
+    /// helper, which says them once for the house's enums; <see langword="null" /> is no text at all, and it is the
+    /// parse that throws on it, pinned below.</summary>
+    [Fact]
+    public void AnEventKindTextIsTheKindItNamesOrTheRefusalsAreRefused()
+    {
+        EnumVocabulary.AssertTextOf<EventKind>(
+            ["Health", "HealthCheck", "Restart", "Version", "Serving", "Pinned", "Traffic", "Cluster"],
+            ["", " ", "\t", "health", "CLUSTER", "Health Check", "HealthChecks", "Restart!", "3.0", "0x3", "Deployment"]);
+    }
+
+    /// <summary>Text that holds a kind's number is that kind - a name is read whole, and a number with a cipher in
+    /// front of it is still the small number it says.</summary>
     [Theory]
-    [InlineData("Health", EventKind.Health)]
-    [InlineData("HealthCheck", EventKind.HealthCheck)]
-    [InlineData("Restart", EventKind.Restart)]
-    [InlineData("Version", EventKind.Version)]
-    [InlineData("Serving", EventKind.Serving)]
-    [InlineData("Pinned", EventKind.Pinned)]
-    [InlineData("Traffic", EventKind.Traffic)]
-    [InlineData("Cluster", EventKind.Cluster)]
-    [InlineData("  Cluster  ", EventKind.Cluster)]
     [InlineData("0", EventKind.Health)]
     [InlineData("7", EventKind.Cluster)]
     [InlineData("01", EventKind.HealthCheck)]
-    public void AnEventKindTextIsTheKindItNamesOrTheKindItNumbers(string text, EventKind expected)
+    public void AnEventKindNumberTextIsTheKindItNumbers(string text, EventKind expected)
     {
         Assert.True(Enum.TryParse<EventKind>(text, out var kind));
         Assert.Equal(expected, kind);
         Assert.True(Enum.IsDefined(kind));
         Assert.Equal(expected, Enum.Parse<EventKind>(text));
-    }
-
-    /// <summary>Text that is no kind is refused - null, empty, blank, another case, a name with something behind it,
-    /// a fraction, a hexadecimal, a near-word - and a refused parse leaves <c>Health</c> behind.</summary>
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData(" ")]
-    [InlineData("\t")]
-    [InlineData("health")]
-    [InlineData("CLUSTER")]
-    [InlineData("Health Check")]
-    [InlineData("HealthChecks")]
-    [InlineData("Restart!")]
-    [InlineData("3.0")]
-    [InlineData("0x3")]
-    [InlineData("Deployment")]
-    public void TextThatIsNoEventKindIsRefusedAndLeavesHealthBehind(string? text)
-    {
-        Assert.False(Enum.TryParse<EventKind>(text, out var kind));
-        Assert.Equal(EventKind.Health, kind);
-        Assert.False(Enum.TryParse<EventKind>(text, ignoreCase: false, out _));
     }
 
     /// <summary><c>Enum.Parse</c> says what is wrong with text that is no kind: null is no text at all, the empty

@@ -15,17 +15,60 @@ public enum SummaryLevel
     Problems,
 }
 
-/// <summary>The counts behind the header: every tile counts as one node (Front Door endpoints and web apps).</summary>
-public sealed record HealthSummary(int Total, int Healthy, int Pending)
+/// <summary>
+/// The counts behind the header: every tile counts as one node (Front Door endpoints and web apps). <see cref="Of" />
+/// is the only public way to build a <see cref="HealthSummary" />, and it refuses the counts a round of probes could
+/// never produce, so <see cref="NotHealthy" /> is always in [0, Total].
+/// </summary>
+public sealed record HealthSummary
 {
+    public int Total { get; }
+
+    public int Healthy { get; }
+
+    public int Pending { get; }
+
     /// <summary>The summary before anything is counted: no node at all, so its level is <see cref="SummaryLevel.Empty" />.</summary>
     public static HealthSummary Empty { get; } = new(0, 0, 0);
+
+    /// <summary>
+    /// The only public way to build a <see cref="HealthSummary" /> from the three counts: it refuses the counts a round
+    /// of probes could never produce, so <see cref="NotHealthy" /> is always in [0, Total].
+    /// </summary>
+    public static HealthSummary Of(int total, int healthy, int pending)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(total, nameof(total));
+        ArgumentOutOfRangeException.ThrowIfNegative(healthy, nameof(healthy));
+        ArgumentOutOfRangeException.ThrowIfNegative(pending, nameof(pending));
+
+        if (healthy > total || pending > total - healthy)
+        {
+            throw new ArgumentOutOfRangeException(nameof(pending));
+        }
+
+        return new HealthSummary(total, healthy, pending);
+    }
+
+    private HealthSummary(int total, int healthy, int pending)
+    {
+        Total = total;
+        Healthy = healthy;
+        Pending = pending;
+    }
+
+    public void Deconstruct(out int total, out int healthy, out int pending)
+    {
+        total = Total;
+        healthy = Healthy;
+        pending = Pending;
+    }
 
     public int NotHealthy => NotHealthyOf(Total, Healthy, Pending);
 
     /// <summary>
     /// The not-healthy count is whatever is neither healthy nor pending: <paramref name="total" /> minus the healthy
-    /// and the pending. Counts that do not add up are kept as given, so the result may be negative.
+    /// and the pending. The constructor refuses the counts a round of probes could never produce, so NotHealthy is
+    /// always in [0, Total].
     /// </summary>
     internal static int NotHealthyOf(int total, int healthy, int pending) => total - healthy - pending;
 
@@ -46,14 +89,11 @@ public sealed record HealthSummary(int Total, int Healthy, int Pending)
     public static HealthSummary Of(IEnumerable<HealthState> states)
     {
         ArgumentNullException.ThrowIfNull(states);
-        int total = 0, healthy = 0, pending = 0;
-        foreach (var state in states)
-        {
-            total++;
-            healthy += state == HealthState.Healthy ? 1 : 0;
-            pending += state == HealthState.Pending ? 1 : 0;
-        }
+        var walked = states.ToList();
 
-        return new HealthSummary(total, healthy, pending);
+        return new HealthSummary(
+            walked.Count,
+            walked.Count(state => state == HealthState.Healthy),
+            walked.Count(state => state == HealthState.Pending));
     }
 }

@@ -35,11 +35,11 @@ public class WorkAudienceEdgeCaseTests
     [Fact]
     public void TheThreeAudiencesAreTheWholeVocabularyInTheirDeclaredOrder()
     {
-        Assert.Equal(Words, EnumVocabulary<WorkAudience>.Names);
-        Assert.Equal([0, 1, 2], EnumVocabulary<WorkAudience>.Numbers);
-        Assert.Equal(3, EnumVocabulary<WorkAudience>.Count);
-        Assert.Equal(typeof(int), EnumVocabulary<WorkAudience>.UnderlyingType);
-        Assert.False(EnumVocabulary<WorkAudience>.IsFlags);
+        Assert.Equal(Words, EnumVocabulary.Names<WorkAudience>());
+        Assert.Equal([0, 1, 2], EnumVocabulary.Numbers<WorkAudience>());
+        Assert.Equal(3, EnumVocabulary.Count<WorkAudience>());
+        Assert.Equal(typeof(int), EnumVocabulary.UnderlyingType<WorkAudience>());
+        Assert.False(EnumVocabulary.IsFlags<WorkAudience>());
     }
 
     /// <summary>Each audience on its own number and its own word, both ways round: the number is the one the name
@@ -65,10 +65,10 @@ public class WorkAudienceEdgeCaseTests
     [Fact]
     public void AnUnsetAudienceIsAllAndNothingOutsideTheThreeIsAnAudience()
     {
-        var outside = EnumVocabulary<WorkAudience>.OutsideOf(3);
+        var outside = EnumVocabulary.OutsideOf<WorkAudience>(3);
 
         Assert.Equal(WorkAudience.All, default);
-        Assert.Equal(WorkAudience.All, EnumVocabulary<WorkAudience>.Of(0));
+        Assert.Equal(WorkAudience.All, EnumVocabulary.Of<WorkAudience>(0));
 
         Assert.True(Enum.IsDefined(WorkAudience.All));
         Assert.True(Enum.IsDefined(WorkAudience.Team));
@@ -237,15 +237,15 @@ public class WorkAudienceEdgeCaseTests
 
         // The only instance member an audience carries of its own is the storage the compiler gives every value
         // type: the <c>int</c> the enum is of, and nothing else.
-        var instance = EnumVocabulary<WorkAudience>.InstanceMembers;
+        var instance = EnumVocabulary.InstanceMembers<WorkAudience>();
         Assert.Single(instance);
         Assert.Equal("value__", instance[0].Name);
         Assert.Equal(typeof(int), Assert.IsAssignableFrom<FieldInfo>(instance[0]).FieldType);
 
-        var fields = EnumVocabulary<WorkAudience>.Literals;
+        var fields = EnumVocabulary.Literals<WorkAudience>();
 
         Assert.Equal(Words, fields.Select(field => field.Name));
-        Assert.Equal([0, 1, 2], EnumVocabulary<WorkAudience>.LiteralNumbers);
+        Assert.Equal([0, 1, 2], EnumVocabulary.LiteralNumbers<WorkAudience>());
         Assert.All(fields, field =>
         {
             Assert.Equal(type, field.FieldType);

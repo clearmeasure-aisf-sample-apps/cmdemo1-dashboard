@@ -6,19 +6,57 @@ namespace Dashboard.Cluster;
 public sealed record PodRow(ClusterPod Pod, PodState State);
 
 /// <summary>
+/// A running count kept in a checked <see cref="int" />: each <see cref="Add" /> adds its addend, the overflow latches
+/// the moment the count goes past an <see cref="int" />, and the count read after the latch throws, as a checked
+/// <c>Sum</c> does.
+/// </summary>
+public readonly struct CheckedInt
+{
+    private readonly int value;
+    private readonly bool overflowed;
+
+    public CheckedInt()
+    {
+    }
+
+    private CheckedInt(int value, bool overflowed)
+    {
+        this.value = value;
+        this.overflowed = overflowed;
+    }
+
+    /// <summary>The count, as an <see cref="int" />.</summary>
+    /// <exception cref="OverflowException">The count went past an <see cref="int" /> on the way.</exception>
+    public int Value => overflowed
+        ? throw new OverflowException("The restarts of the rows add up to more than an int holds.")
+        : value;
+
+    /// <summary>The count with <paramref name="addend" /> added; once the overflow latches, it stays latched.</summary>
+    public CheckedInt Add(int addend)
+    {
+        if (overflowed)
+        {
+            return this;
+        }
+        var sum = (long)value + addend;
+        return new CheckedInt((int)sum, sum is > int.MaxValue or < int.MinValue);
+    }
+}
+
+/// <summary>
 /// The rows of a namespace's table counted in one walk: how many are in each state, the restarts they carry and the
 /// CPU and memory they use. Every count and sum of a <see cref="NamespaceGroup" /> is read off one of these, so the
 /// four counts come from one <c>switch</c> and cannot fall out of step with one another.
 /// </summary>
 public sealed class PodTally
 {
-    private readonly int restarts;
-    private readonly bool restartsPastAnInt;
+    private readonly CheckedInt restarts;
 
     /// <summary>Walks <paramref name="rows" /> once.</summary>
     public PodTally(IEnumerable<PodRow> rows)
     {
         ArgumentNullException.ThrowIfNull(rows);
+        var running = new CheckedInt();
         foreach (var row in rows)
         {
             Rows++;
@@ -30,17 +68,12 @@ public sealed class PodTally
                 case PodState.Finished: Finished++; break;
             }
 
-            // A checked sum: past an int on the way is past it for good, as Enumerable.Sum would throw there.
-            if (!restartsPastAnInt)
-            {
-                var sum = (long)restarts + row.Pod.Restarts;
-                restartsPastAnInt = sum is > int.MaxValue or < int.MinValue;
-                restarts = (int)sum;
-            }
+            running = running.Add(row.Pod.Restarts);
 
             CpuUsage = Sums.Add(CpuUsage, row.Pod.Cpu.Usage);
             MemoryUsage = Sums.Add(MemoryUsage, row.Pod.Memory.Usage);
         }
+        restarts = running;
     }
 
     /// <summary>Every row, whatever its state.</summary>
@@ -58,11 +91,9 @@ public sealed class PodTally
     /// <summary>The pods that count: every pod but the finished ones.</summary>
     public int Total => Rows - Finished;
 
-    /// <summary>The restarts of every row, counted in an <see cref="int" />.</summary>
+    /// <summary>The restarts of every row, counted in a checked <see cref="int" />.</summary>
     /// <exception cref="OverflowException">The count went past an <see cref="int" /> on the way.</exception>
-    public int Restarts => restartsPastAnInt
-        ? throw new OverflowException("The restarts of the rows add up to more than an int holds.")
-        : restarts;
+    public int Restarts => restarts.Value;
 
     /// <summary>The CPU the rows use, in millicores; null when none reports a usage.</summary>
     public double? CpuUsage { get; }
@@ -142,18 +173,28 @@ public sealed record ClusterGroups(IReadOnlyList<NamespaceGroup> Environments, I
         ArgumentNullException.ThrowIfNull(environments);
         var index = EnvironmentIndex.Of(environments);
         return new ClusterGroups(
-            [.. index.Named.Select(environment =>
-                status.Namespaces.FirstOrDefault(space => new KubernetesNamespace(environment.Namespace).Is(space.Name)) is { } space
-                    ? NamespaceGroup.Of(space, environment, asOf)
-                    : new NamespaceGroup(environment.Namespace!, environment, false, [], []))],
-            [.. status.Namespaces
-                .Where(space => !index.Namespaces.Contains(space.Name))
-                .OrderBy(space => space.Name, StringComparer.OrdinalIgnoreCase)
-                .Select(space => NamespaceGroup.Of(space, null, asOf))]);
+            Environments: EnvironmentsOf(status, index, asOf),
+            Platform: PlatformOf(status, index, asOf));
     }
+
+    private static IReadOnlyList<NamespaceGroup> EnvironmentsOf(ClusterStatus status, EnvironmentIndex index, DateTimeOffset asOf) =>
+        [.. index.Named.Select(environment => For(environment, status, asOf))];
+
+    private static NamespaceGroup For(EnvironmentInfo environment, ClusterStatus status, DateTimeOffset asOf) =>
+        status.Namespaces.FirstOrDefault(space => new KubernetesNamespace(environment.Namespace).Is(space.Name)) is { } space
+            ? NamespaceGroup.Of(space, environment, asOf)
+            : new(Name: environment.Namespace!, Environment: environment, Found: false, Pods: [], Volumes: []);
+
+    private static IReadOnlyList<NamespaceGroup> PlatformOf(ClusterStatus status, EnvironmentIndex index, DateTimeOffset asOf) =>
+        [.. status.Namespaces
+            .Where(space => !index.Namespaces.Contains(space.Name))
+            .OrderBy(space => space.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(space => NamespaceGroup.Of(space, null, asOf))];
 }
 
 /// <summary>The sums of the cluster card.</summary>
+/// <param name="NodesReady">The nodes that are ready.</param>
+/// <param name="Nodes">The nodes.</param>
 /// <param name="PodsReady">The pods that are ready.</param>
 /// <param name="Pods">The pods that count: every pod but the finished ones.</param>
 /// <param name="PodsFinished">The finished jobs.</param>
@@ -161,6 +202,7 @@ public sealed record ClusterGroups(IReadOnlyList<NamespaceGroup> Environments, I
 /// <param name="Memory">Bytes over all nodes.</param>
 /// <param name="PodsOnNodes">The pods the nodes run, as the nodes count them.</param>
 /// <param name="PodCapacity">How many the nodes can take.</param>
+/// <param name="Restarts">The restarts the pods carry.</param>
 public sealed record ClusterTotals(
     int NodesReady,
     int Nodes,
@@ -173,22 +215,23 @@ public sealed record ClusterTotals(
     int? PodCapacity,
     int Restarts)
 {
+
     /// <param name="asOf">The moment the facts are of (<see cref="ClusterStatus.AsOf"/>).</param>
     public static ClusterTotals Of(ClusterStatus status, DateTimeOffset asOf)
     {
         ArgumentNullException.ThrowIfNull(status);
         var states = status.Pods.Select(entry => PodRules.StateOf(entry.Pod, asOf)).ToList();
         return new ClusterTotals(
-            status.Nodes.Count(node => node.Ready),
-            status.Nodes.Count,
-            states.Count(state => state == PodState.Ready),
-            states.Count(state => state != PodState.Finished),
-            states.Count(state => state == PodState.Finished),
-            Sum(status.Nodes.Select(node => node.Cpu)),
-            Sum(status.Nodes.Select(node => node.Memory)),
-            Sums.Of(status.Nodes.Select(node => node.Pods)),
-            Sums.Of(status.Nodes.Select(node => node.PodCapacity)),
-            status.Pods.Sum(entry => entry.Pod.Restarts));
+            NodesReady: status.Nodes.Count(node => node.Ready),
+            Nodes: status.Nodes.Count,
+            PodsReady: states.Count(state => state == PodState.Ready),
+            Pods: states.Count(state => state != PodState.Finished),
+            PodsFinished: states.Count(state => state == PodState.Finished),
+            Cpu: Sum(status.Nodes.Select(node => node.Cpu)),
+            Memory: Sum(status.Nodes.Select(node => node.Memory)),
+            PodsOnNodes: Sums.Of(status.Nodes.Select(node => node.Pods)),
+            PodCapacity: Sums.Of(status.Nodes.Select(node => node.PodCapacity)),
+            Restarts: status.Pods.Sum(entry => entry.Pod.Restarts));
     }
 
     private static ResourceUse Sum(IEnumerable<ResourceUse> uses)

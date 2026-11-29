@@ -60,11 +60,7 @@ public class SourceStateEdgeCaseTests
     [Fact]
     public void TheFiveSourceStatesAreTheWholeVocabularyInTheirDeclaredOrder()
     {
-        Assert.Equal(["Pending", "Read", "Missing", "Unavailable", "Malformed"], EnumVocabulary<SourceState>.Names);
-        Assert.Equal([0, 1, 2, 3, 4], EnumVocabulary<SourceState>.Numbers);
-        Assert.Equal(5, EnumVocabulary<SourceState>.Count);
-        Assert.Equal(typeof(int), EnumVocabulary<SourceState>.UnderlyingType);
-        Assert.False(EnumVocabulary<SourceState>.IsFlags);
+        EnumVocabulary.AssertDeclared<SourceState>([SourceState.Pending, SourceState.Read, SourceState.Missing, SourceState.Unavailable, SourceState.Malformed], [0, 1, 2, 3, 4], ["Pending", "Read", "Missing", "Unavailable", "Malformed"]);
     }
 
     /// <summary>Each state on its own number and on its own word, both ways round: the number is the one the name
@@ -92,10 +88,10 @@ public class SourceStateEdgeCaseTests
     [Fact]
     public void AnUnsetSourceStateIsTheFirstOneAndNothingOutsideTheFiveIsAState()
     {
-        var outside = EnumVocabulary<SourceState>.OutsideOf(5);
+        var outside = EnumVocabulary.OutsideOf<SourceState>(5);
 
         Assert.Equal(SourceState.Pending, default);
-        Assert.Equal(SourceState.Pending, EnumVocabulary<SourceState>.Of(0));
+        Assert.Equal(SourceState.Pending, EnumVocabulary.Of<SourceState>(0));
 
         Assert.True(Enum.IsDefined(SourceState.Pending));
         Assert.True(Enum.IsDefined(SourceState.Malformed));
@@ -154,7 +150,7 @@ public class SourceStateEdgeCaseTests
     [Fact]
     public void TwoSourceStatesCombinedAreAnotherStateOrNoStateAtAll()
     {
-        Assert.False(EnumVocabulary<SourceState>.IsFlags);
+        Assert.False(EnumVocabulary.IsFlags<SourceState>());
 
         Assert.Equal(SourceState.Unavailable, SourceState.Read | SourceState.Missing);
         Assert.Equal(SourceState.Unavailable, SourceState.Missing | SourceState.Read);
@@ -178,44 +174,25 @@ public class SourceStateEdgeCaseTests
     /// <summary>A state read out of text is the state the text names in the case the enum spells it, or the state the
     /// number it holds stands on: a name is read whole, its surrounding spaces walked past, and a number with a
     /// cipher in front of it is still the small number it says.</summary>
+    [Fact]
+    public void ASourceStateTextIsTheStateItNamesOrTheRefusalsAreRefused()
+    {
+        EnumVocabulary.AssertTextOf<SourceState>(
+            ["Pending", "Read", "Missing", "Unavailable", "Malformed"],
+            [null!, "", " ", "\t", "read", "UNAVAILABLE", "Missing?", "2.0", "0x2", "None"]);
+    }
+
+    /// <summary>Text that holds a state's number is that state - a number with a cipher in front of it is still the
+    /// small number it says.</summary>
     [Theory]
-    [InlineData("Pending", SourceState.Pending)]
-    [InlineData("Read", SourceState.Read)]
-    [InlineData("Missing", SourceState.Missing)]
-    [InlineData("Unavailable", SourceState.Unavailable)]
-    [InlineData("Malformed", SourceState.Malformed)]
-    [InlineData("  Read  ", SourceState.Read)]
     [InlineData("0", SourceState.Pending)]
     [InlineData("4", SourceState.Malformed)]
     [InlineData("01", SourceState.Read)]
-    public void ASourceStateTextIsTheStateItNamesOrTheStateItNumbers(string text, SourceState expected)
+    public void ASourceStateNumberTextIsTheStateItNumbers(string text, SourceState expected)
     {
         Assert.True(Enum.TryParse<SourceState>(text, out var state));
         Assert.Equal(expected, state);
         Assert.True(Enum.IsDefined(state));
-    }
-
-    /// <summary>Text that is no state is refused - <see langword="null" />, the empty string, a blank of spaces or of
-    /// a tab, a name in another case, a name with something behind it, a fraction, a hexadecimal, a word that means
-    /// much the same thing - and a refused parse leaves its answer standing on <see cref="SourceState.Pending" />:
-    /// the <c>false</c> is the whole answer, and a caller that reads the value anyway is shown a file nobody has read
-    /// yet, the mildest of the five and the one the page draws before its first round.</summary>
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData(" ")]
-    [InlineData("\t")]
-    [InlineData("read")]
-    [InlineData("UNAVAILABLE")]
-    [InlineData("Missing?")]
-    [InlineData("2.0")]
-    [InlineData("0x2")]
-    [InlineData("None")]
-    public void TextThatIsNoSourceStateIsRefusedAndLeavesPendingBehind(string? text)
-    {
-        Assert.False(Enum.TryParse<SourceState>(text, out var state));
-        Assert.Equal(SourceState.Pending, state);
-        Assert.False(Enum.TryParse<SourceState>(text, ignoreCase: false, out _));
     }
 
     /// <summary>The one text that is no name and is not refused is a number outside the five: the parse answers truly

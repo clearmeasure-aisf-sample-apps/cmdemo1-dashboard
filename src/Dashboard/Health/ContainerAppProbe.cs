@@ -108,8 +108,8 @@ public sealed record ContainerAppAnswer(
         { StatusCode: { } code } => HistoryText.Status(code),
         { Opaque: true, LatencyMs: { } ms } => $"{AnsweredWord}{PartSeparator}{HistoryText.Milliseconds(ms)}",
         { Opaque: true } => AnsweredWord,
-        _ when waking => "no answer yet",
-        _ => "no answer",
+        _ when waking => $"{ProbeDefaults.NoAnswer} yet",
+        _ => ProbeDefaults.NoAnswer,
     };
 
     /// <summary>What the answer heard, as the tooltip's sentence about the probe made at <paramref name="when"/>.</summary>
@@ -117,7 +117,7 @@ public sealed record ContainerAppAnswer(
     {
         { StatusCode: { } code } => $"{Lead(when)} {AnsweredWord} {HistoryText.Status(code)}.",
         { Opaque: true } => $"{Lead(when)} {AnsweredWord}. The app does not allow this page's origin (CORS), so the page cannot read its answer or its health; it asks without reading the answer.",
-        _ => $"{Lead(when)}, no answer. {Detail}".TrimEnd(),
+        _ => $"{Lead(when)}, {ProbeDefaults.NoAnswer}. {Detail}".TrimEnd(),
     };
 
     /// <summary>

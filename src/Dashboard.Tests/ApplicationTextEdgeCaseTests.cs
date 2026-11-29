@@ -801,6 +801,38 @@ public class ApplicationTextEdgeCaseTests
     public void TheKindLineSaysAnEmptyWordAsAWordAndANothingAsNothing(string? kind, string? process, string? line) =>
         Assert.Equal(line, ApplicationText.KindLine(Architecture(0, kind: kind, process: process)));
 
+    /// <summary>The four arms of the kind line, each pinned to the exact string the view shows: both words named,
+    /// the kind alone, the process alone after its word for it, and the nothing when the file says neither.</summary>
+    [Theory]
+    [InlineData("container image", "dotnet Ui.Server.dll", "container image, process: dotnet Ui.Server.dll")]
+    [InlineData("container image", null, "container image")]
+    [InlineData(null, "dotnet Ui.Server.dll", "process: dotnet Ui.Server.dll")]
+    [InlineData(null, null, null)]
+    public void TheKindLineSaysTheKindAndTheProcessEachInTheirPlace(string? kind, string? process, string? line) =>
+        Assert.Equal(line, ApplicationText.KindLine(Architecture(0, kind: kind, process: process)));
+
+    /// <summary>The process tail of the alternative text, said of the value as it stands: the value after its word,
+    /// a value of nothing but whitespace still getting its tail, and the nothing refusing it - the same rule the
+    /// entry tail keeps.</summary>
+    [Theory]
+    [InlineData("dotnet Ui.Server.dll", "Architecture of ui 1.0.42: no assemblies, process dotnet Ui.Server.dll")]
+    [InlineData(" ", "Architecture of ui 1.0.42: no assemblies, process  ")]
+    [InlineData("", "Architecture of ui 1.0.42: no assemblies, process ")]
+    [InlineData(null, "Architecture of ui 1.0.42: no assemblies")]
+    public void TheAltTextSaysTheProcessTailOfTheNoAssembliesLead(string? process, string alt) =>
+        Assert.Equal(alt, ApplicationText.AltText("ui", "1.0.42", Architecture(0, process: process)));
+
+    /// <summary>The entry tail of the alternative text, said of the value as it stands: the value after its word, a
+    /// value of nothing but whitespace still getting its tail, and the nothing refusing it - the same rule the process
+    /// tail keeps.</summary>
+    [Theory]
+    [InlineData("Ui.Server", "Assemblies of ui 1.0.42: 1 assembly, entry Ui.Server")]
+    [InlineData(" ", "Assemblies of ui 1.0.42: 1 assembly, entry  ")]
+    [InlineData("", "Assemblies of ui 1.0.42: 1 assembly, entry ")]
+    [InlineData(null, "Assemblies of ui 1.0.42: 1 assembly")]
+    public void TheAltTextSaysTheEntryTailOfTheCountedLead(string? entry, string alt) =>
+        Assert.Equal(alt, ApplicationText.AltText("ui", "1.0.42", Architecture(1, entry: entry)));
+
     /// <summary>The line of a file that lists only a part of the assemblies is one fixed sentence, whatever the count
     /// it stands for and whatever the names of the deployable are, and a file that lists all of them is answered with
     /// the nothing rather than with an empty line: the note is either there or not there.</summary>

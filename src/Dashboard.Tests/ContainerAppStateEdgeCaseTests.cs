@@ -84,13 +84,7 @@ public class ContainerAppStateEdgeCaseTests
     [Fact]
     public void TheSixStatesAreTheWholeVocabularyInTheirDeclaredOrder()
     {
-        Assert.Equal(
-            ["Probing", "Waking", "Responding", "Healthy", "Unhealthy", "NotResponding"],
-            EnumVocabulary<ContainerAppState>.Names);
-        Assert.Equal([0, 1, 2, 3, 4, 5], EnumVocabulary<ContainerAppState>.Numbers);
-        Assert.Equal(6, EnumVocabulary<ContainerAppState>.Count);
-        Assert.Equal(typeof(int), EnumVocabulary<ContainerAppState>.UnderlyingType);
-        Assert.False(EnumVocabulary<ContainerAppState>.IsFlags);
+        EnumVocabulary.AssertDeclared<ContainerAppState>([ContainerAppState.Probing, ContainerAppState.Waking, ContainerAppState.Responding, ContainerAppState.Healthy, ContainerAppState.Unhealthy, ContainerAppState.NotResponding], [0, 1, 2, 3, 4, 5], ["Probing", "Waking", "Responding", "Healthy", "Unhealthy", "NotResponding"]);
     }
 
     /// <summary>Each of the six states on its own number and on its own name, both ways round: the number is the one
@@ -121,10 +115,10 @@ public class ContainerAppStateEdgeCaseTests
     [Fact]
     public void AnUnsetStateIsTheFirstOneAndNothingOutsideTheSixIsAState()
     {
-        var outside = EnumVocabulary<ContainerAppState>.OutsideOf(6);
+        var outside = EnumVocabulary.OutsideOf<ContainerAppState>(6);
 
         Assert.Equal(ContainerAppState.Probing, default);
-        Assert.Equal(ContainerAppState.Probing, EnumVocabulary<ContainerAppState>.Of(0));
+        Assert.Equal(ContainerAppState.Probing, EnumVocabulary.Of<ContainerAppState>(0));
 
         Assert.True(Enum.IsDefined(ContainerAppState.Probing));
         Assert.True(Enum.IsDefined(ContainerAppState.NotResponding));
@@ -186,7 +180,7 @@ public class ContainerAppStateEdgeCaseTests
     [Fact]
     public void TwoStatesCombinedAreAnotherStateOrNoStateAtAll()
     {
-        Assert.False(EnumVocabulary<ContainerAppState>.IsFlags);
+        Assert.False(EnumVocabulary.IsFlags<ContainerAppState>());
 
         Assert.Equal(ContainerAppState.Healthy, ContainerAppState.Waking | ContainerAppState.Responding);
         Assert.Equal(ContainerAppState.Healthy, ContainerAppState.Responding | ContainerAppState.Waking);
@@ -212,48 +206,34 @@ public class ContainerAppStateEdgeCaseTests
     /// the number it holds stands on: a name is read whole and the spaces around it walked past - which is all the
     /// trimming the page may ever count on - and a number with a cipher in front of it is still the small number it
     /// says.</summary>
+    /// <summary>A state read out of text is the state the text names, in the case the enum spells it: a name is read
+    /// whole and the spaces around it walked past - which is all the trimming the page may ever count on. Text that is
+    /// no state is refused - <see langword="null" />, the empty string, a blank of spaces or of a tab, a name in
+    /// another case, a name with something behind it, a fraction, a hexadecimal, a word that means much the same
+    /// thing, and the word the badge wears: <c>Not responding</c>, with its space, is what a viewer reads and is no
+    /// name of the enum, which is why the tooltip is said from the state and never read back into one. A refused parse
+    /// leaves its answer standing on <see cref="ContainerAppState.Probing" />: the <c>false</c> is the whole answer,
+    /// and a caller that reads the value anyway is shown a page that has not asked yet - the mildest of the six and
+    /// the only one that promises nothing.</summary>
+    [Fact]
+    public void AStateTextIsTheStateItNamesAndTheRefusalsAreRefused()
+    {
+        EnumVocabulary.AssertTextOf<ContainerAppState>(
+            ["Probing", "Waking", "Responding", "Healthy", "Unhealthy", "NotResponding"],
+            [null!, "", " ", "\t", "healthy", "NOTRESPONDING", "Probing?", "Not responding", "2.0", "0x2", "Answered"]);
+    }
+
+    /// <summary>Text that holds a state's number is that state - a number with a cipher in front of it is still the
+    /// small number it says.</summary>
     [Theory]
-    [InlineData("Probing", ContainerAppState.Probing)]
-    [InlineData("Waking", ContainerAppState.Waking)]
-    [InlineData("Responding", ContainerAppState.Responding)]
-    [InlineData("Healthy", ContainerAppState.Healthy)]
-    [InlineData("Unhealthy", ContainerAppState.Unhealthy)]
-    [InlineData("NotResponding", ContainerAppState.NotResponding)]
-    [InlineData("  Healthy  ", ContainerAppState.Healthy)]
     [InlineData("0", ContainerAppState.Probing)]
     [InlineData("5", ContainerAppState.NotResponding)]
     [InlineData("02", ContainerAppState.Responding)]
-    public void AStateTextIsTheStateItNamesOrTheStateItNumbers(string text, ContainerAppState expected)
+    public void AStateNumberTextIsTheStateItNumbers(string text, ContainerAppState expected)
     {
         Assert.True(Enum.TryParse<ContainerAppState>(text, out var state));
         Assert.Equal(expected, state);
         Assert.True(Enum.IsDefined(state));
-    }
-
-    /// <summary>Text that is no state is refused - <see langword="null" />, the empty string, a blank of spaces or of
-    /// a tab, a name in another case, a name with something behind it, a fraction, a hexadecimal, a word that means
-    /// much the same thing, and the word the badge wears: <c>Not responding</c>, with its space, is what a viewer
-    /// reads and is no name of the enum, which is why the tooltip is said from the state and never read back into
-    /// one. A refused parse leaves its answer standing on <see cref="ContainerAppState.Probing" />: the
-    /// <c>false</c> is the whole answer, and a caller that reads the value anyway is shown a page that has not asked
-    /// yet - the mildest of the six and the only one that promises nothing.</summary>
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData(" ")]
-    [InlineData("\t")]
-    [InlineData("healthy")]
-    [InlineData("NOTRESPONDING")]
-    [InlineData("Probing?")]
-    [InlineData("Not responding")]
-    [InlineData("2.0")]
-    [InlineData("0x2")]
-    [InlineData("Answered")]
-    public void TextThatIsNoStateIsRefusedAndLeavesProbingBehind(string? text)
-    {
-        Assert.False(Enum.TryParse<ContainerAppState>(text, out var state));
-        Assert.Equal(ContainerAppState.Probing, state);
-        Assert.False(Enum.TryParse<ContainerAppState>(text, ignoreCase: false, out _));
     }
 
     /// <summary>The one text that is no name and is not refused is a number outside the six: the parse answers truly

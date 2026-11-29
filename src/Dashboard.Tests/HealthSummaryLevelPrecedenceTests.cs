@@ -13,13 +13,13 @@ public class HealthSummaryLevelPrecedenceTests
     /// <summary>Each row sets the earlier asks false and the one under test true, with every later ask also true, so
     /// the row only passes when the earlier ask wins over every later one.</summary>
     [Theory]
-    [InlineData(0, -5, 3, SummaryLevel.Empty)] // total of nothing, with a problem (-(-5)-3 = 2) and a pending check
+    [InlineData(0, 0, 0, SummaryLevel.Empty)] // an empty total can no longer carry impossible companions; the ask order stays pinned by LevelIsDeclaredAsAnOrderedSwitchAndNotNestedTernaries
     [InlineData(4, 1, 2, SummaryLevel.Problems)] // one not healthy, with a pending check
     [InlineData(4, 1, 3, SummaryLevel.Pending)] // nothing not healthy, three pending
     [InlineData(4, 4, 0, SummaryLevel.AllHealthy)] // nothing left to ask
     public void LevelTakesTheFirstAskThatHolds(int total, int healthy, int pending, SummaryLevel expected)
     {
-        Assert.Equal(expected, new HealthSummary(total, healthy, pending).Level);
+        Assert.Equal(expected, HealthSummary.Of(total, healthy, pending).Level);
     }
 
     [Fact]

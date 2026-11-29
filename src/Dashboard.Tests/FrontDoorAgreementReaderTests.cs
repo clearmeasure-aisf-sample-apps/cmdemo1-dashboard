@@ -77,6 +77,8 @@ public class FrontDoorAgreementReaderTests
     // never reaches runs through them, stood on the way the repo's other surface tests stand on private members.
     private static readonly MethodInfo FrontDoorTile = typeof(RuntimePayloadBuilder).GetMethod("FrontDoorTile", BindingFlags.NonPublic | BindingFlags.Static)!;
     private static readonly Type Entry = typeof(RuntimePayloadBuilder).GetNestedType("Entry", BindingFlags.NonPublic)!;
+    private static readonly Type RuntimeTileContextType = typeof(RuntimePayloadBuilder).GetNestedType("RuntimeTileContext", BindingFlags.NonPublic)!;
+    private static readonly Type HealthSourceType = typeof(RuntimePayloadBuilder).GetNestedType("HealthSource", BindingFlags.NonPublic)!;
 
     /// <summary>The tile the builder draws for the Front Door node, stood on the deployable and the assessment given:
     /// the endpoint not checked yet, so the tile's words are the agreement's and nothing else of the round's.</summary>
@@ -85,7 +87,9 @@ public class FrontDoorAgreementReaderTests
         var uat = Uat();
         var ui = uat.Deployables[0];
         var entry = Activator.CreateInstance(Entry, [ui, ui.FrontDoor!, AssessmentOf(agreement), false])!;
-        return (RuntimeTile)FrontDoorTile.Invoke(null, [Node, entry, TimeZoneInfo.Utc])!;
+        var health = Activator.CreateInstance(HealthSourceType, [null, null, TimeZoneInfo.Utc])!;
+        var ctx = Activator.CreateInstance(RuntimeTileContextType, [TimeZoneInfo.Utc, health, null, null, null, null])!;
+        return (RuntimeTile)FrontDoorTile.Invoke(null, [ctx, Node, entry])!;
     }
 
     private static (string Text, string Tone)[] Words(RuntimeTile tile) => [.. tile.Lines.Select(line => (line.Text, line.Tone))];

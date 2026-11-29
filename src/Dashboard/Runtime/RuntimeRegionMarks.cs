@@ -30,7 +30,7 @@ internal static class RuntimeRegionMarks
 
         // A web app the topology does not have is left out; a region with none the topology has is not checked.
         var known = apps.OfType<Entry>().ToList();
-        return known.Count == 0 ? new RuntimeRegionMark(region.Alias, RegionState.Neutral.Word(), "not checked") : Region(region.Alias, known);
+        return known.Count == 0 ? new RuntimeRegionMark(region.Alias, RegionState.Neutral.Word(), HealthClassifier.NotCheckedWord) : Region(region.Alias, known);
     }
 
     /// <summary>

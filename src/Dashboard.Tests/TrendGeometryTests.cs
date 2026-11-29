@@ -73,4 +73,49 @@ public class TrendGeometryTests
         Assert.Equal(x, double.Parse(lastPair.Split(',')[0], CultureInfo.InvariantCulture));
         Assert.Equal(y, double.Parse(lastPair.Split(',')[1], CultureInfo.InvariantCulture));
     }
+
+    [Fact]
+    public void LastReturnsTwoDecimalCoordinatesForABoxWhoseHeightGivesAnInexactY()
+    {
+        // Width 100, height 7, inset 1. Readings [0, 7, 3]: max 7, points [0, 1, 3/7 ≈ 0.429].
+        // Last point 0.429 → y = 7 - 1 - 0.429*(7 - 2) = 6 - 2.145 = 3.855 → Math.Round(…, 2) = 3.86.
+        // x = 100 - 1 = 99.0 (exact).
+        var trend = Trend.Of([0, 7, 3], "x")!;
+
+        var (x, y) = trend.Last(100, 7, 1);
+
+        Assert.Equal(99.0, x);
+        Assert.Equal(3.86, y);
+    }
+
+    [Theory]
+    [InlineData(52, 16, 2.5)]
+    [InlineData(100, 7, 1)]
+    [InlineData(33, 11, 0.5)]
+    [InlineData(48, 14, 2)]
+    public void LastWrittenWithCoordinateFormatMatchesTheLastPairOfPolylineForNonMidpointSizes(double width, double height, double inset)
+    {
+        var trend = Trend.Of([1, 7, 3, 9, 5], "x")!;
+
+        var lastPair = trend.Polyline(width, height, inset).Split(' ')[^1];
+        var (x, y) = trend.Last(width, height, inset);
+
+        var xText = x.ToString("0.##", CultureInfo.InvariantCulture);
+        var yText = y.ToString("0.##", CultureInfo.InvariantCulture);
+        Assert.Equal(xText, lastPair.Split(',')[0]);
+        Assert.Equal(yText, lastPair.Split(',')[1]);
+    }
+
+    [Fact]
+    public void AWholeNumberBoxGivesWholeCoordinatesFromLast()
+    {
+        var trend = Trend.Of([0, 10, 5], "x")!;
+        // width 20, height 10, inset 2: last point = 1.0 (reading 5/5 clamped? no, max=10, so 5/10=0.5)
+        // y = 10 - 2 - 0.5*(10-4) = 8 - 3 = 5
+        // x = 20 - 2 = 18
+        var (x, y) = trend.Last(20, 10, 2);
+
+        Assert.Equal(18.0, x);
+        Assert.Equal(5.0, y);
+    }
 }

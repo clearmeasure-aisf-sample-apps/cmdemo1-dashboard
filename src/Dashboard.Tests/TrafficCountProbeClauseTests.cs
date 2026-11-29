@@ -34,15 +34,23 @@ public class TrafficCountProbeClauseTests
         Assert.Equal($"119 sent, 109 answered, 10 with {clause}", TrafficCount.From([119, 109, 0, 10, 0]).Counts);
     }
 
+    /// <summary>
+    /// The words the clause is built from are spelled once in the app (#2455): the only production line that starts a
+    /// string literal with the words (a quote right before them, which rules out the longer sentences that merely
+    /// contain them) is the const in <c>ProbeDefaults.cs</c>. The timeout form the clause reads in
+    /// (<c>ProbeDefaults.NoAnswerWithin</c>) is built from that const, so a tile or a reader that types the phrase by
+    /// hand again is a copy this test sees.
+    /// </summary>
     [Fact]
-    public void TheWordsNoAnswerWithinAreWrittenOnceInTheApp()
+    public void TheNoAnswerWordsAreWrittenOnceInTheApp()
     {
         var src = Path.Combine(RepoRoot(), "src", "Dashboard");
         var writers = Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories)
+            .Concat(Directory.EnumerateFiles(src, "*.razor", SearchOption.AllDirectories))
             .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                 && !file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .Where(file => File.ReadLines(file).Any(line => !line.TrimStart().StartsWith("///", StringComparison.Ordinal)
-                && line.Contains("no answer within", StringComparison.Ordinal)))
+                && line.Contains("\"no answer", StringComparison.Ordinal)))
             .Select(Path.GetFileName)
             .ToList();
 

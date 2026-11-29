@@ -72,8 +72,9 @@ public static class TimeText
     /// A length in one unit said to its tenth, in the invariant culture: <c>5.2 h</c>, <c>3.5 d</c>, <c>2 h</c>,
     /// <c>1.5 s</c> - the number in <see cref="TenthFormat"/>, a space, then the unit. The one home of how a length is
     /// said to its tenth, the one-decimal counterpart of <see cref="Whole"/>, for <see cref="DeliveryText.LeadTime"/>
-    /// (its hours and days arms) and the standby seconds of <see cref="DeliveryText.Failover"/>, each of which keeps
-    /// its own unit boundaries. Its rounded sibling is <see cref="Rounded"/>, which rounds to the even whole instead
+    /// (its hours and days arms), the standby seconds of <see cref="DeliveryText.Failover"/>, and
+    /// <see cref="HealthDetailText.Duration"/> (its milliseconds and seconds arms), each of which keeps its own unit
+    /// boundaries. Its rounded sibling is <see cref="Rounded"/>, which rounds to the even whole instead
     /// of keeping the tenth. The unit words are the shared words (<see cref="SecondsUnit"/>, <see cref="MinutesUnit"/>,
     /// <see cref="HoursUnit"/>, <see cref="DaysUnit"/>).
     /// </summary>

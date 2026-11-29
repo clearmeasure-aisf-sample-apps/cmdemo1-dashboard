@@ -16,6 +16,15 @@ public sealed record DeploymentWait(string Kind, string? Title, DateTimeOffset? 
     public const string SignOff = "sign-off";
     public const string GuidedFailure = "guided failure";
 
+    /// <summary>The word of what the deployment waits for: a kind the page knows, or the file's own word.</summary>
+    private const string KindWord = "kind";
+
+    /// <summary>The word of the title Octopus Deploy gives the question.</summary>
+    private const string TitleWord = "title";
+
+    /// <summary>The word of who is responsible: the person who took it, otherwise the teams Octopus Deploy names.</summary>
+    private const string ResponsibleWord = "responsible";
+
     public bool IsSignOff => string.Equals(Kind, SignOff, StringComparison.OrdinalIgnoreCase);
 
     public bool IsGuidedFailure => string.Equals(Kind, GuidedFailure, StringComparison.OrdinalIgnoreCase);
@@ -63,8 +72,12 @@ public sealed record DeploymentWait(string Kind, string? Title, DateTimeOffset? 
 
     /// <summary>Null for an entry without the field, or without a kind.</summary>
     internal static DeploymentWait? Read(JsonElement? element) =>
-        element is { ValueKind: JsonValueKind.Object } && JsonRead.Text(element, "kind") is { } kind
-            ? new DeploymentWait(kind, JsonRead.Text(element, "title"), JsonRead.Time(element, "since"), JsonRead.Text(element, "responsible"))
+        element is { ValueKind: JsonValueKind.Object } && JsonRead.Text(element, KindWord) is { } kind
+            ? new DeploymentWait(
+                kind,
+                JsonRead.Text(element, TitleWord),
+                JsonRead.Time(element, Deployment.SinceWord),
+                JsonRead.Text(element, ResponsibleWord))
             : null;
 }
 
@@ -154,10 +167,34 @@ public sealed record DeploymentFreeze(
         Environments.Contains(environment, StringComparer.OrdinalIgnoreCase)
         && (project is null || Projects.Contains(project, StringComparer.OrdinalIgnoreCase));
 
+    /// <summary>The word of the name the freeze carries.</summary>
+    private const string NameWord = "name";
+
+    /// <summary>The word of the moment the freeze begins, when the file gives one.</summary>
+    private const string FromWord = "from";
+
+    /// <summary>The word of the moment the freeze ends.</summary>
+    private const string ToWord = "to";
+
+    /// <summary>The word of the flag that says the freeze was in force when the file was read.</summary>
+    private const string ActiveWord = "active";
+
+    /// <summary>The word of the environments the freeze covers.</summary>
+    private const string EnvironmentsWord = "environments";
+
+    /// <summary>The word of the projects the freeze covers.</summary>
+    private const string ProjectsWord = "projects";
+
     /// <summary>An entry without a name or a time it ends at is left out.</summary>
     internal static DeploymentFreeze? Read(JsonElement element) =>
-        JsonRead.Text(element, "name") is { } name && JsonRead.Time(element, "to") is { } to
-            ? new DeploymentFreeze(name, JsonRead.Time(element, "from"), to, JsonRead.Flag(element, "active") ?? false, JsonRead.Names(element, "environments"), JsonRead.Names(element, "projects"))
+        JsonRead.Text(element, NameWord) is { } name && JsonRead.Time(element, ToWord) is { } to
+            ? new DeploymentFreeze(
+                name,
+                JsonRead.Time(element, FromWord),
+                to,
+                JsonRead.Flag(element, ActiveWord) ?? false,
+                JsonRead.Names(element, EnvironmentsWord),
+                JsonRead.Names(element, ProjectsWord))
             : null;
 }
 
@@ -381,7 +418,7 @@ public static class DeploymentActivity
     }
 
     /// <summary>The lead to who started a deployment, on the last ended deployment's line and its tooltip (<c>, started by ai-ops</c>).</summary>
-    private const string StartedByLead = ", started by ";
+    private const string StartedByLead = ", " + DeploymentText.StartedByWords;
 
     /// <summary>The lead to who started a deployment, on the line of a deployment that is executing (<c>, by ai-ops</c>).</summary>
     private const string ByLead = ", by ";

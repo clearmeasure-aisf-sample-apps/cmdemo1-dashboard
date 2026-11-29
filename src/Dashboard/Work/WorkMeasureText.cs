@@ -9,15 +9,6 @@ internal static class WorkMeasureText
     /// <summary>A rate at or below this is a fraction (see <see cref="WorkRework.Rate"/>) and is shown as a percent.</summary>
     private const double LargestFraction = 1.0;
 
-    /// <summary>A percent keeps this many decimals; <see cref="PercentFormat"/> says the same.</summary>
-    private const int PercentDecimals = 1;
-
-    /// <summary>A percent is shown to one decimal, without a trailing zero.</summary>
-    private const string PercentFormat = "0.#";
-
-    /// <summary>The unit a percent rate is written with: the <see cref="Shares.PercentSign" />, <c>12.5 %</c>.</summary>
-    private const string PercentSuffix = Shares.PercentSign;
-
     /// <summary>The middle dot that joins a measure's parts: <c>median 18.5 h · p85 3 d · 11 items</c>. The one
     /// <see cref="WorkCostText" /> and <see cref="Health.CostText" /> read, so the three lines never drift apart.</summary>
     internal const string PartSeparator = " · ";
@@ -95,8 +86,12 @@ internal static class WorkMeasureText
     /// <summary>The parts a measure has, joined by <see cref="PartSeparator"/>; <see cref="WorkItemsText.NotMetered"/> when it has none.</summary>
     private static string Joined(List<string> parts) => parts.Count == 0 ? WorkItemsText.NotMetered : string.Join(PartSeparator, parts);
 
+    /// <summary>
+    /// A fraction rate as a percent to a tenth, said by <see cref="Shares.TenthPercent" /> and ending with the
+    /// <see cref="Shares.PercentSign" />: <c>12.5 %</c>; a rate above one as the file gave it.
+    /// </summary>
     private static string Rate(double rate) =>
         rate <= LargestFraction
-            ? Math.Round(Shares.Of(rate, LargestFraction), PercentDecimals).ToString(PercentFormat, CultureInfo.InvariantCulture) + PercentSuffix
+            ? Shares.TenthPercent(Shares.Of(rate, LargestFraction))
             : rate.ToString(KeptFormat, CultureInfo.InvariantCulture);
 }

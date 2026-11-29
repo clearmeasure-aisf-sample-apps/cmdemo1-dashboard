@@ -1,3 +1,5 @@
+using static Dashboard.Tests.RuntimePayloadTestFixtures;
+
 namespace Dashboard.Tests;
 
 /// <summary>
@@ -8,13 +10,6 @@ namespace Dashboard.Tests;
 /// </summary>
 public class RuntimePayloadJsonGoldenTests
 {
-    private static readonly DateTimeOffset Now = new(2026, 10, 4, 22, 0, 0, TimeSpan.Zero);
-    private static readonly Uri Page = new("http://localhost:5210/");
-
-    private static readonly ProbeResult NoAnswer = new(HealthState.Unreachable, null, null, Now, null, "No answer within 10 s.");
-
-    private static ProbeResult Answer(int status, string version = "2.4.21") =>
-        new(HealthClassifier.FromStatusCode(status), status, 40, Now, version);
 
     private static RuntimeManifest Uat() =>
         RuntimeManifestParser.ParseManifest(WebAppDiagram.Sample("uat.json")).Value!;

@@ -12,6 +12,14 @@ namespace Dashboard.Health;
 /// </summary>
 internal static class ProbeTransport
 {
+    /// <summary>The answer of one shared send: a non-null <paramref name="Status" /> and, where the completion
+    /// option read it, the <paramref name="Body" />.</summary>
+    internal sealed record Answer(int Status, string? Body);
+
+    /// <summary>The failure of one shared send: the shared <paramref name="Clause" /> saying why no answer was
+    /// usable - the probe's own wait ended first or the browser could not read one.</summary>
+    internal sealed record Failure(string Clause);
+
     /// <summary>A GET that the browser neither answers from its cache nor stores in it.</summary>
     internal static HttpRequestMessage NewRequest(Uri address)
     {
@@ -67,15 +75,15 @@ internal static class ProbeTransport
             var body = completion == HttpCompletionOption.ResponseContentRead
                 ? await response.Content.ReadAsStringAsync(linked.Token)
                 : null;
-            return new Outcome(status, body, null);
+            return Outcome.Answer(status, body);
         }
         catch (OperationCanceledException) when (!caller.IsCancellationRequested)
         {
-            return new Outcome(null, null, ProbeDefaults.NoAnswerWithin(timeout));
+            return Outcome.OfFailure(ProbeDefaults.NoAnswerWithin(timeout));
         }
         catch (HttpRequestException)
         {
-            return new Outcome(null, null, ProbeDefaults.NotReadable);
+            return Outcome.OfFailure(ProbeDefaults.NotReadable);
         }
     }
 
@@ -135,9 +143,59 @@ internal static class ProbeTransport
     }
 
     /// <summary>
-    /// The answer of one shared send: the <paramref name="Status" /> of the answer (absent where none came), the
-    /// <paramref name="Body" /> read where the completion option asked for it (absent otherwise), and the
-    /// <paramref name="Failure" /> that says why no answer was usable (absent where an answer came).
+    /// The answer of one shared send: either an <see cref="Answer" /> - a non-null status and, where the completion
+    /// option read it, the body - or a <see cref="Failure" /> - the shared clause saying why no answer was usable.
+    /// The two shapes are mutually exclusive: the outcome is one or the other, never both, never neither.
+    /// The three exposed properties (<see cref="Status" />, <see cref="Body" />, <see cref="Failure" />) are the
+    /// same names the callers and the reflection-based tests read, but only the two factory shapes can construct
+    /// them, so the impossible combinations are unconstructible.
     /// </summary>
-    internal sealed record Outcome(int? Status, string? Body, string? Failure);
+    internal sealed class Outcome
+    {
+        private readonly Answer? answer;
+        private readonly Failure? failure;
+
+        /// <summary>The status of the answer (absent where the outcome is a failure).</summary>
+        public int? Status => answer?.Status;
+
+        /// <summary>The body read where the completion option asked for it (absent where not read, or where the outcome is a failure).</summary>
+        public string? Body => answer?.Body;
+
+        /// <summary>The clause saying why no answer was usable (absent where an answer came).</summary>
+        public string? Failure => failure?.Clause;
+
+        /// <summary>
+        /// The answer shape: a non-null <paramref name="status" /> and an optional <paramref name="body" />
+        /// (absent where the completion option did not read one). No failure.
+        /// </summary>
+        internal static Outcome Answer(int status, string? body) => new(new Answer(status, body), null);
+
+        /// <summary>
+        /// The failure shape: the shared <paramref name="clause" /> saying why no answer was usable - the probe's own
+        /// wait ended first or the browser could not read one. No status, no body.
+        /// </summary>
+        internal static Outcome OfFailure(string clause) => new(null, new Failure(clause));
+
+        /// <summary>
+        /// Deconstructs the answer into its three parts: the <paramref name="status" /> (absent where the outcome is a
+        /// failure), the <paramref name="body" /> (absent where not read or where the outcome is a failure) and the
+        /// <paramref name="failure" /> clause (absent where an answer came).
+        /// </summary>
+        public void Deconstruct(out int? status, out string? body, out string? failure)
+        {
+            status = Status;
+            body = Body;
+            failure = Failure;
+        }
+
+        private Outcome(Answer? answer, Failure? failure)
+        {
+            if (answer is not null && failure is not null)
+                throw new ArgumentException("an Outcome cannot be both an answer and a failure");
+            if (answer is null && failure is null)
+                throw new ArgumentException("an Outcome must be an answer or a failure");
+            this.answer = answer;
+            this.failure = failure;
+        }
+    }
 }

@@ -82,6 +82,62 @@ param(
     [string]$CoveragePath = ''
 )
 
+# The keys of the merge, as classes with value semantics (LineKey for File, Class, Line; MethodKey for
+# File, Class, Name, Signature): a PSCustomObject has reference equality and cannot key a .NET Dictionary,
+# so the Equals and GetHashCode of the parts decide. They are internal to the merge: the keys never leave
+# the script's memory.
+class LineKey {
+    [string]$File
+    [string]$Class
+    [string]$Line
+
+    LineKey([string]$file, [string]$className, [string]$line) {
+        $this.File = $file
+        $this.Class = $className
+        $this.Line = $line
+    }
+
+    [bool] Equals([object]$obj) {
+        if ($obj -isnot [LineKey]) { return $false }
+        $other = $obj
+        return [string]::Equals($this.File, $other.File, [StringComparison]::Ordinal) -and
+               [string]::Equals($this.Class, $other.Class, [StringComparison]::Ordinal) -and
+               [string]::Equals($this.Line, $other.Line, [StringComparison]::Ordinal)
+    }
+
+    [int] GetHashCode() {
+        return [System.HashCode]::Combine($this.File, $this.Class, $this.Line)
+    }
+}
+
+# Named replacement for the tuple dictionary key (File, Class, Name, Signature).
+class MethodKey {
+    [string]$File
+    [string]$Class
+    [string]$Name
+    [string]$Signature
+
+    MethodKey([string]$file, [string]$className, [string]$name, [string]$signature) {
+        $this.File = $file
+        $this.Class = $className
+        $this.Name = $name
+        $this.Signature = $signature
+    }
+
+    [bool] Equals([object]$obj) {
+        if ($obj -isnot [MethodKey]) { return $false }
+        $other = $obj
+        return [string]::Equals($this.File, $other.File, [StringComparison]::Ordinal) -and
+               [string]::Equals($this.Class, $other.Class, [StringComparison]::Ordinal) -and
+               [string]::Equals($this.Name, $other.Name, [StringComparison]::Ordinal) -and
+               [string]::Equals($this.Signature, $other.Signature, [StringComparison]::Ordinal)
+    }
+
+    [int] GetHashCode() {
+        return [System.HashCode]::Combine($this.File, $this.Class, $this.Name, $this.Signature)
+    }
+}
+
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
@@ -112,6 +168,9 @@ $generatedOrVendored = [regex]::new(
 
 # One match per line that has anything but white space.
 $nonBlankLine = [regex]::new('(?m)^[^\S\n]*\S', [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
+
+# The covered and total counts in a Cobertura condition-coverage attribute, as "(covered/total)".
+$conditionCoverage = [regex]::new('\((\d+)/(\d+)\)')
 
 # A line of the log, for the person who reads the step's output; the facts themselves go to the file.
 function Write-LogLine {
@@ -259,31 +318,34 @@ $mergeFirstOrTrue = { param($known, $incoming) if ($incoming) { $true } else { $
 
 function New-CoverageTotals {
     return [PSCustomObject]@{
-        LineHits        = [System.Collections.Generic.Dictionary[[System.Tuple[string, string, string]], bool]]::new()
-        BranchesCovered = [System.Collections.Generic.Dictionary[[System.Tuple[string, string, string]], int]]::new()
-        BranchesTotal   = [System.Collections.Generic.Dictionary[[System.Tuple[string, string, string]], int]]::new()
-        Complexity      = [System.Collections.Generic.Dictionary[[System.Tuple[string, string, string, string]], int]]::new()
+        LineHits        = [System.Collections.Generic.Dictionary[[LineKey], bool]]::new()
+        BranchesCovered = [System.Collections.Generic.Dictionary[[LineKey], int]]::new()
+        BranchesTotal   = [System.Collections.Generic.Dictionary[[LineKey], int]]::new()
+        Complexity      = [System.Collections.Generic.Dictionary[[MethodKey], int]]::new()
     }
 }
 
 function Merge-CoberturaClass {
-    param( $class, [object]$Totals, [regex]$conditions )
+    param( $class, [object]$Totals )
 
-    # The key is the file's parts as a tuple, never a '|'-joined string: a class name that contains '|' is one
-    # part, and it can no longer read as a different file/class pair.
+    # The key is the file's parts as a value object, never a '|'-joined string: a class name that contains '|' is
+    # one part, and it can no longer read as a different file/class pair.
     # What the build generates (the JSON source generator's files under obj/) is nobody's code to test.
+    # ($generatedOrVendored still rides in from script scope; passing it as a parameter is a later, optional step.)
     $fileName = $class.GetAttribute('filename').Replace('\', '/')
     if ($generatedOrVendored.IsMatch($fileName)) { return }
     $className = $class.GetAttribute('name')
 
     foreach ($line in $class.SelectNodes('lines/line')) {
+        # The key is a LineKey: its named properties (File, Class, Line) replace the position-only tuple parts,
+        # so the file, class, and line are read by name rather than by their order in the tuple.
         # A line counts once, covered when any report hit it (first-or-true); of a line's branches, as many
         # count as the report that covered most of them, the per-key maximum (max).
-        $key = [System.Tuple[string, string, string]]::new($fileName, $className, $line.GetAttribute('number'))
+        $key = [LineKey]::new($fileName, $className, $line.GetAttribute('number'))
         $hit = (Get-Integer -Text $line.GetAttribute('hits')) -gt 0
         Merge-DictionaryValue -dictionary $Totals.LineHits -key $key -value $hit -policy $mergeFirstOrTrue
 
-        $match = $conditions.Match($line.GetAttribute('condition-coverage'))
+        $match = $conditionCoverage.Match($line.GetAttribute('condition-coverage'))
         if (-not $match.Success) { continue }
         Merge-DictionaryValue -dictionary $Totals.BranchesCovered -key $key -value (Get-Integer -Text $match.Groups[1].Value) -policy $mergeMax
         Merge-DictionaryValue -dictionary $Totals.BranchesTotal -key $key -value (Get-Integer -Text $match.Groups[2].Value) -policy $mergeMax
@@ -292,17 +354,17 @@ function Merge-CoberturaClass {
     foreach ($method in $class.SelectNodes('methods/method')) {
         $value = $method.GetAttribute('complexity')
         if (-not $value) { continue }
-        $Totals.Complexity[[System.Tuple[string, string, string, string]]::new($fileName, $className, $method.GetAttribute('name'), $method.GetAttribute('signature'))] = Get-Integer -Text $value
+        $Totals.Complexity[[MethodKey]::new($fileName, $className, $method.GetAttribute('name'), $method.GetAttribute('signature'))] = Get-Integer -Text $value
     }
 }
 
 function Merge-CoverageReport {
-    param( [string]$Path, [object]$Totals, [regex]$conditions )
+    param( [string]$Path, [object]$Totals )
 
     # One Cobertura file: walk its classes and fold their lines, branches, and complexity into the running totals.
     $document = Read-XmlFile -Path $Path
     foreach ($class in $document.SelectNodes('//class')) {
-        Merge-CoberturaClass -class $class -Totals $Totals -conditions $conditions
+        Merge-CoberturaClass -class $class -Totals $Totals
     }
 }
 
@@ -317,10 +379,9 @@ function Read-CoberturaFile {
     # second test project would instrument the same assembly again. A line counts once, covered when any report
     # hit it; of a line's branches, as many count as the report that covered most of them.
     $totals = New-CoverageTotals
-    $conditions = [regex]::new('\((\d+)/(\d+)\)')
 
     foreach ($file in $files) {
-        Merge-CoverageReport -Path $file.FullName -Totals $totals -conditions $conditions
+        Merge-CoverageReport -Path $file.FullName -Totals $totals
     }
 
     return @{

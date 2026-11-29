@@ -90,8 +90,8 @@ public class RuntimeWatchEdgeCaseTests
         var target = new ContainerAppTarget(Demo, "/health");
 
         Assert.Equal("/health", target.EffectiveHealthPath);
-        Assert.Equal("/health", target.PathFor(ProbeKind.Health));
-        Assert.True(target.ReadsHealth(ProbeKind.Health));
+        Assert.Equal("/health", target.PathFor());
+        Assert.True(target.ReadsHealth());
     }
 
     /// <summary>A health path that is the empty string is no health path: the target says it asks nothing that is
@@ -102,9 +102,9 @@ public class RuntimeWatchEdgeCaseTests
         var target = new ContainerAppTarget(Demo, string.Empty);
 
         Assert.Equal(string.Empty, target.EffectiveHealthPath);
-        Assert.Equal(string.Empty, target.PathFor(ProbeKind.Liveness));
-        Assert.False(target.ReadsHealth(ProbeKind.Health));
-        Assert.False(target.ReadsHealth(ProbeKind.Liveness));
+        Assert.Equal(string.Empty, target.PathFor());
+        Assert.False(target.ReadsHealth());
+        Assert.Equal(target.HealthPath, target.EffectiveHealthPath); // the empty name the deployable gave is kept, not replaced by the default
     }
 
     /// <summary>Two targets are one while both parts are - the address and the path, the path the deployable does

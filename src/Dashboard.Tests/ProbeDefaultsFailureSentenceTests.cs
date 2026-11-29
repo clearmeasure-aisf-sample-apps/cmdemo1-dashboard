@@ -32,6 +32,13 @@ public class ProbeDefaultsFailureSentenceTests
             Assert.NotNull(method);
             return (string)method.Invoke(null, [timeout])!;
         }
+
+        public static string DidNotAnswerInTime(Uri address)
+        {
+            var method = Type.GetMethod("DidNotAnswerInTime", BindingFlags.Public | BindingFlags.Static, [typeof(Uri)]);
+            Assert.NotNull(method);
+            return (string)method.Invoke(null, [address])!;
+        }
     }
 
     /// <summary>The two sentence consts are consts of the app, not fields a test could reach another way: they are
@@ -66,6 +73,20 @@ public class ProbeDefaultsFailureSentenceTests
     {
         Assert.Equal("No answer within 10 s.", ProbeDefaults.NoAnswerSentence(TimeSpan.FromSeconds(10)));
         Assert.Equal("No answer within 2 s.", ProbeDefaults.NoAnswerSentence(TimeSpan.FromSeconds(2)));
+    }
+
+    /// <summary>The runtime reader's timeout sentence names the address it asked for and says it did not answer in
+    /// time: the whole sentence, full-stopped, the way the version card says its own timeout.</summary>
+    [Fact]
+    public void TheDidNotAnswerInTimeSentenceNamesTheAddressAndSaysItDidNotAnswerInTime()
+    {
+        var address = new Uri("https://repo.example.net/diagrams/1.0.42.json");
+
+        Assert.Equal("https://repo.example.net/diagrams/1.0.42.json did not answer in time.", ProbeDefaults.DidNotAnswerInTime(address));
+
+        var other = new Uri("https://ca-demo-tdd-ui.graybush-1.southcentralus.azurecontainerapps.io");
+
+        Assert.Equal("https://ca-demo-tdd-ui.graybush-1.southcentralus.azurecontainerapps.io/ did not answer in time.", ProbeDefaults.DidNotAnswerInTime(other));
     }
 
     /// <summary>The failure sentences are spelled once in the app: the <c>ProbeDefaults</c> that names them is the

@@ -70,7 +70,7 @@ public sealed record HealthSummary
     /// and the pending. The constructor refuses the counts a round of probes could never produce, so NotHealthy is
     /// always in [0, Total].
     /// </summary>
-    internal static int NotHealthyOf(int total, int healthy, int pending) => total - healthy - pending;
+    public static int NotHealthyOf(int total, int healthy, int pending) => total - healthy - pending;
 
     /// <summary>
     /// The level the counts fall on, asked in order of precedence: a total of nothing outranks a problem, and a problem

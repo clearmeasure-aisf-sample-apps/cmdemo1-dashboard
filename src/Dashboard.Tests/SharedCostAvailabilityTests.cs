@@ -20,7 +20,7 @@ public class SharedCostTests
     {
         var text = File.ReadAllText(SharedCostComponent());
 
-        var guard = text.IndexOf("@if (Monitor.Cost is { } cost)", StringComparison.Ordinal);
+        var guard = text.IndexOf("@if (Monitor.Reads.Cost is { } cost)", StringComparison.Ordinal);
         Assert.True(guard >= 0);
         // Before the guard the file has only its comment: no markup the component could render without the report.
         Assert.True(text.IndexOf('<', StringComparison.Ordinal) > guard);
@@ -34,7 +34,7 @@ public class SharedCostTests
 
         await monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
 
-        Assert.Null(monitor.Cost);
+        Assert.Null(monitor.Reads.Cost);
         Assert.Equal(0, Optics.Count(handler, Optics.CostPath));
     }
 
@@ -69,8 +69,8 @@ public class SharedCostTests
 
         await monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
 
-        Assert.NotNull(monitor.Cost);
-        var cost = monitor.Cost!;
+        Assert.NotNull(monitor.Reads.Cost);
+        var cost = monitor.Reads.Cost!;
         // The loop's input, from the file the monitor read and the environments the page shows: the entries no
         // environment of the page owns, then the one the environments share.
         var entries = cost.Others(monitor.Environments.Select(environment => environment.Name))

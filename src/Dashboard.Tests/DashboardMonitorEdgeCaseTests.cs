@@ -109,13 +109,13 @@ public class DashboardMonitorEdgeCaseTests
         var monitor = Monitor(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.NotFound)));
 
         Assert.Null(monitor.LastRefresh);
-        Assert.Null(monitor.Delivery);
-        Assert.Null(monitor.WorkItems);
-        Assert.False(monitor.WorkItemsAsked);
-        Assert.Null(monitor.Cost);
-        Assert.Null(monitor.Deployments);
-        Assert.Null(monitor.DashboardBuild);
-        Assert.Null(monitor.ResourceHealth);
+        Assert.Null(monitor.Reads.Delivery);
+        Assert.Null(monitor.Reads.WorkItemsRead.Report);
+        Assert.False(monitor.Reads.WorkItemsRead.Asked);
+        Assert.Null(monitor.Reads.Cost);
+        Assert.Null(monitor.Reads.Deployments);
+        Assert.Null(monitor.Reads.DashboardBuild);
+        Assert.Null(monitor.Reads.ResourceHealth);
         Assert.Null(monitor.Cluster);
     }
 
@@ -191,7 +191,7 @@ public class DashboardMonitorEdgeCaseTests
 
         await monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
         Assert.Equal(1, Asked(handler));
-        Assert.Equal("available", monitor.ResourceHealth!.Find("/s/kv")!.Status);
+        Assert.Equal("available", monitor.Reads.ResourceHealth!.Find("/s/kv")!.Status);
 
         _time.Advance(TimeSpan.FromMinutes(4));
         await monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
@@ -205,14 +205,14 @@ public class DashboardMonitorEdgeCaseTests
         _time.Advance(TimeSpan.FromMinutes(5));
         await monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
         Assert.Equal(3, Asked(handler));
-        Assert.Equal("available", monitor.ResourceHealth.Find("/s/kv")!.Status);
+        Assert.Equal("available", monitor.Reads.ResourceHealth.Find("/s/kv")!.Status);
 
         Assert.False(monitor.Watch(RuntimeWatch.None));
         _time.Advance(TimeSpan.FromMinutes(5));
         await monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
 
         Assert.Equal(3, Asked(handler));
-        Assert.Equal("available", monitor.ResourceHealth.Find("/s/kv")!.Status);
+        Assert.Equal("available", monitor.Reads.ResourceHealth.Find("/s/kv")!.Status);
     }
 
     /// <summary>The watch for Resource Health the topology without a delivery address says is nothing new - there
@@ -228,7 +228,7 @@ public class DashboardMonitorEdgeCaseTests
 
         await monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
 
-        Assert.Null(monitor.ResourceHealth);
+        Assert.Null(monitor.Reads.ResourceHealth);
         Assert.DoesNotContain(handler.Requests, request => request.RequestUri!.AbsolutePath.EndsWith("containers.json", StringComparison.Ordinal));
         Assert.Equal("All 4 nodes healthy", monitor.Summary.Text);
     }

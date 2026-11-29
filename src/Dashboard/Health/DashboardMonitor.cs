@@ -109,37 +109,7 @@ public sealed class DashboardMonitor
     /// <summary>What the page observed: state changes, restarts, deployments, failovers, pins.</summary>
     public EventLog Events { get; }
 
-    /// <summary>
-    /// The system's delivery facts, as last read; null when the topology names no <c>deliveryUrl</c> or the file was
-    /// never read. A reading that fails keeps the last good one: the file says when it was generated.
-    /// </summary>
-    public DeliveryReport? Delivery => _delivery.Last;
-
-    /// <summary>
-    /// The work items the system's bots are handling, as last read; null when the topology names no delivery file
-    /// (there is then no <c>workitems.json</c> next to it), the file was never read, or it is not there yet. A reading
-    /// that fails keeps the last good one.
-    /// </summary>
-    public WorkItemsReport? WorkItems => _workItems.Last;
-
-    /// <summary>True after a read of the work items was attempted, so the view can tell "loading" from "not published".</summary>
-    public bool WorkItemsAsked => _workItems.Asked;
-
-    /// <summary>The three facts of the work items read, by name: the address the topology names, the ask, the report.</summary>
-    public WorkItemsRead WorkItemsRead => new(HasAddress: Topology.System.WorkItemsUrl is not null, Asked: WorkItemsAsked, Report: WorkItems);
-
-    /// <summary>
-    /// What the system cost in Azure, as last read; null when the topology names no <c>costUrl</c> or the file was
-    /// never read. A reading that fails keeps the last good one: the file names the day its numbers are of.
-    /// </summary>
-    public CostReport? Cost => _cost.Last;
-
-    /// <summary>
-    /// The system's deployments in flight, as last read; null when the topology names no <c>deploymentsUrl</c>, the
-    /// file was never read or the last reading failed. A reading that fails replaces a good one, unlike the cost: a
-    /// deployment that is executing in a file the page can no longer read would stay marked for ever.
-    /// </summary>
-    public DeploymentsReport? Deployments { get; private set; }
+    private DeploymentsReport? _deploymentsReport;
 
     /// <summary>
     /// The identity the deployments of the system in <paramref name="environment"/> are read for: the system's slug
@@ -153,28 +123,21 @@ public sealed class DashboardMonitor
     /// </summary>
     /// <param name="deployables">The deployables a mark may belong to.</param>
     public IReadOnlyList<DeploymentMark> DeploymentMarks(string environment, IEnumerable<string> deployables, DateTimeOffset now) =>
-        Deployments?.Marks(Subject(environment), deployables, now) ?? [];
+        _deploymentsReport?.Marks(Subject(environment), deployables, now) ?? [];
 
     /// <summary>
     /// What the deployments file says in words about one deployable in an environment (<see cref="DeploymentActivity.OfNode"/>);
     /// empty without the file.
     /// </summary>
     public IReadOnlyList<ActivityLine> NodeActivity(string environment, string deployable, DateTimeOffset now, TimeZoneInfo zone) =>
-        Deployments is { } report ? DeploymentActivity.OfNode(report, Subject(environment), deployable, now, zone) : [];
+        _deploymentsReport is { } report ? DeploymentActivity.OfNode(report, Subject(environment), deployable, now, zone) : [];
 
     /// <summary>
     /// What follows the marks under an environment's name (<see cref="DeploymentActivity.OfEnvironment"/>): a
     /// deployment freeze and the last deployment that ended; empty without the file.
     /// </summary>
     public IReadOnlyList<ActivityLine> EnvironmentActivity(string environment, IReadOnlyList<DeploymentMark> marks, DateTimeOffset now, TimeZoneInfo zone) =>
-        Deployments is { } report ? DeploymentActivity.OfEnvironment(report, Subject(environment), marks, now, zone) : [];
-
-    /// <summary>
-    /// The build of the dashboard itself (this page), from the file its own site serves; null when the topology names
-    /// no <c>system.dashboard</c> or the file was not read. It belongs to the release that serves the page, so it is
-    /// read once: until it answers, every <see cref="DashboardBuildRetry"/>.
-    /// </summary>
-    public BuildInfo? DashboardBuild => _dashboardBuild.Last;
+        _deploymentsReport is { } report ? DeploymentActivity.OfEnvironment(report, Subject(environment), marks, now, zone) : [];
 
     /// <summary>
     /// The cluster the system runs in, read with every round of checks; null when the topology names none, and the
@@ -186,13 +149,17 @@ public sealed class DashboardMonitor
     public string? FirstEnvironment => Topology.Environments.Count > 0 ? Topology.Environments[0].Name : null;
 
     /// <summary>
-    /// What Resource Health said of the system's resources, as last read; null while no box of the runtime view asks
-    /// for it, without <c>system.deliveryUrl</c>, or before the file was read. A reading that fails keeps the last good one.
+    /// The six last system-file reads in one object: delivery, work items, cost, deployments, build, resource health.
+    /// Each field is null until the file is read; a reading that fails keeps the last good one (deployments
+    /// replaces, so a deployment executing in a file the page can no longer read does not stay marked).
     /// </summary>
-    public ResourceHealthReport? ResourceHealth => _resourceHealth.Last;
-
-    /// <summary>The six last system-file reads in one object: delivery, work items, cost, deployments, build, resource health.</summary>
-    public SystemReads Reads => new(Delivery, WorkItemsRead, Cost, Deployments, DashboardBuild, ResourceHealth);
+    public SystemReads Reads => new(
+        _delivery.Last,
+        new WorkItemsRead(HasAddress: Topology.System.WorkItemsUrl is not null, Asked: _workItems.Asked, Report: _workItems.Last),
+        _cost.Last,
+        _deploymentsReport,
+        _dashboardBuild.Last,
+        _resourceHealth.Last);
 
     /// <summary>
     /// The container apps and resources the runtime view shows: from the next round on, the page probes those apps
@@ -433,9 +400,9 @@ public sealed class DashboardMonitor
             return;
         }
 
-        var before = Deployments;
-        Deployments = await _deployments.AskIfDueAsync(now, token => _prober.ReadDeploymentsAsync(address, token), cancellationToken);
-        if (before is not null || Deployments is not null)
+        var before = _deploymentsReport;
+        _deploymentsReport = await _deployments.AskIfDueAsync(now, token => _prober.ReadDeploymentsAsync(address, token), cancellationToken);
+        if (before is not null || _deploymentsReport is not null)
         {
             RaiseChanged();
         }
@@ -454,7 +421,7 @@ public sealed class DashboardMonitor
 
     private async Task ReadDashboardBuildAsync(CancellationToken cancellationToken)
     {
-        if (Topology.System.Dashboard is not { } dashboard || DashboardBuild is not null)
+        if (Topology.System.Dashboard is not { } dashboard || _dashboardBuild.Last is not null)
         {
             return;
         }

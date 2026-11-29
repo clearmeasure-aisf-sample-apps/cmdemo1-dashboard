@@ -221,8 +221,8 @@ public class CostTests
         var monitor = Optics.Monitor(handler, _time, topology: Optics.TopologyWithCost);
 
         await monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
-        Assert.Equal(11.02, monitor.Cost!.Find("uat")!.Amounts.MonthToDate);
-        Assert.Equal("2.4.14", monitor.Delivery!.Find("uat", "ui")!.Version);
+        Assert.Equal(11.02, monitor.Reads.Cost!.Find("uat")!.Amounts.MonthToDate);
+        Assert.Equal("2.4.14", monitor.Reads.Delivery!.Find("uat", "ui")!.Version);
 
         for (var round = 0; round < 9; round++)
         {
@@ -246,8 +246,8 @@ public class CostTests
 
         await monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
 
-        Assert.Null(monitor.Cost);
-        Assert.NotNull(monitor.Delivery);
+        Assert.Null(monitor.Reads.Cost);
+        Assert.NotNull(monitor.Reads.Delivery);
         Assert.Equal("All 4 nodes healthy", monitor.Summary.Text);
     }
 
@@ -264,7 +264,7 @@ public class CostTests
         await monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
 
         Assert.Equal(2, Optics.Count(handler, Optics.CostPath));
-        Assert.Equal(AsOf, monitor.Cost!.AsOf);
+        Assert.Equal(AsOf, monitor.Reads.Cost!.AsOf);
     }
 
     [Fact]
@@ -275,7 +275,7 @@ public class CostTests
 
         await monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
 
-        Assert.Null(monitor.Cost);
+        Assert.Null(monitor.Reads.Cost);
         Assert.Equal(0, Optics.Count(handler, Optics.CostPath));
     }
 }

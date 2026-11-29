@@ -2,7 +2,7 @@
    (system.dashboard of the topology). The card is the one of the apps, labelled as the dashboard's. With a heading it
    is a section of its own, after the environments of the health view; without one it is a row of cards, under the
    runtime diagram. Nothing when the topology does not name the file, or while it does not answer. *@
-@if (Monitor.Topology.System.Dashboard is { } dashboard && Monitor.DashboardBuild is { } build)
+@if (Monitor.Topology.System.Dashboard is { } dashboard && Monitor.Reads.DashboardBuild is { } build)
 {
     var context = BuildText.DashboardContext(dashboard.Name);
     if (Heading)

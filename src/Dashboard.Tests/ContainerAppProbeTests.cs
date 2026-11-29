@@ -387,13 +387,13 @@ public class ContainerAppProbeTests
 
         await monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
         Assert.DoesNotContain(handler.Requests, IsContainers);
-        Assert.Null(monitor.ResourceHealth);
+        Assert.Null(monitor.Reads.ResourceHealth);
 
         Assert.True(monitor.Watch(new RuntimeWatch([], true)));
         await monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
 
         Assert.Equal("https://raw.githubusercontent.com/example-org/demo-system/status/containers.json", handler.Requests.Single(IsContainers).RequestUri!.AbsoluteUri);
-        Assert.Equal("available", monitor.ResourceHealth?.Find("/S/KV")?.Status);
+        Assert.Equal("available", monitor.Reads.ResourceHealth?.Find("/S/KV")?.Status);
         Assert.False(monitor.Watch(new RuntimeWatch([], true)));
     }
 

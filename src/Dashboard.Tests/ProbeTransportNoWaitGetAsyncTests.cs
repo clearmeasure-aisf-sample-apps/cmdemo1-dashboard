@@ -22,29 +22,6 @@ public class ProbeTransportNoWaitGetAsyncTests
 {
     private static readonly Uri Address = new("https://node.example.net/");
 
-    /// <summary>
-    /// The no-wait overload: the address, the completion option named, the caller's cancellation tied in. No
-    /// <see cref="TimeProvider" /> and no probe wait - the send is bound only to the caller's token, which already
-    /// carries the wait. The call's own task is awaited, and the answer it holds - the <see cref="ProbeTransport.Outcome" /> -
-    /// is what comes back, to be read in <see cref="Read(ProbeTransport.Outcome)" />.
-    /// </summary>
-    private static Task<ProbeTransport.Outcome> GetAsyncNoWait(
-        HttpClient http,
-        Uri address,
-        HttpCompletionOption completionOption,
-        CancellationToken cancellationToken)
-        => ProbeTransport.GetAsync(http, address, completionOption, cancellationToken);
-
-    /// <summary>
-    /// The answer of one GET, read by the names the contract gives its parts on the abstract <see cref="ProbeTransport.Outcome" />:
-    /// the <c>Status</c> (absent where no answer came - the <c>FailureOutcome</c> shape), the <c>Body</c> (absent where the
-    /// completion option did not read one) and the <c>Failure</c> (absent where an answer came - the <c>AnswerOutcome</c>
-    /// shape). The three read-only properties live on the abstract base record, so reading them on the base reference
-    /// reaches whichever concrete record the send produced.
-    /// </summary>
-    private static (int? Status, string? Body, string? Failure) Read(ProbeTransport.Outcome outcome)
-        => (outcome.Status, outcome.Body, outcome.Failure);
-
     /// <summary>A 200 answer, asked to read the body under <see cref="HttpCompletionOption.ResponseContentRead" />:
     /// the Outcome holds the status 200 and the body read, and no word for why - an answer is not a failure. No probe
     /// wait is involved.</summary>
@@ -53,8 +30,8 @@ public class ProbeTransportNoWaitGetAsyncTests
     {
         using var http = new HttpClient(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.OK, "ok, the node is here")));
 
-        var outcome = await GetAsyncNoWait(http, Address, HttpCompletionOption.ResponseContentRead, CancellationToken.None);
-        var (status, body, failure) = Read(outcome);
+        var outcome = await ProbeTransport.GetAsync(http, Address, HttpCompletionOption.ResponseContentRead, CancellationToken.None);
+        var (status, body, failure) = (outcome.Status, outcome.Body, outcome.Failure);
 
         Assert.Equal(200, status);
         Assert.Equal("ok, the node is here", body);
@@ -68,8 +45,8 @@ public class ProbeTransportNoWaitGetAsyncTests
     {
         using var http = new HttpClient(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.ServiceUnavailable, "the service is unavailable")));
 
-        var outcome = await GetAsyncNoWait(http, Address, HttpCompletionOption.ResponseContentRead, CancellationToken.None);
-        var (status, body, failure) = Read(outcome);
+        var outcome = await ProbeTransport.GetAsync(http, Address, HttpCompletionOption.ResponseContentRead, CancellationToken.None);
+        var (status, body, failure) = (outcome.Status, outcome.Body, outcome.Failure);
 
         Assert.Equal(503, status);
         Assert.Equal("the service is unavailable", body);
@@ -83,8 +60,8 @@ public class ProbeTransportNoWaitGetAsyncTests
     {
         using var http = new HttpClient(new StubHandler((_, _) => throw new HttpRequestException("the network failed")));
 
-        var outcome = await GetAsyncNoWait(http, Address, HttpCompletionOption.ResponseContentRead, CancellationToken.None);
-        var (status, body, failure) = Read(outcome);
+        var outcome = await ProbeTransport.GetAsync(http, Address, HttpCompletionOption.ResponseContentRead, CancellationToken.None);
+        var (status, body, failure) = (outcome.Status, outcome.Body, outcome.Failure);
 
         Assert.Null(status);
         Assert.Null(body);
@@ -100,11 +77,11 @@ public class ProbeTransportNoWaitGetAsyncTests
         using var http = new HttpClient(new StubHandler((_, cancellation) => StubHandler.NeverAsync(cancellation)));
         using var linked = new CancellationTokenSource();
 
-        var task = GetAsyncNoWait(http, Address, HttpCompletionOption.ResponseContentRead, linked.Token);
+        var task = ProbeTransport.GetAsync(http, Address, HttpCompletionOption.ResponseContentRead, linked.Token);
         linked.Cancel();
 
         var outcome = await task;
-        var (status, body, failure) = Read(outcome);
+        var (status, body, failure) = (outcome.Status, outcome.Body, outcome.Failure);
 
         Assert.Null(status);
         Assert.Null(body);
@@ -120,7 +97,7 @@ public class ProbeTransportNoWaitGetAsyncTests
         var handler = new StubHandler(_ => StubHandler.Answer(HttpStatusCode.OK));
         using var http = new HttpClient(handler);
 
-        await GetAsyncNoWait(http, Address, HttpCompletionOption.ResponseContentRead, CancellationToken.None);
+        await ProbeTransport.GetAsync(http, Address, HttpCompletionOption.ResponseContentRead, CancellationToken.None);
 
         Assert.All(handler.Requests, request =>
         {

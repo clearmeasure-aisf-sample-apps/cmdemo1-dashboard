@@ -53,23 +53,13 @@ public class RuntimeDatabaseTilesFileTests
     [Fact]
     public void TheDatabaseTilesReachOnlyTheBuildersSharedMembers()
     {
-        var shared = System.Text.RegularExpressions.Regex.Matches(DatabaseTiles, @"RuntimeTileShared\.(\w+)")
-            .Select(match => match.Groups[1].Value)
-            .Distinct(StringComparer.Ordinal)
-            .Order(StringComparer.Ordinal);
-
         Assert.Equal(
             ["BackgroundSql", "LivenessLine", "Names", "NeutralTile", "NotConfirmed", "UnprobedUnder", "WaitingTile", "WebApps"],
-            shared);
-
-        var reaches = System.Text.RegularExpressions.Regex.Matches(DatabaseTiles, @"RuntimePayloadBuilder\.(\w+)")
-            .Select(match => match.Groups[1].Value)
-            .Distinct(StringComparer.Ordinal)
-            .Order(StringComparer.Ordinal);
+            RuntimeTileSources.SharedMembers(DatabaseTiles, "RuntimeTileShared"));
 
         Assert.Equal(
             ["Entry", "RuntimeTileContext"],
-            reaches);
+            RuntimeTileSources.SharedMembers(DatabaseTiles, "RuntimePayloadBuilder"));
         // #2556: the per-minute rate of the queries moved with the web app tiles, and the database tiles ask them for it.
         Assert.Contains("RuntimeWebAppTiles.PerMinuteRate(", DatabaseTiles, StringComparison.Ordinal);
     }

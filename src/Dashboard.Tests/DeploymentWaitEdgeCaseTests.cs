@@ -93,11 +93,11 @@ public class DeploymentWaitEdgeCaseTests
     [Fact]
     public void TheNodeRefusesAReportOrAZoneThatIsNotThere()
     {
-        var noReport = Assert.Throws<ArgumentNullException>(() => DeploymentActivity.OfNode(null!, "uat", ActivityLines.Slug, ActivityLines.Ui[0], ActivityLines.Now, ActivityLines.Utc));
+        var noReport = Assert.Throws<ArgumentNullException>(() => DeploymentActivity.OfNode(null!, new DeploymentSubject(ActivityLines.Slug, "uat"), ActivityLines.Ui[0], ActivityLines.Now, ActivityLines.Utc));
 
         Assert.Equal("report", noReport.ParamName);
 
-        var noZone = Assert.Throws<ArgumentNullException>(() => DeploymentActivity.OfNode(Empty, "uat", ActivityLines.Slug, ActivityLines.Ui[0], ActivityLines.Now, null!));
+        var noZone = Assert.Throws<ArgumentNullException>(() => DeploymentActivity.OfNode(Empty, new DeploymentSubject(ActivityLines.Slug, "uat"), ActivityLines.Ui[0], ActivityLines.Now, null!));
 
         Assert.Equal("zone", noZone.ParamName);
     }
@@ -107,9 +107,9 @@ public class DeploymentWaitEdgeCaseTests
     [Fact]
     public void TheEnvironmentRefusesAFileTheMarksOrAZoneThatIsNotThere()
     {
-        Assert.Equal("report", Assert.Throws<ArgumentNullException>(() => DeploymentActivity.OfEnvironment(null!, "uat", [], ActivityLines.Now, ActivityLines.Utc)).ParamName);
-        Assert.Equal("marks", Assert.Throws<ArgumentNullException>(() => DeploymentActivity.OfEnvironment(Empty, "uat", null!, ActivityLines.Now, ActivityLines.Utc)).ParamName);
-        Assert.Equal("zone", Assert.Throws<ArgumentNullException>(() => DeploymentActivity.OfEnvironment(Empty, "uat", [], ActivityLines.Now, null!)).ParamName);
+        Assert.Equal("report", Assert.Throws<ArgumentNullException>(() => DeploymentActivity.OfEnvironment(null!, new DeploymentSubject(ActivityLines.Slug, "uat"), [], ActivityLines.Now, ActivityLines.Utc)).ParamName);
+        Assert.Equal("marks", Assert.Throws<ArgumentNullException>(() => DeploymentActivity.OfEnvironment(Empty, new DeploymentSubject(ActivityLines.Slug, "uat"), null!, ActivityLines.Now, ActivityLines.Utc)).ParamName);
+        Assert.Equal("zone", Assert.Throws<ArgumentNullException>(() => DeploymentActivity.OfEnvironment(Empty, new DeploymentSubject(ActivityLines.Slug, "uat"), [], ActivityLines.Now, null!)).ParamName);
     }
 
     /// <summary>The environment is asked for in any case: the lines it has are the same in upper case as in the
@@ -117,8 +117,8 @@ public class DeploymentWaitEdgeCaseTests
     [Fact]
     public void TheEnvironmentIsAskedForInAnyCaseAndIsEmptyWhereTheFileHasNothing()
     {
-        var upper = DeploymentActivity.OfEnvironment(Small, "PROD", [], ActivityLines.Now, ActivityLines.Utc);
-        var asWritten = DeploymentActivity.OfEnvironment(Small, "prod", [], ActivityLines.Now, ActivityLines.Utc);
+        var upper = DeploymentActivity.OfEnvironment(Small, new DeploymentSubject(ActivityLines.Slug, "PROD"), [], ActivityLines.Now, ActivityLines.Utc);
+        var asWritten = DeploymentActivity.OfEnvironment(Small, new DeploymentSubject(ActivityLines.Slug, "prod"), [], ActivityLines.Now, ActivityLines.Utc);
 
         Assert.Equal(
             [
@@ -129,7 +129,7 @@ public class DeploymentWaitEdgeCaseTests
         Assert.Equal(
             asWritten.Select(line => (line.Kind, line.Text, line.Url, line.Title)),
             upper.Select(line => (line.Kind, line.Text, line.Url, line.Title)));
-        Assert.Empty(DeploymentActivity.OfEnvironment(Small, "TDD", [], ActivityLines.Now, ActivityLines.Utc));
+        Assert.Empty(DeploymentActivity.OfEnvironment(Small, new DeploymentSubject(ActivityLines.Slug, "TDD"), [], ActivityLines.Now, ActivityLines.Utc));
     }
 
     /// <summary>The line that is cut refuses a text that is not there, by the name the guard keeps: the cut to

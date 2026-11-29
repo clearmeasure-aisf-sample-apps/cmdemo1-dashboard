@@ -37,7 +37,7 @@ public class DeploymentStateRankEdgeCaseTests
         Deployments.InState(state, finished, since: Since, stateText: "retired", project: project);
 
     private static IReadOnlyList<DeploymentMark> Marks(params Deployment[] deployments) =>
-        new DeploymentsReport(Now, deployments).Marks("uat", ActivityLines.Slug, ActivityLines.Ui, Now);
+        new DeploymentsReport(Now, deployments).Marks(new DeploymentSubject(ActivityLines.Slug, "uat"), ActivityLines.Ui, Now);
 
     // ----- the rank
 

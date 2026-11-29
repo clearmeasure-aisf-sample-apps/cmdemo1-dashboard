@@ -62,22 +62,12 @@ public class RuntimeContainerAppTilesFileTests
     [Fact]
     public void TheContainerAppTilesReachOnlyTheBuildersSharedMembers()
     {
-        var shared = System.Text.RegularExpressions.Regex.Matches(ContainerAppTiles, @"RuntimeTileShared\.(\w+)")
-            .Select(match => match.Groups[1].Value)
-            .Distinct(StringComparer.Ordinal)
-            .Order(StringComparer.Ordinal);
-
         Assert.Equal(
             ["HealthOrNeutral", "NoAddress"],
-            shared);
-
-        var reaches = System.Text.RegularExpressions.Regex.Matches(ContainerAppTiles, @"RuntimePayloadBuilder\.(\w+)")
-            .Select(match => match.Groups[1].Value)
-            .Distinct(StringComparer.Ordinal)
-            .Order(StringComparer.Ordinal);
+            RuntimeTileSources.SharedMembers(ContainerAppTiles, "RuntimeTileShared"));
 
         Assert.Equal(
             ["RuntimeTileContext"],
-            reaches);
+            RuntimeTileSources.SharedMembers(ContainerAppTiles, "RuntimePayloadBuilder"));
     }
 }

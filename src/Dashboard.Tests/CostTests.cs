@@ -260,7 +260,7 @@ public class CostTests
 
         await monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
         offline = true;
-        _time.Advance(DashboardMonitor.CostInterval);
+        _time.Advance(DashboardMonitor.DeliveryInterval);
         await monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
 
         Assert.Equal(2, Optics.Count(handler, Optics.CostPath));

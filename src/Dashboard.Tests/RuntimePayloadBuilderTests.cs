@@ -838,7 +838,7 @@ public class RuntimePayloadBuilderTests
 
     /// <summary>The marks of an environment as the runtime view asks for them: for the deployables its diagram draws.</summary>
     private static IReadOnlyList<DeploymentMark> Deploying(RuntimeManifest manifest, string slug, string deployments) =>
-        ActivityLines.Parse(deployments: deployments).Marks(manifest.Environment, slug, RuntimePayloadBuilder.Deployables(manifest), Now);
+        ActivityLines.Parse(deployments: deployments).Marks(new DeploymentSubject(slug, manifest.Environment), RuntimePayloadBuilder.Deployables(manifest), Now);
 
     [Fact]
     public void ANodeOfADeployableThatIsBeingDeployedCarriesTheMarkAndAnotherDoesNot()

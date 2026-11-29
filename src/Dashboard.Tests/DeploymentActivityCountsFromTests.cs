@@ -12,7 +12,7 @@ public class DeploymentActivityCountsFromTests
     private static IReadOnlyList<ActivityLine> Node(string deployment) =>
         DeploymentActivity.OfNode(
             DeploymentsReport.Parse($$"""{ "deployments": [ {{deployment}} ], "recent": [], "freezes": [], "missing": [] }""")!,
-            "uat", "demo", "ui", Now, TimeZoneInfo.Utc);
+            new DeploymentSubject("demo", "uat"), "ui", Now, TimeZoneInfo.Utc);
 
     [Theory]
     [InlineData("executing", "deploying 2, 3 min")]

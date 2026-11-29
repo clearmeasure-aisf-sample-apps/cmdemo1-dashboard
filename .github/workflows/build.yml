@@ -42,22 +42,3 @@ jobs:
         run: |
           echo "ci: ${CI_RESULT}"
           test "${CI_RESULT}" = "success"
-
-  # TEMPORARY (removed before merge): produces the Qodana baseline for qodana.sarif.json.
-  qodana-baseline:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: JetBrains/qodana-action@v2025.2
-        continue-on-error: true
-        with:
-          args: --linter,jetbrains/qodana-cdnet:latest,--solution,Dashboard.sln
-          results-dir: ${{ runner.temp }}/qodana/results
-          upload-result: false
-          pr-mode: false
-          use-caches: false
-          artifact-name: qodana-bootstrap-action
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with: { name: qodana-baseline, path: "${{ runner.temp }}/qodana/results/qodana.sarif.json" }

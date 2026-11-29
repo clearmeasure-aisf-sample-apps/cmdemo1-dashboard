@@ -40,7 +40,7 @@ public class DeploymentMarkOrderEdgeCaseTests
         new(project, "uat", "1", state, "retired", Since, finished, null);
 
     private static IReadOnlyList<DeploymentMark> Marks(params Deployment[] deployments) =>
-        new DeploymentsReport(Now, deployments).Marks("uat", Slug, Ui, Now);
+        new DeploymentsReport(Now, deployments).Marks(new DeploymentSubject(Slug, "uat"), Ui, Now);
 
     /// <summary>One deployment in each of the eight places a mark stands, in no order of either numbering: the six
     /// states the page knows and <see cref="DeploymentState.Unknown" /> twice, once with no end and once with one.</summary>

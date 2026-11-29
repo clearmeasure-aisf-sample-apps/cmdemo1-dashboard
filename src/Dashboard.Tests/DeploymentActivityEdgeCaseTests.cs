@@ -40,7 +40,7 @@ public class DeploymentActivityEdgeCaseTests
         DeploymentsReport.Parse($$"""{ "deployments": [ {{deployments}} ], "recent": [ {{recent}} ], "freezes": [ {{freezes}} ], "missing": [] }""")!;
 
     private static IReadOnlyList<ActivityLine> Node(DeploymentsReport report, string environment, string deployable = "ui", DateTimeOffset? now = null) =>
-        DeploymentActivity.OfNode(report, environment, Slug, deployable, now ?? Now, Utc);
+        DeploymentActivity.OfNode(report, new DeploymentSubject(Slug, environment), deployable, now ?? Now, Utc);
 
     // ------------------------------------------------- the file gives no time, and the lines say no age
 
@@ -104,7 +104,7 @@ public class DeploymentActivityEdgeCaseTests
         var last = Parse(recent: $$"""{ "project": "demo-ui", "release": "2.4.43", "environment": "uat", "result": "succeeded", "finished": "2026-10-09T07:00:00Z"{{startedBy}} }""");
         Assert.Equal($"2.4.43 deployed 5 h ago{ended}", Assert.Single(Node(last, "uat")).Text);
 
-        var line = Assert.Single(DeploymentActivity.OfEnvironment(last, "uat", [], Now, Utc));
+        var line = Assert.Single(DeploymentActivity.OfEnvironment(last, new DeploymentSubject(Slug, "uat"), [], Now, Utc));
         Assert.Equal($"last: demo-ui 2.4.43 reached uat 5 h ago{environment}", line.Text);
         Assert.Equal($"The last deployment of demo-ui to uat that ended: demo-ui 2.4.43 reached uat 5 h ago (2026-10-09 07:00 +00:00){environment}.", line.Title);
     }
@@ -124,11 +124,11 @@ public class DeploymentActivityEdgeCaseTests
         Assert.Equal("deploying 2.4.43, 3 min", Assert.Single(Node(report, "prod")).Text);
 
         // Where it is not - not there, or empty, in any of the three places - nothing is said.
-        Assert.Empty(DeploymentActivity.OfNode(report, null!, null!, null!, Now, Utc));
-        Assert.Empty(DeploymentActivity.OfNode(report, "", "demo", "ui", Now, Utc));
-        Assert.Empty(DeploymentActivity.OfNode(report, "prod", "", "", Now, Utc));
-        Assert.Empty(DeploymentActivity.OfEnvironment(report, null!, [], Now, Utc));
-        Assert.Empty(DeploymentActivity.OfEnvironment(report, "", [], Now, Utc));
+        Assert.Empty(DeploymentActivity.OfNode(report, new DeploymentSubject(null!, null!), null!, Now, Utc));
+        Assert.Empty(DeploymentActivity.OfNode(report, new DeploymentSubject("demo", ""), "ui", Now, Utc));
+        Assert.Empty(DeploymentActivity.OfNode(report, new DeploymentSubject("", "prod"), "", Now, Utc));
+        Assert.Empty(DeploymentActivity.OfEnvironment(report, new DeploymentSubject(Slug, null!), [], Now, Utc));
+        Assert.Empty(DeploymentActivity.OfEnvironment(report, new DeploymentSubject(Slug, ""), [], Now, Utc));
     }
 
     // ----------------------------------------------------------------- the order the freezes are said in
@@ -151,7 +151,7 @@ public class DeploymentActivityEdgeCaseTests
 
         Assert.Equal(3, report.Freezes.Count);
 
-        var line = Assert.Single(DeploymentActivity.OfEnvironment(report, "prod", [], Now, Utc));
+        var line = Assert.Single(DeploymentActivity.OfEnvironment(report, new DeploymentSubject(Slug, "prod"), [], Now, Utc));
 
         Assert.Equal(("frozen", "deployment freeze alpha: demo-ui frozen until Mon 00:00, and 2 more", (Uri?)null), (line.Kind, line.Text, line.Url));
         Assert.Equal(
@@ -180,23 +180,23 @@ public class DeploymentActivityEdgeCaseTests
 
         // The same release executing now: its mark is in flight, and the line of the one that ended is said.
         var redeployed = Parse(deployments: """{ "project": "demo-ui", "environment": "uat", "release": "2.4.43", "state": "executing", "since": "2026-10-09T11:57:00Z" }""", recent: Recent);
-        Assert.True(Assert.Single(redeployed.Marks("uat", Slug, Ui, Now)).InFlight);
+        Assert.True(Assert.Single(redeployed.Marks(new DeploymentSubject(Slug, "uat"), Ui, Now)).InFlight);
 
-        var line = Assert.Single(DeploymentActivity.OfEnvironment(redeployed, "uat", redeployed.Marks("uat", Slug, Ui, Now), Now, Utc));
+        var line = Assert.Single(DeploymentActivity.OfEnvironment(redeployed, new DeploymentSubject(Slug, "uat"), redeployed.Marks(new DeploymentSubject(Slug, "uat"), Ui, Now), Now, Utc));
 
         Assert.Equal(("deployed", "last: demo-ui 2.4.43 reached uat 5 h ago", (Uri?)null), (line.Kind, line.Text, line.Url));
         Assert.Equal("The last deployment of demo-ui to uat that ended: demo-ui 2.4.43 reached uat 5 h ago (2026-10-09 07:00 +00:00).", line.Title);
 
         // The same release failed five minutes ago: its mark has ended, and says the line in its place.
         var ended = Parse(deployments: """{ "project": "demo-ui", "environment": "uat", "release": "2.4.43", "state": "failed", "since": "2026-10-09T11:40:00Z", "finished": "2026-10-09T11:55:00Z" }""", recent: Recent);
-        Assert.False(Assert.Single(ended.Marks("uat", Slug, Ui, Now)).InFlight);
-        Assert.Empty(DeploymentActivity.OfEnvironment(ended, "uat", ended.Marks("uat", Slug, Ui, Now), Now, Utc));
+        Assert.False(Assert.Single(ended.Marks(new DeploymentSubject(Slug, "uat"), Ui, Now)).InFlight);
+        Assert.Empty(DeploymentActivity.OfEnvironment(ended, new DeploymentSubject(Slug, "uat"), ended.Marks(new DeploymentSubject(Slug, "uat"), Ui, Now), Now, Utc));
 
         // Another release executing is no mark of this one: the line is said.
         var otherRelease = Parse(deployments: """{ "project": "demo-ui", "environment": "uat", "release": "2.4.44", "state": "executing", "since": "2026-10-09T11:57:00Z" }""", recent: Recent);
         Assert.Equal(
             "last: demo-ui 2.4.43 reached uat 5 h ago",
-            Assert.Single(DeploymentActivity.OfEnvironment(otherRelease, "uat", otherRelease.Marks("uat", Slug, Ui, Now), Now, Utc)).Text);
+            Assert.Single(DeploymentActivity.OfEnvironment(otherRelease, new DeploymentSubject(Slug, "uat"), otherRelease.Marks(new DeploymentSubject(Slug, "uat"), Ui, Now), Now, Utc)).Text);
     }
 
     /// <summary>The last deployment with a state the page does not know is said in the file's own word, with the
@@ -206,7 +206,7 @@ public class DeploymentActivityEdgeCaseTests
     {
         var report = Parse(recent: """{ "project": "demo-api", "release": "0.9.0", "environment": "uat", "result": "timed out", "finished": "2026-10-09T11:00:00Z" }""");
 
-        var line = Assert.Single(DeploymentActivity.OfEnvironment(report, "uat", [], Now, Utc));
+        var line = Assert.Single(DeploymentActivity.OfEnvironment(report, new DeploymentSubject(Slug, "uat"), [], Now, Utc));
 
         Assert.Equal(("canceled", "last: demo-api 0.9.0 in uat: timed out, 1 h ago", (Uri?)null), (line.Kind, line.Text, line.Url));
         Assert.Equal("The last deployment of demo-api to uat that ended: demo-api 0.9.0 in uat: timed out, 1 h ago (2026-10-09 11:00 +00:00).", line.Title);
@@ -220,7 +220,7 @@ public class DeploymentActivityEdgeCaseTests
     {
         var report = Parse(freezes: """{ "name": "all", "to": "2026-10-12T00:00:00Z", "active": true, "environments": [ "prod" ], "projects": [ ] }""");
 
-        var line = Assert.Single(DeploymentActivity.OfEnvironment(report, "prod", [], Now, Utc));
+        var line = Assert.Single(DeploymentActivity.OfEnvironment(report, new DeploymentSubject(Slug, "prod"), [], Now, Utc));
 
         Assert.Equal(("frozen", "deployment freeze all: the system frozen until Mon 00:00", (Uri?)null), (line.Kind, line.Text, line.Url));
         Assert.Equal("Deployment freeze all: no deployment of the system to prod until 2026-10-12 00:00 +00:00. In force now." + FreezeEnd, line.Title);

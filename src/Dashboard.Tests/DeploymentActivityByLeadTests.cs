@@ -22,7 +22,7 @@ public class DeploymentActivityByLeadTests
     {
         var report = Parse(recent: """{ "project": "demo-ui", "release": "2.4.43", "environment": "uat", "result": "succeeded", "finished": "2026-10-09T07:00:00Z", "startedBy": "ai-ops" }""");
 
-        var line = Assert.Single(DeploymentActivity.OfEnvironment(report, "uat", [], Now, Utc));
+        var line = Assert.Single(DeploymentActivity.OfEnvironment(report, new DeploymentSubject("demo", "uat"), [], Now, Utc));
 
         Assert.EndsWith(", started by ai-ops", line.Text);
         Assert.Contains(", started by ai-ops", line.Title);
@@ -34,7 +34,7 @@ public class DeploymentActivityByLeadTests
     {
         var report = Parse(deployments: """{ "project": "demo-ui", "environment": "prod", "release": "2.4.44", "state": "executing", "startedBy": "pat" }""");
 
-        var line = Assert.Single(DeploymentActivity.OfNode(report, "prod", "demo", "ui", Now, Utc));
+        var line = Assert.Single(DeploymentActivity.OfNode(report, new DeploymentSubject("demo", "prod"), "ui", Now, Utc));
 
         Assert.Equal("deploying 2.4.44, by pat", line.Text);
     }
@@ -45,7 +45,7 @@ public class DeploymentActivityByLeadTests
     {
         var report = Parse(recent: """{ "project": "demo-ui", "release": "2.4.43", "environment": "uat", "result": "succeeded", "finished": "2026-10-09T07:00:00Z", "startedBy": "ai-ops" }""");
 
-        var line = Assert.Single(DeploymentActivity.OfNode(report, "uat", "demo", "ui", Now, Utc));
+        var line = Assert.Single(DeploymentActivity.OfNode(report, new DeploymentSubject("demo", "uat"), "ui", Now, Utc));
 
         Assert.Equal("2.4.43 deployed 5 h ago by ai-ops", line.Text);
     }
@@ -57,7 +57,7 @@ public class DeploymentActivityByLeadTests
     {
         // The last ended line and its tooltip.
         var last = Parse(recent: """{ "project": "demo-ui", "release": "2.4.43", "environment": "uat", "result": "succeeded", "finished": "2026-10-09T07:00:00Z" }""");
-        var environmentLine = Assert.Single(DeploymentActivity.OfEnvironment(last, "uat", [], Now, Utc));
+        var environmentLine = Assert.Single(DeploymentActivity.OfEnvironment(last, new DeploymentSubject("demo", "uat"), [], Now, Utc));
 
         Assert.Equal("last: demo-ui 2.4.43 reached uat 5 h ago", environmentLine.Text);
         Assert.DoesNotContain("by", environmentLine.Text);
@@ -66,10 +66,10 @@ public class DeploymentActivityByLeadTests
 
         // The executing line.
         var executing = Parse(deployments: """{ "project": "demo-ui", "environment": "prod", "release": "2.4.44", "state": "executing" }""");
-        Assert.Equal("deploying 2.4.44", Assert.Single(DeploymentActivity.OfNode(executing, "prod", "demo", "ui", Now, Utc)).Text);
+        Assert.Equal("deploying 2.4.44", Assert.Single(DeploymentActivity.OfNode(executing, new DeploymentSubject("demo", "prod"), "ui", Now, Utc)).Text);
 
         // The mark's brief.
         var mark = Parse(recent: """{ "project": "demo-ui", "release": "2.4.43", "environment": "uat", "result": "succeeded", "finished": "2026-10-09T07:00:00Z" }""");
-        Assert.Equal("2.4.43 deployed 5 h ago", Assert.Single(DeploymentActivity.OfNode(mark, "uat", "demo", "ui", Now, Utc)).Text);
+        Assert.Equal("2.4.43 deployed 5 h ago", Assert.Single(DeploymentActivity.OfNode(mark, new DeploymentSubject("demo", "uat"), "ui", Now, Utc)).Text);
     }
 }

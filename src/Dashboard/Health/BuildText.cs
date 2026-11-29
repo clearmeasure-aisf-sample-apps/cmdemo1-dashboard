@@ -69,6 +69,45 @@ public static class BuildText
     /// <summary>The lead <see cref="Complexity" /> and <see cref="Crap" /> put before their largest score: <c>worst 34</c>.</summary>
     private const string WorstLead = "worst";
 
+    /// <summary>The lead <see cref="Complexity" /> puts before its average score: <c>average 1.9</c>.</summary>
+    private const string AverageLead = "average";
+
+    /// <summary>
+    /// The unit <see cref="Complexity" /> puts after its method count: <c>(5,210 methods)</c>. The card does not
+    /// pluralise it, so a count of one says <c>(1 methods)</c>.
+    /// </summary>
+    private const string MethodsWord = "methods";
+
+    /// <summary>The kind <see cref="Tests" /> puts after the unit test count: <c>1,009 unit</c>.</summary>
+    private const string UnitKind = "unit";
+
+    /// <summary>The kind <see cref="Tests" /> puts after the integration test count: <c>240 integration</c>.</summary>
+    private const string IntegrationKind = "integration";
+
+    /// <summary>The kind <see cref="Tests" /> puts after the acceptance test count: <c>168 acceptance</c>.</summary>
+    private const string AcceptanceKind = "acceptance";
+
+    /// <summary>The tail <see cref="Coverage" /> puts after the line percent: <c>81.2 % of lines</c>.</summary>
+    private const string OfLinesTail = "of lines";
+
+    /// <summary>The tail <see cref="Coverage" /> puts after the branch percent: <c>70.1 % of branches</c>.</summary>
+    private const string OfBranchesTail = "of branches";
+
+    /// <summary>
+    /// The word <see cref="Crap" /> and <see cref="CrapOver" /> call the CRAP limit by: <c>threshold 30</c>,
+    /// <c>3 methods over the threshold</c>.
+    /// </summary>
+    private const string ThresholdWord = "threshold";
+
+    /// <summary>The lead <see cref="CrapOver" /> puts before the CRAP limit: <c>over 30</c>.</summary>
+    private const string OverLead = "over";
+
+    /// <summary>The lead <see cref="CrapOver" /> puts before the limit when no method is over it: <c>none over 30</c>.</summary>
+    private const string NoneLead = "none";
+
+    /// <summary>What <see cref="Problems(int)" /> says for zero: <c>no problems</c>.</summary>
+    private const string NoProblems = "no problems";
+
     /// <summary>
     /// The lead <see cref="BarLabel" /> puts before <see cref="Describe" />: the words the "Code" card's language bar
     /// says of itself in its accessible name, <c>Lines of code by language: </c>.
@@ -216,9 +255,9 @@ public static class BuildText
     {
         ArgumentNullException.ThrowIfNull(tests);
         var parts = new CardParts()
-            .Add(Counted(tests.Unit, "unit"))
-            .Add(Counted(tests.Integration, "integration"))
-            .Add(Counted(tests.Acceptance, "acceptance"));
+            .Add(Counted(tests.Unit, UnitKind))
+            .Add(Counted(tests.Integration, IntegrationKind))
+            .Add(Counted(tests.Acceptance, AcceptanceKind));
         return parts.Count == 1 ? parts.Join() : $"{Count(tests.Total)}: {parts.Join()}";
     }
 
@@ -227,8 +266,8 @@ public static class BuildText
     {
         ArgumentNullException.ThrowIfNull(coverage);
         return new CardParts()
-            .Add(coverage.LinePercent is { } lines ? $"{Percent(lines)} of lines" : null)
-            .Add(coverage.BranchPercent is { } branches ? $"{Percent(branches)} of branches" : null)
+            .Add(coverage.LinePercent is { } lines ? $"{Percent(lines)} {OfLinesTail}" : null)
+            .Add(coverage.BranchPercent is { } branches ? $"{Percent(branches)} {OfBranchesTail}" : null)
             .Join();
     }
 
@@ -237,9 +276,9 @@ public static class BuildText
     {
         ArgumentNullException.ThrowIfNull(complexity);
         return new CardParts()
-            .Add(complexity.Average is { } average ? $"average {Number(average)}" : null)
+            .Add(complexity.Average is { } average ? $"{AverageLead} {Number(average)}" : null)
             .Add(complexity.Max is { } max ? $"{WorstLead} {Count(max)}" : null)
-            .Join(complexity.Methods is { } methods ? $"({Count(methods)} methods)" : null);
+            .Join(complexity.Methods is { } methods ? $"({Count(methods)} {MethodsWord})" : null);
     }
 
     /// <summary><c>worst 28.5, none over 30</c>; <c>worst 41, 3 methods over 30</c>.</summary>
@@ -248,7 +287,7 @@ public static class BuildText
         ArgumentNullException.ThrowIfNull(crap);
         return new CardParts()
             .Add(crap.Max is { } max ? $"{WorstLead} {Number(max)}" : null)
-            .Add(CrapOver(crap) ?? (crap.Threshold is { } threshold ? $"threshold {Number(threshold)}" : null))
+            .Add(CrapOver(crap) ?? (crap.Threshold is { } threshold ? $"{ThresholdWord} {Number(threshold)}" : null))
             .Join();
     }
 
@@ -264,11 +303,11 @@ public static class BuildText
     /// <summary><c>none over 30</c>, <c>1 method over 30</c>, <c>3 methods over the threshold</c>; null when not counted.</summary>
     private static string? CrapOver(CrapFacts crap)
     {
-        var limit = crap.Threshold is { } threshold ? $"over {Number(threshold)}" : "over the threshold";
+        var limit = crap.Threshold is { } threshold ? $"{OverLead} {Number(threshold)}" : $"{OverLead} the {ThresholdWord}";
         return crap.OverThreshold switch
         {
             null => null,
-            0 => $"none {limit}",
+            0 => $"{NoneLead} {limit}",
             { } over => $"{Plural.Of((long)over, MethodNoun)} {limit}",
         };
     }
@@ -283,7 +322,7 @@ public static class BuildText
     /// <summary><c>no problems</c>, <c>1 problem</c>, <c>12 problems</c>.</summary>
     public static string Problems(int problems) => problems switch
     {
-        0 => "no problems",
+        0 => NoProblems,
         _ => Plural.Of((long)problems, ProblemNoun),
     };
 }

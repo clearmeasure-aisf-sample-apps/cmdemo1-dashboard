@@ -6,23 +6,12 @@ namespace Dashboard.Health;
 /// <summary>The state of every endpoint of a topology, and the action that checks them all.</summary>
 public sealed class DashboardMonitor
 {
-    /// <summary>How often the delivery facts are read: they change with a deployment, and GitHub caches the file for minutes.</summary>
+    /// <summary>
+    /// The cadence of the round: how often the delivery facts are read, and the work items, the cost and Resource
+    /// Health beside them - the files sit beside the delivery file, they change with a deployment, and GitHub caches
+    /// the file for minutes.
+    /// </summary>
     public static readonly TimeSpan DeliveryInterval = TimeSpan.FromMinutes(5);
-
-    /// <summary>How often the cost is read: its file changes a few times a day at most, and is read as the delivery facts are.</summary>
-    public static readonly TimeSpan CostInterval = DeliveryInterval;
-
-    /// <summary>
-    /// How often the work items are read: they sit in <c>workitems.json</c> beside the delivery facts, so they are
-    /// re-read on the delivery facts' cadence.
-    /// </summary>
-    public static readonly TimeSpan WorkItemsInterval = DeliveryInterval;
-
-    /// <summary>
-    /// How often Resource Health is read: it is read beside the delivery facts while a box of the runtime view
-    /// shows it, so it re-reads on the delivery facts' cadence.
-    /// </summary>
-    public static readonly TimeSpan ResourceHealthInterval = DeliveryInterval;
 
     /// <summary>
     /// How often the deployments in flight are read: the file is small, and GitHub may serve it a few minutes old, so
@@ -37,14 +26,14 @@ public sealed class DashboardMonitor
     private readonly PinnedVersionsReader _versions;
     private readonly TimeProvider _time;
     private readonly Uri _pageAddress;
-    private readonly List<(EnvironmentStatus Environment, DeployableStatus Deployable, TargetStatus Target)> _targets;
+    private readonly List<TargetEntry> _targets;
     private readonly Dictionary<ContainerAppTarget, ContainerAppProbe> _containerApps = [];
     private readonly IntervalRead<DeliveryReport> _delivery = new(DeliveryInterval);
-    private readonly IntervalRead<WorkItemsReport> _workItems = new(WorkItemsInterval);
-    private readonly IntervalRead<CostReport> _cost = new(CostInterval);
+    private readonly IntervalRead<WorkItemsReport> _workItems = new(DeliveryInterval);
+    private readonly IntervalRead<CostReport> _cost = new(DeliveryInterval);
     private readonly IntervalRead<DeploymentsReport> _deployments = new(DeploymentsInterval);
     private readonly IntervalRead<BuildInfo> _dashboardBuild = new(DashboardBuildRetry);
-    private readonly IntervalRead<ResourceHealthReport> _resourceHealth = new(ResourceHealthInterval);
+    private readonly IntervalRead<ResourceHealthReport> _resourceHealth = new(DeliveryInterval);
     private IReadOnlyList<ContainerAppProbe> _watched = [];
     private bool _resourceHealthWanted;
     private HealthSummary? _summaryCache;
@@ -84,7 +73,7 @@ public sealed class DashboardMonitor
             .. from environment in Environments
                from deployable in environment.Deployables
                from target in deployable.Targets
-               select (environment, deployable, target),
+               select new TargetEntry(environment, deployable, target),
         ];
         if (topology.Cluster is { } info && cluster is not null)
         {
@@ -153,26 +142,32 @@ public sealed class DashboardMonitor
     public DeploymentsReport? Deployments { get; private set; }
 
     /// <summary>
+    /// The identity the deployments of the system in <paramref name="environment"/> are read for: the system's slug
+    /// and the environment, the one place <see cref="DeploymentSubject"/> is built in the monitor.
+    /// </summary>
+    private DeploymentSubject Subject(string environment) => new(Topology.System.Slug, environment);
+
+    /// <summary>
     /// What is marked as being deployed in an environment at <paramref name="now"/> (<see cref="DeploymentsReport.Marks"/>);
     /// nothing without the file.
     /// </summary>
     /// <param name="deployables">The deployables a mark may belong to.</param>
     public IReadOnlyList<DeploymentMark> DeploymentMarks(string environment, IEnumerable<string> deployables, DateTimeOffset now) =>
-        Deployments?.Marks(environment, Topology.System.Slug, deployables, now) ?? [];
+        Deployments?.Marks(Subject(environment), deployables, now) ?? [];
 
     /// <summary>
     /// What the deployments file says in words about one deployable in an environment (<see cref="DeploymentActivity.OfNode"/>);
     /// empty without the file.
     /// </summary>
     public IReadOnlyList<ActivityLine> NodeActivity(string environment, string deployable, DateTimeOffset now, TimeZoneInfo zone) =>
-        Deployments is { } report ? DeploymentActivity.OfNode(report, environment, Topology.System.Slug, deployable, now, zone) : [];
+        Deployments is { } report ? DeploymentActivity.OfNode(report, Subject(environment), deployable, now, zone) : [];
 
     /// <summary>
     /// What follows the marks under an environment's name (<see cref="DeploymentActivity.OfEnvironment"/>): a
     /// deployment freeze and the last deployment that ended; empty without the file.
     /// </summary>
     public IReadOnlyList<ActivityLine> EnvironmentActivity(string environment, IReadOnlyList<DeploymentMark> marks, DateTimeOffset now, TimeZoneInfo zone) =>
-        Deployments is { } report ? DeploymentActivity.OfEnvironment(report, environment, marks, now, zone) : [];
+        Deployments is { } report ? DeploymentActivity.OfEnvironment(report, Subject(environment), marks, now, zone) : [];
 
     /// <summary>
     /// The build of the dashboard itself (this page), from the file its own site serves; null when the topology names
@@ -195,6 +190,9 @@ public sealed class DashboardMonitor
     /// for it, without <c>system.deliveryUrl</c>, or before the file was read. A reading that fails keeps the last good one.
     /// </summary>
     public ResourceHealthReport? ResourceHealth => _resourceHealth.Last;
+
+    /// <summary>The six last system-file reads in one object: delivery, work items, cost, deployments, build, resource health.</summary>
+    public SystemReads Reads => new(Delivery, WorkItems, WorkItemsAsked, WorkItemsRead, Cost, Deployments, DashboardBuild, ResourceHealth);
 
     /// <summary>
     /// The container apps and resources the runtime view shows: from the next round on, the page probes those apps
@@ -239,12 +237,11 @@ public sealed class DashboardMonitor
     /// timeout delays neither the others nor their display. The pinned versions are read at the same time, once per
     /// environment, and once per deployable that has a pin of its own (<c>pinUrl</c>); with the probe Health check, a
     /// node whose deployable names a <c>healthDetailPath</c> is also asked for the entries of its health check. A file that cannot be read is a
-    /// result like any other and fails no check. So are the delivery facts, every <see cref="DeliveryInterval"/>, the
-    /// work items, every <see cref="WorkItemsInterval"/>, the cost, every <see cref="CostInterval"/>, the deployments in flight, every
-    /// <see cref="DeploymentsInterval"/>, the
+    /// result like any other and fails no check. So are the delivery facts, the work items, the cost and Resource Health, every <see cref="DeliveryInterval"/>,
+    /// the deployments in flight, every <see cref="DeploymentsInterval"/>, the
     /// dashboard's own build facts, once, and the two files of the cluster view, every round, where the topology names
     /// a cluster. The container apps the runtime view shows are probed when their interval is due, and Resource Health
-    /// is read every <see cref="ResourceHealthInterval"/> while a box shows it (<see cref="Watch"/>).
+    /// is read every <see cref="DeliveryInterval"/> while a box shows it (<see cref="Watch"/>).
     /// </summary>
     public async Task CheckAllAsync(ProbeKind probe, CancellationToken cancellationToken)
     {
@@ -449,6 +446,9 @@ public sealed class DashboardMonitor
         }
     }
 
+    /// <summary>A single target entry of the monitor: the environment, its deployable, and the target.</summary>
+    private sealed record TargetEntry(EnvironmentStatus Environment, DeployableStatus Deployable, TargetStatus Target);
+
     /// <summary>One probe of a container app the runtime view shows; its result is shown as it arrives.</summary>
     private async Task ProbeContainerAppAsync(ContainerAppProbe app, DateTimeOffset now, CancellationToken cancellationToken)
     {
@@ -502,13 +502,24 @@ public sealed class DashboardMonitor
             _time.GetUtcNow()));
         RaiseChanged();
 
-        // The build facts change only with a deployment: asked once, and again when the node reports another version.
-        if (target == status.BuildSource && deployable.BuildPath is { } buildPath
-            && result.State != HealthState.Unreachable && status.BuildIsDue(target.Version))
+        await ReadBuildFactsAsync(status, target, result, cancellationToken);
+    }
+
+    /// <summary>
+    /// Reads the build facts of the deployable, when the probed node is its build source, the node answered,
+    /// and the node reports a version the build facts were not read for yet: the build facts change only with a
+    /// deployment, so they are asked once, and again when the node reports another version.
+    /// </summary>
+    private async Task ReadBuildFactsAsync(DeployableStatus status, TargetStatus target, ProbeResult result, CancellationToken cancellationToken)
+    {
+        if (target != status.BuildSource || status.Info.BuildPath is not { } buildPath
+            || result.State == HealthState.Unreachable || !status.BuildIsDue(target.Version))
         {
-            var version = target.Version;
-            status.RecordBuild(await _prober.ReadBuildAsync(new ProbeTarget(target.Url, buildPath), cancellationToken), version);
-            RaiseChanged();
+            return;
         }
+
+        var version = target.Version;
+        status.RecordBuild(await _prober.ReadBuildAsync(new ProbeTarget(target.Url, buildPath), cancellationToken), version);
+        RaiseChanged();
     }
 }

@@ -24,8 +24,7 @@ public class DeploymentActivityNodeLineTests
     private static IReadOnlyList<ActivityLine> Node(string deployments = "", string recent = "", string freezes = "") =>
         DeploymentActivity.OfNode(
             DeploymentsReport.Parse($$"""{ "deployments": [ {{deployments}} ], "recent": [ {{recent}} ], "freezes": [ {{freezes}} ], "missing": [] }""")!,
-            "uat",
-            "demo",
+            new DeploymentSubject("demo", "uat"),
             "ui",
             Now,
             TimeZoneInfo.Utc);

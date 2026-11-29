@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Reflection;
 
 namespace Dashboard.Tests;
 
@@ -56,25 +55,16 @@ public class SecondsUnitOwnershipTests
     /// <summary>
     /// <see cref="ProbeDefaults.NoAnswerWithin"/> says the wait in whole seconds with the owner's word, rounded and in
     /// the invariant culture: <c>no answer within 10 s</c> for ten, <c>no answer within 3 s</c> for 2.5 s, both built
-    /// from <see cref="TimeText.SecondsUnit"/>. The class is internal, so the clause is reached by reflection, the
-    /// way <see cref="TrafficCountProbeClauseTests"/> does.
+    /// from <see cref="TimeText.SecondsUnit"/>.
     /// </summary>
     [Theory]
     [InlineData(10, 10)]
     [InlineData(2.5, 3)]
     public void NoAnswerWithinReadsItsLengthFromSecondsUnit(double seconds, int wholeSeconds)
     {
-        var clause = NoAnswerWithin(TimeSpan.FromSeconds(seconds));
+        var clause = ProbeDefaults.NoAnswerWithin(TimeSpan.FromSeconds(seconds));
         var expected = string.Create(CultureInfo.InvariantCulture, $"no answer within {wholeSeconds} {TimeText.SecondsUnit}");
 
         Assert.Equal(expected, clause);
-    }
-
-    /// <summary>Reach the internal <c>ProbeDefaults.NoAnswerWithin</c> by reflection.</summary>
-    private static string NoAnswerWithin(TimeSpan timeout)
-    {
-        var type = typeof(NodeProber).Assembly.GetType("Dashboard.Health.ProbeDefaults", throwOnError: true)!;
-        var method = type.GetMethod("NoAnswerWithin", BindingFlags.Public | BindingFlags.Static, [typeof(TimeSpan)])!;
-        return (string)method.Invoke(null, [timeout])!;
     }
 }

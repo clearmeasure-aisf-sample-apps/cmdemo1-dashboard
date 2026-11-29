@@ -35,7 +35,7 @@ public class DeploymentsTests
             """)!;
 
     private static IReadOnlyList<DeploymentMark> Marks(DeploymentsReport report, DateTimeOffset now, string environment = "uat") =>
-        report.Marks(environment, ActivityLines.Slug, ActivityLines.Ui, now);
+        report.Marks(new DeploymentSubject(ActivityLines.Slug, environment), ActivityLines.Ui, now);
 
     private static HttpResponseMessage Answer(HttpRequestMessage request) =>
         request.RequestUri!.AbsolutePath == DeploymentsPath ? StubHandler.Answer(HttpStatusCode.OK, Sample) : Optics.Answer(request);
@@ -237,7 +237,7 @@ public class DeploymentsTests
     [InlineData("ui", null, false)]
     public void AProjectIsItsDeployableAfterTheSlugAndTheSystemsOwnIsNone(string project, string? deployable, bool ofSystem)
     {
-        var mark = Assert.Single(One("executing", project: project).Marks("uat", ActivityLines.Slug, ["ui", "Api"], Now));
+        var mark = Assert.Single(One("executing", project: project).Marks(new DeploymentSubject(ActivityLines.Slug, "uat"), ["ui", "Api"], Now));
 
         Assert.Equal((project, deployable, ofSystem), (mark.Project, mark.Deployable, mark.OfSystem));
     }
@@ -245,9 +245,9 @@ public class DeploymentsTests
     [Fact]
     public void WithoutASlugOrADeployableNoProjectIsADeployable()
     {
-        Assert.Null(Assert.Single(One("executing").Marks("uat", string.Empty, ActivityLines.Ui, Now)).Deployable);
-        Assert.Null(Assert.Single(One("executing").Marks("uat", ActivityLines.Slug, [], Now)).Deployable);
-        Assert.False(Assert.Single(One("executing", project: "-system").Marks("uat", string.Empty, ActivityLines.Ui, Now)).OfSystem);
+        Assert.Null(Assert.Single(One("executing").Marks(new DeploymentSubject(string.Empty, "uat"), ActivityLines.Ui, Now)).Deployable);
+        Assert.Null(Assert.Single(One("executing").Marks(new DeploymentSubject(ActivityLines.Slug, "uat"), [], Now)).Deployable);
+        Assert.False(Assert.Single(One("executing", project: "-system").Marks(new DeploymentSubject(string.Empty, "uat"), ActivityLines.Ui, Now)).OfSystem);
         Assert.Equal("ui", DeploymentMark.NameOf("demo-ui", ActivityLines.Slug));
         Assert.Equal("my-app", DeploymentMark.NameOf("demo-my-app", ActivityLines.Slug));
         Assert.Null(DeploymentMark.NameOf("demonstration", ActivityLines.Slug));

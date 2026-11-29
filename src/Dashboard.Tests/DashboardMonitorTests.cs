@@ -36,6 +36,17 @@ public class DashboardMonitorTests
             pageAddress: new Uri(Optics.Page));
     }
 
+    private DashboardMonitor Monitor(StubHandler handler, string topology)
+    {
+        var http = new HttpClient(handler);
+        return new DashboardMonitor(
+            TopologyParser.Parse(topology).Topology!,
+            new NodeProber(http, _time),
+            new PinnedVersionsReader(http, _time),
+            _time,
+            pageAddress: new Uri(Optics.Page));
+    }
+
     private static HttpResponseMessage Healthy(HttpRequestMessage request) =>
         StubHandler.Answer(HttpStatusCode.OK, request.RequestUri!.AbsolutePath == "/_version" ? """{"version":"2.4.21+sha"}""" : "Healthy");
 
@@ -276,6 +287,67 @@ public class DashboardMonitorTests
     }
 
     /// <summary>
+    /// The monitor's named read of its six system files: the delivery facts, the work items that stand beside them,
+    /// the cost, the deployments in flight, the dashboard's own build facts and the Resource Health readings - each
+    /// by the very name the monitor's own property gives it, null before the first round and, after a round, the
+    /// very report the monitor holds, with the work items' ask and read as the monitor says them.
+    /// </summary>
+    [Fact]
+    public async Task ReadsNamesTheSixSystemFileReads()
+    {
+        // The two environments with the system's files named: the delivery facts (which name the work items beside
+        // them), the cost, the deployments in flight, the Resource Health readings and the dashboard's own build.
+        var systemFiles = TwoEnvironments.Replace(
+            "\"slug\": \"demo\", \"name\": \"Demo\"",
+            "\"slug\": \"demo\", \"name\": \"Demo\","
+                + " \"deliveryUrl\": \"https://raw.example.net/org/demo-system/status/delivery.json\","
+                + " \"costUrl\": \"https://raw.example.net/org/demo-system/status/cost.json\","
+                + " \"deploymentsUrl\": \"https://raw.example.net/org/demo-system/deployments/deployments.json\","
+                + " \"dashboard\": { \"buildPath\": \"/build-facts.json\" }",
+            StringComparison.Ordinal);
+        const string WorkItems = """{ }""";
+        const string Deployments = """{ "deployments": [ ] }""";
+        const string Containers = """
+            { "resources": { "nonprod": [ { "id": "/s/kv", "health": { "status": "available", "source": "resourceHealth", "checkedAt": "2026-10-04T21:20:00Z" } } ] } }
+            """;
+        var handler = new StubHandler(request => request.RequestUri!.AbsolutePath switch
+        {
+            "/org/demo-system/status/delivery.json" => StubHandler.Answer(HttpStatusCode.OK, Optics.Delivery),
+            "/org/demo-system/status/cost.json" => StubHandler.Answer(HttpStatusCode.OK, Optics.Cost),
+            "/org/demo-system/status/workitems.json" => StubHandler.Answer(HttpStatusCode.OK, WorkItems),
+            "/org/demo-system/status/containers.json" => StubHandler.Answer(HttpStatusCode.OK, Containers),
+            "/org/demo-system/deployments/deployments.json" => StubHandler.Answer(HttpStatusCode.OK, Deployments),
+            "/build-facts.json" => StubHandler.Answer(HttpStatusCode.OK, Optics.Build),
+            _ => Healthy(request),
+        });
+        var monitor = Monitor(handler, systemFiles);
+
+        // Before any round: the named reads stand null, and the work items were never asked.
+        Assert.NotNull(monitor.Reads);
+        Assert.Null(monitor.Reads.Delivery);
+        Assert.Null(monitor.Reads.WorkItems);
+        Assert.False(monitor.Reads.WorkItemsAsked);
+        Assert.Null(monitor.Reads.Cost);
+        Assert.Null(monitor.Reads.Deployments);
+        Assert.Null(monitor.Reads.DashboardBuild);
+        Assert.Null(monitor.Reads.ResourceHealth);
+
+        // A box of the runtime view asks for the Resource Health readings, so the round reads that file too.
+        Assert.True(monitor.Watch(new RuntimeWatch([], true)));
+        await monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
+
+        // Each named read is the very report the monitor holds - the same instance, not a copy.
+        Assert.Same(monitor.Delivery, monitor.Reads.Delivery);
+        Assert.Same(monitor.WorkItems, monitor.Reads.WorkItems);
+        Assert.Same(monitor.Cost, monitor.Reads.Cost);
+        Assert.Same(monitor.Deployments, monitor.Reads.Deployments);
+        Assert.Same(monitor.DashboardBuild, monitor.Reads.DashboardBuild);
+        Assert.Same(monitor.ResourceHealth, monitor.Reads.ResourceHealth);
+        Assert.Equal(monitor.WorkItemsAsked, monitor.Reads.WorkItemsAsked);
+        Assert.Equal(monitor.WorkItemsRead, monitor.Reads.WorkItemsRead);
+    }
+
+    /// <summary>
     /// The monitor's file reads are on the one owner the database view's live-file read is on (#1804): each read
     /// keeps the stamp of its last asking in an <c>IntervalRead</c>, not in a private <c>DateTimeOffset?</c>
     /// field, so the stamp-when-due rule and the keep of the last good answer stand in one place on the page's
@@ -287,11 +359,11 @@ public class DashboardMonitorTests
         var text = File.ReadAllText(MarkupGuards.SourcePath("Health/DashboardMonitor.cs"));
 
         Assert.Contains("private readonly IntervalRead<DeliveryReport> _delivery = new(DeliveryInterval);", text, StringComparison.Ordinal);
-        Assert.Contains("private readonly IntervalRead<WorkItemsReport> _workItems = new(WorkItemsInterval);", text, StringComparison.Ordinal);
-        Assert.Contains("private readonly IntervalRead<CostReport> _cost = new(CostInterval);", text, StringComparison.Ordinal);
+        Assert.Contains("private readonly IntervalRead<WorkItemsReport> _workItems = new(DeliveryInterval);", text, StringComparison.Ordinal);
+        Assert.Contains("private readonly IntervalRead<CostReport> _cost = new(DeliveryInterval);", text, StringComparison.Ordinal);
         Assert.Contains("private readonly IntervalRead<DeploymentsReport> _deployments = new(DeploymentsInterval);", text, StringComparison.Ordinal);
         Assert.Contains("private readonly IntervalRead<BuildInfo> _dashboardBuild = new(DashboardBuildRetry);", text, StringComparison.Ordinal);
-        Assert.Contains("private readonly IntervalRead<ResourceHealthReport> _resourceHealth = new(ResourceHealthInterval);", text, StringComparison.Ordinal);
+        Assert.Contains("private readonly IntervalRead<ResourceHealthReport> _resourceHealth = new(DeliveryInterval);", text, StringComparison.Ordinal);
 
         foreach (var stamp in new[] { "_deliveryReadAt", "_workItemsReadAt", "_costReadAt", "_deploymentsReadAt", "_dashboardBuildAskedAt", "_resourceHealthReadAt" })
         {

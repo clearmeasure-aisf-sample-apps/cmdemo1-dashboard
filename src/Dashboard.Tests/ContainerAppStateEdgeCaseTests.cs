@@ -115,26 +115,7 @@ public class ContainerAppStateEdgeCaseTests
     [Fact]
     public void AnUnsetStateIsTheFirstOneAndNothingOutsideTheSixIsAState()
     {
-        var outside = EnumVocabulary.OutsideOf<ContainerAppState>(6);
-
-        Assert.Equal(ContainerAppState.Probing, default);
-        Assert.Equal(ContainerAppState.Probing, EnumVocabulary.Of<ContainerAppState>(0));
-
-        Assert.True(Enum.IsDefined(ContainerAppState.Probing));
-        Assert.True(Enum.IsDefined(ContainerAppState.NotResponding));
-        Assert.False(Enum.IsDefined(outside.Below));
-        Assert.False(Enum.IsDefined(outside.Above));
-        Assert.False(Enum.IsDefined(outside.Lowest));
-        Assert.False(Enum.IsDefined(outside.Highest));
-
-        Assert.Null(Enum.GetName(outside.Above));
-        Assert.Null(Enum.GetName(outside.Below));
-        Assert.Null(Enum.GetName(outside.Lowest));
-        Assert.Null(Enum.GetName(outside.Highest));
-        Assert.Equal("6", outside.Above.ToString());
-        Assert.Equal("-1", outside.Below.ToString());
-        Assert.Equal("-2147483648", outside.Lowest.ToString());
-        Assert.Equal("2147483647", outside.Highest.ToString());
+        EnumVocabulary.AssertUnsetIsFirstAndNothingOutsideIsDefined<ContainerAppState>(ContainerAppState.Probing, ContainerAppState.NotResponding, 6);
     }
 
     /// <summary>The six states apart from one another and compared by the numbers they stand on: each is its own

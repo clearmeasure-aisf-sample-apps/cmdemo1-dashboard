@@ -88,26 +88,7 @@ public class SourceStateEdgeCaseTests
     [Fact]
     public void AnUnsetSourceStateIsTheFirstOneAndNothingOutsideTheFiveIsAState()
     {
-        var outside = EnumVocabulary.OutsideOf<SourceState>(5);
-
-        Assert.Equal(SourceState.Pending, default);
-        Assert.Equal(SourceState.Pending, EnumVocabulary.Of<SourceState>(0));
-
-        Assert.True(Enum.IsDefined(SourceState.Pending));
-        Assert.True(Enum.IsDefined(SourceState.Malformed));
-        Assert.False(Enum.IsDefined(outside.Below));
-        Assert.False(Enum.IsDefined(outside.Above));
-        Assert.False(Enum.IsDefined(outside.Lowest));
-        Assert.False(Enum.IsDefined(outside.Highest));
-
-        Assert.Null(Enum.GetName(outside.Above));
-        Assert.Null(Enum.GetName(outside.Below));
-        Assert.Null(Enum.GetName(outside.Lowest));
-        Assert.Null(Enum.GetName(outside.Highest));
-        Assert.Equal("5", outside.Above.ToString());
-        Assert.Equal("-1", outside.Below.ToString());
-        Assert.Equal("-2147483648", outside.Lowest.ToString());
-        Assert.Equal("2147483647", outside.Highest.ToString());
+        EnumVocabulary.AssertUnsetIsFirstAndNothingOutsideIsDefined<SourceState>(SourceState.Pending, SourceState.Malformed, 5);
     }
 
     /// <summary>The five states apart from one another and compared by the numbers they stand on: each is its own

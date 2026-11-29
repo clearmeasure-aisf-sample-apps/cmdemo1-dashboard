@@ -61,26 +61,7 @@ public class DeploymentStateEdgeCaseTests
     [Fact]
     public void AnUnsetDeploymentStateIsUnknownAndNothingOutsideTheSevenIsAState()
     {
-        var outside = EnumVocabulary.OutsideOf<DeploymentState>(7);
-
-        Assert.Equal(DeploymentState.Unknown, default);
-        Assert.Equal(DeploymentState.Unknown, EnumVocabulary.Of<DeploymentState>(0));
-
-        Assert.True(Enum.IsDefined(DeploymentState.Unknown));
-        Assert.True(Enum.IsDefined(DeploymentState.Canceled));
-        Assert.False(Enum.IsDefined(outside.Below));
-        Assert.False(Enum.IsDefined(outside.Above));
-        Assert.False(Enum.IsDefined(outside.Lowest));
-        Assert.False(Enum.IsDefined(outside.Highest));
-
-        Assert.Null(Enum.GetName(outside.Above));
-        Assert.Null(Enum.GetName(outside.Below));
-        Assert.Null(Enum.GetName(outside.Lowest));
-        Assert.Null(Enum.GetName(outside.Highest));
-        Assert.Equal("7", outside.Above.ToString());
-        Assert.Equal("-1", outside.Below.ToString());
-        Assert.Equal("-2147483648", outside.Lowest.ToString());
-        Assert.Equal("2147483647", outside.Highest.ToString());
+        EnumVocabulary.AssertUnsetIsFirstAndNothingOutsideIsDefined<DeploymentState>(DeploymentState.Unknown, DeploymentState.Canceled, 7);
     }
 
     /// <summary>The seven states are apart from one another and sort by their numbers, as the declaration orders

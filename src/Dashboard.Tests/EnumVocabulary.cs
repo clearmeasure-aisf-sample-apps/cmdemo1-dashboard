@@ -34,20 +34,57 @@ internal static class EnumVocabulary
         ArgumentNullException.ThrowIfNull(values);
         ArgumentNullException.ThrowIfNull(names);
 
-        Assert.True(values.Length == names.Length, $"{TypeName<T>()}: {values.Length} values handed against {names.Length} names.");
-        Assert.True(Enum.GetValues<T>().SequenceEqual(values), $"{TypeName<T>()}: the declared values are [{string.Join(", ", Enum.GetValues<T>())}], not [{string.Join(", ", values)}].");
-        Assert.True(Enum.GetNames<T>().SequenceEqual(names, StringComparer.Ordinal), $"{TypeName<T>()}: the declared names are [{string.Join(", ", Enum.GetNames<T>())}], not [{string.Join(", ", names)}].");
-
-        for (var position = 0; position < values.Length; position++)
-        {
-            var value = values[position];
-            Assert.True(Number<T>(value) == position, $"{TypeName<T>()}.{value} stands on {Number<T>(value)}, not on its position {position}.");
-            Assert.True(names[position] == value.ToString(), $"{TypeName<T>()}.{value} says '{value}', not '{names[position]}'.");
-            Assert.True(names[position] == Enum.GetName(value), $"{TypeName<T>()}.{value} is named '{Enum.GetName(value)}', not '{names[position]}'.");
-            Assert.True(Enum.IsDefined(value), $"{TypeName<T>()}.{value} is not defined.");
-        }
-
+        AssertDeclared<T>(values, [.. Enumerable.Range(0, values.Length)], names);
         Assert.True(EqualityComparer<T>.Default.Equals(default, unset), $"{TypeName<T>()}: the unset value is {default(T)}, not {unset}.");
+    }
+
+    /// <summary>The value nobody chose is the first declared value - <see langword="default" /> and the value standing
+    /// on 0 - the first and the last are defined, and every value just outside a vocabulary of <paramref name="count" />
+    /// values is undefined, nameless and says the number it stands on: <c>-1</c>, <paramref name="count" />,
+    /// <c>-2147483648</c> and <c>2147483647</c>.</summary>
+    /// <typeparam name="T">The enum being pinned.</typeparam>
+    public static void AssertUnsetIsFirstAndNothingOutsideIsDefined<T>(T first, T last, int count) where T : struct, Enum
+    {
+        Assert.True(EqualityComparer<T>.Default.Equals(default, first), $"{TypeName<T>()}: the unset value is {default(T)}, not {first}.");
+        Assert.True(EqualityComparer<T>.Default.Equals(Of<T>(0), first), $"{TypeName<T>()}: the value standing on 0 is {Of<T>(0)}, not {first}.");
+        Assert.True(Enum.IsDefined(first), $"{TypeName<T>()}: {first} is the first declared value yet is not defined.");
+        Assert.True(Enum.IsDefined(last), $"{TypeName<T>()}: {last} is the last declared value yet is not defined.");
+
+        var outside = OutsideOf<T>(count);
+        var expected = new[] { "-1", count.ToString(System.Globalization.CultureInfo.InvariantCulture), "-2147483648", "2147483647" };
+
+        foreach (var (value, text) in new[] { (outside.Below, expected[0]), (outside.Above, expected[1]), (outside.Lowest, expected[2]), (outside.Highest, expected[3]) })
+        {
+            Assert.False(Enum.IsDefined(value), $"{TypeName<T>()}: {value} lies outside the vocabulary yet is defined.");
+            Assert.True(Enum.GetName(value) is null, $"{TypeName<T>()}: {value} lies outside the vocabulary yet is named '{Enum.GetName(value)}'.");
+            Assert.True(value.ToString() == text, $"{TypeName<T>()}: {value} says '{value}', not its number {text}.");
+        }
+    }
+
+    /// <summary>The value nobody chose is <see langword="default" />, the last value stands on the highest number of the
+    /// vocabulary's <paramref name="count" /> values, and every value just outside it is undefined, nameless and says the
+    /// number it stands on: <c>-1</c>, <paramref name="count" />, <c>-2147483648</c> and <c>2147483647</c>.</summary>
+    /// <typeparam name="T">The enum being pinned.</typeparam>
+    public static void AssertUnsetValueAndNothingOutside<T>(T unset, int count) where T : struct, Enum
+    {
+        Assert.True(EqualityComparer<T>.Default.Equals(default, unset), $"{TypeName<T>()}: the unset value is {default(T)}, not {unset}.");
+        Assert.True(Enum.IsDefined(unset), $"{TypeName<T>()}: {unset} is the unset value yet is not defined.");
+        var last = Enum.GetValues<T>().Max(Comparer<T>.Create((a, b) => Number<T>(a).CompareTo(Number<T>(b))));
+        Assert.True(Enum.IsDefined(last), $"{TypeName<T>()}: {last} is the last declared value yet is not defined.");
+
+        var outside = OutsideOf<T>(count);
+        Assert.False(Enum.IsDefined(outside.Below), $"{TypeName<T>()}: {outside.Below} lies outside the vocabulary yet is defined.");
+        Assert.False(Enum.IsDefined(outside.Above), $"{TypeName<T>()}: {outside.Above} lies outside the vocabulary yet is defined.");
+        Assert.False(Enum.IsDefined(outside.Lowest), $"{TypeName<T>()}: {outside.Lowest} lies outside the vocabulary yet is defined.");
+        Assert.False(Enum.IsDefined(outside.Highest), $"{TypeName<T>()}: {outside.Highest} lies outside the vocabulary yet is defined.");
+        Assert.True(Enum.GetName(outside.Below) is null, $"{TypeName<T>()}: {outside.Below} lies outside the vocabulary yet is named '{Enum.GetName(outside.Below)}'.");
+        Assert.True(Enum.GetName(outside.Above) is null, $"{TypeName<T>()}: {outside.Above} lies outside the vocabulary yet is named '{Enum.GetName(outside.Above)}'.");
+        Assert.True(Enum.GetName(outside.Lowest) is null, $"{TypeName<T>()}: {outside.Lowest} lies outside the vocabulary yet is named '{Enum.GetName(outside.Lowest)}'.");
+        Assert.True(Enum.GetName(outside.Highest) is null, $"{TypeName<T>()}: {outside.Highest} lies outside the vocabulary yet is named '{Enum.GetName(outside.Highest)}'.");
+        Assert.True(outside.Below.ToString() == "-1", $"{TypeName<T>()}: {outside.Below} says '{outside.Below}', not its number -1.");
+        Assert.True(outside.Above.ToString() == count.ToString(System.Globalization.CultureInfo.InvariantCulture), $"{TypeName<T>()}: {outside.Above} says '{outside.Above}', not its number {count.ToString(System.Globalization.CultureInfo.InvariantCulture)}.");
+        Assert.True(outside.Lowest.ToString() == "-2147483648", $"{TypeName<T>()}: {outside.Lowest} says '{outside.Lowest}', not its number -2147483648.");
+        Assert.True(outside.Highest.ToString() == "2147483647", $"{TypeName<T>()}: {outside.Highest} says '{outside.Highest}', not its number 2147483647.");
     }
 
     /// <summary>An <see cref="int" /> underneath, and a choice rather than a set: the enum wears no
@@ -80,16 +117,15 @@ internal static class EnumVocabulary
     /// <c>-2147483648</c> and <c>2147483647</c> - and that number, as text, is read back as the same value: no name, no
     /// definition, and nothing lost on the way round.</summary>
     /// <typeparam name="T">The enum being pinned.</typeparam>
-    public static void AssertSaysItsOwnNumberOutsideTheVocabulary<T>() where T : struct, Enum
+    public static void AssertSaysItsOwnNumberOutsideTheVocabulary<T>(T first, T last) where T : struct, Enum
     {
-        Assert.True(Of<T>(int.MinValue).ToString() == "-2147483648", $"{TypeName<T>()}: int.MinValue says '{Of<T>(int.MinValue)}'.");
-        Assert.True(Of<T>(int.MaxValue).ToString() == "2147483647", $"{TypeName<T>()}: int.MaxValue says '{Of<T>(int.MaxValue)}'.");
+        AssertIntEndsSayTheirNumber<T>();
+        AssertOutsideValuesSayTheirNumber<T>(first, last);
+    }
 
-        var values = Enum.GetValues<T>();
-        var first = values.Length == 0 ? 0 : values.Min(v => Number<T>(v));
-        var last = values.Length == 0 ? -1 : values.Max(v => Number<T>(v));
-
-        foreach (var outside in Outside<T>(Of<T>(first), Of<T>(last)))
+    private static void AssertOutsideValuesSayTheirNumber<T>(T first, T last) where T : struct, Enum
+    {
+        foreach (var outside in Outside<T>(first, last))
         {
             var text = outside.ToString(System.Globalization.CultureInfo.InvariantCulture);
             Assert.True(Of<T>(outside).ToString() == text, $"{TypeName<T>()}: {outside} says '{Of<T>(outside)}', not its number.");
@@ -97,6 +133,12 @@ internal static class EnumVocabulary
             Assert.True(Number<T>(read) == outside, $"{TypeName<T>()}: '{text}' is read back as {Number<T>(read)}.");
             Assert.False(Enum.IsDefined(read), $"{TypeName<T>()}: '{text}' is read back as a defined value.");
         }
+    }
+
+    private static void AssertIntEndsSayTheirNumber<T>() where T : struct, Enum
+    {
+        Assert.True(Of<T>(int.MinValue).ToString() == "-2147483648", $"{TypeName<T>()}: int.MinValue says '{Of<T>(int.MinValue)}'.");
+        Assert.True(Of<T>(int.MaxValue).ToString() == "2147483647", $"{TypeName<T>()}: int.MaxValue says '{Of<T>(int.MaxValue)}'.");
     }
 
     // ----- the declaration, said once -----
@@ -122,8 +164,7 @@ internal static class EnumVocabulary
             Assert.True(inOrder[position].ToString() == names[position], $"{TypeName<T>()}.{inOrder[position]} says '{inOrder[position]}', not '{names[position]}'.");
         }
 
-        Assert.True(typeof(int) == Enum.GetUnderlyingType(typeof(T)), $"{TypeName<T>()} stands on {Enum.GetUnderlyingType(typeof(T)).Name}, not Int32.");
-        Assert.False(typeof(T).IsDefined(typeof(FlagsAttribute), false), $"{TypeName<T>()} is marked [Flags].");
+        AssertUnderlyingTypeAndNotFlags<T>();
     }
 
     // ----- a name, read as the enum reads it -----

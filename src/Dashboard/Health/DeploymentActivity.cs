@@ -16,6 +16,15 @@ public sealed record DeploymentWait(string Kind, string? Title, DateTimeOffset? 
     public const string SignOff = "sign-off";
     public const string GuidedFailure = "guided failure";
 
+    /// <summary>The word of what the deployment waits for: a kind the page knows, or the file's own word.</summary>
+    private const string KindWord = "kind";
+
+    /// <summary>The word of the title Octopus Deploy gives the question.</summary>
+    private const string TitleWord = "title";
+
+    /// <summary>The word of who is responsible: the person who took it, otherwise the teams Octopus Deploy names.</summary>
+    private const string ResponsibleWord = "responsible";
+
     public bool IsSignOff => string.Equals(Kind, SignOff, StringComparison.OrdinalIgnoreCase);
 
     public bool IsGuidedFailure => string.Equals(Kind, GuidedFailure, StringComparison.OrdinalIgnoreCase);
@@ -63,8 +72,12 @@ public sealed record DeploymentWait(string Kind, string? Title, DateTimeOffset? 
 
     /// <summary>Null for an entry without the field, or without a kind.</summary>
     internal static DeploymentWait? Read(JsonElement? element) =>
-        element is { ValueKind: JsonValueKind.Object } && JsonRead.Text(element, "kind") is { } kind
-            ? new DeploymentWait(kind, JsonRead.Text(element, "title"), JsonRead.Time(element, "since"), JsonRead.Text(element, "responsible"))
+        element is { ValueKind: JsonValueKind.Object } && JsonRead.Text(element, KindWord) is { } kind
+            ? new DeploymentWait(
+                kind,
+                JsonRead.Text(element, TitleWord),
+                JsonRead.Time(element, Deployment.SinceWord),
+                JsonRead.Text(element, ResponsibleWord))
             : null;
 }
 

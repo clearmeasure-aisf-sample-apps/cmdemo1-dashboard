@@ -50,8 +50,10 @@ public sealed record Deployment(
     /// <summary>The word of the state of the deployment, in the file's own word.</summary>
     private const string StateWord = "state";
 
-    /// <summary>The word of the moment the deployment started, or was queued.</summary>
-    private const string SinceWord = "since";
+    /// <summary>
+    /// The word of the moment the deployment started, or was queued. The wait section's start reads the same word.
+    /// </summary>
+    internal const string SinceWord = "since";
 
     /// <summary>The word of what the deployment waits for while it is waiting.</summary>
     private const string WaitsForWord = "waitsFor";

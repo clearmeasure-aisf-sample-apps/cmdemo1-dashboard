@@ -121,6 +121,22 @@ public static class DeploymentText
     }
 
     /// <summary>
+    /// The words that lead to who is responsible for a question: <c>the sign-off</c> <c>is with</c> <c>cmdemo2
+    /// approvers</c>.
+    /// </summary>
+    private const string WithWords = " is with ";
+
+    /// <summary>
+    /// The words that lead to the age of a question: <c>asked</c> <c>2 h ago</c>.
+    /// </summary>
+    private const string AskedWords = "asked ";
+
+    /// <summary>
+    /// The words that lead to who started a deployment: <c>started by</c> <c>jeffrey</c>.
+    /// </summary>
+    internal const string StartedByWords = "started by ";
+
+    /// <summary>
     /// What the file says about a deployment beyond its state: <c>the sign-off is with cmdemo2 approvers; asked 2 h
     /// ago; started by jeffrey</c>. A title Octopus Deploy gives the question is quoted when it says more than the
     /// kind does. Null when the file says none of it.
@@ -133,7 +149,7 @@ public static class DeploymentText
         {
             if (wait.Responsible is { } responsible)
             {
-                parts.Add($"{wait.Question()} is with {responsible}");
+                parts.Add($"{wait.Question()}{WithWords}{responsible}");
             }
             else if (!wait.TitleIsTheKind)
             {
@@ -142,13 +158,13 @@ public static class DeploymentText
 
             if (wait.Since is { } asked)
             {
-                parts.Add($"asked {Ago(now - asked)}");
+                parts.Add($"{AskedWords}{Ago(now - asked)}");
             }
         }
 
         if (deployment.StartedBy is { } startedBy)
         {
-            parts.Add($"started by {startedBy}");
+            parts.Add($"{StartedByWords}{startedBy}");
         }
 
         return TooltipClauses.Join(parts);

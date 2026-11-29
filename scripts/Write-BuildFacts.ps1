@@ -220,15 +220,17 @@ function Get-TestFact {
     }
 }
 
+function New-CoverageTotals {
+    return [PSCustomObject]@{
+        LineHits        = [System.Collections.Generic.Dictionary[[System.Tuple[string, string, string]], bool]]::new()
+        BranchesCovered = [System.Collections.Generic.Dictionary[[System.Tuple[string, string, string]], int]]::new()
+        BranchesTotal   = [System.Collections.Generic.Dictionary[[System.Tuple[string, string, string]], int]]::new()
+        Complexity      = [System.Collections.Generic.Dictionary[[System.Tuple[string, string, string, string]], int]]::new()
+    }
+}
+
 function Merge-CoberturaClass {
-    param(
-        $class,
-        [System.Collections.Generic.Dictionary[[System.Tuple[string, string, string]], bool]]$lineHits,
-        [System.Collections.Generic.Dictionary[[System.Tuple[string, string, string]], int]]$branchesCovered,
-        [System.Collections.Generic.Dictionary[[System.Tuple[string, string, string]], int]]$branchesTotal,
-        [System.Collections.Generic.Dictionary[[System.Tuple[string, string, string, string]], int]]$complexity,
-        [regex]$conditions
-    )
+    param( $class, [object]$Totals, [regex]$conditions )
 
     # The key is the file's parts as a tuple, never a '|'-joined string: a class name that contains '|' is one
     # part, and it can no longer read as a different file/class pair.
@@ -249,35 +251,28 @@ function Merge-CoberturaClass {
         $key = [System.Tuple[string, string, string]]::new($fileName, $className, $line.GetAttribute('number'))
         $hit = $line.GetAttribute('hits') -ne '0'
         $known = $false
-        if (-not $lineHits.TryGetValue($key, [ref]$known) -or ($hit -and -not $known)) { $lineHits[$key] = $hit }
+        if (-not $Totals.LineHits.TryGetValue($key, [ref]$known) -or ($hit -and -not $known)) { $Totals.LineHits[$key] = $hit }
 
         $match = $conditions.Match($line.GetAttribute('condition-coverage'))
         if (-not $match.Success) { continue }
-        & $mergeMax $branchesCovered $key ([int]$match.Groups[1].Value)
-        & $mergeMax $branchesTotal $key ([int]$match.Groups[2].Value)
+        & $mergeMax $Totals.BranchesCovered $key ([int]$match.Groups[1].Value)
+        & $mergeMax $Totals.BranchesTotal $key ([int]$match.Groups[2].Value)
     }
 
     foreach ($method in $class.SelectNodes('methods/method')) {
         $value = $method.GetAttribute('complexity')
         if (-not $value) { continue }
-        $complexity[[System.Tuple[string, string, string, string]]::new($fileName, $className, $method.GetAttribute('name'), $method.GetAttribute('signature'))] = [int](Get-Number -Text $value)
+        $Totals.Complexity[[System.Tuple[string, string, string, string]]::new($fileName, $className, $method.GetAttribute('name'), $method.GetAttribute('signature'))] = [int](Get-Number -Text $value)
     }
 }
 
 function Merge-CoverageReport {
-    param(
-        [string]$Path,
-        [System.Collections.Generic.Dictionary[[System.Tuple[string, string, string]], bool]]$lineHits,
-        [System.Collections.Generic.Dictionary[[System.Tuple[string, string, string]], int]]$branchesCovered,
-        [System.Collections.Generic.Dictionary[[System.Tuple[string, string, string]], int]]$branchesTotal,
-        [System.Collections.Generic.Dictionary[[System.Tuple[string, string, string, string]], int]]$complexity,
-        [regex]$conditions
-    )
+    param( [string]$Path, [object]$Totals, [regex]$conditions )
 
     # One Cobertura file: walk its classes and fold their lines, branches, and complexity into the running totals.
     $document = Read-XmlFile -Path $Path
     foreach ($class in $document.SelectNodes('//class')) {
-        Merge-CoberturaClass -class $class -lineHits $lineHits -branchesCovered $branchesCovered -branchesTotal $branchesTotal -complexity $complexity -conditions $conditions
+        Merge-CoberturaClass -class $class -Totals $Totals -conditions $conditions
     }
 }
 
@@ -291,22 +286,19 @@ function Read-CoberturaFile {
     # The test run leaves the same report twice (the collector's file and the copy attached to the trx), and a
     # second test project would instrument the same assembly again. A line counts once, covered when any report
     # hit it; of a line's branches, as many count as the report that covered most of them.
-    $lineHits = [System.Collections.Generic.Dictionary[[System.Tuple[string, string, string]], bool]]::new()
-    $branchesCovered = [System.Collections.Generic.Dictionary[[System.Tuple[string, string, string]], int]]::new()
-    $branchesTotal = [System.Collections.Generic.Dictionary[[System.Tuple[string, string, string]], int]]::new()
-    $complexity = [System.Collections.Generic.Dictionary[[System.Tuple[string, string, string, string]], int]]::new()
+    $totals = New-CoverageTotals
     $conditions = [regex]::new('\((\d+)/(\d+)\)')
 
     foreach ($file in $files) {
-        Merge-CoverageReport -Path $file.FullName -lineHits $lineHits -branchesCovered $branchesCovered -branchesTotal $branchesTotal -complexity $complexity -conditions $conditions
+        Merge-CoverageReport -Path $file.FullName -Totals $totals -conditions $conditions
     }
 
     return @{
-        lines           = $lineHits.Count
-        linesCovered    = @($lineHits.Values | Where-Object { $_ }).Count
-        branches        = [int]($branchesTotal.Values | Measure-Object -Sum).Sum
-        branchesCovered = [int]($branchesCovered.Values | Measure-Object -Sum).Sum
-        complexity      = @($complexity.Values)
+        lines           = $totals.LineHits.Count
+        linesCovered    = @($totals.LineHits.Values | Where-Object { $_ }).Count
+        branches        = [int]($totals.BranchesTotal.Values | Measure-Object -Sum).Sum
+        branchesCovered = [int]($totals.BranchesCovered.Values | Measure-Object -Sum).Sum
+        complexity      = @($totals.Complexity.Values)
     }
 }
 

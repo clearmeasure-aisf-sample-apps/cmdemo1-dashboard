@@ -25,6 +25,20 @@ internal static class ProbeDefaults
     public const string NoAnswer = "no answer";
 
     /// <summary>
+    /// The sentence a node's probe says when the browser could not read an answer at all: a network failure, or
+    /// an origin the node refuses.
+    /// </summary>
+    public const string NodeNotReadable =
+        "The browser could not read an answer: the network failed, or the node does not allow this origin (CORS).";
+
+    /// <summary>
+    /// The sentence a container app's probe says when the browser got no answer at all: a network failure, or
+    /// nothing that answers at the address.
+    /// </summary>
+    public const string NothingAnswers =
+        "The browser got no answer: the network failed, or nothing answers at the address.";
+
+    /// <summary>
     /// The shared probe wait in its whole-second form: ten, the number <see cref="DefaultTimeout" /> is made of. A
     /// caller that cannot hold a <see cref="TimeSpan" /> reads the wait here - the words that say it
     /// (<see cref="NoAnswerWithin" /> says it in whole seconds too, rounded, in the invariant culture) and a browser
@@ -41,4 +55,12 @@ internal static class ProbeDefaults
     /// </summary>
     public static string NoAnswerWithin(TimeSpan timeout) =>
         string.Create(CultureInfo.InvariantCulture, $"{NoAnswer} within {timeout.TotalSeconds:0} {TimeText.SecondsUnit}");
+
+    /// <summary>The shared timeout clause (<see cref="NoAnswerWithin" />) as a sentence of its own,
+    /// capitalised and full-stopped: <c>No answer within 10 s.</c></summary>
+    public static string NoAnswerSentence(TimeSpan timeout)
+    {
+        var clause = NoAnswerWithin(timeout);
+        return $"{char.ToUpperInvariant(clause[0])}{clause[1..]}.";
+    }
 }

@@ -52,8 +52,8 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
         if (outcome.Failure is { } failure)
         {
             result = failure == ProbeDefaults.NoAnswerWithin(Timeout)
-                ? Unreachable(checkedAt, NoAnswer)
-                : Unreachable(checkedAt, NodeNotReadable);
+                ? Unreachable(checkedAt, ProbeDefaults.NoAnswerSentence(Timeout))
+                : Unreachable(checkedAt, ProbeDefaults.NodeNotReadable);
         }
         else
         {
@@ -66,31 +66,6 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
         var reported = await version;
         cancellationToken.ThrowIfCancellationRequested();
         return result with { Version = reported };
-    }
-
-    /// <summary>
-    /// The sentence a node's probe says when the browser could not read an answer at all: a network failure, or
-    /// an origin the node refuses.
-    /// </summary>
-    private const string NodeNotReadable =
-        "The browser could not read an answer: the network failed, or the node does not allow this origin (CORS).";
-
-    /// <summary>
-    /// The sentence a container app's probe says when the browser got no answer at all: a network failure, or
-    /// nothing that answers at the address.
-    /// </summary>
-    private const string NothingAnswers =
-        "The browser got no answer: the network failed, or nothing answers at the address.";
-
-    /// <summary>The shared timeout clause (<see cref="ProbeDefaults.NoAnswerWithin" />) as a sentence of its own,
-    /// capitalised and full-stopped: <c>No answer within 10 s.</c></summary>
-    private string NoAnswer
-    {
-        get
-        {
-            var clause = ProbeDefaults.NoAnswerWithin(Timeout);
-            return $"{char.ToUpperInvariant(clause[0])}{clause[1..]}.";
-        }
     }
 
     /// <summary>Whole milliseconds since <paramref name="started" />, rounded the way <see cref="Math.Round(double)" /> rounds.</summary>
@@ -147,7 +122,7 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
             if (readFailure != ProbeDefaults.NotReadable)
             {
                 // The wait ended before any answer came.
-                return NoAnswerFrom(path, readsHealth, checkedAt, NoAnswer);
+                return NoAnswerFrom(path, readsHealth, checkedAt, ProbeDefaults.NoAnswerSentence(Timeout));
             }
 
             // Not readable: refused by CORS, or no answer at all. Asked without reading, the browser tells which.
@@ -166,7 +141,7 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
 
         return opaque.Failure is { } failure
             ? NoAnswerFrom(path, readsHealth, checkedAt,
-                  failure == ProbeDefaults.NotReadable ? NothingAnswers : NoAnswer)
+                  failure == ProbeDefaults.NotReadable ? ProbeDefaults.NothingAnswers : ProbeDefaults.NoAnswerSentence(Timeout))
             : new ContainerAppAnswer(path, readsHealth, null, true, Elapsed(started), checkedAt);
     }
 

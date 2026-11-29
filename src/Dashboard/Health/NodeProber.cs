@@ -40,17 +40,17 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     {
         var checkedAt = time.GetUtcNow();
 
-        Task<string?>? version = null;
+        var deferredVersion = new DeferredTask<string?>(linkedToken => StartVersionRead(target.BaseAddress, target.VersionPath, linkedToken));
 
         var started = time.GetTimestamp();
         var outcome = await SendAsync(
             ProbeUrl.Combine(target.BaseAddress, target.ProbePath),
             new ProbeTransport.ProbeSendOptions(HttpCompletionOption.ResponseHeadersRead,
-                OnLinkedToken: linkedToken => version = StartVersionRead(target.BaseAddress, target.VersionPath, linkedToken)),
+                OnLinkedToken: linkedToken => deferredVersion.Start(linkedToken)),
             caller: cancellationToken);
 
         var result = ClassifyOutcome(outcome, started, checkedAt);
-        var reported = await version!;
+        var reported = await deferredVersion.Value;
         cancellationToken.ThrowIfCancellationRequested();
         return result with { Version = reported };
     }
@@ -205,6 +205,26 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
             return null;
 
         return (await ReadOnLinkedToken(ProbeUrl.Combine(baseAddress, versionPath), VersionRead, linkedToken))?.Value;
+    }
+
+    /// <summary>A one-shot deferred task: the factory runs at most once, and the produced task is readable after <see cref="Start" />.</summary>
+    private sealed class DeferredTask<T>
+    {
+        private readonly Func<CancellationToken, Task<T>> _start;
+        private Task<T>? _value;
+        private bool _started;
+
+        public DeferredTask(Func<CancellationToken, Task<T>> start) => _start = start;
+
+        public void Start(CancellationToken token)
+        {
+            if (_started)
+                throw new InvalidOperationException("The deferred task was already started.");
+            _started = true;
+            _value = _start(token);
+        }
+
+        public Task<T> Value => _value ?? throw new InvalidOperationException("The deferred task has not been started.");
     }
 
     /// <summary>The node's version as a small value, so <see cref="OptionalRead{T}" /> (whose <c>T</c> is a class) can carry the string.</summary>

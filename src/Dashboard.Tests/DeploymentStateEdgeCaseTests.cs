@@ -25,17 +25,13 @@ public class DeploymentStateEdgeCaseTests
 
     // ----- the seven states, as the numbers they are
 
-    /// <summary>The seven states in the order the enum declares them, on the numbers 0 to 6, of an
-    /// <see cref="int" /> underneath, and a choice and not a set: the enum wears no <see cref="FlagsAttribute" />
-    /// and is sealed, so no state is built on and none on another.</summary>
+    /// <summary>The seven states in the order the enum declares them, on the numbers 0 to 6: the whole-vocabulary claim
+    /// - the values, the numbers, the names, an <see cref="int" /> underneath and no set - is handed to the shared
+    /// helper, which says it once for the house's enums.</summary>
     [Fact]
     public void TheSevenDeploymentStatesAreTheWholeVocabularyInTheirDeclaredOrder()
     {
-        Assert.Equal(Words, EnumVocabulary<DeploymentState>.Names);
-        Assert.Equal([0, 1, 2, 3, 4, 5, 6], EnumVocabulary<DeploymentState>.Numbers);
-        Assert.Equal(7, EnumVocabulary<DeploymentState>.Count);
-        Assert.Equal(typeof(int), EnumVocabulary<DeploymentState>.UnderlyingType);
-        Assert.False(EnumVocabulary<DeploymentState>.IsFlags);
+        EnumVocabulary<DeploymentState>.AssertDeclared([DeploymentState.Unknown, DeploymentState.Queued, DeploymentState.Executing, DeploymentState.Waiting, DeploymentState.Succeeded, DeploymentState.Failed, DeploymentState.Canceled], [0, 1, 2, 3, 4, 5, 6], Words);
     }
 
     /// <summary>Each state on its own number and its own word, both ways round: the number is the one the name
@@ -141,54 +137,35 @@ public class DeploymentStateEdgeCaseTests
 
     // ----- text that is or is not a state
 
-    /// <summary>Text that names a state in the enum's case, its surrounding spaces walked past, or holds its
-    /// number is that state; a name is read whole, and a number with a cipher in front of it is still the small
-    /// number it says. The file writes its words in lower case - <c>queued</c>, not <c>Queued</c> - and the page
-    /// settles them on their states where it reads the file, pinned in <see cref="DeploymentsTests" />; the enum
-    /// itself spells them with the capital.</summary>
+    /// <summary>Text that names a state in the enum's case, its surrounding spaces walked past, is that state, and
+    /// text that is no state is refused - the empty string, a blank of spaces or of a tab, a name in the case the
+    /// file writes it and in no case, a name with something behind it, a fraction, a hexadecimal, a near-word - and
+    /// a refused parse leaves its answer standing on <see cref="DeploymentState.Unknown" />: the <c>false</c> is the
+    /// whole answer, and the state it leaves is the one that says the file's own word. The file writes its words in
+    /// lower case - <c>queued</c>, not <c>Queued</c> - and the page settles them on their states where it reads the
+    /// file, pinned in <see cref="DeploymentsTests" />; the enum itself spells them with the capital. The names and
+    /// the refusals are handed to the shared helper, which says them once for the house's enums;
+    /// <see langword="null" /> is no text at all, and it is the parse that throws on it, pinned below.</summary>
+    [Fact]
+    public void ADeploymentStateTextIsTheStateItNamesOrTheRefusalsAreRefused()
+    {
+        EnumVocabulary<DeploymentState>.AssertTextOf(
+            ["Unknown", "Queued", "Executing", "Waiting", "Succeeded", "Failed", "Canceled"],
+            ["", " ", "\t", "queued", "QUEUED", "Queued?", "waiting time", "Succeeded.", "4.0", "0x2", "cancelled"]);
+    }
+
+    /// <summary>Text that holds a state's number is that state - a name is read whole, and a number with a cipher in
+    /// front of it is still the small number it says.</summary>
     [Theory]
-    [InlineData("Unknown", DeploymentState.Unknown)]
-    [InlineData("Queued", DeploymentState.Queued)]
-    [InlineData("Executing", DeploymentState.Executing)]
-    [InlineData("Waiting", DeploymentState.Waiting)]
-    [InlineData("Succeeded", DeploymentState.Succeeded)]
-    [InlineData("Failed", DeploymentState.Failed)]
-    [InlineData("Canceled", DeploymentState.Canceled)]
-    [InlineData("  Canceled  ", DeploymentState.Canceled)]
     [InlineData("0", DeploymentState.Unknown)]
     [InlineData("6", DeploymentState.Canceled)]
     [InlineData("03", DeploymentState.Waiting)]
-    public void ADeploymentStateTextIsTheStateItNamesOrTheStateItNumbers(string text, DeploymentState expected)
+    public void ADeploymentStateNumberTextIsTheStateItNumbers(string text, DeploymentState expected)
     {
         Assert.True(Enum.TryParse<DeploymentState>(text, out var state));
         Assert.Equal(expected, state);
         Assert.True(Enum.IsDefined(state));
         Assert.Equal(expected, Enum.Parse<DeploymentState>(text));
-    }
-
-    /// <summary>Text that is no state is refused - <see langword="null" />, the empty string, a blank of spaces
-    /// or of a tab, a name in the case the file writes it and in no case, a name with something behind it, a
-    /// fraction, a hexadecimal, a near-word - and a refused parse leaves its answer standing on
-    /// <see cref="DeploymentState.Unknown" />: the <c>false</c> is the whole answer, and the state it leaves is
-    /// the one that says the file's own word.</summary>
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData(" ")]
-    [InlineData("\t")]
-    [InlineData("queued")]
-    [InlineData("QUEUED")]
-    [InlineData("Queued?")]
-    [InlineData("waiting time")]
-    [InlineData("Succeeded.")]
-    [InlineData("4.0")]
-    [InlineData("0x2")]
-    [InlineData("cancelled")]
-    public void TextThatIsNoDeploymentStateIsRefusedAndLeavesUnknownBehind(string? text)
-    {
-        Assert.False(Enum.TryParse<DeploymentState>(text, out var state));
-        Assert.Equal(DeploymentState.Unknown, state);
-        Assert.False(Enum.TryParse<DeploymentState>(text, ignoreCase: false, out _));
     }
 
     /// <summary><see cref="Enum.Parse{TEnum}(string?, bool)" /> says what is wrong with text that is no state:

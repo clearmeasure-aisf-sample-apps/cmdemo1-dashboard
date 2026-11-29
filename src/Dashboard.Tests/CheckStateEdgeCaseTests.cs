@@ -27,17 +27,13 @@ public class CheckStateEdgeCaseTests
 
     // ----- the four states, as the numbers they are
 
-    /// <summary>The four states in the order the enum declares them, on the numbers 0 to 3, of an <see cref="int" />
-    /// underneath, and a choice and not a set: the enum wears no <see cref="FlagsAttribute" /> and is sealed, so no
-    /// state is built on and none on another.</summary>
+    /// <summary>The four states in the order the enum declares them, on the numbers 0 to 3: the whole-vocabulary claim
+    /// - the values, the numbers, the names, an <see cref="int" /> underneath and no set - is handed to the shared
+    /// helper, which says it once for the house's enums.</summary>
     [Fact]
     public void TheFourCheckStatesAreTheWholeVocabularyInTheirDeclaredOrder()
     {
-        Assert.Equal(Words, EnumVocabulary<CheckState>.Names);
-        Assert.Equal([0, 1, 2, 3], EnumVocabulary<CheckState>.Numbers);
-        Assert.Equal(4, EnumVocabulary<CheckState>.Count);
-        Assert.Equal(typeof(int), EnumVocabulary<CheckState>.UnderlyingType);
-        Assert.False(EnumVocabulary<CheckState>.IsFlags);
+        EnumVocabulary<CheckState>.AssertDeclared([CheckState.Healthy, CheckState.Degraded, CheckState.Unhealthy, CheckState.Unknown], [0, 1, 2, 3], ["Healthy", "Degraded", "Unhealthy", "Unknown"]);
     }
 
     /// <summary>Each state on its own number and its own word, both ways round: the number is the one the name
@@ -139,51 +135,34 @@ public class CheckStateEdgeCaseTests
 
     // ----- text that is or is not a state
 
-    /// <summary>Text that names a state in the enum's case, its surrounding spaces walked past, or holds its number
-    /// is that state; a name is read whole, and a number with a cipher in front of it is still the small number it
-    /// says. The answer of the health check writes its words in lower case - <c>degraded</c>, not <c>Degraded</c> -
-    /// and the file settles them on their states where it reads the answer, pinned in <see cref="HealthDetailTests" />;
-    /// the enum itself spells them with the capital, and it alone is asked here.</summary>
+    /// <summary>Text that names a state in the enum's case, its surrounding spaces walked past, is that state, and
+    /// text that is no state is refused - the empty string, a blank of spaces or of a tab, a name in the case the
+    /// file writes it and in no case, a name with something behind it, a fraction, a hexadecimal, a word of the
+    /// file's own that is no word of the enum - and a refused parse leaves its answer standing on
+    /// <see cref="CheckState.Healthy" />, the first of the four: the <c>false</c> is the whole answer, and a caller
+    /// that reads the value anyway is shown a check as healthy as one can be. The names and the refusals are handed
+    /// to the shared helper, which says them once for the house's enums; <see langword="null" /> is no text at all,
+    /// and it is the parse that throws on it, pinned below.</summary>
+    [Fact]
+    public void ACheckStateTextIsTheStateItNamesOrTheRefusalsAreRefused()
+    {
+        EnumVocabulary<CheckState>.AssertTextOf(
+            ["Healthy", "Degraded", "Unhealthy", "Unknown"],
+            ["", " ", "\t", "healthy", "UNKNOWN", "Degraded?", "unhealthy state", "Healthy.", "1.0", "0x2", "paused"]);
+    }
+
+    /// <summary>Text that holds a state's number is that state - a name is read whole, and a number with a cipher in
+    /// front of it is still the small number it says.</summary>
     [Theory]
-    [InlineData("Healthy", CheckState.Healthy)]
-    [InlineData("Degraded", CheckState.Degraded)]
-    [InlineData("Unhealthy", CheckState.Unhealthy)]
-    [InlineData("Unknown", CheckState.Unknown)]
-    [InlineData("  Unknown  ", CheckState.Unknown)]
     [InlineData("0", CheckState.Healthy)]
     [InlineData("3", CheckState.Unknown)]
     [InlineData("01", CheckState.Degraded)]
-    public void ACheckStateTextIsTheStateItNamesOrTheStateItNumbers(string text, CheckState expected)
+    public void ACheckStateNumberTextIsTheStateItNumbers(string text, CheckState expected)
     {
         Assert.True(Enum.TryParse<CheckState>(text, out var state));
         Assert.Equal(expected, state);
         Assert.True(Enum.IsDefined(state));
         Assert.Equal(expected, Enum.Parse<CheckState>(text));
-    }
-
-    /// <summary>Text that is no state is refused - <see langword="null" />, the empty string, a blank of spaces or
-    /// of a tab, a name in the case the file writes it and in no case, a name with something behind it, a fraction,
-    /// a hexadecimal, a word of the file's own that is no word of the enum - and a refused parse leaves its answer
-    /// standing on <see cref="CheckState.Healthy" />, the first of the four: the <c>false</c> is the whole answer,
-    /// and a caller that reads the value anyway is shown a check as healthy as one can be.</summary>
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData(" ")]
-    [InlineData("\t")]
-    [InlineData("healthy")]
-    [InlineData("UNKNOWN")]
-    [InlineData("Degraded?")]
-    [InlineData("unhealthy state")]
-    [InlineData("Healthy.")]
-    [InlineData("1.0")]
-    [InlineData("0x2")]
-    [InlineData("paused")]
-    public void TextThatIsNoCheckStateIsRefusedAndLeavesHealthyBehind(string? text)
-    {
-        Assert.False(Enum.TryParse<CheckState>(text, out var state));
-        Assert.Equal(CheckState.Healthy, state);
-        Assert.False(Enum.TryParse<CheckState>(text, ignoreCase: false, out _));
     }
 
     /// <summary><see cref="Enum.Parse{TEnum}(string?, bool)" /> says what is wrong with text that is no state:

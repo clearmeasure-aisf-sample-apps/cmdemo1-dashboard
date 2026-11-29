@@ -48,11 +48,7 @@ public class PodStateEdgeCaseTests
     [Fact]
     public void TheFourStatesAreTheWholeVocabularyInTheirDeclaredOrder()
     {
-        Assert.Equal(["Ready", "Starting", "Unhealthy", "Finished"], EnumVocabulary<PodState>.Names);
-        Assert.Equal([0, 1, 2, 3], EnumVocabulary<PodState>.Numbers);
-        Assert.Equal(4, EnumVocabulary<PodState>.Count);
-        Assert.Equal(typeof(int), EnumVocabulary<PodState>.UnderlyingType);
-        Assert.False(EnumVocabulary<PodState>.IsFlags);
+        EnumVocabulary<PodState>.AssertDeclared([PodState.Ready, PodState.Starting, PodState.Unhealthy, PodState.Finished], [0, 1, 2, 3], ["Ready", "Starting", "Unhealthy", "Finished"]);
     }
 
     /// <summary>Each state on its own number and on its own word, both ways round: the number is the one the name
@@ -154,42 +150,25 @@ public class PodStateEdgeCaseTests
     /// number it holds stands on. A name is read whole and its surrounding spaces are walked past - which is all the
     /// trimming the page may ever count on - and a number with a cipher in front of it is still the small number it
     /// says.</summary>
+    [Fact]
+    public void AStateTextIsTheStateItNamesAndTheRefusalsAreRefused()
+    {
+        EnumVocabulary<PodState>.AssertTextOf(
+            ["Ready", "Starting", "Unhealthy", "Finished"],
+            [null!, "", " ", "\t", "ready", "FINISHED", "Ready?", "2.0", "0x0", "One"]);
+    }
+
+    /// <summary>Text that holds a state's number is that state - a number with a cipher in front of it is still the
+    /// small number it says.</summary>
     [Theory]
-    [InlineData("Ready", PodState.Ready)]
-    [InlineData("Starting", PodState.Starting)]
-    [InlineData("Unhealthy", PodState.Unhealthy)]
-    [InlineData("Finished", PodState.Finished)]
-    [InlineData("  Ready  ", PodState.Ready)]
     [InlineData("0", PodState.Ready)]
     [InlineData("3", PodState.Finished)]
     [InlineData("01", PodState.Starting)]
-    public void AStateTextIsTheStateItNamesOrTheStateItNumbers(string text, PodState expected)
+    public void AStateNumberTextIsTheStateItNumbers(string text, PodState expected)
     {
         Assert.True(Enum.TryParse<PodState>(text, out var state));
         Assert.Equal(expected, state);
         Assert.True(Enum.IsDefined(state));
-    }
-
-    /// <summary>Text that is no state is refused - <see langword="null" />, the empty string, a blank of spaces or of
-    /// a tab, a name in another case, a name with something behind it, a fraction, a hexadecimal, a word - and a
-    /// refused parse leaves its answer standing on the first state rather than on nothing: the <c>false</c> is the
-    /// whole answer, and a caller that reads the value anyway is shown a pod as ready as a pod can be.</summary>
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData(" ")]
-    [InlineData("\t")]
-    [InlineData("ready")]
-    [InlineData("FINISHED")]
-    [InlineData("Ready?")]
-    [InlineData("2.0")]
-    [InlineData("0x0")]
-    [InlineData("One")]
-    public void TextThatIsNoStateIsRefusedAndLeavesTheFirstStateBehind(string? text)
-    {
-        Assert.False(Enum.TryParse<PodState>(text, out var state));
-        Assert.Equal(PodState.Ready, state);
-        Assert.False(Enum.TryParse<PodState>(text, ignoreCase: false, out _));
     }
 
     /// <summary>The one text that is no name and is not refused is a number outside the four: the parse answers truly

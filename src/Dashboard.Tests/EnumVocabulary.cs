@@ -91,6 +91,60 @@ internal static class EnumVocabulary<T> where T : struct, Enum
         }
     }
 
+    // ----- the declaration, said once -----
+
+    /// <summary>The declaration, said once: the names, the values and the numbers a file hands are the ones the enum
+    /// declares - the whole vocabulary in its declared order, each value on its number, an <see cref="int" /> underneath
+    /// and no set.</summary>
+    public static void AssertDeclared(T[] inOrder, int[] numbers, string[] names)
+    {
+        ArgumentNullException.ThrowIfNull(inOrder);
+        ArgumentNullException.ThrowIfNull(numbers);
+        ArgumentNullException.ThrowIfNull(names);
+
+        Assert.True(Enum.GetValues<T>().Length == inOrder.Length && inOrder.Length == numbers.Length && numbers.Length == names.Length,
+            $"{Type}: {Enum.GetValues<T>().Length} values are declared against {inOrder.Length} values, {numbers.Length} numbers and {names.Length} names handed.");
+        Assert.True(Enum.GetNames<T>().SequenceEqual(names, StringComparer.Ordinal), $"{Type}: the declared names are [{string.Join(", ", Enum.GetNames<T>())}], not [{string.Join(", ", names)}].");
+        Assert.True(Enum.GetValues<T>().SequenceEqual(inOrder), $"{Type}: the declared values are [{string.Join(", ", Enum.GetValues<T>())}], not [{string.Join(", ", inOrder)}].");
+
+        for (var position = 0; position < inOrder.Length; position++)
+        {
+            Assert.True(Number(inOrder[position]) == numbers[position], $"{Type}.{inOrder[position]} stands on {Number(inOrder[position])}, not on its number {numbers[position]}.");
+            Assert.True(inOrder[position].ToString() == names[position], $"{Type}.{inOrder[position]} says '{inOrder[position]}', not '{names[position]}'.");
+        }
+
+        Assert.True(typeof(int) == Enum.GetUnderlyingType(typeof(T)), $"{Type} stands on {Enum.GetUnderlyingType(typeof(T)).Name}, not Int32.");
+        Assert.False(typeof(T).IsDefined(typeof(FlagsAttribute), false), $"{Type} is marked [Flags].");
+    }
+
+    // ----- a name, read as the enum reads it -----
+
+    /// <summary>Each of <paramref name="names" /> is read back by the enum as the defined value it stands for - its own
+    /// <see cref="Enum.Parse{T}"} reading agreeing with the read, and the spaces a name is padded with the enum's own - and
+    /// none of <paramref name="refusals" />, <see langword="null" /> among them allowed, is read at all, case forgiven or
+    /// not.</summary>
+    public static void AssertTextOf(string[] names, string[] refusals)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+        ArgumentNullException.ThrowIfNull(refusals);
+
+        foreach (var name in names)
+        {
+            Assert.True(Enum.TryParse<T>(name, out var value), $"{Type}: '{name}' is not read.");
+            Assert.True(Enum.IsDefined(value), $"{Type}: '{name}' is read as {value}, which is not defined.");
+            Assert.True(EqualityComparer<T>.Default.Equals(Enum.Parse<T>(name), value), $"{Type}: '{name}' is parsed as {Enum.Parse<T>(name)}, not read as {value}.");
+            Assert.True(Enum.TryParse<T>(" " + name + " ", out var padded) && EqualityComparer<T>.Default.Equals(padded, value),
+                $"{Type}: '{name}' padded by spaces is not read back as {value}.");
+        }
+
+        foreach (var refusal in refusals)
+        {
+            Assert.False(Enum.TryParse<T>(refusal, out var refused), $"{Type}: '{refusal}' is read, though it is a refusal.");
+            Assert.True(EqualityComparer<T>.Default.Equals(refused, default), $"{Type}: '{refusal}' is refused leaving {refused}, not {default(T)}.");
+            Assert.False(Enum.TryParse<T>(refusal, ignoreCase: false, out var caseSensitive), $"{Type}: '{refusal}' is read with no case forgiven, though it is a refusal.");
+        }
+    }
+
     // ----- the readings an enum's own file asserts its words against -----
 
     /// <summary>The names the enum declares, in the order it declares them.</summary>

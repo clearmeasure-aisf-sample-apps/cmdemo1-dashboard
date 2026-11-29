@@ -51,6 +51,13 @@ public class EnumVocabularyTests
         Top = int.MaxValue,
     }
 
+    private enum Tense
+    {
+        Past,
+        Present,
+        Future,
+    }
+
     // ----- a vocabulary that keeps the claim passes -----
 
     [Fact]
@@ -234,5 +241,97 @@ public class EnumVocabularyTests
     public void ALiteralThatIsNoIntIsNotWidenedIntoOne()
     {
         Assert.Throws<InvalidCastException>(() => EnumVocabulary<Wide>.LiteralNumbers);
+    }
+
+    // ----- the declaration, said once -----
+
+    [Fact]
+    public void AWellFormedIntBackedVocabularyPassesItsDeclaration()
+    {
+        EnumVocabulary<Tense>.AssertDeclared([Tense.Past, Tense.Present, Tense.Future], [0, 1, 2], ["Past", "Present", "Future"]);
+    }
+
+    [Fact]
+    public void ANameSpelledOtherwiseFailsAndNamesTheEnum()
+    {
+        var failure = Assert.ThrowsAny<XunitException>(() =>
+            EnumVocabulary<Tense>.AssertDeclared([Tense.Past, Tense.Present, Tense.Future], [0, 1, 2], ["Past", "Presente", "Future"]));
+
+        Assert.Contains(nameof(Tense), failure.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheNamesInAnotherOrderFailAndNameTheEnum()
+    {
+        var failure = Assert.ThrowsAny<XunitException>(() =>
+            EnumVocabulary<Tense>.AssertDeclared([Tense.Past, Tense.Present, Tense.Future], [0, 1, 2], ["Present", "Past", "Future"]));
+
+        Assert.Contains(nameof(Tense), failure.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ANumberNotOnItsPositionFailsAndNamesTheEnum()
+    {
+        var failure = Assert.ThrowsAny<XunitException>(() =>
+            EnumVocabulary<Tense>.AssertDeclared([Tense.Past, Tense.Present, Tense.Future], [0, 1, 3], ["Past", "Present", "Future"]));
+
+        Assert.Contains(nameof(Tense), failure.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ASetFailsItsDeclarationAndNamesTheEnum()
+    {
+        var failure = Assert.ThrowsAny<XunitException>(() =>
+            EnumVocabulary<Set>.AssertDeclared([Set.None, Set.One, Set.Two], [0, 1, 2], ["None", "One", "Two"]));
+
+        Assert.Contains(nameof(Set), failure.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AnEnumOnALongFailsItsDeclarationAndNamesTheEnum()
+    {
+        var failure = Assert.ThrowsAny<XunitException>(() =>
+            EnumVocabulary<Wide>.AssertDeclared([Wide.Only], [0], ["Only"]));
+
+        Assert.Contains(nameof(Wide), failure.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheNumbersAndNamesOfDifferentLengthsFailAndNameTheEnum()
+    {
+        var failure = Assert.ThrowsAny<XunitException>(() =>
+            EnumVocabulary<Tense>.AssertDeclared([Tense.Past, Tense.Present, Tense.Future], [0, 1], ["Past", "Present", "Future"]));
+
+        Assert.Contains(nameof(Tense), failure.Message, StringComparison.Ordinal);
+    }
+
+    // ----- a name, read as the enum reads it -----
+
+    [Fact]
+    public void ANameTheEnumDeclaresIsReadBackAsItsValue()
+    {
+        // What the enum reads of a name is the value its own Parse reads: the two readings agree. And the spaces a
+        // name is padded with are the enum's own: the padded name reads to the same value.
+        EnumVocabulary<Tense>.AssertTextOf(["Present", "Future"], []);
+    }
+
+    [Fact]
+    public void ANameThatIsNotDeclaredFailsAndNamesTheEnum()
+    {
+        var failure = Assert.ThrowsAny<XunitException>(() => EnumVocabulary<Tense>.AssertTextOf(["Pastern"], []));
+
+        Assert.Contains(nameof(Tense), failure.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void NoNameIsRefused()
+    {
+        EnumVocabulary<Tense>.AssertTextOf([], [null!, "", "   "]);
+    }
+
+    [Fact]
+    public void ANameInAnotherCaseOrSpellingIsRefusedWithNoCaseForgiven()
+    {
+        EnumVocabulary<Tense>.AssertTextOf([], ["present", "Presente"]);
     }
 }

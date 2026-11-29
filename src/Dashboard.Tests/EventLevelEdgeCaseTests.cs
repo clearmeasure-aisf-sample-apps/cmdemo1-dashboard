@@ -18,15 +18,12 @@ public class EventLevelEdgeCaseTests
     // ----- The four levels, as the numbers they are -----
 
     /// <summary>The four levels in the order the enum declares them, on the numbers 0 to 3, of an <see cref="int" />
-    /// underneath.</summary>
+    /// underneath: the whole-vocabulary claim - the values, the numbers, the names, the <see cref="int" /> underneath
+    /// and no set - is handed to the shared helper, which says it once for the house's enums.</summary>
     [Fact]
     public void TheFourEventLevelsAreTheWholeVocabularyInTheirDeclaredOrder()
     {
-        Assert.Equal(["Info", "Good", "Warning", "Problem"], EnumVocabulary<EventLevel>.Names);
-        Assert.Equal([0, 1, 2, 3], EnumVocabulary<EventLevel>.Numbers);
-        Assert.Equal(4, EnumVocabulary<EventLevel>.Count);
-        Assert.Equal(typeof(int), EnumVocabulary<EventLevel>.UnderlyingType);
-        Assert.False(EnumVocabulary<EventLevel>.IsFlags);
+        EnumVocabulary<EventLevel>.AssertDeclared([EventLevel.Info, EventLevel.Good, EventLevel.Warning, EventLevel.Problem], [0, 1, 2, 3], ["Info", "Good", "Warning", "Problem"]);
     }
 
     /// <summary>Each level on its own number and its own word, both ways round.</summary>
@@ -113,44 +110,33 @@ public class EventLevelEdgeCaseTests
 
     // ----- Text that is or is not a level -----
 
-    /// <summary>Text that names a level in the enum's case, surrounding spaces walked past, or holds its number is
-    /// that level; <c>Warn</c> is refused and never read as the start of <c>Warning</c>.</summary>
+    /// <summary>Text that names a level in the enum's case, its surrounding spaces walked past, is that level -
+    /// <c>Info</c> is read whole and never as the start of a longer word - and text that is no level is
+    /// refused: the empty string, a blank of spaces or of a tab, a name in another case, a name with something
+    /// behind it, a prefix of a name, a fraction, a hexadecimal, a near-word - and a refused parse leaves its answer
+    /// standing on <see cref="EventLevel.Info" />, the first of the four. The names and the refusals are handed to
+    /// the shared helper, which says them once for the house's enums; <see langword="null" /> is no text at all, and
+    /// it is the parse that throws on it, pinned below.</summary>
+    [Fact]
+    public void AnEventLevelTextIsTheLevelItNamesOrTheRefusalsAreRefused()
+    {
+        EnumVocabulary<EventLevel>.AssertTextOf(
+            ["Info", "Good", "Warning", "Problem"],
+            ["", " ", "\t", "info", "PROBLEM", "Problematic", "Good morning", "Warn", "3.0", "0x3"]);
+    }
+
+    /// <summary>Text that holds a level's number is that level - a name is read whole, and a number with a cipher in
+    /// front of it is still the small number it says.</summary>
     [Theory]
-    [InlineData("Info", EventLevel.Info)]
-    [InlineData("Good", EventLevel.Good)]
-    [InlineData("Warning", EventLevel.Warning)]
-    [InlineData("Problem", EventLevel.Problem)]
-    [InlineData("  Problem  ", EventLevel.Problem)]
     [InlineData("0", EventLevel.Info)]
     [InlineData("3", EventLevel.Problem)]
     [InlineData("02", EventLevel.Warning)]
-    public void AnEventLevelTextIsTheLevelItNamesOrTheLevelItNumbers(string text, EventLevel expected)
+    public void AnEventLevelNumberTextIsTheLevelItNumbers(string text, EventLevel expected)
     {
         Assert.True(Enum.TryParse<EventLevel>(text, out var level));
         Assert.Equal(expected, level);
         Assert.True(Enum.IsDefined(level));
         Assert.Equal(expected, Enum.Parse<EventLevel>(text));
-    }
-
-    /// <summary>Text that is no level is refused - null, empty, blank, another case, a name with something behind
-    /// it, a prefix of a name, a fraction, a hexadecimal - and a refused parse leaves <c>Info</c> behind.</summary>
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData(" ")]
-    [InlineData("\t")]
-    [InlineData("info")]
-    [InlineData("PROBLEM")]
-    [InlineData("Problematic")]
-    [InlineData("Good morning")]
-    [InlineData("Warn")]
-    [InlineData("3.0")]
-    [InlineData("0x3")]
-    public void TextThatIsNoEventLevelIsRefusedAndLeavesInfoBehind(string? text)
-    {
-        Assert.False(Enum.TryParse<EventLevel>(text, out var level));
-        Assert.Equal(EventLevel.Info, level);
-        Assert.False(Enum.TryParse<EventLevel>(text, ignoreCase: false, out _));
     }
 
     /// <summary><c>Enum.Parse</c> says what is wrong with text that is no level: null is no text at all, the empty

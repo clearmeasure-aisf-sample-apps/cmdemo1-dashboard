@@ -41,5 +41,7 @@ public sealed class RuntimeLineToneTests
     {
         var builder = File.ReadAllText(MarkupGuards.SourcePath("Runtime/RuntimePayloadBuilder.cs"));
         Assert.DoesNotMatch(@"""(muted|plain|ok|warn|strong|insync|differs)""", builder);
+        var databaseTiles = File.ReadAllText(MarkupGuards.SourcePath("Runtime/RuntimeDatabaseTiles.cs"));
+        Assert.DoesNotMatch(@"""(muted|plain|ok|warn|strong|insync|differs)""", databaseTiles);
     }
 }

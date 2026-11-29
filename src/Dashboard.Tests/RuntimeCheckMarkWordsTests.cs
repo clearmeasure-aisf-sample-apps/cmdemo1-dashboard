@@ -15,6 +15,25 @@ public sealed class RuntimeCheckMarkWordsTests
     public void TheMarkOfANamedStateIsTheLiteralWordTheScriptDrawsBy(CheckState state, string word) =>
         Assert.Equal(word, RuntimeStateMapping.MarkOf(state));
 
+    /// <summary>
+    /// The word a mark of a detailed health check carries, pinned per state: the pin that used to live next to the
+    /// payload helpers, now owned here next to <see cref="RuntimeStateMapping.MarkOf"/>.
+    /// </summary>
+    [Theory]
+    [InlineData(CheckState.Healthy, "healthy")]
+    [InlineData(CheckState.Degraded, "degraded")]
+    [InlineData(CheckState.Unhealthy, "failed")]
+    [InlineData(CheckState.Unknown, "unknown")]
+    public void AMarkCarriesTheWordOfItsState(CheckState state, string word) =>
+        Assert.Equal(word, RuntimeStateMapping.MarkOf(state));
+
+    /// <summary>Every state of a check yields a mark word of its own, in order, so a word that drifts is seen once, here.</summary>
+    [Fact]
+    public void EveryStateOfACheckHasAWordOfItsOwn() =>
+        Assert.Equal(
+            ["degraded", "failed", "healthy", "unknown"],
+            Enum.GetValues<CheckState>().Select(RuntimeStateMapping.MarkOf).Order(StringComparer.Ordinal));
+
     [Fact]
     public void TheMarkOfAnOutOfRangeStateIsTheLiteralWordUnknown() =>
         Assert.Equal("unknown", RuntimeStateMapping.MarkOf((CheckState)999));

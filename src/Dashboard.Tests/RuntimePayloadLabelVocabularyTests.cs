@@ -7,7 +7,8 @@ namespace Dashboard.Tests;
 /// it: a typo such as <c>"Not Checked"</c> at a new call site would otherwise split the page's vocabulary silently,
 /// with a tile that looks like a word the legend, the tests and the reader have never heard. The words stay whole:
 /// each is declared by exactly one <c>private const</c>, and the words of a region mark or of the state at the JSON
-/// boundary are other vocabularies this guard does not speak of.
+/// boundary are other vocabularies this guard does not speak of. The words the dependency tiles name for their own
+/// (<c>NotKnown</c>, <c>Reachable</c>) live in <c>RuntimeDependencyTiles</c>; the guard reads that file with the builder.
 /// </summary>
 public class RuntimePayloadLabelVocabularyTests
 {
@@ -16,11 +17,11 @@ public class RuntimePayloadLabelVocabularyTests
     /// <summary>The label words of the runtime page's tiles, as the builder names them.</summary>
     private static readonly string[] Labels = ["Not probed", "No address", "Not known", "Not confirmed", "Not checked", "This page", "Checking", "Reachable"];
 
-    /// <summary>Every label word has exactly one home in the builder: one <c>private const</c> per word.</summary>
+    /// <summary>Every label word has exactly one home in the builder and the dependency tiles: one <c>private const</c> per word.</summary>
     [Fact]
     public void EveryLabelWordIsNamedOnce()
     {
-        var lines = File.ReadAllLines(BuilderSource);
+        var lines = TileSourceLines;
 
         foreach (var word in Labels)
         {
@@ -33,10 +34,10 @@ public class RuntimePayloadLabelVocabularyTests
     [Fact]
     public void NoCallSiteWritesALabelWordAsALiteral()
     {
-        var lines = File.ReadAllLines(BuilderSource);
+        var lines = TileSourceLines;
 
-        // A guard that read nothing proved nothing: the builder is a thousand lines of tile and arrow.
-        Assert.True(lines.Length > 500, $"only {lines.Length} line(s) read from {BuilderSource}: the guard is checking nothing");
+        // A guard that read nothing proved nothing: the builder and the dependency tiles are a thousand lines of tile and arrow.
+        Assert.True(lines.Length > 500, $"only {lines.Length} line(s) read from the tile sources: the guard is checking nothing");
 
         var offenders =
             from line in lines
@@ -87,13 +88,24 @@ public class RuntimePayloadLabelVocabularyTests
             return line.Contains("HealthClassifier.CheckingWord", StringComparison.Ordinal) && !IsComment(line);
         }
 
-        return !IsComment(line) && line.TrimStart().StartsWith("private const string", StringComparison.Ordinal)
+        return !IsComment(line) && IsConstDeclaration(line)
             && (line.Contains($"= \"{word}\";", StringComparison.Ordinal)
                 || (word == "Not known" && line.Contains("NotKnown = HealthDetailText.NotKnown;", StringComparison.Ordinal)));
     }
 
+    /// <summary>The one const holding a word: <c>private</c> where the builder keeps it, <c>internal</c> where the dependency tiles read it.</summary>
+    private static bool IsConstDeclaration(string line) =>
+        line.TrimStart().StartsWith("private const string", StringComparison.Ordinal)
+        || line.TrimStart().StartsWith("internal const string", StringComparison.Ordinal);
+
     /// <summary>A line that says nothing to the compiler: it is allowed to quote a label word while it explains it.</summary>
     private static bool IsComment(string line) => line.TrimStart().StartsWith("//", StringComparison.Ordinal);
 
-    private static string BuilderSource => MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimePayloadBuilder.cs"));
+    /// <summary>The lines of the two files that name the tile's label words: the builder, and the dependency tiles it shares them with.</summary>
+    private static string[] TileSourceLines =>
+    [
+        .. File.ReadAllLines(MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimePayloadBuilder.cs"))),
+        .. File.ReadAllLines(MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimeDependencyTiles.cs"))),
+        .. File.ReadAllLines(MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimeDatabaseTiles.cs"))),
+    ];
 }

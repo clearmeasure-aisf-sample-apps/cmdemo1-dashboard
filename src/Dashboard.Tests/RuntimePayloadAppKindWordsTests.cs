@@ -4,6 +4,7 @@ namespace Dashboard.Tests;
 /// The nouns naming which apps a tile waits for or was reached through (#1708): <c>WaitingTile</c> and
 /// <c>PassedLine</c> in <c>RuntimePayloadBuilder</c> say the same pair, "web apps" and "container apps", so each is
 /// named once (<c>WebApps</c>, <c>ContainerApps</c>) and no call site of either helper writes it as a literal again.
+/// The call sites span <c>RuntimePayloadBuilder.cs</c>, <c>RuntimeDependencyTiles.cs</c> and <c>RuntimeDatabaseTiles.cs</c>, so the guard reads all three.
 /// </summary>
 public class RuntimePayloadAppKindWordsTests
 {
@@ -11,16 +12,18 @@ public class RuntimePayloadAppKindWordsTests
 
     private static readonly string[] Helpers = ["WaitingTile(", "PassedLine("];
 
-    /// <summary>Each app-kind noun has exactly one home in the builder: one <c>private const</c>.</summary>
+    /// <summary>Each app-kind noun has exactly one home in the builder: one const, <c>private</c> where the builder keeps it,
+    /// <c>internal</c> where the dependency tiles read it.</summary>
     [Fact]
     public void EveryAppKindNounIsNamedOnce()
     {
-        var lines = File.ReadAllLines(BuilderSource);
+        var lines = BuilderSource;
 
         foreach (var noun in Nouns)
         {
             Assert.Equal(1, lines.Count(line =>
-                line.TrimStart().StartsWith("private const string", StringComparison.Ordinal)
+                (line.TrimStart().StartsWith("private const string", StringComparison.Ordinal)
+                    || line.TrimStart().StartsWith("internal const string", StringComparison.Ordinal))
                 && line.Contains($"= \"{noun}\";", StringComparison.Ordinal)));
         }
     }
@@ -29,8 +32,8 @@ public class RuntimePayloadAppKindWordsTests
     [Fact]
     public void NoHelperCallWritesAnAppKindNounAsALiteral()
     {
-        var lines = File.ReadAllLines(BuilderSource);
-        Assert.True(lines.Length > 500, $"only {lines.Length} line(s) read from {BuilderSource}: the guard is checking nothing");
+        var lines = BuilderSource;
+        Assert.True(lines.Length > 500, $"only {lines.Length} line(s) read from the builder and dependency tiles: the guard is checking nothing");
 
         var calls = lines
             .Where(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal) && !line.TrimStart().StartsWith("private static", StringComparison.Ordinal))
@@ -44,5 +47,11 @@ public class RuntimePayloadAppKindWordsTests
         Assert.Empty(offenders);
     }
 
-    private static string BuilderSource => MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimePayloadBuilder.cs"));
+    /// <summary>The union of the lines of the builder and the dependency tiles, so the guard sees every helper call site.</summary>
+    private static string[] BuilderSource =>
+    [
+        .. File.ReadAllLines(MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimePayloadBuilder.cs"))),
+        .. File.ReadAllLines(MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimeDependencyTiles.cs"))),
+        .. File.ReadAllLines(MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimeDatabaseTiles.cs"))),
+    ];
 }

@@ -113,4 +113,61 @@ public sealed class RuntimeStatesTests
         Assert.Throws<ArgumentOutOfRangeException>(() => RuntimeStateMapping.TileStateOf((HealthState)99));
         Assert.Throws<ArgumentOutOfRangeException>(() => RuntimeStateMapping.TileStateOf((ContainerAppState)99));
     }
+
+    // ---------------------------------------------------------------- StateOf word pins (moved from RuntimePayloadHelperTests)
+
+    /// <summary>
+    /// Each current state of a container app's probe, pinned to the word <see cref="RuntimeStateMapping.StateOf"/>
+    /// gives it: Healthy and Responding give healthy, Unhealthy gives unhealthy, NotResponding gives unreachable, and
+    /// the other states give checking.
+    /// </summary>
+    [Theory]
+    [InlineData(ContainerAppState.Probing, "checking")]
+    [InlineData(ContainerAppState.Waking, "checking")]
+    [InlineData(ContainerAppState.Healthy, "healthy")]
+    [InlineData(ContainerAppState.Responding, "healthy")]
+    [InlineData(ContainerAppState.Unhealthy, "unhealthy")]
+    [InlineData(ContainerAppState.NotResponding, "unreachable")]
+    public void TheWordOfEachStateOfAContainerAppIsPinned(ContainerAppState state, string word) =>
+        Assert.Equal(word, RuntimeStateMapping.StateOf(state));
+
+    /// <summary>
+    /// The word each state of a container app's probe carries, one row per state, walked over the enum so a new
+    /// state is pinned the day it is added; the words are the tiles' own, so a state the payload does not know of
+    /// fails the build.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(StatesOfContainerApps))]
+    public void EveryStateOfAContainerAppHasAWordOfItsOwn(ContainerAppState state, string word) =>
+        Assert.Equal(word, RuntimeStateMapping.StateOf(state));
+
+    public static IEnumerable<object[]> StatesOfContainerApps()
+    {
+        foreach (var state in Enum.GetValues<ContainerAppState>())
+        {
+            yield return state switch
+            {
+                ContainerAppState.Probing => [state, "checking"],
+                ContainerAppState.Waking => [state, "checking"],
+                ContainerAppState.Healthy => [state, "healthy"],
+                ContainerAppState.Responding => [state, "healthy"],
+                ContainerAppState.Unhealthy => [state, "unhealthy"],
+                ContainerAppState.NotResponding => [state, "unreachable"],
+                _ => throw new ArgumentOutOfRangeException(nameof(state), state, null),
+            };
+        }
+    }
+
+    /// <summary>
+    /// Each current state of a health check, pinned to the word <see cref="RuntimeStateMapping.StateOf"/>
+    /// gives it: Healthy gives healthy, Unhealthy gives unhealthy, Unreachable gives unreachable, and Pending
+    /// gives checking.
+    /// </summary>
+    [Theory]
+    [InlineData(HealthState.Pending, "checking")]
+    [InlineData(HealthState.Healthy, "healthy")]
+    [InlineData(HealthState.Unhealthy, "unhealthy")]
+    [InlineData(HealthState.Unreachable, "unreachable")]
+    public void TheWordOfEachHealthStateIsPinned(HealthState state, string word) =>
+        Assert.Equal(word, RuntimeStateMapping.StateOf(state));
 }

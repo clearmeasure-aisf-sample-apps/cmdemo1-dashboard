@@ -3,7 +3,7 @@ namespace Dashboard.Tests;
 /// <summary>
 /// <see cref="HealthSummary.Empty" /> is what the header shows before anything is counted. It is the same summary an
 /// empty topology counts to, and it says the same sentence, CSS class and badge that App.razor showed when it spelled
-/// the summary out as <c>new HealthSummary(0, 0, 0)</c>.
+/// the summary out as <c>HealthSummary.Of(0, 0, 0)</c>.
 /// </summary>
 public class HealthSummaryEmptyTests
 {
@@ -24,7 +24,7 @@ public class HealthSummaryEmptyTests
     [Fact]
     public void TheEmptySummaryIsTheZeroTripleAndTheCountOfNothing()
     {
-        Assert.Equal(new HealthSummary(0, 0, 0), HealthSummary.Empty);
+        Assert.Equal(HealthSummary.Of(0, 0, 0), HealthSummary.Empty);
         Assert.Equal(HealthSummary.Of([]), HealthSummary.Empty);
         Assert.Same(HealthSummary.Empty, HealthSummary.Empty);
     }

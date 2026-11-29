@@ -121,7 +121,7 @@ public class SummaryLevelEdgeCaseTests
 
     // ----- The level a summary takes from its counts -----
 
-    /// <summary>The level the public constructor takes from counts that add up: an empty topology, every answer
+    /// <summary>The level the public factory takes from counts that add up: an empty topology, every answer
     /// healthy, healthy ones waiting on the rest, and a problem - a problem outranking a pending check - each on
     /// two nodes, and the same boundaries on the single node.</summary>
     [Theory]
@@ -135,7 +135,7 @@ public class SummaryLevelEdgeCaseTests
     [InlineData(1, 0, 0, SummaryLevel.Problems)]
     public void TheLevelHealthSummaryTakesFromExactCounts(int total, int healthy, int pending, SummaryLevel level)
     {
-        var summary = new HealthSummary(total, healthy, pending);
+        var summary = HealthSummary.Of(total, healthy, pending);
 
         Assert.Equal(total - healthy - pending, summary.NotHealthy);
         Assert.Equal(level, summary.Level);
@@ -146,7 +146,7 @@ public class SummaryLevelEdgeCaseTests
     [Fact]
     public void CountsThatDoNotAddUpAreRefused()
     {
-        var fault = Assert.Throws<ArgumentOutOfRangeException>(() => new HealthSummary(10, 20, 5));
+        var fault = Assert.Throws<ArgumentOutOfRangeException>(() => HealthSummary.Of(10, 20, 5));
 
         Assert.Equal("pending", fault.ParamName);
     }

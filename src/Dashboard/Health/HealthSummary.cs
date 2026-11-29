@@ -16,8 +16,9 @@ public enum SummaryLevel
 }
 
 /// <summary>
-/// The counts behind the header: every tile counts as one node (Front Door endpoints and web apps). The constructor
-/// refuses the counts a round of probes could never produce, so <see cref="NotHealthy" /> is always in [0, Total].
+/// The counts behind the header: every tile counts as one node (Front Door endpoints and web apps). <see cref="Of" />
+/// is the only public way to build a <see cref="HealthSummary" />, and it refuses the counts a round of probes could
+/// never produce, so <see cref="NotHealthy" /> is always in [0, Total].
 /// </summary>
 public sealed record HealthSummary
 {
@@ -30,7 +31,11 @@ public sealed record HealthSummary
     /// <summary>The summary before anything is counted: no node at all, so its level is <see cref="SummaryLevel.Empty" />.</summary>
     public static HealthSummary Empty { get; } = new(0, 0, 0);
 
-    public HealthSummary(int total, int healthy, int pending)
+    /// <summary>
+    /// The only public way to build a <see cref="HealthSummary" /> from the three counts: it refuses the counts a round
+    /// of probes could never produce, so <see cref="NotHealthy" /> is always in [0, Total].
+    /// </summary>
+    public static HealthSummary Of(int total, int healthy, int pending)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(total, nameof(total));
         ArgumentOutOfRangeException.ThrowIfNegative(healthy, nameof(healthy));
@@ -41,6 +46,11 @@ public sealed record HealthSummary
             throw new ArgumentOutOfRangeException(nameof(pending));
         }
 
+        return new HealthSummary(total, healthy, pending);
+    }
+
+    private HealthSummary(int total, int healthy, int pending)
+    {
         Total = total;
         Healthy = healthy;
         Pending = pending;

@@ -543,9 +543,9 @@ public static class HealthStates
     public static HealthState[] States(HealthState state, int count) =>
         [.. Enumerable.Repeat(state, count)];
 
-    /// <summary>The summary built of the three counts the header weighs: the total, the healthy count, the pending count.</summary>
+    /// <summary>The summary built of the three counts the header weighs, through <see cref="HealthSummary.Of(int, int, int)" />: the total, the healthy count, the pending count.</summary>
     public static HealthSummary Summary(int total, int healthy, int pending) =>
-        new(total, healthy, pending);
+        HealthSummary.Of(total, healthy, pending);
 
     /// <summary>The summary the answers make, counted through <see cref="HealthSummary.Of" />: one total for each,
     /// the healthy and the pending of them counted as they say themselves.</summary>

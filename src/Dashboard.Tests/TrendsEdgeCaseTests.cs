@@ -47,13 +47,13 @@ public class TrendsEdgeCaseTests
         int? sqlBackground = null,
         double? cpu = null,
         bool process = false) => new(requests, requests, direct, 0, null, 0, 0, sql, null, 0, ReadAt)
-    {
-        Process = cpu is not null || process
+        {
+            Process = cpu is not null || process
             ? new ProcessVitals(cpu, null, null, null, null, null, 600)
             : null,
-        SqlRequests = sqlRequests,
-        SqlBackground = sqlBackground,
-    };
+            SqlRequests = sqlRequests,
+            SqlBackground = sqlBackground,
+        };
 
     // ----- the node and the origins no member takes
 

@@ -139,12 +139,6 @@ function Read-XmlFile {
     }
 }
 
-function Get-Number {
-    param([string]$Text)
-
-    return [double]::Parse($Text, [System.Globalization.CultureInfo]::InvariantCulture)
-}
-
 function Get-CodeFact {
     param([string]$Root)
 
@@ -271,7 +265,7 @@ function Merge-CoberturaClass {
     foreach ($method in $class.SelectNodes('methods/method')) {
         $value = $method.GetAttribute('complexity')
         if (-not $value) { continue }
-        $Totals.Complexity[[System.Tuple[string, string, string, string]]::new($fileName, $className, $method.GetAttribute('name'), $method.GetAttribute('signature'))] = [int](Get-Number -Text $value)
+        $Totals.Complexity[[System.Tuple[string, string, string, string]]::new($fileName, $className, $method.GetAttribute('name'), $method.GetAttribute('signature'))] = [int]$value
     }
 }
 

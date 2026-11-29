@@ -65,7 +65,7 @@ public static class TopologyParser
         Uri? cost = null;
         Uri? deployments = null;
         DashboardInfo? dashboard = null;
-        if (root.TryGetProperty(Path, out var system) && system.ValueKind == JsonValueKind.Object)
+        if (JsonRead.Section(root, Path) is { } system)
         {
             slug = JsonRead.Text(system, "slug") ?? string.Empty;
             name = JsonRead.Text(system, NameField);
@@ -93,7 +93,8 @@ public static class TopologyParser
     /// </summary>
     private static DashboardInfo? ReadDashboard(JsonElement system)
     {
-        if (!system.TryGetProperty("dashboard", out var dashboard) || dashboard.ValueKind != JsonValueKind.Object)
+        const string Path = "dashboard";
+        if (JsonRead.Section(system, Path) is not { } dashboard)
         {
             return null;
         }

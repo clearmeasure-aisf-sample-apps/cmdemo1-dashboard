@@ -2,7 +2,7 @@
    infrastructure and the pipeline) and the deployables the topology leaves out, such as the dashboard. Nothing
    without the delivery facts. *@
 @{
-    var others = Monitor.Delivery?.Others(Environment.Name, Environment.Deployables.Select(deployable => deployable.Info.Name)) ?? [];
+    var others = Monitor.Reads.Delivery?.Others(Environment.Name, Environment.Deployables.Select(deployable => deployable.Info.Name)) ?? [];
 }
 @if (others.Count > 0)
 {
@@ -14,7 +14,7 @@
         {
             <DeliveryCard @key="entry.Name" Entry="entry" Environment="@Environment.Name" First="@Monitor.FirstEnvironment"
                           Context="@DeliveryText.Context(entry.Name, Environment.Name)" IdPrefix="@($"{IdPrefix}-other-{index++}")"
-                          Zone="Zone" Now="Now" Changed="Monitor.Delivery?.Generated" Carries="@WorkItemsText.Carries(Monitor.WorkItems, entry.Version)" />
+                          Zone="Zone" Now="Now" Changed="Monitor.Reads.Delivery?.Generated" Carries="@WorkItemsText.Carries(Monitor.Reads.WorkItemsRead.Report, entry.Version)" />
         }
     </div>
 }

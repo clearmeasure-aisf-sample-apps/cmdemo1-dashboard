@@ -292,7 +292,7 @@ public class DeploymentsTests
         var monitor = Optics.Monitor(handler, _time, topology: TopologyWithDeployments);
 
         await monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
-        Assert.Equal(4, monitor.Deployments!.Deployments.Count);
+        Assert.Equal(4, monitor.Reads.Deployments!.Deployments.Count);
 
         _time.Advance(TimeSpan.FromSeconds(30));
         await monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
@@ -350,12 +350,12 @@ public class DeploymentsTests
 
         // Not the marks of the reading before: a deployment the page can no longer read about would stay marked.
         Assert.Equal(2, Optics.Count(handler, DeploymentsPath));
-        Assert.Null(monitor.Deployments);
+        Assert.Null(monitor.Reads.Deployments);
         Assert.Empty(monitor.DeploymentMarks("uat", ActivityLines.Ui, _time.GetUtcNow()));
         Assert.Empty(events.Newest);
         Assert.Equal("All 4 nodes healthy", monitor.Summary.Text);
         Assert.All(monitor.Targets, target => Assert.Equal(HealthState.Healthy, target.State));
-        Assert.NotNull(monitor.Delivery);
+        Assert.NotNull(monitor.Reads.Delivery);
 
         // The next reading that succeeds marks again.
         failing = false;
@@ -372,7 +372,7 @@ public class DeploymentsTests
 
         await monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
 
-        Assert.Null(monitor.Deployments);
+        Assert.Null(monitor.Reads.Deployments);
         Assert.Empty(monitor.DeploymentMarks("uat", ActivityLines.Ui, _time.GetUtcNow()));
         Assert.Equal(0, Optics.Count(handler, DeploymentsPath));
     }

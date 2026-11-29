@@ -60,7 +60,7 @@
             {
                 var id = $"{IdPrefix}-tile-{index++}";
                 <TargetTile @key="target" Target="target" HeadingId="@id" Zone="Zone" IsExpected="serves.Contains(target)" IsRotation="assessment.IsRotation" Deployable="Deployable"
-                            Deployments="deploying" DeploymentsAsOf="Monitor.Deployments?.Generated" />
+                            Deployments="deploying" DeploymentsAsOf="Monitor.Reads.Deployments?.Generated" />
             }
         </div>
     }

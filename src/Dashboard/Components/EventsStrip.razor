@@ -10,7 +10,7 @@
             The last @EventLog.DefaultCapacity are kept.
         </p>
     </header>
-    @if (Monitor.Delivery?.Failover is { } failover)
+    @if (Monitor.Reads.Delivery?.Failover is { } failover)
     {
         <p class="events__failover">
             <strong>Last failover test:</strong>

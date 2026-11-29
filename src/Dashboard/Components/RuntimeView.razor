@@ -41,7 +41,7 @@
             @* What is being deployed to the shown environment: the system's own release marks the environment here, a
                deployable's also the nodes of the diagram. *@
             <DeploymentMarks Marks="Deploying" Activity="@(Current is { } named ? Monitor.EnvironmentActivity(named.Name, Deploying, Now, Zone) : [])"
-                             Label="@($"Deployments to {Current?.Name}")" Generated="Monitor.Deployments?.Generated" Zone="Zone" />
+                             Label="@($"Deployments to {Current?.Name}")" Generated="Monitor.Reads.Deployments?.Generated" Zone="Zone" />
         }
     </header>
 
@@ -124,7 +124,7 @@
            manifest from before the list has none, and draws them as boxes. *@
         @if (!Zoomed && _diagram is { IsValid: true, Manifest: { } listed })
         {
-            <UnplacedList Rows="UnplacedText.Rows(listed, Monitor.ResourceHealth, Now, Zone)" />
+            <UnplacedList Rows="UnplacedText.Rows(listed, Monitor.Reads.ResourceHealth, Now, Zone)" />
         }
 
         @* Under the diagram: what is known about the shown environment beyond its health (its resources in the Azure
@@ -135,11 +135,11 @@
         {
             <section class="runtime__facts" aria-label="@($"Availability, cost, code and delivery of {facts.Name}")">
                 <EnvironmentLinks Links="facts.Info.Links" Pages="facts.Info.Pages" Environment="@facts.Name" />
-                @if (Monitor.Delivery is { } delivered && delivered.HealthOf(facts.Name) is { } reports)
+                @if (Monitor.Reads.Delivery is { } delivered && delivered.HealthOf(facts.Name) is { } reports)
                 {
                     <AvailabilityLine Reports="reports" Label="@($"Availability of {facts.Name}")" Changed="delivered.Generated" Zone="Zone" Now="Now" />
                 }
-                @if (Monitor.Cost is { } cost)
+                @if (Monitor.Reads.Cost is { } cost)
                 {
                     if (cost.Find(facts.Name) is { } spent)
                     {
@@ -436,7 +436,7 @@
         var shown = diagram.Manifest!.Environment;
         var update = RuntimePayloadBuilder.FromMonitor(
             Monitor, environment, Page, Zone, Now, Deploying,
-            Monitor.Deployments is null ? null : deployable => Monitor.NodeActivity(shown, deployable, Now, Zone));
+            Monitor.Reads.Deployments is null ? null : deployable => Monitor.NodeActivity(shown, deployable, Now, Zone));
         var payload = RuntimeZoom.WithoutNameLinks(RuntimePayloadBuilder.Build(diagram.Manifest!, update), _zoomable).ToJson();
         if (payload == _lastPayload)
         {

@@ -118,7 +118,7 @@ public static class RuntimePayloadBuilder
         DateTimeOffset now,
         IReadOnlyList<DeploymentMark>? deployments,
         Func<string, IReadOnlyList<ActivityLine>>? activity) =>
-        new(environment, page, zone, deployments, activity, monitor.Delivery, now, monitor.ContainerAppStatusOf, monitor.ResourceHealth);
+        new(environment, page, zone, deployments, activity, monitor.Reads.Delivery, now, monitor.ContainerAppStatusOf, monitor.Reads.ResourceHealth);
 
     /// <summary>
     /// One tile per node of the manifest that is no person: the node's own tile (<c>node.Kind</c> switch), with the

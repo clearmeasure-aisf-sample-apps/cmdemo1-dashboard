@@ -38,7 +38,7 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     /// <summary>
     /// The one classifier that turns a probe's <see cref="ProbeTransport.Outcome" /> into its <see cref="ProbeResult" />:
     /// where the send failed, the failure kind (<see cref="ProbeTransport.Outcome.FailureKind" />) is read through
-    /// <see cref="FailureSentence" /> and becomes Unreachable with either the no-answer sentence
+    /// <see cref="NodeFailureSentence" /> and becomes Unreachable with either the no-answer sentence
     /// (<see cref="ProbeDefaults.NoAnswerSentence" />) or the not-readable sentence (<see cref="ProbeDefaults.NodeNotReadable" />);
     /// where the send answered, its status is read through <see cref="HealthClassifier.FromStatusCode" /> and the
     /// latency is the whole-millisecond wait since <paramref name="started" />. The <paramref name="checkedAt" />
@@ -48,24 +48,29 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     {
         if (outcome.FailureKind is { } failureKind)
         {
-            return Unreachable(checkedAt, FailureSentence(failureKind, Timeout, ProbeDefaults.NodeNotReadable));
+            return Unreachable(checkedAt, NodeFailureSentence(failureKind));
         }
 
         var status = outcome.Status!.Value;
         return new ProbeResult(HealthClassifier.FromStatusCode(status), status, Elapsed(started), checkedAt);
     }
 
+    /// <summary>A node's words for a failed probe: the no-answer sentence on a timeout, <see cref="ProbeDefaults.NodeNotReadable" /> where the browser could not read one.</summary>
+    private string NodeFailureSentence(ProbeFailureKind kind) => FailureSentence(kind, ProbeDefaults.NodeNotReadable);
+
+    /// <summary>An opaque container-app ask's words for a failed probe: the no-answer sentence on a timeout, <see cref="ProbeDefaults.NothingAnswers" /> where the browser still could not read one.</summary>
+    private string ContainerAppFailureSentence(ProbeFailureKind kind) => FailureSentence(kind, ProbeDefaults.NothingAnswers);
+
+    /// <summary>The no-answer sentence (<see cref="ProbeDefaults.NoAnswerSentence" />) for this prober's <see cref="Timeout" />: the words every context says where the wait ended.</summary>
+    private string NoAnswerSentence => ProbeDefaults.NoAnswerSentence(Timeout);
+
     /// <summary>
-    /// The one failure-kind-to-sentence mapping both probe paths share: the no-answer sentence
-    /// (<see cref="ProbeDefaults.NoAnswerSentence" />) where <paramref name="kind" /> is
-    /// <see cref="ProbeFailureKind.Timeout" />, and the context's own <paramref name="notReadableSentence" />
-    /// (<see cref="ProbeDefaults.NodeNotReadable" /> for a node, <see cref="ProbeDefaults.NothingAnswers" /> for the
-    /// opaque container-app ask) where it classifies as <see cref="ProbeFailureKind.NotReadable" />.
+    /// The one failure-kind-to-sentence mapping every probe context shares: <see cref="NoAnswerSentence" /> where
+    /// <paramref name="kind" /> is <see cref="ProbeFailureKind.Timeout" />, and the context's own
+    /// <paramref name="notReadableSentence" /> where it classifies as <see cref="ProbeFailureKind.NotReadable" />.
     /// </summary>
-    private static string FailureSentence(ProbeFailureKind kind, TimeSpan timeout, string notReadableSentence) =>
-        kind is ProbeFailureKind.Timeout
-            ? ProbeDefaults.NoAnswerSentence(timeout)
-            : notReadableSentence;
+    private string FailureSentence(ProbeFailureKind kind, string notReadableSentence) =>
+        kind is ProbeFailureKind.Timeout ? NoAnswerSentence : notReadableSentence;
 
     /// <summary>Whole milliseconds since <paramref name="started" />, rounded the way <see cref="Math.Round(double)" /> rounds.</summary>
     private int Elapsed(long started) => (int)Math.Round(time.GetElapsedTime(started).TotalMilliseconds);
@@ -121,7 +126,7 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
         }
 
         // The wait ended before any answer came.
-        return ask.NoAnswer(ProbeDefaults.NoAnswerSentence(Timeout));
+        return ask.NoAnswer(NoAnswerSentence);
     }
 
     /// <summary>
@@ -141,7 +146,7 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
             caller: caller);
 
         return opaque.FailureKind is { } failureKind
-            ? ask.NoAnswer(FailureSentence(failureKind, Timeout, ProbeDefaults.NothingAnswers))
+            ? ask.NoAnswer(ContainerAppFailureSentence(failureKind))
             : ask.Opaque(Elapsed(started));
     }
 

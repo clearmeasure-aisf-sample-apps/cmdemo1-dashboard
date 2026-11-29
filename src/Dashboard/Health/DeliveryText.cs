@@ -189,12 +189,6 @@ public static class DeliveryText
     /// <summary>A lead time is said in hours below this many hours (two days), then in days: <see cref="TimeText" />'s boundary.</summary>
     private const double HoursBeforeDays = TimeText.HoursUntilDays;
 
-    /// <summary>Minutes per hour, for converting lead times under one hour.</summary>
-    private const double MinutesPerHour = 60.0;
-
-    /// <summary>Hours per day, for converting lead times of two days or more.</summary>
-    private const double HoursPerDay = 24.0;
-
     /// <summary>
     /// <c>5.2 h</c>; under an hour <c>40 min</c>; from two days on <c>3.5 d</c>. The minutes go through
     /// <see cref="TimeText.Rounded" />, the other two arms through <see cref="TimeText.Tenth" />. Unlike
@@ -203,9 +197,9 @@ public static class DeliveryText
     /// </summary>
     public static string LeadTime(double hours) => hours switch
     {
-        < OneHour => TimeText.Rounded(hours * MinutesPerHour, TimeText.MinutesUnit),
+        < OneHour => TimeText.Rounded(hours * TimeSpan.MinutesPerHour, TimeText.MinutesUnit),
         < HoursBeforeDays => TimeText.Tenth(hours, TimeText.HoursUnit),
-        _ => TimeText.Tenth(hours / HoursPerDay, TimeText.DaysUnit),
+        _ => TimeText.Tenth(hours / TimeSpan.HoursPerDay, TimeText.DaysUnit),
     };
 
     /// <summary>Whose delivery a card shows: <c>ui in uat</c>; the system project by what it is.</summary>

@@ -354,7 +354,11 @@ function Merge-CoberturaClass {
     foreach ($method in $class.SelectNodes('methods/method')) {
         $value = $method.GetAttribute('complexity')
         if (-not $value) { continue }
-        $Totals.Complexity[[MethodKey]::new($fileName, $className, $method.GetAttribute('name'), $method.GetAttribute('signature'))] = Get-Integer -Text $value
+        # The key is a MethodKey: its named properties (File, Class, Name, Signature) key the complexity of each
+        # method; of a method's complexity, the per-key maximum wins (max), so a method in more than one report
+        # counts as complex as its most complex report.
+        $methodKey = [MethodKey]::new($fileName, $className, $method.GetAttribute('name'), $method.GetAttribute('signature'))
+        Merge-DictionaryValue -dictionary $Totals.Complexity -key $methodKey -value (Get-Integer -Text $value) -policy $mergeMax
     }
 }
 

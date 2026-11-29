@@ -114,6 +114,13 @@ class MethodKey {
     [string]$Name
     [string]$Signature
 
+    MethodKey([string]$file, [string]$className, [string]$name, [string]$signature) {
+        $this.File = $file
+        $this.Class = $className
+        $this.Name = $name
+        $this.Signature = $signature
+    }
+
     [bool] Equals([object]$obj) {
         if ($obj -isnot [MethodKey]) { return $false }
         $other = $obj
@@ -124,12 +131,7 @@ class MethodKey {
     }
 
     [int] GetHashCode() {
-        $h = 17
-        $h = $h * 31 + $this.File.GetHashCode()
-        $h = $h * 31 + $this.Class.GetHashCode()
-        $h = $h * 31 + $this.Name.GetHashCode()
-        $h = $h * 31 + $this.Signature.GetHashCode()
-        return $h
+        return [System.HashCode]::Combine($this.File, $this.Class, $this.Name, $this.Signature)
     }
 }
 

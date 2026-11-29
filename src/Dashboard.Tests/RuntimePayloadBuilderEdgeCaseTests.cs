@@ -25,11 +25,11 @@ public sealed class RuntimePayloadBuilderEdgeCaseTests
     [Fact]
     public void TheStateWordsAreFixedLowercaseWords()
     {
-        Assert.Equal("healthy", RuntimePayloadBuilder.Healthy);
-        Assert.Equal("unhealthy", RuntimePayloadBuilder.Unhealthy);
-        Assert.Equal("unreachable", RuntimePayloadBuilder.Unreachable);
-        Assert.Equal("checking", RuntimePayloadBuilder.Checking);
-        Assert.Equal("neutral", RuntimePayloadBuilder.Neutral);
+        Assert.Equal("healthy", RuntimeStateMapping.Healthy);
+        Assert.Equal("unhealthy", RuntimeStateMapping.Unhealthy);
+        Assert.Equal("unreachable", RuntimeStateMapping.Unreachable);
+        Assert.Equal("checking", RuntimeStateMapping.Checking);
+        Assert.Equal("neutral", RuntimeStateMapping.Neutral);
     }
 
     [Fact]

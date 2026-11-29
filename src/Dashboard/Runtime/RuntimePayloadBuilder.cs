@@ -25,12 +25,6 @@ namespace Dashboard.Runtime;
 /// </summary>
 public static class RuntimePayloadBuilder
 {
-    public const string Healthy = "healthy";
-    public const string Unhealthy = "unhealthy";
-    public const string Unreachable = "unreachable";
-    public const string Checking = "checking";
-    public const string Neutral = "neutral";
-
     /// <summary>The number line's placeholder where no web app reports its calls.</summary>
     public const string NoNumber = "–";
     public const string CallsUnit = "calls" + PerMinute;
@@ -182,7 +176,7 @@ public static class RuntimePayloadBuilder
                 node))
             .ToList();
         var reachable = manifest.Nodes
-            .Where(node => node.Kind == RuntimeNodeKind.Sql && tiles.Any(tile => tile.Alias == node.Alias && tile.State == Healthy))
+            .Where(node => node.Kind == RuntimeNodeKind.Sql && tiles.Any(tile => tile.Alias == node.Alias && tile.State == RuntimeStateMapping.Healthy))
             .Select(node => node.RegionAlias)
             .ToHashSet(StringComparer.Ordinal);
         var regions = manifest.Regions
@@ -880,7 +874,7 @@ public static class RuntimePayloadBuilder
     /// </summary>
     private static RuntimeTileLine SingleNodeLine(TargetStatus target, bool serves) =>
         serves ? new RuntimeTileLine(ServesTraffic, RuntimeLineTone.Serving)
-        : target.State == HealthState.Pending ? new RuntimeTileLine(Checking, RuntimeLineTone.Muted)
+        : target.State == HealthState.Pending ? new RuntimeTileLine(RuntimeStateMapping.Checking, RuntimeLineTone.Muted)
         : new RuntimeTileLine(NotServing, RuntimeLineTone.Plain);
 
     /// <summary>A count of the last minute with its noun and the <see cref="PerMinute" /> mark, as in "120 req" per minute.</summary>

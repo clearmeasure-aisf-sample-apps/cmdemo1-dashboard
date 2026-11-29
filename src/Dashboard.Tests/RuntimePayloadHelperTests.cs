@@ -134,9 +134,9 @@ public class RuntimePayloadHelperTests
     {
         // A tile that is down says unhealthy or unreachable; a mark of a check that failed says failed.
         Assert.Equal("failed", RuntimeStateMapping.MarkOf(CheckState.Unhealthy));
-        Assert.NotEqual(RuntimePayloadBuilder.Unhealthy, RuntimeStateMapping.MarkOf(CheckState.Unhealthy));
-        Assert.NotEqual(RuntimePayloadBuilder.Unreachable, RuntimeStateMapping.MarkOf(CheckState.Unhealthy));
-        Assert.NotEqual(RuntimePayloadBuilder.Checking, RuntimeStateMapping.MarkOf(CheckState.Unknown));
+        Assert.NotEqual(RuntimeStateMapping.Unhealthy, RuntimeStateMapping.MarkOf(CheckState.Unhealthy));
+        Assert.NotEqual(RuntimeStateMapping.Unreachable, RuntimeStateMapping.MarkOf(CheckState.Unhealthy));
+        Assert.NotEqual(RuntimeStateMapping.Checking, RuntimeStateMapping.MarkOf(CheckState.Unknown));
     }
 
     [Fact]

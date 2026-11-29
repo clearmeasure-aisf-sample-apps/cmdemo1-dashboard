@@ -28,7 +28,7 @@ public sealed class RuntimeCheckMarkWordsTests
     {
         var named = state switch
         {
-            CheckState.Healthy => RuntimePayloadBuilder.Healthy,
+            CheckState.Healthy => RuntimeStateMapping.Healthy,
             CheckState.Degraded => RuntimeStateWords.Degraded,
             CheckState.Unhealthy => RuntimeStateWords.Failed,
             _ => throw new ArgumentOutOfRangeException(nameof(state)),

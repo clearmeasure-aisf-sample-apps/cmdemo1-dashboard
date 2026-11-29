@@ -59,12 +59,12 @@ public class RuntimeRegionMarksFileTests
         Assert.Equal(1, MarkupGuards.CountOccurrences(builder, "internal sealed record Entry("));
         Assert.DoesNotContain("record Entry(", regionMarks, StringComparison.Ordinal);
 
-        // The region marks read the builder's entry type and the two shared words it says (checking, not serving),
-        // never one of its private helpers.
+        // The region marks read the builder's entry type and the not-serving word it says (the checking word now
+        // lives in RuntimeStateMapping), never one of its private helpers.
         var reaches = System.Text.RegularExpressions.Regex.Matches(regionMarks, @"RuntimePayloadBuilder\.(\w+)")
             .Select(match => match.Groups[1].Value)
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal);
-        Assert.Equal(["Checking", "Entry", "NotServing"], reaches);
+        Assert.Equal(["Entry", "NotServing"], reaches);
     }
 }

@@ -336,7 +336,7 @@ public class WorkItemsTests
         Assert.Equal(7, Assert.Single(monitor.WorkItems!.Items).Identity.Number);
 
         offline = true;
-        time.Advance(DashboardMonitor.WorkItemsInterval);
+        time.Advance(DashboardMonitor.DeliveryInterval);
         await monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
 
         Assert.Equal(7, Assert.Single(monitor.WorkItems.Items).Identity.Number);

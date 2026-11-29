@@ -246,7 +246,7 @@ public class NodeProberTests
     {
         var handler = new StubHandler(_ => StubHandler.Answer(HttpStatusCode.ServiceUnavailable, NodeProberMother.HealthDetailJson));
 
-        var detail = await NodeProberMother.Prober(handler, _time).ReadHealthDetailAsync(NodeProberMother.Node, "/_healthcheck/detailed", CancellationToken.None);
+        var detail = await NodeProberMother.Prober(handler, _time).ReadHealthDetailAsync(new ProbeTarget(NodeProberMother.Node, "/_healthcheck/detailed"), CancellationToken.None);
 
         Assert.NotNull(detail);
         Assert.Equal(2, detail.Entries.Count);
@@ -260,7 +260,7 @@ public class NodeProberTests
     {
         var handler = new StubHandler(_ => StubHandler.Answer(HttpStatusCode.ServiceUnavailable, NodeProberMother.TelemetryJson));
 
-        Assert.Null(await NodeProberMother.Prober(handler, _time).ReadTelemetryAsync(NodeProberMother.Node, "/_telemetry", CancellationToken.None));
+        Assert.Null(await NodeProberMother.Prober(handler, _time).ReadTelemetryAsync(new ProbeTarget(NodeProberMother.Node, "/_telemetry"), CancellationToken.None));
     }
 
     // ---------------------------------------------------------------- #1142: the dashboard's own build file, read from its own address

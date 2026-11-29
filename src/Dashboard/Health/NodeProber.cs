@@ -271,8 +271,8 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     /// the endpoint, or one that does not answer in time, has no numbers, and that is no failure. Status-gated like the
     /// other report reads: only a 2xx answer is read.
     /// </summary>
-    public Task<TelemetrySnapshot?> ReadTelemetryAsync(Uri baseAddress, string telemetryPath, CancellationToken cancellationToken) =>
-        ReadAsync(ProbeUrl.Combine(baseAddress, telemetryPath), TelemetryRead, cancellationToken);
+    public Task<TelemetrySnapshot?> ReadTelemetryAsync(ProbeTarget target, CancellationToken cancellationToken) =>
+        ReadAsync(ProbeUrl.Combine(target.BaseAddress, target.ProbePath), TelemetryRead, cancellationToken);
 
     /// <summary>
     /// The entries of a node's detailed health check (<see cref="HealthDetail"/>). A courtesy like the telemetry: no
@@ -280,15 +280,15 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     /// (<see cref="OptionalRead.AnyStatus{T}"/>), unlike the status-gated report reads: a failing health check answers
     /// 503 with the same JSON, and that answer is the one worth reading.
     /// </summary>
-    public Task<HealthDetail?> ReadHealthDetailAsync(Uri baseAddress, string detailPath, CancellationToken cancellationToken) =>
-        ReadAsync(ProbeUrl.Combine(baseAddress, detailPath), HealthDetailRead, cancellationToken);
+    public Task<HealthDetail?> ReadHealthDetailAsync(ProbeTarget target, CancellationToken cancellationToken) =>
+        ReadAsync(ProbeUrl.Combine(target.BaseAddress, target.ProbePath), HealthDetailRead, cancellationToken);
 
     /// <summary>
     /// The build a node runs (<see cref="BuildInfo"/>), from its build endpoint. A courtesy like the telemetry: no
     /// answer, another status or anything but the expected JSON is no build facts.
     /// </summary>
-    public Task<BuildInfo?> ReadBuildAsync(Uri baseAddress, string buildPath, CancellationToken cancellationToken) =>
-        ReadAsync(ProbeUrl.Combine(baseAddress, buildPath), BuildRead, cancellationToken);
+    public Task<BuildInfo?> ReadBuildAsync(ProbeTarget target, CancellationToken cancellationToken) =>
+        ReadAsync(ProbeUrl.Combine(target.BaseAddress, target.ProbePath), BuildRead, cancellationToken);
 
     /// <summary>
     /// The build of the dashboard itself (<see cref="BuildInfo"/>): a file of the site the page is served from,

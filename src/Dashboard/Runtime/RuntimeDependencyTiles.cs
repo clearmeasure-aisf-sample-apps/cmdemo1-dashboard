@@ -14,9 +14,6 @@ internal static class RuntimeDependencyTiles
     /// <summary>The label of a tile a passing health check reached; the browser itself calls neither the database nor a dependency.</summary>
     private const string Reachable = "Reachable";
 
-    /// <summary>How many characters of a health check's own words fit the line of a dependency's tile.</summary>
-    public const int DescriptionLength = 36;
-
     /// <summary>How many characters of a health check entry's name fit the line of a dependency's tile, where no description stands in for it.</summary>
     private const int CheckNameLength = 14;
 
@@ -93,14 +90,14 @@ internal static class RuntimeDependencyTiles
             }
 
             var line = entry.Description is { } description
-                ? HealthDetailText.Brief(description, DescriptionLength)
+                ? HealthDetailText.Brief(description, RuntimePayloadBuilder.DescriptionLength)
                 : $"health check {HealthDetailText.Brief(check, CheckNameLength)} passed";
             return ReachableTile(node, new RuntimeTileLine(line, RuntimeLineTone.Ok), null, reachable);
         }
 
         // The label is the health check's own word ("Degraded", "Unhealthy", ...), owned by HealthDetailText.Label.
         var label = HealthDetailText.Label(worst.Check.State);
-        var words = worst.Check.Description is { } said ? HealthDetailText.Brief(said, DescriptionLength) : $"health check {HealthDetailText.Brief(check, CheckNameLength)}: {label.ToLowerInvariant()}";
+        var words = worst.Check.Description is { } said ? HealthDetailText.Brief(said, RuntimePayloadBuilder.DescriptionLength) : $"health check {HealthDetailText.Brief(check, CheckNameLength)}: {label.ToLowerInvariant()}";
         var title = ReadTitle(node, string.Empty, worst.Target.Name, worst.Target.Last?.CheckedAt ?? worst.Target.HealthDetail!.ReadAt, ctx.Zone, worst.Check);
         return worst.Check.State switch
         {

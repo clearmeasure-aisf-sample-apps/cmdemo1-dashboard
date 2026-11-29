@@ -95,6 +95,9 @@ public static class RuntimePayloadBuilder
     /// <summary>How many marks of a detailed health check a tile's line holds; the entries that are not healthy come first.</summary>
     public const int MostMarks = 8;
 
+    /// <summary>How many characters of a health check's own words fit the line of a dependency's tile (<see cref="RuntimeDependencyTiles.Tile"/>).</summary>
+    public const int DescriptionLength = 36;
+
     /// <summary>The mark between the parts of one tile line: the request rate, then ` · p95 40 ms`.</summary>
     internal const string PartSeparator = " · ";
 

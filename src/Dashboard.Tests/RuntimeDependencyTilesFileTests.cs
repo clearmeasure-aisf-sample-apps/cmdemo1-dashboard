@@ -1,0 +1,60 @@
+namespace Dashboard.Tests;
+
+/// <summary>
+/// #2526 (step 4 of #534): the dependency tile and its helpers live in <c>Runtime/RuntimeDependencyTiles.cs</c>, and
+/// <c>RuntimePayloadBuilder</c> keeps the tiles and the regions and asks <c>RuntimeDependencyTiles.Tile</c> for each
+/// dependency node. The source-scan guards below pin that the builder holds no second copy for them to miss, and
+/// that the dependency tiles reach the builder's shared words only through <c>RuntimePayloadBuilder.&lt;member&gt;</c>.
+/// </summary>
+public class RuntimeDependencyTilesFileTests
+{
+    private static string Builder => File.ReadAllText(MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimePayloadBuilder.cs")));
+
+    private static string DependencyTiles => File.ReadAllText(MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimeDependencyTiles.cs")));
+
+    [Fact]
+    public void TheDependencyTilesOwnTheTileAndTheBuilderHoldsNoSecondCopy()
+    {
+        var builder = Builder;
+        var dependencyTiles = DependencyTiles;
+
+        Assert.Contains("internal static class RuntimeDependencyTiles", dependencyTiles, StringComparison.Ordinal);
+        // The dependency tile's entry point, over the shared Entry list, is declared here; the builder's own web-app
+        // Tile keeps its own signature and is not the dependency's.
+        Assert.Matches(@"static RuntimeTile Tile\(RuntimePayloadBuilder\.RuntimeTileContext ctx, RuntimeNode node, List<RuntimePayloadBuilder\.Entry> clients\)", dependencyTiles);
+    }
+
+    [Fact]
+    public void TheBuilderAsksTheDependencyTilesExactlyOnce()
+    {
+        var builder = Builder;
+
+        Assert.True(builder.Length > 10_000, "only a few characters read from the builder: the guard is checking nothing");
+        Assert.Equal(1, MarkupGuards.CountOccurrences(builder, "RuntimeDependencyTiles.Tile("));
+    }
+
+    [Fact]
+    public void TheEntryIsOneSharedInternalTypeAndTheDependencyTilesReachNoPrivateOfTheBuilder()
+    {
+        var builder = Builder;
+        var dependencyTiles = DependencyTiles;
+        var entry = typeof(RuntimePayloadBuilder).GetNestedType("Entry", System.Reflection.BindingFlags.NonPublic);
+
+        // Internal (assembly), not private: the one entry type the builder and the dependency tiles share.
+        Assert.NotNull(entry);
+        Assert.True(entry.IsNestedAssembly, "RuntimePayloadBuilder.Entry is not internal");
+        Assert.Equal(1, MarkupGuards.CountOccurrences(builder, "internal sealed record Entry("));
+        Assert.DoesNotContain("record Entry(", dependencyTiles, StringComparison.Ordinal);
+
+        // The dependency tiles read the builder's entry type and its shared tile words (the description length
+        // stays public on the builder), never one of its private helpers.
+        var reaches = System.Text.RegularExpressions.Regex.Matches(dependencyTiles, @"RuntimePayloadBuilder\.(\w+)")
+            .Select(match => match.Groups[1].Value)
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal);
+        Assert.Equal(
+            ["DescriptionLength", "Entry", "LivenessLine", "Names", "NeutralTile", "NotConfirmed", "NotProbedTile", "RuntimeTileContext", "WaitingTile", "WebApps"],
+            reaches);
+        Assert.Equal(36, RuntimePayloadBuilder.DescriptionLength);
+    }
+}

@@ -8,6 +8,55 @@ public class NodeProberTests
 
     private static bool IsVersion(HttpRequestMessage request) => request.RequestUri!.AbsolutePath == "/_version";
 
+    // ---------------------------------------------------------------- ProbeTarget value object
+
+    [Fact]
+    public void ProbeTargetEqualityIsByBaseAddressProbePathAndVersionPath()
+    {
+        var left = new ProbeTarget(NodeProberMother.Node, "/_healthcheck", "/_version");
+        var right = new ProbeTarget(NodeProberMother.Node, "/_healthcheck", "/_version");
+
+        Assert.Equal(left, right);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("/_version")]
+    public void ProbeTargetEqualityChangesWithAnyOfItsThreeParts(string? versionPath)
+    {
+        var target = new ProbeTarget(NodeProberMother.Node, "/_healthcheck", versionPath);
+
+        Assert.NotEqual(target, target with { BaseAddress = new Uri("https://elsewhere.example") });
+        Assert.NotEqual(target, target with { ProbePath = "/alive" });
+        Assert.NotEqual(target, target with { VersionPath = versionPath is null ? "/_version" : null });
+    }
+
+    [Fact]
+    public void ProbeTargetVersionPathDefaultsToNull()
+    {
+        var target = NodeProberMother.ProbeWithoutVersion;
+
+        Assert.Null(target.VersionPath);
+        Assert.Null(target.VersionAddress);
+    }
+
+    [Fact]
+    public async Task ProbeAsyncProbesBaseAddressPlusProbePathAndReadsVersionFromBaseAddressPlusVersionPath()
+    {
+        var handler = new StubHandler(request =>
+            IsVersion(request) ? StubHandler.Answer(HttpStatusCode.OK, """{"version":"2.4.21+sha"}""")
+                               : StubHandler.Answer(HttpStatusCode.OK));
+
+        var result = await NodeProberMother.Prober(handler, _time)
+            .ProbeAsync(new ProbeTarget(NodeProberMother.Node, "/alive", "/_version"), CancellationToken.None);
+
+        Assert.Equal(HealthState.Healthy, result.State);
+        Assert.Equal("2.4.21", result.Version);
+        Assert.Equal(
+            ["https://app-demo-tdd-ui.azurewebsites.net/_version", "https://app-demo-tdd-ui.azurewebsites.net/alive"],
+            handler.RequestedUrls.Order(StringComparer.Ordinal));
+    }
+
     [Fact]
     public async Task Status200IsHealthyWithStatusLatencyAndTime()
     {
@@ -22,7 +71,7 @@ public class NodeProberTests
         });
         var started = _time.GetUtcNow();
 
-        var result = await NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.Node, "/_healthcheck", "/_version", CancellationToken.None);
+        var result = await NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.Probe, CancellationToken.None);
 
         Assert.Equal(HealthState.Healthy, result.State);
         Assert.Equal(200, result.StatusCode);
@@ -42,7 +91,7 @@ public class NodeProberTests
     {
         var handler = new StubHandler(_ => StubHandler.Answer(status));
 
-        var result = await NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.Node, "/_healthcheck", null, CancellationToken.None);
+        var result = await NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.ProbeWithoutVersion, CancellationToken.None);
 
         Assert.Equal(HealthState.Unhealthy, result.State);
         Assert.Equal((int)status, result.StatusCode);
@@ -54,7 +103,7 @@ public class NodeProberTests
     {
         var handler = new StubHandler(_ => throw new HttpRequestException("TypeError: Failed to fetch"));
 
-        var result = await NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.Node, "/_healthcheck", "/_version", CancellationToken.None);
+        var result = await NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.Probe, CancellationToken.None);
 
         Assert.Equal(HealthState.Unreachable, result.State);
         Assert.Null(result.StatusCode);
@@ -68,7 +117,7 @@ public class NodeProberTests
     {
         var handler = new StubHandler((_, cancellationToken) => StubHandler.NeverAsync(cancellationToken));
 
-        var probe = NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.Node, "/_healthcheck", "/_version", CancellationToken.None);
+        var probe = NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.Probe, CancellationToken.None);
         _time.Advance(TimeSpan.FromSeconds(9));
         Assert.False(probe.IsCompleted);
         _time.Advance(TimeSpan.FromSeconds(1));
@@ -96,7 +145,7 @@ public class NodeProberTests
         var handler = new StubHandler((_, cancellationToken) => StubHandler.NeverAsync(cancellationToken));
         var prober = new NodeProber(new HttpClient(handler), _time) { Timeout = TimeSpan.FromSeconds(2) };
 
-        var probe = prober.ProbeAsync(NodeProberMother.Node, "/_healthcheck", null, CancellationToken.None);
+        var probe = prober.ProbeAsync(NodeProberMother.ProbeWithoutVersion, CancellationToken.None);
         _time.Advance(TimeSpan.FromSeconds(2));
 
         Assert.Equal("No answer within 2 s.", (await probe).Detail);
@@ -108,7 +157,7 @@ public class NodeProberTests
         var handler = new StubHandler((_, cancellationToken) => StubHandler.NeverAsync(cancellationToken));
         using var cancellation = new CancellationTokenSource();
 
-        var probe = NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.Node, "/_healthcheck", "/_version", cancellation.Token);
+        var probe = NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.Probe, cancellation.Token);
         await cancellation.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => probe);
@@ -123,7 +172,7 @@ public class NodeProberTests
         var handler = new StubHandler(request =>
             IsVersion(request) ? StubHandler.Answer(versionStatus, versionBody) : StubHandler.Answer(HttpStatusCode.OK));
 
-        var result = await NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.Node, "/_healthcheck", "/_version", CancellationToken.None);
+        var result = await NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.Probe, CancellationToken.None);
 
         Assert.Equal(HealthState.Healthy, result.State);
         Assert.Null(result.Version);
@@ -135,7 +184,7 @@ public class NodeProberTests
         var handler = new StubHandler(request =>
             IsVersion(request) ? throw new HttpRequestException("blocked") : StubHandler.Answer(HttpStatusCode.OK));
 
-        var result = await NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.Node, "/_healthcheck", "/_version", CancellationToken.None);
+        var result = await NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.Probe, CancellationToken.None);
 
         Assert.Equal(HealthState.Healthy, result.State);
         Assert.Null(result.Version);
@@ -148,7 +197,7 @@ public class NodeProberTests
             ? StubHandler.Answer(HttpStatusCode.OK, """{"version":"2.4.21+sha"}""")
             : StubHandler.Answer(HttpStatusCode.ServiceUnavailable));
 
-        var result = await NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.Node, "/_healthcheck", "/_version", CancellationToken.None);
+        var result = await NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.Probe, CancellationToken.None);
 
         Assert.Equal(HealthState.Unhealthy, result.State);
         Assert.Equal("2.4.21", result.Version);
@@ -159,7 +208,7 @@ public class NodeProberTests
     {
         var handler = new StubHandler(_ => StubHandler.Answer(HttpStatusCode.OK));
 
-        await NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.Node, "/alive", "/_version", CancellationToken.None);
+        await NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.Probe with { ProbePath = "/alive" }, CancellationToken.None);
 
         Assert.Equal(
             ["https://app-demo-tdd-ui.azurewebsites.net/_version", "https://app-demo-tdd-ui.azurewebsites.net/alive"],
@@ -176,7 +225,7 @@ public class NodeProberTests
     {
         var handler = new StubHandler(_ => StubHandler.Answer(HttpStatusCode.OK));
 
-        var result = await NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.Node, "/_healthcheck", null, CancellationToken.None);
+        var result = await NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.ProbeWithoutVersion, CancellationToken.None);
 
         Assert.Equal("https://app-demo-tdd-ui.azurewebsites.net/_healthcheck", Assert.Single(handler.RequestedUrls));
         Assert.Null(result.Version);

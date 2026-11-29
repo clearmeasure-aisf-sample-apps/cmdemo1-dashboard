@@ -1,5 +1,4 @@
 using System.Net;
-using System.Reflection;
 
 namespace Dashboard.Tests;
 
@@ -22,26 +21,21 @@ namespace Dashboard.Tests;
 /// <see cref="OperationCanceledException" />; a successful answer returns the response with its status code (including
 /// 404) intact and the body readable.
 /// <para>
-/// The <c>ProbeTransport</c> class is internal to an app that declares no <c>InternalsVisibleTo</c>, so the test
-/// finds it by name in the <see cref="NodeProber" /> assembly - the way <see cref="ProbeTransportEdgeCaseTests" />
-/// finds it - and calls the new <c>SendAsync</c> overloads by reflection. The <c>SendAsync</c> the tests call does
-/// not exist yet: these are the tests it must turn green.
+/// The <c>ProbeTransport</c> class is internal, and the app declares <c>InternalsVisibleTo</c> for the test
+/// assembly, so the tests reach <c>ProbeTransport</c> in <c>Dashboard.Health</c> directly (the way
+/// <see cref="ProbeTransportEdgeCaseTests" /> does) and call the <c>SendAsync</c> overloads directly.
 /// </summary>
 public class ProbeTransportSendAsyncTests
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
     private static readonly Uri Address = new("https://node.example.net/");
 
-    private static Type TransportType =>
-        typeof(NodeProber).Assembly.GetType("Dashboard.Health.ProbeTransport", throwOnError: true)!;
-
     /// <summary>
-    /// The timed overload, called by name: the address, the wait, the clock and the completion option named, the
-    /// caller's cancellation linked. The call's own task is awaited, and the raw
-    /// <see cref="HttpResponseMessage" /> it holds is what comes back. The caller's cancellation still throws out of
-    /// the call, and a probe timeout (with the caller not cancelled) also throws
-    /// <see cref="OperationCanceledException" /> - the caller distinguishes the two via
-    /// <c>caller.IsCancellationRequested</c>.
+    /// The timed overload: the address, the wait, the clock and the completion option named, the caller's
+    /// cancellation linked. The call's own task is awaited, and the raw <see cref="HttpResponseMessage" /> it holds
+    /// is what comes back. The caller's cancellation still throws out of the call, and a probe timeout (with the
+    /// caller not cancelled) also throws <see cref="OperationCanceledException" /> - the caller distinguishes the
+    /// two via <c>caller.IsCancellationRequested</c>.
     /// </summary>
     private static async Task<HttpResponseMessage> SendTimedAsync(
         HttpClient http,
@@ -51,18 +45,12 @@ public class ProbeTransportSendAsyncTests
         HttpCompletionOption completionOption,
         CancellationToken cancellationToken)
     {
-        var method = TransportType.GetMethod(
-            "SendAsync",
-            BindingFlags.Public | BindingFlags.Static,
-            [typeof(HttpClient), typeof(Uri), typeof(TimeSpan), typeof(TimeProvider), typeof(HttpCompletionOption), typeof(CancellationToken)]);
-        Assert.NotNull(method);
-        var task = (Task<HttpResponseMessage>)method.Invoke(null, [http, address, timeout, time, completionOption, cancellationToken])!;
-        return await task;
+        return await ProbeTransport.SendAsync(http, address, timeout, time, completionOption, cancellationToken);
     }
 
     /// <summary>
-    /// The untimed overload, called by name: the address, the completion option named, the caller's cancellation
-    /// tied in. The send is bound only to the caller's token - no probe wait - so a caller cancellation throws
+    /// The untimed overload: the address, the completion option named, the caller's cancellation tied in. The send
+    /// is bound only to the caller's token - no probe wait - so a caller cancellation throws
     /// <see cref="OperationCanceledException" /> and a browser read failure surfaces as the raw
     /// <see cref="HttpRequestException" />, but there is no probe timeout of its own to surface. The raw
     /// <see cref="HttpResponseMessage" /> is what comes back.
@@ -73,13 +61,7 @@ public class ProbeTransportSendAsyncTests
         HttpCompletionOption completionOption,
         CancellationToken cancellationToken)
     {
-        var method = TransportType.GetMethod(
-            "SendAsync",
-            BindingFlags.Public | BindingFlags.Static,
-            [typeof(HttpClient), typeof(Uri), typeof(HttpCompletionOption), typeof(CancellationToken)]);
-        Assert.NotNull(method);
-        var task = (Task<HttpResponseMessage>)method.Invoke(null, [http, address, completionOption, cancellationToken])!;
-        return await task;
+        return await ProbeTransport.SendAsync(http, address, completionOption, cancellationToken);
     }
 
     // ── Timed overload ──────────────────────────────────────────────────────────────────────

@@ -27,7 +27,7 @@ public class NodeProberSendWrapperTests
             ? StubHandler.Answer(HttpStatusCode.OK, """{"version":"2.4.21+0a1b2c3"}""")
             : StubHandler.Answer(HttpStatusCode.OK));
 
-        var result = await NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.Node, "/_healthcheck", "/_version", CancellationToken.None);
+        var result = await NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.Probe, CancellationToken.None);
 
         Assert.Equal(HealthState.Healthy, result.State);
         Assert.Equal(200, result.StatusCode);
@@ -48,7 +48,7 @@ public class NodeProberSendWrapperTests
     {
         var handler = new StubHandler((_, cancellationToken) => StubHandler.NeverAsync(cancellationToken));
 
-        var probe = NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.Node, "/_healthcheck", "/_version", CancellationToken.None);
+        var probe = NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.Probe, CancellationToken.None);
         await _time.TimerCreatedAsync();
         _time.Advance(TimeSpan.FromSeconds(9));
         Assert.False(probe.IsCompleted);
@@ -76,7 +76,7 @@ public class NodeProberSendWrapperTests
     {
         var handler = new StubHandler(_ => throw new HttpRequestException("TypeError: Failed to fetch"));
 
-        var result = await NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.Node, "/_healthcheck", "/_version", CancellationToken.None);
+        var result = await NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.Probe, CancellationToken.None);
 
         Assert.Equal(HealthState.Unreachable, result.State);
         Assert.Null(result.StatusCode);

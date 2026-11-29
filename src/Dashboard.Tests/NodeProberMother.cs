@@ -17,6 +17,12 @@ public static class NodeProberMother
     /// <summary>The <see cref="ContainerAppTarget" /> of the well-known container app and its health path.</summary>
     public static readonly ContainerAppTarget Target = new(App, "/_healthcheck");
 
+    /// <summary>The <see cref="ProbeTarget" /> of the well-known node: its health path and its version path.</summary>
+    public static readonly ProbeTarget Probe = new(Node, "/_healthcheck", "/_version");
+
+    /// <summary>The <see cref="ProbeTarget" /> of the well-known node without a version path.</summary>
+    public static readonly ProbeTarget ProbeWithoutVersion = new(Node, "/_healthcheck", null);
+
     /// <summary>The address of the well-known <c>containers.json</c> report the NodeProber tests read.</summary>
     public static readonly Uri Containers = new("https://raw.githubusercontent.com/org/demo-system/status/containers.json");
 

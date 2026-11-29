@@ -6,6 +6,26 @@ namespace Dashboard.Health;
 /// <summary>Checks one endpoint: calls its probe path, classifies the answer and reads the app version.</summary>
 public sealed class NodeProber(HttpClient http, TimeProvider time)
 {
+    /// <summary>The kind of a probe failure: the wait ended first, or the browser could not read an answer.</summary>
+    private enum ProbeFailureKind
+    {
+        /// <summary>The probe's own wait ended before any answer came.</summary>
+        Timeout,
+        /// <summary>The browser could not read an answer (network or CORS).</summary>
+        NotReadable,
+    }
+
+    /// <summary>
+    /// The one classifier every unusable answer goes through: maps the shared failure clause
+    /// (<see cref="ProbeTransport.Outcome.Failure" />) to its kind — the probe's own wait ended first
+    /// (<see cref="ProbeFailureKind.Timeout" />) or the browser could not read one
+    /// (<see cref="ProbeFailureKind.NotReadable" />). Each context keeps its own words for the two kinds.
+    /// </summary>
+    private static ProbeFailureKind ClassifyFailure(string failure, TimeSpan timeout) =>
+        failure == ProbeDefaults.NoAnswerWithin(timeout)
+            ? ProbeFailureKind.Timeout
+            : ProbeFailureKind.NotReadable;
+
     /// <summary>The shared probe default (<see cref="ProbeDefaults.DefaultTimeout" />).</summary>
     public static readonly TimeSpan DefaultTimeout = ProbeDefaults.DefaultTimeout;
 
@@ -40,7 +60,7 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
         ProbeResult result;
         if (outcome.Failure is { } failure)
         {
-            result = failure == ProbeDefaults.NoAnswerWithin(Timeout)
+            result = ClassifyFailure(failure, Timeout) is ProbeFailureKind.Timeout
                 ? Unreachable(checkedAt, ProbeDefaults.NoAnswerSentence(Timeout))
                 : Unreachable(checkedAt, ProbeDefaults.NodeNotReadable);
         }
@@ -131,7 +151,7 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
             return ask.Answered(status, Elapsed(started), ContainerAppProbe.IsHealthyPayload(status, readable.Body));
         }
 
-        if (failure == ProbeDefaults.NotReadable)
+        if (ClassifyFailure(failure, Timeout) is ProbeFailureKind.NotReadable)
         {
             // Not readable: asked again without reading, measuring the latency from the fresh moment.
             started = time.GetTimestamp();
@@ -163,7 +183,9 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
             caller: caller);
 
         return opaque.Failure is { } failure
-            ? ask.NoAnswer(failure == ProbeDefaults.NotReadable ? ProbeDefaults.NothingAnswers : ProbeDefaults.NoAnswerSentence(Timeout))
+            ? ask.NoAnswer(ClassifyFailure(failure, Timeout) is ProbeFailureKind.NotReadable
+                ? ProbeDefaults.NothingAnswers
+                : ProbeDefaults.NoAnswerSentence(Timeout))
             : ask.Opaque(Elapsed(started));
     }
 

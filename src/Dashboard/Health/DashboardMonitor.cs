@@ -457,7 +457,7 @@ public sealed class DashboardMonitor
         var detail = kind.ReadsHealthDetail && probe == ProbeKind.Health && deployable.HealthDetailPath is { } detailPath
             ? _prober.ReadHealthDetailAsync(target.Url, detailPath, cancellationToken)
             : Task.FromResult<HealthDetail?>(null);
-        var result = await _prober.ProbeAsync(target.Url, deployable.PathFor(probe), deployable.VersionPath, cancellationToken);
+        var result = await _prober.ProbeAsync(new ProbeTarget(target.Url, deployable.PathFor(probe), deployable.VersionPath), cancellationToken);
         var before = NodeObservation.Of(target) with { Checks = target.LastReadHealthDetail };
         target.Record(result with { Probe = probe });
         target.RecordTelemetry(await telemetry);

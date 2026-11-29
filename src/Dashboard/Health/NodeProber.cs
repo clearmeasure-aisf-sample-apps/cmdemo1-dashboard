@@ -36,11 +36,7 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     /// Never throws for a failing node: no answer is the result Unreachable. Only the caller's cancellation throws.
     /// The version is started now and awaited last, so the node keeps one timeout at most.
     /// </summary>
-    public async Task<ProbeResult> ProbeAsync(
-        Uri baseAddress,
-        string probePath,
-        string? versionPath,
-        CancellationToken cancellationToken)
+    public async Task<ProbeResult> ProbeAsync(ProbeTarget target, CancellationToken cancellationToken)
     {
         var checkedAt = time.GetUtcNow();
 
@@ -48,10 +44,10 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
 
         var started = time.GetTimestamp();
         var outcome = await SendAsync(
-            ProbeUrl.Combine(baseAddress, probePath),
+            ProbeUrl.Combine(target.BaseAddress, target.ProbePath),
             HttpCompletionOption.ResponseHeadersRead,
             configure: null,
-            onLinkedToken: linkedToken => version = StartVersionRead(baseAddress, versionPath, linkedToken),
+            onLinkedToken: linkedToken => version = StartVersionRead(target.BaseAddress, target.VersionPath, linkedToken),
             caller: cancellationToken);
 
         ProbeResult result;

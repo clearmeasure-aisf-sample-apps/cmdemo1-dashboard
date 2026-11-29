@@ -6,9 +6,10 @@ namespace Dashboard.Tests;
 /// the builder's own source and refuses any line that writes one of these words as a quoted literal without naming
 /// it: a typo such as <c>"Not Checked"</c> at a new call site would otherwise split the page's vocabulary silently,
 /// with a tile that looks like a word the legend, the tests and the reader have never heard. The words stay whole:
-/// each is declared by exactly one <c>private const</c>, and the words of a region mark or of the state at the JSON
-/// boundary are other vocabularies this guard does not speak of. The words the dependency tiles name for their own
-/// (<c>NotKnown</c>, <c>Reachable</c>) live in <c>RuntimeDependencyTiles</c>; the guard reads that file with the builder.
+/// each is declared by exactly one <c>private const</c> or <c>internal const</c>, and the words of a region mark or of the
+/// state at the JSON boundary are other vocabularies this guard does not speak of. The words the tile families name for
+/// their own (<c>NotKnown</c> and <c>Reachable</c> in <c>RuntimeDependencyTiles</c>, <c>NotChecked</c> in <c>RuntimeNodeTiles</c>)
+/// live beside the families; the guard reads those files with the builder.
 /// </summary>
 public class RuntimePayloadLabelVocabularyTests
 {
@@ -101,11 +102,12 @@ public class RuntimePayloadLabelVocabularyTests
     /// <summary>A line that says nothing to the compiler: it is allowed to quote a label word while it explains it.</summary>
     private static bool IsComment(string line) => line.TrimStart().StartsWith("//", StringComparison.Ordinal);
 
-    /// <summary>The lines of the two files that name the tile's label words: the builder, and the dependency tiles it shares them with.</summary>
+    /// <summary>The lines of the files that name the tile's label words: the builder, and the tile families it shares them with.</summary>
     private static string[] TileSourceLines =>
     [
         .. File.ReadAllLines(MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimePayloadBuilder.cs"))),
         .. File.ReadAllLines(MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimeDependencyTiles.cs"))),
         .. File.ReadAllLines(MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimeDatabaseTiles.cs"))),
+        .. File.ReadAllLines(MarkupGuards.SourcePath(Path.Combine("Runtime", "RuntimeNodeTiles.cs"))),
     ];
 }

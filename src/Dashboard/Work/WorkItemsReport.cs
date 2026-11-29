@@ -636,6 +636,11 @@ public sealed record WorkPullRequest(int? Number, Uri? Url, string? State, DateT
 
     /// <summary>The word the page shows when the checks are still pending.</summary>
     public const string PendingChecks = "pending";
+
+    /// <summary>The state value the file gives a pull request that merged; matched in any case.</summary>
+    /// <remarks>This is the value of <see cref="WorkItemIdentity.StateWord"/>, not the throughput key <see cref="WorkThroughput.MergedWord"/> nor the word <see cref="WorkBotText.PullLine"/> shows.</remarks>
+    public const string MergedState = "merged";
+
     /// <summary>The field the file uses for the checks object or flat word.</summary>
     private const string ChecksField = "checks";
 

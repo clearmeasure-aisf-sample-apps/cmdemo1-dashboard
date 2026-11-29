@@ -249,7 +249,7 @@ public sealed class DashboardMonitor
     public async Task CheckAllAsync(ProbeKind probe, CancellationToken cancellationToken)
     {
         var checks = _targets.Select(entry => CheckAsync(entry.Environment, entry.Deployable, entry.Target, probe, cancellationToken));
-        var readings = Environments.Select(environment => ReadPinnedVersionsAsync(environment, cancellationToken));
+        var readings = Environments.Select(environment => ReadPinAsync(environment, null, cancellationToken));
         var pins =
             from environment in Environments
             from deployable in environment.Deployables
@@ -304,6 +304,41 @@ public sealed class DashboardMonitor
         }
     }
 
+    /// <summary>Reads the pin of a deployable that has one of its own.</summary>
+    private async Task ReadPinAsync(EnvironmentStatus environment, DeployableStatus? deployable, CancellationToken cancellationToken)
+    {
+        if (deployable is null)
+        {
+            await ReadPinnedVersionsAsync(environment, cancellationToken);
+            return;
+        }
+
+        if (deployable.Info.PinUrl is not { } address)
+        {
+            return;
+        }
+
+        Action<DashboardEvent?> onPinned = evt => { if (evt is not null) Events.Add(evt); };
+        await ReadPinReadingAsync(
+            deployable.Pinned!,
+            deployable.LastReadPinned,
+            token => _versions.ReadKustomizationAsync(address, deployable.Info.Name, token),
+            deployable.RecordPin,
+            deployable.RecordGoodPin,
+            environment,
+            deployable,
+            onPinned,
+            cancellationToken);
+
+        RaiseChanged();
+    }
+
+    /// <summary>
+    /// Reads the environment's pinned versions (<c>versions.json</c>), records the result, and compares a good reading
+    /// with the last good one, handing the event to the callback that adds <see cref="EventDetector.Pinned" /> results
+    /// for every deployable of the environment without a pin of its own; a reading that failed replaces what is shown
+    /// but not what is compared with, and each reading raises the changed once.
+    /// </summary>
     private async Task ReadPinnedVersionsAsync(EnvironmentStatus environment, CancellationToken cancellationToken)
     {
         if (environment.Info.VersionsUrl is not { } address)
@@ -311,49 +346,70 @@ public sealed class DashboardMonitor
             return;
         }
 
-        var before = environment.Pinned;
-        var after = await _versions.ReadAsync(address, cancellationToken);
-        environment.Record(after);
-        if (after.State == PinnedVersionsState.Read)
-        {
-            // Compared with the last good reading: a reading that failed in between hides no change.
-            var known = environment.LastReadPinned ?? before;
-            var now = _time.GetUtcNow();
-            Events.AddRange(environment.Deployables
-                // A deployable with a pin of its own is not pinned in this file.
-                .Where(deployable => deployable.Info.PinUrl is null)
-                .Select(deployable => EventDetector.Pinned(known, after, environment.Name, deployable.Info.Name, now))
-                .OfType<DashboardEvent>());
-            environment.RecordGoodPinned(after);
-        }
+        Action<DashboardEvent?> onPinned = evt => { if (evt is not null) Events.Add(evt); };
+        await ReadPinReadingAsync(
+            environment.Pinned,
+            environment.LastReadPinned,
+            token => _versions.ReadAsync(address, token),
+            environment.Record,
+            environment.RecordGoodPinned,
+            environment,
+            null,
+            onPinned,
+            cancellationToken);
 
         RaiseChanged();
     }
 
-    /// <summary>Reads the pin of a deployable that has one of its own: its Kustomize file, by the rules of <c>versions.json</c>.</summary>
-    private async Task ReadPinAsync(EnvironmentStatus environment, DeployableStatus deployable, CancellationToken cancellationToken)
+    /// <summary>
+    /// Reads the pinned versions of one pin, records the result, and compares a good reading with the last good one,
+    /// handing the event to the callback.
+    /// </summary>
+    private async Task ReadPinReadingAsync(
+        PinnedVersions before,
+        PinnedVersions? lastGood,
+        Func<CancellationToken, Task<PinnedVersions>> read,
+        Action<PinnedVersions> record,
+        Action<PinnedVersions> recordGood,
+        EnvironmentStatus environment,
+        DeployableStatus? deployable,
+        Action<DashboardEvent?> onPinned,
+        CancellationToken cancellationToken)
     {
-        if (deployable.Info.PinUrl is not { } address)
+        var reading = await read(cancellationToken);
+        record(reading);
+        if (reading.State != PinnedVersionsState.Read)
         {
             return;
         }
 
-        var before = deployable.Pinned;
-        var after = await _versions.ReadKustomizationAsync(address, deployable.Info.Name, cancellationToken);
-        deployable.RecordPin(after);
-        if (after.State == PinnedVersionsState.Read)
+        // Compared with the last good reading: a reading that failed in between hides no change.
+        var known = lastGood ?? before;
+        var now = _time.GetUtcNow();
+        if (deployable is null)
         {
-            // Compared with the last good reading: a reading that failed in between hides no change.
-            if ((deployable.LastReadPinned ?? before) is { } known
-                && EventDetector.Pinned(known, after, environment.Name, deployable.Info.Name, _time.GetUtcNow()) is { } change)
+            foreach (var pin in environment.Deployables)
             {
-                Events.Add(change);
-            }
+                if (pin.Info.PinUrl is not null)
+                {
+                    continue;
+                }
 
-            deployable.RecordGoodPin(after);
+                if (EventDetector.Pinned(known, reading, environment.Name, pin.Info.Name, now) is { } change)
+                {
+                    onPinned(change);
+                }
+            }
+        }
+        else
+        {
+            if (EventDetector.Pinned(known, reading, environment.Name, deployable.Info.Name, now) is { } change)
+            {
+                onPinned(change);
+            }
         }
 
-        RaiseChanged();
+        recordGood(reading);
     }
 
     /// <summary>

@@ -4,6 +4,20 @@ using System.Net;
 namespace Dashboard.Health;
 
 /// <summary>
+/// The kind of a probe failure: the probe's own wait ended first (<see cref="ProbeFailureKind.Timeout" />) or the
+/// browser could not read an answer (<see cref="ProbeFailureKind.NotReadable" />). Shared by the <see cref="ProbeTransport"/>
+/// (which sets it when it classifies the send) and the <see cref="NodeProber" /> (which reads it straight from
+/// <see cref="ProbeTransport.Outcome.FailureKind" />, never re-parsing the shared clause).
+/// </summary>
+internal enum ProbeFailureKind
+{
+    /// <summary>The probe's own wait ended before any answer came.</summary>
+    Timeout,
+    /// <summary>The browser could not read an answer (network or CORS).</summary>
+    NotReadable,
+}
+
+/// <summary>
 /// The defaults every probe of the dashboard shares: a node's check (<see cref="NodeProber" />), the pinned versions
 /// (<see cref="PinnedVersionsReader" />) and the cluster reading (<see cref="Cluster.ClusterReader" />) all wait as long,
 /// all say the same words when that wait ends with nothing (<see cref="NoAnswer" />, and in its timeout form

@@ -6,26 +6,6 @@ namespace Dashboard.Health;
 /// <summary>Checks one endpoint: calls its probe path, classifies the answer and reads the app version.</summary>
 public sealed class NodeProber(HttpClient http, TimeProvider time)
 {
-    /// <summary>The kind of a probe failure: the wait ended first, or the browser could not read an answer.</summary>
-    private enum ProbeFailureKind
-    {
-        /// <summary>The probe's own wait ended before any answer came.</summary>
-        Timeout,
-        /// <summary>The browser could not read an answer (network or CORS).</summary>
-        NotReadable,
-    }
-
-    /// <summary>
-    /// The one classifier every unusable answer goes through: maps the shared failure clause
-    /// (<see cref="ProbeTransport.Outcome.Failure" />) to its kind — the probe's own wait ended first
-    /// (<see cref="ProbeFailureKind.Timeout" />) or the browser could not read one
-    /// (<see cref="ProbeFailureKind.NotReadable" />). Each context keeps its own words for the two kinds.
-    /// </summary>
-    private static ProbeFailureKind ClassifyFailure(string failure, TimeSpan timeout) =>
-        failure == ProbeDefaults.NoAnswerWithin(timeout)
-            ? ProbeFailureKind.Timeout
-            : ProbeFailureKind.NotReadable;
-
     /// <summary>The shared probe default (<see cref="ProbeDefaults.DefaultTimeout" />).</summary>
     public static readonly TimeSpan DefaultTimeout = ProbeDefaults.DefaultTimeout;
 
@@ -50,9 +30,9 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
             caller: cancellationToken);
 
         ProbeResult result;
-        if (outcome.Failure is { } failure)
+        if (outcome.FailureKind is { } kind)
         {
-            result = ClassifyFailure(failure, Timeout) is ProbeFailureKind.Timeout
+            result = kind is ProbeFailureKind.Timeout
                 ? Unreachable(checkedAt, ProbeDefaults.NoAnswerSentence(Timeout))
                 : Unreachable(checkedAt, ProbeDefaults.NodeNotReadable);
         }
@@ -66,16 +46,6 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
         cancellationToken.ThrowIfCancellationRequested();
         return result with { Version = reported };
     }
-
-    /// <summary>
-    /// The failure sentence of the opaque-only ask: the <see cref="ProbeDefaults.NothingAnswers" /> word where the browser
-    /// still could not read one (<paramref name="failure" /> classifies as <see cref="ProbeFailureKind.NotReadable" />), and
-    /// the no-answer sentence (<see cref="ProbeDefaults.NoAnswerSentence" />) where the wait ended.
-    /// </summary>
-    private static string NoAnswerClause(string failure, TimeSpan timeout) =>
-        ClassifyFailure(failure, timeout) is ProbeFailureKind.NotReadable
-            ? ProbeDefaults.NothingAnswers
-            : ProbeDefaults.NoAnswerSentence(timeout);
 
     /// <summary>Whole milliseconds since <paramref name="started" />, rounded the way <see cref="Math.Round(double)" /> rounds.</summary>
     private int Elapsed(long started) => (int)Math.Round(time.GetElapsedTime(started).TotalMilliseconds);
@@ -117,13 +87,13 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
             new ProbeTransport.ProbeSendOptions(HttpCompletionOption.ResponseContentRead),
             caller: caller);
 
-        if (readable.Failure is not { } failure)
+        if (readable.Failure is not { } _)
         {
             var status = readable.Status!.Value;
             return ask.Answered(status, Elapsed(started), ContainerAppProbe.IsHealthyPayload(status, readable.Body));
         }
 
-        if (ClassifyFailure(failure, Timeout) is ProbeFailureKind.NotReadable)
+        if (readable.FailureKind is ProbeFailureKind.NotReadable)
         {
             // Not readable: asked again without reading, measuring the latency from the fresh moment.
             started = time.GetTimestamp();
@@ -150,8 +120,10 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
                 Configure: request => request.SetBrowserRequestMode(BrowserRequestMode.NoCors)),
             caller: caller);
 
-        return opaque.Failure is { } failure
-            ? ask.NoAnswer(NoAnswerClause(failure, Timeout))
+        return opaque.FailureKind is { } kind
+            ? ask.NoAnswer(kind is ProbeFailureKind.NotReadable
+                ? ProbeDefaults.NothingAnswers
+                : ProbeDefaults.NoAnswerSentence(Timeout))
             : ask.Opaque(Elapsed(started));
     }
 

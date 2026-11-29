@@ -143,7 +143,9 @@ internal static class ProbeTransport
     /// <see cref="Outcome" /> - an <see cref="Answer" />, or, where no answer was usable, a failure in the shared
     /// words: <paramref name="noAnswerClause" /> where <see cref="OperationCanceledException" /> came, and
     /// <see cref="ProbeDefaults.NotReadable" /> where the browser could not read an answer
-    /// (<see cref="HttpRequestException" />).
+    /// (<see cref="HttpRequestException" />). The failure's <see cref="ProbeFailureKind" /> is set here by the
+    /// exception caught: <see cref="ProbeFailureKind.Timeout" /> where the wait ended (<see cref="OperationCanceledException" />),
+    /// <see cref="ProbeFailureKind.NotReadable" /> where the browser could not read one (<see cref="HttpRequestException" />).
     /// </summary>
     static async Task<Outcome> ReadOutcomeAsync(
         HttpClient http,
@@ -163,11 +165,11 @@ internal static class ProbeTransport
         }
         catch (OperationCanceledException oce)
         {
-            return Outcome.OfFailure(noAnswerClause(oce));
+            return Outcome.OfFailure(noAnswerClause(oce), ProbeFailureKind.Timeout);
         }
         catch (HttpRequestException)
         {
-            return Outcome.OfFailure(ProbeDefaults.NotReadable);
+            return Outcome.OfFailure(ProbeDefaults.NotReadable, ProbeFailureKind.NotReadable);
         }
     }
 
@@ -214,11 +216,12 @@ internal static class ProbeTransport
     /// <summary>
     /// The answer of one shared send, as a record hierarchy: either <see cref="AnswerOutcome" /> - a non-null
     /// <see cref="Status" /> and, where the completion option read it, the <see cref="Body" /> - or
-    /// <see cref="FailureOutcome" /> - the shared <see cref="Failure" /> clause saying why no answer was usable.
-    /// The two shapes are mutually exclusive: the outcome is one or the other, never both, never neither.
-    /// The three exposed read-only properties (<see cref="Status" />, <see cref="Body" />, <see cref="Failure" />)
-    /// are the same names the callers and the reflection-based tests read, and each concrete record sets only the
-    /// properties of its own shape, so the impossible combinations are unconstructible.
+    /// <see cref="FailureOutcome" /> - the shared <see cref="Failure" /> clause saying why no answer was usable, and the
+    /// <see cref="FailureKind" /> that kind is. The two shapes are mutually exclusive: the outcome is one or the other,
+    /// never both, never neither. The four exposed read-only properties (<see cref="Status" />, <see cref="Body" />,
+    /// <see cref="Failure" />, <see cref="FailureKind" />) are the same names the callers and the reflection-based tests
+    /// read (the tests read <see cref="Status" />, <see cref="Body" /> and <see cref="Failure" />), and each concrete
+    /// record sets only the properties of its own shape, so the impossible combinations are unconstructible.
     /// </summary>
     internal abstract record Outcome
     {
@@ -231,6 +234,9 @@ internal static class ProbeTransport
         /// <summary>The clause saying why no answer was usable (absent where an answer came).</summary>
         public virtual string? Failure => null;
 
+        /// <summary>The kind of the failure (<see cref="ProbeFailureKind.Timeout" /> or <see cref="ProbeFailureKind.NotReadable" />, absent where an answer came).</summary>
+        public virtual ProbeFailureKind? FailureKind => null;
+
         /// <summary>
         /// The answer shape: a non-null <paramref name="status" /> and an optional <paramref name="body" />
         /// (absent where the completion option did not read one). No failure.
@@ -238,10 +244,10 @@ internal static class ProbeTransport
         internal static Outcome Answer(int status, string? body) => new AnswerOutcome(status, body);
 
         /// <summary>
-        /// The failure shape: the shared <paramref name="clause" /> saying why no answer was usable - the probe's own
-        /// wait ended first or the browser could not read one. No status, no body.
+        /// The failure shape: the shared <paramref name="clause" /> saying why no answer was usable, and the
+        /// <paramref name="kind" /> that failure is. No status, no body.
         /// </summary>
-        internal static Outcome OfFailure(string clause) => new FailureOutcome(clause);
+        internal static Outcome OfFailure(string clause, ProbeFailureKind kind) => new FailureOutcome(clause, kind);
 
         /// <summary>
         /// The answer shape of the <see cref="Outcome" /> hierarchy: the non-null <paramref name="status" /> and, where
@@ -256,11 +262,15 @@ internal static class ProbeTransport
 
         /// <summary>
         /// The failure shape of the <see cref="Outcome" /> hierarchy: the shared <paramref name="clause" /> saying why no
-        /// answer was usable - the probe's own wait ended first or the browser could not read one. No status, no body.
+        /// answer was usable, and the <paramref name="kind" /> that failure is - the probe's own wait ended first
+        /// (<see cref="ProbeFailureKind.Timeout" />) or the browser could not read one (<see cref="ProbeFailureKind.NotReadable" />).
+        /// No status, no body.
         /// </summary>
-        internal sealed record FailureOutcome(string clause) : Outcome
+        internal sealed record FailureOutcome(string clause, ProbeFailureKind kind) : Outcome
         {
             public override string? Failure => clause;
+
+            public override ProbeFailureKind? FailureKind => kind;
         }
 
     }

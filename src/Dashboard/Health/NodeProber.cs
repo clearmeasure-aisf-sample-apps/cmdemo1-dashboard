@@ -125,22 +125,31 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
             onLinkedToken: null,
             caller: caller);
 
-        if (readable.Failure is not { } failure)
+        return readable.Failure switch
         {
-            var status = readable.Status!.Value;
-            return ask.Answered(status, Elapsed(started), ContainerAppProbe.IsHealthyPayload(status, readable.Body));
-        }
-
-        if (failure == ProbeDefaults.NotReadable)
-        {
-            // Not readable: asked again without reading, measuring the latency from the fresh moment.
-            started = time.GetTimestamp();
-            return await ProbeOpaqueOnly(ask, started, caller);
-        }
-
-        // The wait ended before any answer came.
-        return ask.NoAnswer(ProbeDefaults.NoAnswerSentence(Timeout));
+            null => ReadAnswered(ask, started, readable),
+            var failure when failure == ProbeDefaults.NotReadable => await ReAskOpaque(ask, caller),
+            _ => TimedOut(ask),
+        };
     }
+
+    /// <summary>The readable ask that came back with a status: the read answer, with its payload health.</summary>
+    private ContainerAppAnswer ReadAnswered(ContainerAppAsk ask, long started, ProbeTransport.Outcome readable)
+    {
+        var status = readable.Status!.Value;
+        return ask.Answered(status, Elapsed(started), ContainerAppProbe.IsHealthyPayload(status, readable.Body));
+    }
+
+    /// <summary>The not-readable outcome: asked again without reading, measuring the latency from the fresh moment.</summary>
+    private async Task<ContainerAppAnswer> ReAskOpaque(ContainerAppAsk ask, CancellationToken caller)
+    {
+        var started = time.GetTimestamp();
+        return await ProbeOpaqueOnly(ask, started, caller);
+    }
+
+    /// <summary>The wait that ended before any answer came: the no-answer sentence.</summary>
+    private ContainerAppAnswer TimedOut(ContainerAppAsk ask) =>
+        ask.NoAnswer(ProbeDefaults.NoAnswerSentence(Timeout));
 
     /// <summary>
     /// The opaque-only ask of a container app: the single request without reading — the <see cref="ProbeTransport.GetAsync" />
@@ -162,9 +171,10 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
             onLinkedToken: null,
             caller: caller);
 
-        return opaque.Failure is { } failure
-            ? ask.NoAnswer(failure == ProbeDefaults.NotReadable ? ProbeDefaults.NothingAnswers : ProbeDefaults.NoAnswerSentence(Timeout))
-            : ask.Opaque(Elapsed(started));
+        if (opaque.Failure is not { } failure)
+            return ask.Opaque(Elapsed(started));
+        var notReadable = failure == ProbeDefaults.NotReadable;
+        return ask.NoAnswer(notReadable ? ProbeDefaults.NothingAnswers : ProbeDefaults.NoAnswerSentence(Timeout));
     }
 
     /// <summary>

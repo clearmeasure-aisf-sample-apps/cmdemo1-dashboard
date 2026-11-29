@@ -184,7 +184,7 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
         if (target.VersionAddress is null)
             return null;
 
-        return (await ReadOnLinkedToken(target.VersionAddress, NodeReads.VersionRead, linkedToken))?.Value;
+        return (await ReadOnLinkedToken(target.VersionAddress, NodeReads.VersionRead, linkedToken));
     }
 
     /// <summary>A one-shot deferred task: the factory runs at most once, and the produced task is readable after <see cref="Start" />.</summary>
@@ -207,9 +207,6 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
         public Task<T> Value => _value ?? throw new InvalidOperationException("The deferred task has not been started.");
     }
 
-    /// <summary>The node's version as a small value, so <see cref="OptionalRead{T}" /> (whose <c>T</c> is a class) can carry the string.</summary>
-    internal sealed record Version(string Value);
-
     private static class NodeReads
     {
         /// <summary>Telemetry: status-gated (only a 2xx answer is read).</summary>
@@ -225,8 +222,8 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
             OptionalRead.StatusGated((body, _) => BuildInfo.Parse(body));
 
         /// <summary>A node's version: status-gated.</summary>
-        public static readonly OptionalRead<Version> VersionRead =
-            OptionalRead.StatusGated((body, _) => VersionText.FromVersionResponse(body) is { } v ? new Version(v) : null);
+        public static readonly OptionalRead<string> VersionRead =
+            OptionalRead.StatusGated((body, _) => VersionText.FromVersionResponse(body));
 
         /// <summary>Delivery facts: status-gated.</summary>
         public static readonly OptionalRead<DeliveryReport> DeliveryRead =

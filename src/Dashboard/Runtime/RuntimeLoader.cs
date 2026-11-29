@@ -88,7 +88,7 @@ public sealed class RuntimeLoader(HttpClient http)
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return ApplicationRead.Failed($"{address} did not answer in time.");
+            return ApplicationRead.Failed(ProbeDefaults.DidNotAnswerInTime(address));
         }
         catch (HttpRequestException exception)
         {

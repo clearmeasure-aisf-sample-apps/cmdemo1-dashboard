@@ -68,18 +68,18 @@ public class WorkItemsAvailabilityEdgeCaseTests
     [Fact]
     public void TheFourStatesAreTheWholeVocabularyInTheirDeclaredOrder()
     {
-        Assert.Equal(Words, EnumVocabulary<WorkItemsAvailability>.Names);
+        Assert.Equal(Words, EnumVocabulary.Names<WorkItemsAvailability>());
         Assert.Equal([0, 1, 2, 3], States.Select(state => (int)state));
-        Assert.Equal(4, EnumVocabulary<WorkItemsAvailability>.Count);
+        Assert.Equal(4, EnumVocabulary.Count<WorkItemsAvailability>());
         Assert.Equal(States, Enum.GetValues<WorkItemsAvailability>());
-        Assert.Equal(typeof(int), EnumVocabulary<WorkItemsAvailability>.UnderlyingType);
+        Assert.Equal(typeof(int), EnumVocabulary.UnderlyingType<WorkItemsAvailability>());
 
         var type = typeof(WorkItemsAvailability);
         Assert.True(type.IsEnum);
         Assert.True(type.IsValueType);
         Assert.True(type.IsSealed);
         Assert.False(type.IsPrimitive);
-        Assert.False(EnumVocabulary<WorkItemsAvailability>.IsFlags);
+        Assert.False(EnumVocabulary.IsFlags<WorkItemsAvailability>());
     }
 
     /// <summary>Each state on its own number and its own word, both ways round: the number is the one the name
@@ -108,7 +108,7 @@ public class WorkItemsAvailabilityEdgeCaseTests
     public void AStateNeverSetStandsOnLoadingAndIsSaidAsLoading()
     {
         Assert.Equal(WorkItemsAvailability.Loading, default);
-        Assert.Equal(WorkItemsAvailability.Loading, EnumVocabulary<WorkItemsAvailability>.Of(0));
+        Assert.Equal(WorkItemsAvailability.Loading, EnumVocabulary.Of<WorkItemsAvailability>(0));
         Assert.Equal(0, (int)default(WorkItemsAvailability));
 
         Assert.Equal(WorkItemsText.Loading, WorkItemsText.Unavailable(default));
@@ -126,7 +126,7 @@ public class WorkItemsAvailabilityEdgeCaseTests
     [InlineData(int.MaxValue, "2147483647", "7FFFFFFF")]
     public void NothingOutsideTheFourIsAState(int number, string digits, string hexadecimal)
     {
-        var state = EnumVocabulary<WorkItemsAvailability>.Of(number);
+        var state = EnumVocabulary.Of<WorkItemsAvailability>(number);
 
         Assert.False(Enum.IsDefined(state));
         Assert.Null(Enum.GetName(state));
@@ -535,15 +535,15 @@ public class WorkItemsAvailabilityEdgeCaseTests
     {
         var type = typeof(WorkItemsAvailability);
 
-        var instance = EnumVocabulary<WorkItemsAvailability>.InstanceMembers;
+        var instance = EnumVocabulary.InstanceMembers<WorkItemsAvailability>();
         Assert.Single(instance);
         Assert.Equal("value__", instance[0].Name);
         Assert.Equal(typeof(int), Assert.IsAssignableFrom<FieldInfo>(instance[0]).FieldType);
 
-        var fields = EnumVocabulary<WorkItemsAvailability>.Literals;
+        var fields = EnumVocabulary.Literals<WorkItemsAvailability>();
 
         Assert.Equal(Words, fields.Select(field => field.Name));
-        Assert.Equal([0, 1, 2, 3], EnumVocabulary<WorkItemsAvailability>.LiteralNumbers);
+        Assert.Equal([0, 1, 2, 3], EnumVocabulary.LiteralNumbers<WorkItemsAvailability>());
         Assert.All(fields, field =>
         {
             Assert.Equal(type, field.FieldType);
@@ -648,7 +648,7 @@ public class WorkItemsAvailabilityEdgeCaseTests
             refusal >= 0 && arms >= 0 && refusal < arms,
             "the refusal of a value that is no state has to come before the switch, or the switch has to answer for such a value itself");
 
-        foreach (var name in EnumVocabulary<WorkItemsAvailability>.Names)
+        foreach (var name in EnumVocabulary.Names<WorkItemsAvailability>())
         {
             Assert.Contains($"WorkItemsAvailability.{name} =>", body, StringComparison.Ordinal);
         }

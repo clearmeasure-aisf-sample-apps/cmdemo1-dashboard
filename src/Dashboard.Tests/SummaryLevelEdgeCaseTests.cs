@@ -19,11 +19,7 @@ public class SummaryLevelEdgeCaseTests
     [Fact]
     public void TheFourSummaryLevelsAreTheWholeVocabularyInTheirDeclaredOrder()
     {
-        Assert.Equal(["Empty", "Pending", "AllHealthy", "Problems"], Enum.GetNames<SummaryLevel>());
-        Assert.Equal([0, 1, 2, 3], Enum.GetValues<SummaryLevel>().Select(level => (int)level));
-        Assert.Equal(4, Enum.GetValues<SummaryLevel>().Length);
-        Assert.Equal(typeof(int), Enum.GetUnderlyingType(typeof(SummaryLevel)));
-        Assert.False(typeof(SummaryLevel).IsDefined(typeof(FlagsAttribute), false));
+        EnumVocabulary.AssertDeclared<SummaryLevel>([SummaryLevel.Empty, SummaryLevel.Pending, SummaryLevel.AllHealthy, SummaryLevel.Problems], [0, 1, 2, 3], ["Empty", "Pending", "AllHealthy", "Problems"]);
     }
 
     /// <summary>Each level on its own number and its own word, both ways round.</summary>
@@ -66,44 +62,32 @@ public class SummaryLevelEdgeCaseTests
 
     // ----- Text that is or is not a level -----
 
-    /// <summary>Text that names a level in the enum's case, surrounding spaces walked past, or holds its number is
-    /// that level; <c>Problem</c> is refused and never read as the start of <c>Problems</c>.</summary>
+    /// <summary>Text that names a level in the enum's case, its surrounding spaces walked past, is that level, and
+    /// text that is no level is refused - the empty string, a blank of spaces or of a tab, a name in another case,
+    /// a name with something behind it, a prefix of a name, a fraction, a hexadecimal - and a refused parse leaves
+    /// <c>Empty</c> behind: <c>Problem</c> is refused and never read as the start of <c>Problems</c>. The names and
+    /// the refusals are handed to the shared helper, which says them once for the house's enums;
+    /// <see langword="null" /> is no text at all, and it is the parse that throws on it, pinned below.</summary>
+    [Fact]
+    public void ASummaryLevelTextIsTheLevelItNamesOrTheRefusalsAreRefused()
+    {
+        EnumVocabulary.AssertTextOf<SummaryLevel>(
+            ["Empty", "Pending", "AllHealthy", "Problems"],
+            ["", " ", "\t", "empty", "ALLHEALTHY", "Problem", "All healthy", "Pendi", "3.0", "0x3"]);
+    }
+
+    /// <summary>Text that holds a level's number is that level - a number with a cipher in front of it is still the
+    /// small number it says.</summary>
     [Theory]
-    [InlineData("Empty", SummaryLevel.Empty)]
-    [InlineData("Pending", SummaryLevel.Pending)]
-    [InlineData("AllHealthy", SummaryLevel.AllHealthy)]
-    [InlineData("Problems", SummaryLevel.Problems)]
-    [InlineData("  Problems  ", SummaryLevel.Problems)]
     [InlineData("0", SummaryLevel.Empty)]
     [InlineData("3", SummaryLevel.Problems)]
     [InlineData("02", SummaryLevel.AllHealthy)]
-    public void ASummaryLevelTextIsTheLevelItNamesOrTheLevelItNumbers(string text, SummaryLevel expected)
+    public void ASummaryLevelNumberTextIsTheLevelItNumbers(string text, SummaryLevel expected)
     {
         Assert.True(Enum.TryParse<SummaryLevel>(text, out var level));
         Assert.Equal(expected, level);
         Assert.True(Enum.IsDefined(level));
         Assert.Equal(expected, Enum.Parse<SummaryLevel>(text));
-    }
-
-    /// <summary>Text that is no level is refused - null, empty, blank, another case, a name with something behind
-    /// it, a prefix of a name, a fraction, a hexadecimal - and a refused parse leaves <c>Empty</c> behind.</summary>
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData(" ")]
-    [InlineData("\t")]
-    [InlineData("empty")]
-    [InlineData("ALLHEALTHY")]
-    [InlineData("Problem")]
-    [InlineData("All healthy")]
-    [InlineData("Pendi")]
-    [InlineData("3.0")]
-    [InlineData("0x3")]
-    public void TextThatIsNoSummaryLevelIsRefusedAndLeavesEmptyBehind(string? text)
-    {
-        Assert.False(Enum.TryParse<SummaryLevel>(text, out var level));
-        Assert.Equal(SummaryLevel.Empty, level);
-        Assert.False(Enum.TryParse<SummaryLevel>(text, ignoreCase: false, out _));
     }
 
     /// <summary><c>Enum.Parse</c> says what is wrong with text that is no level: null is no text at all, the empty

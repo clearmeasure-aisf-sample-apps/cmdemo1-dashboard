@@ -276,7 +276,7 @@ public class PodRowEdgeCaseTests
     public void TheCopyOfTheRowOfNoPodIsTheRowAgain()
     {
         var row = new PodRow(null!, PodState.Ready);
-        var copy = row with {};
+        var copy = row with { };
 
         Assert.NotSame(row, copy);
         Assert.Equal(row, copy);

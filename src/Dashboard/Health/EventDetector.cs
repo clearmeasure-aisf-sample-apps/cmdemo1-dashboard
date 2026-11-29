@@ -188,14 +188,14 @@ public static class EventDetector
         switch (before!.State, after.State)
         {
             case (ServingState.Primary, ServingState.Primary):
-            {
-                var served = before.Serving.Select(node => node.Name).ToHashSet(StringComparer.Ordinal);
-                return [.. rotation
+                {
+                    var served = before.Serving.Select(node => node.Name).ToHashSet(StringComparer.Ordinal);
+                    return [.. rotation
                     .Where(node => served.Contains(node.Name) != (node.State == HealthState.Healthy))
                     .Select(node => node.State == HealthState.Healthy
                         ? Event(EventLevel.Good, $"{node.Label} is back in the rotation: {serve}.")
                         : Event(EventLevel.Warning, $"{node.Label} left the rotation: {serve}."))];
-            }
+                }
 
             case (ServingState.Primary, ServingState.FailedOver):
                 return [Event(EventLevel.Warning, $"Failover: the rotation{Arrow}{after.Expected!.Label}. {after.FailoverDetail}")];

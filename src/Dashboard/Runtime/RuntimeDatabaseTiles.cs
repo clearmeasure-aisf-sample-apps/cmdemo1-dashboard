@@ -50,7 +50,8 @@ internal static class RuntimeDatabaseTiles
         Dictionary<string, ContainerAppStatus> probed,
         LinkSet? links) =>
         Tile(ctx, node, RuntimeDependencyTiles.Clients(index, node, RuntimeEdgeKind.Sql), ContainerSqlApps(index, node, probed))
-            with { NameLink = RuntimeLink.To(links?[LinkSet.Database], LinkText.For(LinkSet.Database, node.Name)) };
+            with
+        { NameLink = RuntimeLink.To(links?[LinkSet.Database], LinkText.For(LinkSet.Database, node.Name)) };
 
     /// <summary>The container apps with a SQL relationship to the database. A web app's relationship is not one of these.</summary>
     private static List<ContainerSqlApp> ContainerSqlApps(RuntimeDiagramIndex<RuntimePayloadBuilder.Entry> index, RuntimeNode database, Dictionary<string, ContainerAppStatus> probed) =>

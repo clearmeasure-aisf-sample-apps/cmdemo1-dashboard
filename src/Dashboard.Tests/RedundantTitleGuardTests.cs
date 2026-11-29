@@ -434,7 +434,7 @@ public class RedundantTitleGuardTests
         "area" or "base" or "br" or "col" or "embed" or "hr" or "img" or "input" or "link" or "meta" or "param" or "source" or "track" or "wbr";
 
     /// <summary>True of the tag that ends in <c>/&gt;</c>.</summary>
-    private static bool SelfClosing(string tag) => tag.Length >= 2 && tag[^2] == '/' && tag[^1] == '>'; 
+    private static bool SelfClosing(string tag) => tag.Length >= 2 && tag[^2] == '/' && tag[^1] == '>';
 
     /// <summary>True of the tag that writes <c>aria-hidden</c> as true: the value spelled true in any case, or
     /// the attribute written bare, which ARIA reads as true. A value of false hides nothing.</summary>

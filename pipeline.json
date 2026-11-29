@@ -1,0 +1,39 @@
+{
+  "$comment": "cmdemo1 pipeline standard: this repository's settings for std-ci (cmdemo1-system docs/pipeline-standard.md). Thresholds come from the standard, not from here.",
+  "deployable": "dashboard",
+  "version": {
+    "major": 1,
+    "minor": 0
+  },
+  "language": "dotnet",
+  "solution": "Dashboard.sln",
+  "test": {
+    "command": "dotnet test Dashboard.sln -c Release --no-build",
+    "acceptance": "n/a",
+    "$comment": "No acceptance suite: static Blazor WebAssembly site with no server; post-deploy smoke covers it (rollout steps 6-7)."
+  },
+  "coverage": {
+    "baselineFile": "coverage-baseline.json"
+  },
+  "crap": {
+    "baselineFile": "crap-baseline.json"
+  },
+  "qodana": {
+    "baseline": "qodana.sarif.json"
+  },
+  "codeql": {
+    "languages": [
+      "csharp",
+      "actions"
+    ]
+  },
+  "artifact": {
+    "kind": "zip",
+    "name": "dashboard-site",
+    "path": "publish/wwwroot",
+    "buildCommand": "dotnet publish src/Dashboard -c Release --no-restore -warnaserror \"-p:Version=${VERSION}\" -o publish && pwsh -NoProfile -File scripts/Write-BuildFacts.ps1 -Version \"${VERSION}\" -TestResultsPath TestResults -OutputPath publish/wwwroot/build-facts.json"
+  },
+  "octopus": {
+    "project": "cmdemo1-dashboard"
+  }
+}

@@ -214,29 +214,61 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
         }
     }
 
+    /// <summary>Telemetry: status-gated (only a 2xx answer is read).</summary>
+    private static readonly OptionalRead<TelemetrySnapshot> TelemetryRead =
+        OptionalRead.StatusGated((body, readAt) => TelemetrySnapshot.Parse(body!, readAt));
+
+    /// <summary>Health detail: status-agnostic (a failing check answers 503 with the same JSON).</summary>
+    private static readonly OptionalRead<HealthDetail> HealthDetailRead =
+        OptionalRead.AnyStatus((body, readAt) => HealthDetail.Parse(body, readAt));
+
+    /// <summary>A node's build, or the dashboard's own: status-gated.</summary>
+    private static readonly OptionalRead<BuildInfo> BuildRead =
+        OptionalRead.StatusGated((body, _) => BuildInfo.Parse(body));
+
+    /// <summary>Delivery facts: status-gated.</summary>
+    private static readonly OptionalRead<DeliveryReport> DeliveryRead =
+        OptionalRead.StatusGated((body, _) => DeliveryReport.Parse(body));
+
+    /// <summary>Work items: status-gated.</summary>
+    private static readonly OptionalRead<WorkItemsReport> WorkItemsRead =
+        OptionalRead.StatusGated((body, _) => WorkItemsReport.Parse(body));
+
+    /// <summary>Azure cost: status-gated.</summary>
+    private static readonly OptionalRead<CostReport> CostRead =
+        OptionalRead.StatusGated((body, _) => CostReport.Parse(body));
+
+    /// <summary>Deployments in flight: status-gated.</summary>
+    private static readonly OptionalRead<DeploymentsReport> DeploymentsRead =
+        OptionalRead.StatusGated((body, _) => DeploymentsReport.Parse(body));
+
+    /// <summary>Resource Health: status-gated.</summary>
+    private static readonly OptionalRead<ResourceHealthReport> ResourceHealthRead =
+        OptionalRead.StatusGated((body, _) => ResourceHealthReport.Parse(body));
+
     /// <summary>
     /// A node's own count of its calls (<see cref="TelemetrySnapshot"/>). Like the version, a courtesy: a node without
     /// the endpoint, or one that does not answer in time, has no numbers, and that is no failure. Status-gated like the
     /// other report reads: only a 2xx answer is read.
     /// </summary>
     public Task<TelemetrySnapshot?> ReadTelemetryAsync(Uri baseAddress, string telemetryPath, CancellationToken cancellationToken) =>
-        ReadAsync(ProbeUrl.Combine(baseAddress, telemetryPath), (body, readAt) => TelemetrySnapshot.Parse(body!, readAt), cancellationToken);
+        ReadAsync(ProbeUrl.Combine(baseAddress, telemetryPath), TelemetryRead, cancellationToken);
 
     /// <summary>
     /// The entries of a node's detailed health check (<see cref="HealthDetail"/>). A courtesy like the telemetry: no
-    /// answer, or anything but the expected JSON, is no entries. Read by the status-agnostic read
-    /// (<see cref="ReadAnyAsync{T}"/>), unlike the status-gated report reads: a failing health check answers 503 with
-    /// the same JSON, and that answer is the one worth reading.
+    /// answer, or anything but the expected JSON, is no entries. Read by the status-agnostic rule
+    /// (<see cref="OptionalRead.AnyStatus{T}"/>), unlike the status-gated report reads: a failing health check answers
+    /// 503 with the same JSON, and that answer is the one worth reading.
     /// </summary>
     public Task<HealthDetail?> ReadHealthDetailAsync(Uri baseAddress, string detailPath, CancellationToken cancellationToken) =>
-        ReadAnyAsync(ProbeUrl.Combine(baseAddress, detailPath), (body, readAt) => HealthDetail.Parse(body, readAt), cancellationToken);
+        ReadAsync(ProbeUrl.Combine(baseAddress, detailPath), HealthDetailRead, cancellationToken);
 
     /// <summary>
     /// The build a node runs (<see cref="BuildInfo"/>), from its build endpoint. A courtesy like the telemetry: no
     /// answer, another status or anything but the expected JSON is no build facts.
     /// </summary>
     public Task<BuildInfo?> ReadBuildAsync(Uri baseAddress, string buildPath, CancellationToken cancellationToken) =>
-        ReadAsync(ProbeUrl.Combine(baseAddress, buildPath), (body, _) => BuildInfo.Parse(body), cancellationToken);
+        ReadAsync(ProbeUrl.Combine(baseAddress, buildPath), BuildRead, cancellationToken);
 
     /// <summary>
     /// The build of the dashboard itself (<see cref="BuildInfo"/>): a file of the site the page is served from,
@@ -250,41 +282,42 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(pageAddress);
         ArgumentNullException.ThrowIfNull(buildPath);
-        var own = ProbeUrl.ResolveRelative(pageAddress, buildPath);
-        return own is null ? Task.FromResult<BuildInfo?>(null) : ReadAsync(own, (body, _) => BuildInfo.Parse(body), cancellationToken);
+        return ReadAsync(ProbeUrl.ResolveRelative(pageAddress, buildPath), BuildRead, cancellationToken);
     }
 
     /// <summary>The system's delivery facts (<see cref="DeliveryReport"/>), from the address the topology gives.</summary>
     public Task<DeliveryReport?> ReadDeliveryAsync(Uri address, CancellationToken cancellationToken) =>
-        ReadAsync(address, (body, _) => DeliveryReport.Parse(body), cancellationToken);
+        ReadAsync(address, DeliveryRead, cancellationToken);
 
     /// <summary>The work items the system's bots are handling (<see cref="WorkItemsReport"/>), from <c>workitems.json</c>.</summary>
     public Task<WorkItemsReport?> ReadWorkItemsAsync(Uri address, CancellationToken cancellationToken) =>
-        ReadAsync(address, (body, _) => WorkItemsReport.Parse(body), cancellationToken);
+        ReadAsync(address, WorkItemsRead, cancellationToken);
 
     /// <summary>What the system cost in Azure (<see cref="CostReport"/>), from the address the topology gives.</summary>
     public Task<CostReport?> ReadCostAsync(Uri address, CancellationToken cancellationToken) =>
-        ReadAsync(address, (body, _) => CostReport.Parse(body), cancellationToken);
+        ReadAsync(address, CostRead, cancellationToken);
 
     /// <summary>The system's deployments in flight (<see cref="DeploymentsReport"/>), from the address the topology gives.</summary>
     public Task<DeploymentsReport?> ReadDeploymentsAsync(Uri address, CancellationToken cancellationToken) =>
-        ReadAsync(address, (body, _) => DeploymentsReport.Parse(body), cancellationToken);
+        ReadAsync(address, DeploymentsRead, cancellationToken);
 
     /// <summary>What Resource Health said of the system's resources (<see cref="ResourceHealthReport"/>), from <c>containers.json</c>.</summary>
     public Task<ResourceHealthReport?> ReadResourceHealthAsync(Uri address, CancellationToken cancellationToken) =>
-        ReadAsync(address, (body, _) => ResourceHealthReport.Parse(body), cancellationToken);
+        ReadAsync(address, ResourceHealthRead, cancellationToken);
 
     /// <summary>
-    /// The status-gated read of an optional JSON answer, with the node's timeout: null whenever it cannot be read.
-    /// Only a 2xx answer is read; for the courtesy reads (telemetry, build, reports) a non-2xx means there is nothing
-    /// to read. Contrast the status-agnostic read the health detail uses (<see cref="ReadAnyAsync{T}"/>).
+    /// The one read of an optional JSON answer, with the node's timeout: null whenever it cannot be read. No
+    /// <paramref name="address"/> (a relative path that named another site) is nothing to read and sends nothing. An
+    /// answer the browser read is parsed only when the <paramref name="spec"/>'s status rule
+    /// (<see cref="OptionalRead{T}.Reads"/>) accepts its status: 2xx for the status-gated courtesy reads, any status
+    /// for the health detail.
     /// </summary>
-    private async Task<T?> ReadAsync<T>(
-        Uri address,
-        Func<string?, DateTimeOffset, T?> parse,
-        CancellationToken cancellationToken)
+    private async Task<T?> ReadAsync<T>(Uri? address, OptionalRead<T> spec, CancellationToken cancellationToken)
         where T : class
     {
+        if (address is null)
+            return null;
+
         var outcome = await ProbeTransport.GetAsync(
             http,
             address,
@@ -293,35 +326,8 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
             HttpCompletionOption.ResponseContentRead,
             cancellationToken);
 
-        return outcome.Failure is null && outcome.Status is >= 200 and < 300
-            ? parse(outcome.Body, time.GetUtcNow())
-            : null;
-    }
-
-    /// <summary>
-    /// The status-agnostic read, for the health detail only: the body is parsed whenever the browser read an answer
-    /// (<see cref="ProbeTransport.Outcome.Failure" /> is null), whatever the HTTP status. The contrast with
-    /// <see cref="ReadAsync{T}" /> is deliberate: that status-gated read serves the courtesy reads (telemetry, build,
-    /// reports), where a non-2xx means there is nothing to read; the health detail is the one read that is not, because
-    /// a failing health check answers 503 with the same JSON a healthy one does, and that answer is the one worth
-    /// reading.
-    /// </summary>
-    private async Task<T?> ReadAnyAsync<T>(
-        Uri address,
-        Func<string?, DateTimeOffset, T?> parse,
-        CancellationToken cancellationToken)
-        where T : class
-    {
-        var outcome = await ProbeTransport.GetAsync(
-            http,
-            address,
-            Timeout,
-            time,
-            HttpCompletionOption.ResponseContentRead,
-            cancellationToken);
-
-        return outcome.Failure is null
-            ? parse(outcome.Body, time.GetUtcNow())
+        return outcome.Failure is null && outcome.Status is { } status && spec.Reads(status)
+            ? spec.Parse(outcome.Body, time.GetUtcNow())
             : null;
     }
 

@@ -116,8 +116,7 @@ public class ProbeTransportSendAsyncTests
         using var caller = new CancellationTokenSource();
 
         var task = SendTimedAsync(http, Address, Timeout, time, HttpCompletionOption.ResponseContentRead, caller.Token);
-        await time.TimerCreatedAsync();
-        time.Advance(Timeout);
+        await time.AwaitTimerAndAdvance(Timeout);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
         Assert.False(caller.IsCancellationRequested);

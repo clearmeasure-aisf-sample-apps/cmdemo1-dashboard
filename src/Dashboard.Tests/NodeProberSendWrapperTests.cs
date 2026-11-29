@@ -49,8 +49,7 @@ public class NodeProberSendWrapperTests
         var handler = new StubHandler((_, cancellationToken) => StubHandler.NeverAsync(cancellationToken));
 
         var probe = NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.Probe, CancellationToken.None);
-        await _time.TimerCreatedAsync();
-        _time.Advance(TimeSpan.FromSeconds(9));
+        await _time.AwaitTimerAndAdvance(TimeSpan.FromSeconds(9));
         Assert.False(probe.IsCompleted);
         _time.Advance(TimeSpan.FromSeconds(1));
         var result = await probe;

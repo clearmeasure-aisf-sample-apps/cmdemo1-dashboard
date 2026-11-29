@@ -81,8 +81,7 @@ public class NodeProberLatencyTests
         var handler = new StubHandler((_, cancellationToken) => StubHandler.NeverAsync(cancellationToken));
 
         var probe = NodeProberMother.Prober(handler, _time).ProbeContainerAppAsync(NodeProberMother.Target, ContainerAppAskMode.Opaque, CancellationToken.None);
-        await _time.TimerCreatedAsync();
-        _time.Advance(NodeProber.DefaultTimeout);
+        await _time.AwaitTimerAndAdvance(NodeProber.DefaultTimeout);
         var answer = await probe.WaitAsync(TimeSpan.FromSeconds(10));
 
         Assert.Single(handler.Requests);

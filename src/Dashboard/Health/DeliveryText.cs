@@ -206,17 +206,15 @@ public static class DeliveryText
     /// <summary>Hours per day, for converting lead times of two days or more.</summary>
     private const double HoursPerDay = 24.0;
 
-    /// <summary>The whole-minute format: the already-rounded minutes of a lead time, written without decimals.</summary>
-    private const string WholeFormat = "0";
-
     /// <summary>
-    /// <c>5.2 h</c>; under an hour <c>40 min</c>; from two days on <c>3.5 d</c>. Unlike
+    /// <c>5.2 h</c>; under an hour <c>40 min</c>; from two days on <c>3.5 d</c>. The minutes go through
+    /// <see cref="TimeText.Rounded" />, the other two arms through <see cref="TimeText.Tenth" />. Unlike
     /// <see cref="DeploymentText.Age" />, a lead time keeps its tenth (<see cref="TimeText.Tenth" />) rather than
     /// rounding to whole units.
     /// </summary>
     public static string LeadTime(double hours) => hours switch
     {
-        < OneHour => $"{Math.Round(hours * MinutesPerHour).ToString(WholeFormat, CultureInfo.InvariantCulture)} {TimeText.MinutesUnit}",
+        < OneHour => TimeText.Rounded(hours * MinutesPerHour, TimeText.MinutesUnit),
         < HoursBeforeDays => TimeText.Tenth(hours, TimeText.HoursUnit),
         _ => TimeText.Tenth(hours / HoursPerDay, TimeText.DaysUnit),
     };

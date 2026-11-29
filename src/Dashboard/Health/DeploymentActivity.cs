@@ -154,10 +154,34 @@ public sealed record DeploymentFreeze(
         Environments.Contains(environment, StringComparer.OrdinalIgnoreCase)
         && (project is null || Projects.Contains(project, StringComparer.OrdinalIgnoreCase));
 
+    /// <summary>The word of the name of the freeze, in the file's own word.</summary>
+    private const string NameWord = "name";
+
+    /// <summary>The word of the time it begins, in the file's own word.</summary>
+    private const string FromWord = "from";
+
+    /// <summary>The word of the time it ends at, in the file's own word.</summary>
+    private const string ToWord = "to";
+
+    /// <summary>The word of whether it was in force when the system read it, in the file's own word.</summary>
+    private const string ActiveWord = "active";
+
+    /// <summary>The word of the environments it covers, in the file's own word.</summary>
+    private const string EnvironmentsWord = "environments";
+
+    /// <summary>The word of the projects it covers, in the file's own word.</summary>
+    private const string ProjectsWord = "projects";
+
     /// <summary>An entry without a name or a time it ends at is left out.</summary>
     internal static DeploymentFreeze? Read(JsonElement element) =>
-        JsonRead.Text(element, "name") is { } name && JsonRead.Time(element, "to") is { } to
-            ? new DeploymentFreeze(name, JsonRead.Time(element, "from"), to, JsonRead.Flag(element, "active") ?? false, JsonRead.Names(element, "environments"), JsonRead.Names(element, "projects"))
+        JsonRead.Text(element, NameWord) is { } name && JsonRead.Time(element, ToWord) is { } to
+            ? new DeploymentFreeze(
+                name,
+                JsonRead.Time(element, FromWord),
+                to,
+                JsonRead.Flag(element, ActiveWord) ?? false,
+                JsonRead.Names(element, EnvironmentsWord),
+                JsonRead.Names(element, ProjectsWord))
             : null;
 }
 

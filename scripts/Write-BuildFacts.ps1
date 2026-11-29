@@ -415,44 +415,6 @@ function Get-ComplexityFact {
     }
 }
 
-# A section without its input is null in the file and a SKIP line in the log that says why; the build goes on.
-function Get-Section {
-    param([string]$Name, [string]$Missing, [scriptblock]$Read)
-
-    try {
-        $value = & $Read
-    }
-    catch {
-        if ($env:GITHUB_ACTIONS -eq 'true') {
-            Write-LogLine "::warning title=Build facts::The section '$Name' could not be read: $($_.Exception.Message)"
-        }
-
-        Write-LogLine "SKIP ${Name}: $($_.Exception.Message)"
-        return $null
-    }
-
-    if ($null -eq $value) {
-        Write-LogLine "SKIP ${Name}: $Missing"
-        return $null
-    }
-
-    Write-LogLine "PASS $Name"
-    return $value
-}
-
-# The same for a fact that is one text: null and a SKIP line when it is empty.
-function Get-Text {
-    param([string]$Name, [string]$Missing, [string]$Value)
-
-    if (-not $Value) {
-        Write-LogLine "SKIP ${Name}: $Missing"
-        return $null
-    }
-
-    Write-LogLine "PASS $Name"
-    return $Value
-}
-
 Write-LogLine '==> Build facts'
 
 $RepoRoot = if ($RepoRoot) { (Resolve-Path -LiteralPath $RepoRoot).Path } else { (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path }
@@ -492,30 +454,76 @@ Write-LogLine '==> Sections'
 $github = if ($Repository) { "$($ServerUrl.TrimEnd('/'))/$Repository" } else { '' }
 $commitUrl = if ($github -and $Commit) { "$github/commit/$Commit" } else { '' }
 $buildUrl = if ($github -and $RunId) { "$github/actions/runs/$RunId" } else { '' }
-$cobertura = Get-Section -Name 'coverage reports' -Missing "no *.cobertura.xml under $CoveragePath (dotnet test --collect:`"XPlat Code Coverage`" writes it)" -Read {
-    Read-CoberturaFile -Directory $CoveragePath
+# One Cobertura merge, read once, feeds the coverage and the complexity sections: a report that is missing or
+# unreadable makes it null, with a line that says why; the sections that need it then skip, and the build goes on.
+$cobertura = $null
+$coberturaFailed = $false
+try {
+    $cobertura = Read-CoberturaFile -Directory $CoveragePath
 }
-$facts = [ordered]@{
-    version    = Get-Text -Name 'version' -Missing 'no -Version' -Value $Version
-    commit     = Get-Text -Name 'commit' -Missing 'no -Commit and no GITHUB_SHA' -Value $Commit
-    commitUrl  = Get-Text -Name 'commitUrl' -Missing 'no commit, or no -Repository and no GITHUB_REPOSITORY' -Value $commitUrl
-    builtAt    = $builtAtTime.UtcDateTime.ToString('yyyy-MM-ddTHH:mm:ssZ', [System.Globalization.CultureInfo]::InvariantCulture)
-    buildUrl   = Get-Text -Name 'buildUrl' -Missing 'no -RunId and no GITHUB_RUN_ID, or no -Repository and no GITHUB_REPOSITORY' -Value $buildUrl
-    code       = Get-Section -Name 'code' -Missing "no tracked file of a counted language under $RepoRoot" -Read {
+catch {
+    $coberturaFailed = $true
+    if ($env:GITHUB_ACTIONS -eq 'true') {
+        Write-LogLine "::warning title=Build facts::The section 'coverage reports' could not be read: $($_.Exception.Message)"
+    }
+
+    Write-LogLine "SKIP coverage reports: $($_.Exception.Message)"
+}
+if ($null -eq $cobertura) {
+    if (-not $coberturaFailed) {
+        Write-LogLine "SKIP coverage reports: no *.cobertura.xml under $CoveragePath (dotnet test --collect:`"XPlat Code Coverage`" writes it)"
+    }
+}
+else {
+    Write-LogLine 'PASS coverage reports'
+}
+
+# The facts, in the order they go into the file: each spec reads its value, and a value that is missing, empty, or
+# unreadable is null in the file and a SKIP line in the log that says why; the build goes on.
+$factSpecs = @(
+    [PSCustomObject]@{ name = 'version'; missing = 'no -Version'; read = { $Version } }
+    [PSCustomObject]@{ name = 'commit'; missing = 'no -Commit and no GITHUB_SHA'; read = { $Commit } }
+    [PSCustomObject]@{ name = 'commitUrl'; missing = 'no commit, or no -Repository and no GITHUB_REPOSITORY'; read = { $commitUrl } }
+    [PSCustomObject]@{ name = 'builtAt'; missing = 'builtAt is always present'; read = { $builtAtTime.UtcDateTime.ToString('yyyy-MM-ddTHH:mm:ssZ', [System.Globalization.CultureInfo]::InvariantCulture) } }
+    [PSCustomObject]@{ name = 'buildUrl'; missing = 'no -RunId and no GITHUB_RUN_ID, or no -Repository and no GITHUB_REPOSITORY'; read = { $buildUrl } }
+    [PSCustomObject]@{ name = 'code'; missing = "no tracked file of a counted language under $RepoRoot"; read = {
         Get-CodeFact -Root $RepoRoot -LanguageByExtension $languageByExtension -GeneratedOrVendored $generatedOrVendored -NonBlankLine $nonBlankLine
-    }
-    tests      = Get-Section -Name 'tests' -Missing "no *.trx under $TestResultsPath (dotnet test --logger trx writes it)" -Read {
+    } }
+    [PSCustomObject]@{ name = 'tests'; missing = "no *.trx under $TestResultsPath (dotnet test --logger trx writes it)"; read = {
         Get-TestFact -Directory $TestResultsPath
-    }
-    coverage   = Get-Section -Name 'coverage' -Missing 'no coverage report' -Read { Get-CoverageFact -Cobertura $cobertura }
-    complexity = Get-Section -Name 'complexity' -Missing 'no coverage report: coverlet writes the complexity of every method there' -Read {
+    } }
+    [PSCustomObject]@{ name = 'coverage'; missing = 'no coverage report'; read = { Get-CoverageFact -Cobertura $cobertura } }
+    [PSCustomObject]@{ name = 'complexity'; missing = 'no coverage report: coverlet writes the complexity of every method there'; read = {
         Get-ComplexityFact -Cobertura $cobertura
+    } }
+    [PSCustomObject]@{ name = 'crap'; missing = 'the build has no CRAP report and no threshold'; read = { $null } }
+    [PSCustomObject]@{ name = 'analysis'; missing = 'the build does not run Qodana'; read = { $null } }
+)
+
+$facts = [ordered]@{}
+foreach ($spec in $factSpecs) {
+    try {
+        $value = & $spec.read
     }
-    crap       = $null
-    analysis   = $null
+    catch {
+        if ($env:GITHUB_ACTIONS -eq 'true') {
+            Write-LogLine "::warning title=Build facts::The section '$($spec.name)' could not be read: $($_.Exception.Message)"
+        }
+
+        Write-LogLine "SKIP $($spec.name): $($_.Exception.Message)"
+        $facts[$spec.name] = $null
+        continue
+    }
+
+    if ($null -eq $value -or ($value -is [string] -and [string]::IsNullOrEmpty($value))) {
+        Write-LogLine "SKIP $($spec.name): $($spec.missing)"
+        $facts[$spec.name] = $null
+    }
+    else {
+        Write-LogLine "PASS $($spec.name)"
+        $facts[$spec.name] = $value
+    }
 }
-Write-LogLine 'SKIP crap: the build has no CRAP report and no threshold'
-Write-LogLine 'SKIP analysis: the build does not run Qodana'
 
 $json = $facts | ConvertTo-Json -Depth 8
 try {

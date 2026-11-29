@@ -5,7 +5,7 @@ namespace Dashboard.Tests;
 public class RuntimeLoaderTests
 {
     private static RuntimeLoader Loader(StubHandler handler) =>
-        new(new HttpClient(handler) { BaseAddress = new Uri("https://dashboard.example.net/") });
+        new(new HttpClient(handler) { BaseAddress = new Uri("https://dashboard.example.net/") }, TimeProvider.System);
 
     private static HttpResponseMessage Serve(HttpRequestMessage request) => request.RequestUri!.AbsolutePath switch
     {

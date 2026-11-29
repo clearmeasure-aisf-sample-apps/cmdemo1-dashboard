@@ -26,7 +26,7 @@ public class LoaderOwnSiteAddressTests
     {
         var handler = new StubHandler(_ => StubHandler.Answer(HttpStatusCode.NotFound));
 
-        await new RuntimeLoader(new HttpClient(handler) { BaseAddress = Site })
+        await new RuntimeLoader(new HttpClient(handler) { BaseAddress = Site }, TimeProvider.System)
             .LoadDiagramAsync(new RuntimeIndexEntry("uat", "uat.json", "uat.svg"), CancellationToken.None);
 
         Assert.Equal(
@@ -40,7 +40,7 @@ public class LoaderOwnSiteAddressTests
         // Behind the runtime/ folder no path names another site, so ResolveRelative refuses none of them.
         var handler = new StubHandler(_ => StubHandler.Answer(HttpStatusCode.NotFound));
 
-        var diagram = await new RuntimeLoader(new HttpClient(handler) { BaseAddress = Site })
+        var diagram = await new RuntimeLoader(new HttpClient(handler) { BaseAddress = Site }, TimeProvider.System)
             .LoadDiagramAsync(new RuntimeIndexEntry("uat", "https://elsewhere.example/uat.json", "mailto:uat.svg"), CancellationToken.None);
 
         Assert.False(diagram.IsValid);

@@ -24,7 +24,7 @@ public class RuntimeFilesPairTests
     private const string Picture = "<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>";
 
     private static RuntimeLoader Loader(Func<HttpRequestMessage, HttpResponseMessage> serve) =>
-        new(new HttpClient(new StubHandler(serve)) { BaseAddress = new Uri("https://dashboard.example.net/") });
+        new(new HttpClient(new StubHandler(serve)) { BaseAddress = new Uri("https://dashboard.example.net/") }, TimeProvider.System);
 
     private static Func<HttpRequestMessage, HttpResponseMessage> Serving(string manifestPath, string manifest, string svg) => request =>
         request.RequestUri!.AbsolutePath == manifestPath ? StubHandler.Answer(HttpStatusCode.OK, manifest)

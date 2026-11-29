@@ -520,7 +520,7 @@ public partial class ApplicationViewTests
     }
 
     private static RuntimeLoader Loader(StubHandler handler) =>
-        new(new HttpClient(handler) { BaseAddress = new Uri("https://dashboard.example.net/") });
+        new(new HttpClient(handler) { BaseAddress = new Uri("https://dashboard.example.net/") }, TimeProvider.System);
 
     [Fact]
     public async Task TheArchitectureIsReadFromTheRepositorysAddress()

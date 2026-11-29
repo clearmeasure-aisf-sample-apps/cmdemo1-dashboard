@@ -134,7 +134,7 @@ public class FileProblemsLoadFailureTests
 
     /// <summary>A <see cref="RuntimeLoader" /> of the dashboard's own site, the way every test in this file builds one.</summary>
     private static RuntimeLoader Loader(StubHandler handler) =>
-        new(new HttpClient(handler) { BaseAddress = new Uri("https://dashboard.example.net/") });
+        new(new HttpClient(handler) { BaseAddress = new Uri("https://dashboard.example.net/") }, TimeProvider.System);
 
     /// <summary>A <see cref="TopologyLoader" /> of the dashboard's own site, the way every test in this file builds one.</summary>
     private static TopologyLoader TopologyLoaderOf(StubHandler handler) =>

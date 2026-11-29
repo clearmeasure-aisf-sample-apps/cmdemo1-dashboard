@@ -305,7 +305,12 @@
 
     private HealthSummary Summary => _monitor?.Summary ?? HealthSummary.Empty;
 
-    private string SummaryText => _monitor is not null ? Summary.Text : _errors is not null ? "No topology" : LoadingText;
+    private string SummaryText => (_monitor is not null, _errors is not null) switch
+    {
+        (true, _) => Summary.Text,
+        (false, true) => "No topology",
+        (false, false) => LoadingText
+    };
 
     private HealthState SummaryState => SummaryWords.BadgeState(Summary.Level, _errors is not null);
 

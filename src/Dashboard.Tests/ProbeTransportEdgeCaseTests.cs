@@ -68,8 +68,7 @@ public class ProbeTransportEdgeCaseTests
         using var http = new HttpClient(new StubHandler((_, cancellation) => StubHandler.NeverAsync(cancellation)));
 
         var task = ProbeTransport.GetAsync(http, Address, Timeout, time, HttpCompletionOption.ResponseContentRead, CancellationToken.None);
-        await time.TimerCreatedAsync();
-        time.Advance(Timeout);
+        await time.AwaitTimerAndAdvance(Timeout);
         var outcome = await task;
         var (status, body, failure) = (outcome.Status, outcome.Body, outcome.Failure);
 

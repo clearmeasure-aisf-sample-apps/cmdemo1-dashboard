@@ -25,7 +25,7 @@ public class NodeProberLatencyTests
             return Task.FromResult(StubHandler.Answer(HttpStatusCode.OK));
         });
 
-        var result = await NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.Node, "/_healthcheck", null, CancellationToken.None);
+        var result = await NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.ProbeWithoutVersion, CancellationToken.None);
 
         Assert.Equal(latencyMs, result.LatencyMs);
     }

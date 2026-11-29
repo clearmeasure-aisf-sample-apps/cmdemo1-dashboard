@@ -150,7 +150,7 @@ public class DeploymentStateEdgeCaseTests
     public void ADeploymentStateTextIsTheStateItNamesOrTheRefusalsAreRefused()
     {
         EnumVocabulary.AssertTextOf<DeploymentState>(
-            ["Unknown", "Queued", "Executing", "Waiting", "Succeeded", "Failed", "Canceled"],
+            EnumVocabulary.Names<DeploymentState>(),
             ["", " ", "\t", "queued", "QUEUED", "Queued?", "waiting time", "Succeeded.", "4.0", "0x2", "cancelled"]);
     }
 

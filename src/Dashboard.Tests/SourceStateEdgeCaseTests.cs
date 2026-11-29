@@ -175,7 +175,7 @@ public class SourceStateEdgeCaseTests
     public void ASourceStateTextIsTheStateItNamesOrTheRefusalsAreRefused()
     {
         EnumVocabulary.AssertTextOf<SourceState>(
-            ["Pending", "Read", "Missing", "Unavailable", "Malformed"],
+            EnumVocabulary.Names<SourceState>(),
             [null!, "", " ", "\t", "read", "UNAVAILABLE", "Missing?", "2.0", "0x2", "None"]);
     }
 

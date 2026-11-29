@@ -33,7 +33,7 @@ public class CheckStateEdgeCaseTests
     [Fact]
     public void TheFourCheckStatesAreTheWholeVocabularyInTheirDeclaredOrder()
     {
-        EnumVocabulary.AssertDeclared<CheckState>([CheckState.Healthy, CheckState.Degraded, CheckState.Unhealthy, CheckState.Unknown], [0, 1, 2, 3], ["Healthy", "Degraded", "Unhealthy", "Unknown"]);
+        EnumVocabulary.AssertDeclared<CheckState>([CheckState.Healthy, CheckState.Degraded, CheckState.Unhealthy, CheckState.Unknown], [0, 1, 2, 3], Words);
     }
 
     /// <summary>Each state on its own number and its own word, both ways round: the number is the one the name
@@ -148,7 +148,7 @@ public class CheckStateEdgeCaseTests
     public void ACheckStateTextIsTheStateItNamesOrTheRefusalsAreRefused()
     {
         EnumVocabulary.AssertTextOf<CheckState>(
-            ["Healthy", "Degraded", "Unhealthy", "Unknown"],
+            EnumVocabulary.Names<CheckState>(),
             ["", " ", "\t", "healthy", "UNKNOWN", "Degraded?", "unhealthy state", "Healthy.", "1.0", "0x2", "paused"]);
     }
 

@@ -119,7 +119,7 @@ public class EventLevelEdgeCaseTests
     public void AnEventLevelTextIsTheLevelItNamesOrTheRefusalsAreRefused()
     {
         EnumVocabulary.AssertTextOf<EventLevel>(
-            ["Info", "Good", "Warning", "Problem"],
+            EnumVocabulary.Names<EventLevel>(),
             ["", " ", "\t", "info", "PROBLEM", "Problematic", "Good morning", "Warn", "3.0", "0x3"]);
     }
 

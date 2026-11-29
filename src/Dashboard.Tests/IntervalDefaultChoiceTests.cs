@@ -94,8 +94,9 @@ public partial class IntervalDefaultChoiceTests
     // ---------------------------------------------------------------- the machinery
 
     /// <summary>The choices as the app compiles them: a private static of the class <c>App.razor</c> writes, which
-    /// the app keeps to itself - the app declares no <c>InternalsVisibleTo</c>, so it is read by reflection the way
-    /// <see cref="TrafficFollowIntervalTests"/> reads the panel's tick.</summary>
+    /// the app keeps private, so it is read by reflection the way
+    /// <see cref="TrafficFollowIntervalTests"/> reads the panel's tick - the app does declare
+    /// <c>InternalsVisibleTo</c> for <c>Dashboard.Tests</c>, but that makes internals nameable, not privates.</summary>
     private static int[] IntervalChoicesOfThePage()
     {
         var field = PageField("IntervalChoices");

@@ -103,7 +103,7 @@ public class PinnedVersionsMonitorTests
                 "https://raw.example.net/org/demo-system/main/environments/uat/versions.json",
             ],
             handler.Requests.Where(IsVersions).Select(request => request.RequestUri!.AbsoluteUri).Order(StringComparer.Ordinal));
-        Assert.All(handler.Requests.Where(IsVersions), request => Assert.Equal("no-store", NodeProberTests.FetchOption(request, "cache")));
+        Assert.All(handler.Requests.Where(IsVersions), request => Assert.Equal("no-store", NodeProberMother.FetchOption(request, "cache")));
     }
 
     [Fact]

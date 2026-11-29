@@ -5,4 +5,7 @@ public sealed record ProbeTarget(Uri BaseAddress, NodePath ProbePath, NodePath? 
 {
     /// <summary>The version's address, resolved the way the probe's is: <see cref="NodePath.AddressOf(Uri)"/> against the base address; null without a version path.</summary>
     public Uri? VersionAddress => VersionPath?.AddressOf(BaseAddress);
+
+    /// <summary>The probe's read address: <see cref="NodePath.AddressOf(Uri)"/> of its probe path against its base address.</summary>
+    public Uri ReadAddress => ProbePath.AddressOf(BaseAddress);
 }

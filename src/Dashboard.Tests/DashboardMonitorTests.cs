@@ -325,8 +325,8 @@ public class DashboardMonitorTests
         // Before any round: the named reads stand null, and the work items were never asked.
         Assert.NotNull(monitor.Reads);
         Assert.Null(monitor.Reads.Delivery);
-        Assert.Null(monitor.Reads.WorkItems);
-        Assert.False(monitor.Reads.WorkItemsAsked);
+        Assert.Null(monitor.Reads.WorkItemsRead.Report);
+        Assert.False(monitor.Reads.WorkItemsRead.Asked);
         Assert.Null(monitor.Reads.Cost);
         Assert.Null(monitor.Reads.Deployments);
         Assert.Null(monitor.Reads.DashboardBuild);
@@ -338,12 +338,12 @@ public class DashboardMonitorTests
 
         // Each named read is the very report the monitor holds - the same instance, not a copy.
         Assert.Same(monitor.Delivery, monitor.Reads.Delivery);
-        Assert.Same(monitor.WorkItems, monitor.Reads.WorkItems);
+        Assert.Same(monitor.WorkItems, monitor.Reads.WorkItemsRead.Report);
         Assert.Same(monitor.Cost, monitor.Reads.Cost);
         Assert.Same(monitor.Deployments, monitor.Reads.Deployments);
         Assert.Same(monitor.DashboardBuild, monitor.Reads.DashboardBuild);
         Assert.Same(monitor.ResourceHealth, monitor.Reads.ResourceHealth);
-        Assert.Equal(monitor.WorkItemsAsked, monitor.Reads.WorkItemsAsked);
+        Assert.Equal(monitor.WorkItemsAsked, monitor.Reads.WorkItemsRead.Asked);
         Assert.Equal(monitor.WorkItemsRead, monitor.Reads.WorkItemsRead);
     }
 

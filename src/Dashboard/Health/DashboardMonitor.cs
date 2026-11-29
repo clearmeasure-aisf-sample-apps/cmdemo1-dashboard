@@ -192,7 +192,7 @@ public sealed class DashboardMonitor
     public ResourceHealthReport? ResourceHealth => _resourceHealth.Last;
 
     /// <summary>The six last system-file reads in one object: delivery, work items, cost, deployments, build, resource health.</summary>
-    public SystemReads Reads => new(Delivery, WorkItems, WorkItemsAsked, WorkItemsRead, Cost, Deployments, DashboardBuild, ResourceHealth);
+    public SystemReads Reads => new(Delivery, WorkItemsRead, Cost, Deployments, DashboardBuild, ResourceHealth);
 
     /// <summary>
     /// The container apps and resources the runtime view shows: from the next round on, the page probes those apps
@@ -316,12 +316,10 @@ public sealed class DashboardMonitor
         }
 
         Action<DashboardEvent?> onPinned = evt => { if (evt is not null) Events.Add(evt); };
+        IPinMemory memory = deployable;
         await ReadPinReadingAsync(
-            deployable.Pinned!,
-            deployable.LastReadPinned,
+            memory,
             token => _versions.ReadKustomizationAsync(address, deployable.Info.Name, token),
-            deployable.RecordPin,
-            deployable.RecordGoodPin,
             environment,
             deployable,
             onPinned,
@@ -344,12 +342,10 @@ public sealed class DashboardMonitor
         }
 
         Action<DashboardEvent?> onPinned = evt => { if (evt is not null) Events.Add(evt); };
+        IPinMemory memory = environment;
         await ReadPinReadingAsync(
-            environment.Pinned,
-            environment.LastReadPinned,
+            memory,
             token => _versions.ReadAsync(address, token),
-            environment.Record,
-            environment.RecordGoodPinned,
             environment,
             null,
             onPinned,
@@ -359,29 +355,28 @@ public sealed class DashboardMonitor
     }
 
     /// <summary>
-    /// Reads the pinned versions of one pin, records the result, and compares a good reading with the last good one,
-    /// handing the event to the callback.
+    /// Reads the pinned versions of one pin, records the result on the pin's memory, and compares a good reading
+    /// with the last good one it remembers, handing the event to the callback: the two holders of a pin - an
+    /// <see cref="EnvironmentStatus" /> and a <see cref="DeployableStatus" /> that names one of its own - are treated
+    /// alike through <see cref="IPinMemory" />.
     /// </summary>
     private async Task ReadPinReadingAsync(
-        PinnedVersions before,
-        PinnedVersions? lastGood,
+        IPinMemory pinMemory,
         Func<CancellationToken, Task<PinnedVersions>> read,
-        Action<PinnedVersions> record,
-        Action<PinnedVersions> recordGood,
         EnvironmentStatus environment,
         DeployableStatus? deployable,
         Action<DashboardEvent?> onPinned,
         CancellationToken cancellationToken)
     {
         var reading = await read(cancellationToken);
-        record(reading);
+        pinMemory.Show(reading);
         if (reading.State != PinnedVersionsState.Read)
         {
             return;
         }
 
         // Compared with the last good reading: a reading that failed in between hides no change.
-        var known = lastGood ?? before;
+        var known = pinMemory.LastGood ?? pinMemory.Pinned ?? PinnedVersions.Pending;
         var now = _time.GetUtcNow();
         if (deployable is null)
         {
@@ -406,7 +401,7 @@ public sealed class DashboardMonitor
             }
         }
 
-        recordGood(reading);
+        pinMemory.Remember(reading);
     }
 
     /// <summary>
@@ -477,13 +472,13 @@ public sealed class DashboardMonitor
 
         // A regional node also reports its calls; a Front Door address would only answer for the node behind it.
         var telemetry = kind.ReadsTelemetry && deployable.TelemetryPath is { } path
-            ? _prober.ReadTelemetryAsync(target.Url, new NodePath(path), cancellationToken)
+            ? _prober.ReadTelemetryAsync(new ProbeTarget(target.Url, new NodePath(path)), cancellationToken)
             : Task.FromResult<TelemetrySnapshot?>(null);
 
         // And what its health check found, entry by entry: only with the probe Health check, because the detailed
         // check connects to the database like the health check itself, and Liveness is there to leave it alone.
         var detail = kind.ReadsHealthDetail && probe == ProbeKind.Health && deployable.HealthDetailPath is { } detailPath
-            ? _prober.ReadHealthDetailAsync(target.Url, new NodePath(detailPath), cancellationToken)
+            ? _prober.ReadHealthDetailAsync(new ProbeTarget(target.Url, new NodePath(detailPath)), cancellationToken)
             : Task.FromResult<HealthDetail?>(null);
         var result = await _prober.ProbeAsync(new ProbeTarget(target.Url, new NodePath(deployable.PathFor(probe)), new NodePath(deployable.VersionPath)), cancellationToken);
         var before = NodeObservation.Of(target) with { Checks = target.LastReadHealthDetail };
@@ -519,7 +514,7 @@ public sealed class DashboardMonitor
         }
 
         var version = target.Version;
-        status.RecordBuild(await _prober.ReadBuildAsync(target.Url, new NodePath(buildPath), cancellationToken), version);
+        status.RecordBuild(await _prober.ReadBuildAsync(new ProbeTarget(target.Url, new NodePath(buildPath)), cancellationToken), version);
         RaiseChanged();
     }
 }

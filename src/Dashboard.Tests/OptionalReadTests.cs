@@ -36,4 +36,14 @@ public class OptionalReadTests
         Assert.Equal("body", OptionalRead.StatusGated(Echo).Parse("body", DateTimeOffset.UnixEpoch));
         Assert.Equal("body", OptionalRead.AnyStatus(Echo).Parse("body", DateTimeOffset.UnixEpoch));
     }
+
+    [Fact]
+    public void TheSpecCarriesAValueTypeResult()
+    {
+        var length = OptionalRead.StatusGated((body, _) => body?.Length ?? 0);
+
+        Assert.Equal(4, length.Parse("body", DateTimeOffset.UnixEpoch));
+        Assert.True(length.Reads(200));
+        Assert.False(length.Reads(404));
+    }
 }

@@ -1,7 +1,7 @@
 namespace Dashboard.Health;
 
 /// <summary>A deployable of an environment with the state of its endpoints.</summary>
-public sealed class DeployableStatus
+public sealed class DeployableStatus : IPinMemory
 {
     public DeployableStatus(DeployableInfo info)
     {
@@ -30,19 +30,28 @@ public sealed class DeployableStatus
     /// </summary>
     public PinnedVersions? Pinned => _pin.Current;
 
+    /// <inheritdoc cref="IPinMemory.LastGood" />
+    public PinnedVersions? LastGood => _pin.LastGood;
+
     /// <summary>
     /// The last reading of the deployable's own pin that succeeded: what a new reading is compared with to find a new
     /// pin. Null until a reading that succeeded comes.
     /// </summary>
     public PinnedVersions? LastReadPinned => _pin.LastGood;
 
-    public void RecordPin(PinnedVersions pinned)
+    /// <inheritdoc cref="IPinMemory.Show(PinnedVersions)" />
+    public void Show(PinnedVersions pinned)
     {
         ArgumentNullException.ThrowIfNull(pinned);
         _pin.Show(pinned);
     }
 
-    public void RecordGoodPin(PinnedVersions pinned) => _pin.Remember(pinned);
+    /// <inheritdoc cref="IPinMemory.Remember(PinnedVersions?)" />
+    public void Remember(PinnedVersions? pinned) => _pin.Remember(pinned);
+
+    public void RecordPin(PinnedVersions pinned) => Show(pinned);
+
+    public void RecordGoodPin(PinnedVersions pinned) => Remember(pinned);
 
     /// <summary>The node asked for the build facts: the primary; null when the topology names no <c>buildPath</c>.</summary>
     public TargetStatus? BuildSource { get; }

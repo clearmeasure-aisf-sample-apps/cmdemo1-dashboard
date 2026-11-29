@@ -6,15 +6,13 @@ public class NodeProberTests
 {
     private readonly SignallingTimeProvider _time = NodeProberMother.Time();
 
-    private static bool IsVersion(HttpRequestMessage request) => request.RequestUri!.AbsolutePath == "/_version";
-
     // ---------------------------------------------------------------- ProbeTarget value object
 
     [Fact]
     public void ProbeTargetEqualityIsByBaseAddressProbePathAndVersionPath()
     {
-        var left = new ProbeTarget(NodeProberMother.Node, new NodePath("/_healthcheck"), new NodePath("/_version"));
-        var right = new ProbeTarget(NodeProberMother.Node, new NodePath("/_healthcheck"), new NodePath("/_version"));
+        var left = NodeProberMother.Probe;
+        var right = NodeProberMother.Probe;
 
         Assert.Equal(left, right);
     }
@@ -24,7 +22,7 @@ public class NodeProberTests
     [InlineData("/_version")]
     public void ProbeTargetEqualityChangesWithAnyOfItsThreeParts(string? versionPath)
     {
-        var target = new ProbeTarget(NodeProberMother.Node, new NodePath("/_healthcheck"), versionPath is null ? null : new NodePath(versionPath));
+        var target = versionPath is null ? NodeProberMother.ProbeWithoutVersion : NodeProberMother.Probe;
 
         Assert.NotEqual(target, target with { BaseAddress = new Uri("https://elsewhere.example") });
         Assert.NotEqual(target, target with { ProbePath = new NodePath("/alive") });
@@ -44,7 +42,7 @@ public class NodeProberTests
     public async Task ProbeAsyncProbesBaseAddressPlusProbePathAndReadsVersionFromBaseAddressPlusVersionPath()
     {
         var handler = new StubHandler(request =>
-            IsVersion(request) ? StubHandler.Answer(HttpStatusCode.OK, """{"version":"2.4.21+sha"}""")
+            NodeProberMother.IsVersion(request) ? StubHandler.Answer(HttpStatusCode.OK, """{"version":"2.4.21+sha"}""")
                                : StubHandler.Answer(HttpStatusCode.OK));
 
         var result = await NodeProberMother.Prober(handler, _time)
@@ -62,7 +60,7 @@ public class NodeProberTests
     {
         var handler = new StubHandler(request =>
         {
-            if (!IsVersion(request))
+            if (!NodeProberMother.IsVersion(request))
             {
                 _time.Advance(TimeSpan.FromMilliseconds(42));
             }
@@ -171,7 +169,7 @@ public class NodeProberTests
     public async Task AnUnreadableVersionDoesNotChangeTheHealth(HttpStatusCode versionStatus, string versionBody)
     {
         var handler = new StubHandler(request =>
-            IsVersion(request) ? StubHandler.Answer(versionStatus, versionBody) : StubHandler.Answer(HttpStatusCode.OK));
+            NodeProberMother.IsVersion(request) ? StubHandler.Answer(versionStatus, versionBody) : StubHandler.Answer(HttpStatusCode.OK));
 
         var result = await NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.Probe, CancellationToken.None);
 
@@ -183,7 +181,7 @@ public class NodeProberTests
     public async Task AFailingVersionEndpointDoesNotChangeTheHealth()
     {
         var handler = new StubHandler(request =>
-            IsVersion(request) ? throw new HttpRequestException("blocked") : StubHandler.Answer(HttpStatusCode.OK));
+            NodeProberMother.IsVersion(request) ? throw new HttpRequestException("blocked") : StubHandler.Answer(HttpStatusCode.OK));
 
         var result = await NodeProberMother.Prober(handler, _time).ProbeAsync(NodeProberMother.Probe, CancellationToken.None);
 
@@ -194,7 +192,7 @@ public class NodeProberTests
     [Fact]
     public async Task AnUnhealthyNodeStillReportsItsVersion()
     {
-        var handler = new StubHandler(request => IsVersion(request)
+        var handler = new StubHandler(request => NodeProberMother.IsVersion(request)
             ? StubHandler.Answer(HttpStatusCode.OK, """{"version":"2.4.21+sha"}""")
             : StubHandler.Answer(HttpStatusCode.ServiceUnavailable));
 
@@ -217,7 +215,7 @@ public class NodeProberTests
         Assert.All(handler.Requests, request =>
         {
             Assert.Equal(HttpMethod.Get, request.Method);
-            Assert.Equal("no-store", FetchOption(request, "cache"));
+            Assert.Equal("no-store", NodeProberMother.FetchOption(request, "cache"));
         });
     }
 
@@ -232,13 +230,6 @@ public class NodeProberTests
         Assert.Null(result.Version);
     }
 
-    /// <summary>The option Blazor's browser HTTP handler passes to <c>fetch</c>.</summary>
-    internal static object? FetchOption(HttpRequestMessage request, string name) =>
-        request.Options.TryGetValue(new HttpRequestOptionsKey<IDictionary<string, object>>("WebAssemblyFetchOptions"), out var options)
-        && options.TryGetValue(name, out var value)
-            ? value
-            : null;
-
     // ---------------------------------------------------------------- the report reads: health detail whatever the status, telemetry on 2xx only
 
     [Fact]
@@ -246,7 +237,7 @@ public class NodeProberTests
     {
         var handler = new StubHandler(_ => StubHandler.Answer(HttpStatusCode.ServiceUnavailable, NodeProberMother.HealthDetailJson));
 
-        var detail = await NodeProberMother.Prober(handler, _time).ReadHealthDetailAsync(NodeProberMother.Node, new NodePath("/_healthcheck/detailed"), CancellationToken.None);
+        var detail = await NodeProberMother.Prober(handler, _time).ReadHealthDetailAsync(NodeProberMother.HealthDetail, CancellationToken.None);
 
         Assert.NotNull(detail);
         Assert.Equal(2, detail.Entries.Count);
@@ -260,7 +251,7 @@ public class NodeProberTests
     {
         var handler = new StubHandler(_ => StubHandler.Answer(HttpStatusCode.ServiceUnavailable, NodeProberMother.TelemetryJson));
 
-        Assert.Null(await NodeProberMother.Prober(handler, _time).ReadTelemetryAsync(NodeProberMother.Node, new NodePath("/_telemetry"), CancellationToken.None));
+        Assert.Null(await NodeProberMother.Prober(handler, _time).ReadTelemetryAsync(NodeProberMother.Telemetry, CancellationToken.None));
     }
 
     // ---------------------------------------------------------------- #1142: the dashboard's own build file, read from its own address
@@ -345,7 +336,7 @@ public class NodeProberTests
 
         var request = Assert.Single(handler.Requests);
         Assert.Equal(HttpMethod.Get, request.Method);
-        Assert.Equal("no-store", FetchOption(request, "cache"));
+        Assert.Equal("no-store", NodeProberMother.FetchOption(request, "cache"));
     }
 
     [Theory]

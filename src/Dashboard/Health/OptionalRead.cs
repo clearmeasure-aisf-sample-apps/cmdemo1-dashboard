@@ -9,23 +9,25 @@ namespace Dashboard.Health;
 internal static class OptionalRead
 {
     /// <summary>The status-gated rule: only a 2xx answer is read; any other status means there is nothing to read.</summary>
-    public static OptionalRead<T> StatusGated<T>(Func<string?, DateTimeOffset, T?> parse)
-        where T : class =>
+    public static OptionalRead<T> StatusGated<T>(Func<string?, DateTimeOffset, T?> parse) =>
         new(status => status is >= 200 and < 300, parse);
 
     /// <summary>The status-agnostic rule: every answer the browser read is parsed, whatever its status.</summary>
-    public static OptionalRead<T> AnyStatus<T>(Func<string?, DateTimeOffset, T?> parse)
-        where T : class =>
+    public static OptionalRead<T> AnyStatus<T>(Func<string?, DateTimeOffset, T?> parse) =>
         new(_ => true, parse);
 }
 
 /// <summary>
 /// The specification of one courtesy read of an optional JSON answer: which HTTP statuses are worth reading
 /// (<see cref="Reads"/>) and how a read body becomes the result (<see cref="Parse"/>). Made by the two rules of
-/// <see cref="OptionalRead"/>.
+/// <see cref="OptionalRead"/>. <see cref="NodeProber"/> keeps one spec per endpoint it reads, each behind its own named
+/// read method (the one-per-endpoint rule documented on its specs).
 /// </summary>
+/// <remarks>
+/// <typeparamref name="T"/> is unconstrained: the spec only carries a status rule and a parse delegate, so it can carry
+/// any result, a plain string (the node's version) as well as a report record, with no wrapper type.
+/// </remarks>
 internal sealed class OptionalRead<T>
-    where T : class
 {
     private readonly Func<int, bool> readsStatus;
 

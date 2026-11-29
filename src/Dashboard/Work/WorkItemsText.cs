@@ -53,6 +53,16 @@ public static class WorkItemsText
 
     public const string NoActive = "No work item is in progress.";
 
+    /// <summary>The heading of the board's Done section, the items <see cref="RecentlyDone"/> lists.</summary>
+    public const string RecentlyDoneHeading = "Recently done";
+
+    /// <summary>
+    /// The id of the Recently done heading, <c>work-col-done</c>: what <see cref="ColumnId"/> makes of
+    /// <see cref="WorkColumns.Done"/>, the same rule as every active column, on the same prefix. A const, like every
+    /// word of this class, so it is spelled as that rule's result and a test holds the two equal.
+    /// </summary>
+    public const string DoneColumnId = ColumnIdPrefix + "done";
+
     /// <summary>The height of the weekly chart, in its own units. A bar of the largest count fills it.</summary>
     public const double ChartHeight = WorkWeekCharts.Height;
 
@@ -280,7 +290,7 @@ public static class WorkItemsText
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(column);
         var slug = new string(column.Trim().ToLowerInvariant().Select(character => char.IsAsciiLetterOrDigit(character) ? character : '-').ToArray());
-        return "work-col-" + string.Join('-', slug.Split('-', StringSplitOptions.RemoveEmptyEntries));
+        return ColumnIdPrefix + string.Join('-', slug.Split('-', StringSplitOptions.RemoveEmptyEntries));
     }
 
     public static string Number(WorkItem item) =>
@@ -388,4 +398,5 @@ public static class WorkItemsText
     private const string PullWords = "Pull request";
     private const string ItemWords = "Work item";
     private const string ListSeparator = ", ";
+    private const string ColumnIdPrefix = "work-col-";
 }

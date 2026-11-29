@@ -28,23 +28,41 @@ public class SummaryLevelDocumentationGuardTests
     /// <c>///</c> line that stands above it, leading slashes cut away.</summary>
     private sealed record Member(string Name, List<string> Docs)
     {
+        private const string OpenTag = "<summary>";
+        private const string CloseTag = "</summary>";
+
         /// <summary>The one line a member's documentation is allowed to be: a <c>&lt;summary&gt;</c> opened and closed
         /// on the same line. Null when the member carries no such line.</summary>
-        public string? Summary => Docs.Count == 1 && Docs[0].StartsWith("<summary>", StringComparison.Ordinal) && Docs[0].EndsWith("</summary>", StringComparison.Ordinal)
+        public string? Summary => Docs.Count == 1 && Docs[0].StartsWith(OpenTag, StringComparison.Ordinal) && Docs[0].EndsWith(CloseTag, StringComparison.Ordinal)
             ? Docs[0]
             : null;
 
-        /// <summary>The sentence between the tags - the words the reader of the tooltip gets, spaces cut off either end.</summary>
-        public string SummaryText
-        {
-            get
-            {
-                var line = Summary ?? string.Empty;
-                var opened = line.IndexOf("<summary>", StringComparison.Ordinal) + "<summary>".Length;
+        /// <summary>The sentence between the tags - the words the reader of the tooltip gets, spaces cut off either end.
+        /// Empty, never a throw, when the member carries no one-line <c>&lt;summary&gt;</c>: <see cref="Summary" /> is
+        /// the single place that decides both tags are there, so the slice below only ever runs on a line that starts
+        /// with the open tag and ends with the close tag.</summary>
+        public string SummaryText => Summary is { } line
+            ? line[OpenTag.Length..^CloseTag.Length].Trim()
+            : string.Empty;
+    }
 
-                return line[opened..line.LastIndexOf("</summary>", StringComparison.Ordinal)].Trim();
-            }
-        }
+    /// <summary>The text between the tags degrades to empty for every shape the guard calls bad - no comment, a
+    /// comment over two lines, either tag missing - instead of throwing on a slice; a well-formed line still yields
+    /// its sentence with the spaces cut off.</summary>
+    [Theory]
+    [InlineData(new string[0], null, "")]
+    [InlineData(new[] { "<summary>One.", "Two.</summary>" }, null, "")]
+    [InlineData(new[] { "Says something.</summary>" }, null, "")]
+    [InlineData(new[] { "<summary>Says something." }, null, "")]
+    [InlineData(new[] { "Says something." }, null, "")]
+    [InlineData(new[] { "<summary></summary>" }, "<summary></summary>", "")]
+    [InlineData(new[] { "<summary> Says something. </summary>" }, "<summary> Says something. </summary>", "Says something.")]
+    public void SummaryTextDegradesToEmptyForEveryBadShape(string[] docs, string? summary, string text)
+    {
+        var member = new Member("Sample", [.. docs]);
+
+        Assert.Equal(summary, member.Summary);
+        Assert.Equal(text, member.SummaryText);
     }
 
     /// <summary>Every member of the four carries its own one-line <c>&lt;summary&gt;</c>, and the line says a sentence

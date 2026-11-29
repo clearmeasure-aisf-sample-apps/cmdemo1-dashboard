@@ -76,24 +76,28 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
 
     /// <summary>
     /// Asks a container app (<see cref="ContainerAppProbe"/>) at its health path (<c>/_healthcheck</c> by default), never
-    /// the root page, and selects one of two strategies by <paramref name="corsRefused"/>: with it, the opaque-only
-    /// ask (<see cref="ProbeOpaqueOnly"/>) runs at once, one request per probe; without it, the readable-then-opaque
-    /// ask (<see cref="ProbeReadableThenOpaque"/>) runs first, and its not-readable result is asked again without
-    /// reading. Never throws for a failing app: no answer is an answer without a status. Only the caller's
+    /// the root page, and selects one of two strategies by the named <paramref name="mode"/>: the
+    /// <see cref="ContainerAppAskMode.Opaque"/> mode runs the opaque-only ask (<see cref="ProbeOpaqueOnly"/>) at once, one
+    /// request per probe; the <see cref="ContainerAppAskMode.Readable"/> mode runs the readable-then-opaque ask
+    /// (<see cref="ProbeReadableThenOpaque"/>), whose not-readable result is asked again without reading. A mode
+    /// outside the two throws <see cref="ArgumentOutOfRangeException"/>. Never throws for a failing app: no answer is an answer without a status. Only the caller's
     /// cancellation throws.
     /// </summary>
-    public async Task<ContainerAppAnswer> ProbeContainerAppAsync(ContainerAppTarget target, ProbeKind probe, bool corsRefused, CancellationToken cancellationToken)
+    public async Task<ContainerAppAnswer> ProbeContainerAppAsync(ContainerAppTarget target, ProbeKind probe, ContainerAppAskMode mode, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(target);
         var path = target.PathFor(probe);
         var ask = new ContainerAppAsk(path, target.ReadsHealth(probe), ProbeUrl.Combine(target.Url, path), time.GetUtcNow());
         var started = time.GetTimestamp();
 
-        // corsRefused asks without reading at once; otherwise the readable ask first, and its not-readable result
-        // is asked again without reading from the moment captured there.
-        return corsRefused
-            ? await ProbeOpaqueOnly(ask, started, cancellationToken)
-            : await ProbeReadableThenOpaque(ask, started, cancellationToken);
+        // The opaque mode asks without reading at once; the readable mode asks reading first, and its not-readable
+        // result is asked again without reading from the moment captured there.
+        return mode switch
+        {
+            ContainerAppAskMode.Opaque => await ProbeOpaqueOnly(ask, started, cancellationToken),
+            ContainerAppAskMode.Readable => await ProbeReadableThenOpaque(ask, started, cancellationToken),
+            _ => throw new ArgumentOutOfRangeException(nameof(mode), mode, "Unknown container-app ask mode."),
+        };
     }
 
     /// <summary>

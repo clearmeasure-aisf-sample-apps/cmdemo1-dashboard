@@ -412,7 +412,7 @@ public sealed class DashboardMonitor
     private async Task ProbeContainerAppAsync(ContainerAppProbe app, ProbeKind probe, DateTimeOffset now, CancellationToken cancellationToken)
     {
         app.Start(now);
-        app.Record(await _prober.ProbeContainerAppAsync(app.Target, probe, app.Status.CorsRefused, cancellationToken));
+        app.Record(await _prober.ProbeContainerAppAsync(app.Target, probe, app.AskMode, cancellationToken));
         RaiseChanged();
     }
 

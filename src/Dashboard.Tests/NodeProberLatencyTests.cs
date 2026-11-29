@@ -47,7 +47,7 @@ public class NodeProberLatencyTests
             return Task.FromResult(StubHandler.Answer(HttpStatusCode.OK, "Healthy"));
         });
 
-        var answer = await Prober(handler).ProbeContainerAppAsync(AppTarget, ProbeKind.Health, false, CancellationToken.None);
+        var answer = await Prober(handler).ProbeContainerAppAsync(AppTarget, ProbeKind.Health, ContainerAppAskMode.Readable, CancellationToken.None);
 
         Assert.Equal(latencyMs, answer.LatencyMs);
     }
@@ -69,7 +69,7 @@ public class NodeProberLatencyTests
             return Task.FromResult(StubHandler.Answer(HttpStatusCode.OK));
         });
 
-        var answer = await Prober(handler).ProbeContainerAppAsync(AppTarget, ProbeKind.Health, true, CancellationToken.None);
+        var answer = await Prober(handler).ProbeContainerAppAsync(AppTarget, ProbeKind.Health, ContainerAppAskMode.Opaque, CancellationToken.None);
 
         Assert.Single(handler.Requests);
         Assert.True(answer.Opaque);
@@ -85,7 +85,7 @@ public class NodeProberLatencyTests
     {
         var handler = new StubHandler((_, cancellationToken) => StubHandler.NeverAsync(cancellationToken));
 
-        var probe = Prober(handler).ProbeContainerAppAsync(AppTarget, ProbeKind.Health, true, CancellationToken.None);
+        var probe = Prober(handler).ProbeContainerAppAsync(AppTarget, ProbeKind.Health, ContainerAppAskMode.Opaque, CancellationToken.None);
         await _time.TimerCreatedAsync();
         _time.Advance(NodeProber.DefaultTimeout);
         var answer = await probe.WaitAsync(TimeSpan.FromSeconds(10));
@@ -106,7 +106,7 @@ public class NodeProberLatencyTests
     {
         var handler = new StubHandler(_ => throw new HttpRequestException("TypeError: Failed to fetch"));
 
-        var answer = await Prober(handler).ProbeContainerAppAsync(AppTarget, ProbeKind.Health, true, CancellationToken.None);
+        var answer = await Prober(handler).ProbeContainerAppAsync(AppTarget, ProbeKind.Health, ContainerAppAskMode.Opaque, CancellationToken.None);
 
         Assert.Single(handler.Requests);
         Assert.Null(answer.StatusCode);

@@ -182,6 +182,12 @@ public sealed class ContainerAppProbe(ContainerAppTarget target)
 
     public ContainerAppStatus Status { get; private set; } = ContainerAppStatus.NotYet;
 
+    /// <summary>
+    /// How the next probe asks: <see cref="ContainerAppAskMode.Opaque" /> once the app has refused this page's origin
+    /// (<see cref="ContainerAppStatus.CorsRefused" />), otherwise <see cref="ContainerAppAskMode.Readable" />.
+    /// </summary>
+    public ContainerAppAskMode AskMode => Status.CorsRefused ? ContainerAppAskMode.Opaque : ContainerAppAskMode.Readable;
+
     /// <summary>True before the first probe.</summary>
     public bool IsNew => _lastProbeAt is null;
 

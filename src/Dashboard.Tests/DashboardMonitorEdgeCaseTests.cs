@@ -50,17 +50,17 @@ public class DashboardMonitorEdgeCaseTests
 
     // ----- the intervals -----
 
-    /// <summary>The intervals the page and the site agree on: the delivery facts, the cost, the work items, Resource
-    /// Health and the dashboard's own build facts are each read every five minutes. The deployments file is read every
-    /// minute; that one stands in <see cref="DeploymentsTests" />.</summary>
+    /// <summary>The cadence of the round stands in one place: the delivery facts' cadence, read beside it by the work
+    /// items, the cost and Resource Health, and the dashboard's own build facts are read on it too. The deployments
+    /// file is read more often; that one stands in <see cref="DeploymentsTests" />.</summary>
     [Fact]
-    public void TheDeliveryCostAndDashboardBuildIntervalsAreFiveMinutes()
+    public void TheDeliveryCadenceIsFiveMinutesAndTheBuildRetrySharesIt()
     {
         Assert.Equal(TimeSpan.FromMinutes(5), DashboardMonitor.DeliveryInterval);
-        Assert.Equal(TimeSpan.FromMinutes(5), DashboardMonitor.CostInterval);
-        Assert.Equal(TimeSpan.FromMinutes(5), DashboardMonitor.WorkItemsInterval);
-        Assert.Equal(TimeSpan.FromMinutes(5), DashboardMonitor.ResourceHealthInterval);
         Assert.Equal(TimeSpan.FromMinutes(5), DashboardMonitor.DashboardBuildRetry);
+        Assert.Equal(DashboardMonitor.DeliveryInterval, DashboardMonitor.DashboardBuildRetry);
+        Assert.Equal(TimeSpan.FromSeconds(60), DashboardMonitor.DeploymentsInterval);
+        Assert.True(DashboardMonitor.DeploymentsInterval < DashboardMonitor.DeliveryInterval);
     }
 
     // ----- the monitor at its making -----

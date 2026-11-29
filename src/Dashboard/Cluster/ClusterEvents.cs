@@ -30,9 +30,6 @@ public static class ClusterEventDetector
     /// <summary>The words a node or a pod is said with when it is ready again after not being: <c> is ready again</c>.</summary>
     private const string ReadyAgain = " is ready again";
 
-    /// <summary>The words a running pod is said in when it is not ready and names no reason: <c>not ready</c>.</summary>
-    private const string NotReady = "not ready";
-
     /// <summary>The words a liveness of the cluster's status file starts with: <c>The cluster's status file</c>.</summary>
     private const string StatusFile = "The cluster's status file";
 
@@ -98,7 +95,7 @@ public static class ClusterEventDetector
                 var named = ClusterText.NodeIn(node.Name);
                 yield return node.Ready
                     ? ClusterEvent(at, new ClusterNotice(EventLevel.Good, $"{named}{ReadyAgain}"))
-                    : ClusterEvent(at, new ClusterNotice(EventLevel.Problem, $"{named} is {NotReady}"));
+                    : ClusterEvent(at, new ClusterNotice(EventLevel.Problem, $"{named} is {ClusterText.NotReady}"));
             }
         }
     }
@@ -190,8 +187,7 @@ public static class ClusterEventDetector
 
         if (now == PodState.Unhealthy && was != PodState.Unhealthy)
         {
-            var words = ClusterText.PodWords(after, now, asOf);
-            return new ClusterNotice(EventLevel.Warning, $"{name} is unhealthy: {(new PodPhase(after.Phase).Is(PodPhaseKind.Running) && after.Reason is null ? NotReady : words)}");
+            return new ClusterNotice(EventLevel.Warning, $"{name} is unhealthy: {ClusterText.UnhealthyWords(after, asOf)}");
         }
 
         return was == PodState.Unhealthy && now == PodState.Ready ? new ClusterNotice(EventLevel.Good, $"{name}{ReadyAgain}") : null;

@@ -28,7 +28,7 @@ public class HealthSummaryNotHealthyOfTests
     public void NotHealthyOfKeepsInconsistentCountsAsGiven(int total, int healthy, int pending, int expected) =>
         Assert.Equal(expected, NotHealthyOf(total, healthy, pending));
 
-    /// <summary>The property and the rule agree: for the same counts, <c>new HealthSummary(t, h, p).NotHealthy</c>
+    /// <summary>The property and the rule agree: for the same counts, <c>HealthSummary.Of(t, h, p).NotHealthy</c>
     /// equals <c>HealthSummary.NotHealthyOf(t, h, p)</c>, so the badge's level and the count it weighs cannot drift.</summary>
     [Theory]
     [InlineData(5, 2, 1)]
@@ -40,7 +40,7 @@ public class HealthSummaryNotHealthyOfTests
     [InlineData(100, 30, 10)]
     public void NotHealthyPropertyEqualsNotHealthyOfForTheSameCounts(int total, int healthy, int pending)
     {
-        var summary = new HealthSummary(total, healthy, pending);
+        var summary = HealthSummary.Of(total, healthy, pending);
 
         Assert.Equal(NotHealthyOf(total, healthy, pending), summary.NotHealthy);
     }

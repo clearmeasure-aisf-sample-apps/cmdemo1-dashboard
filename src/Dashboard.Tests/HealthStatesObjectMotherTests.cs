@@ -73,7 +73,7 @@ public class HealthStatesObjectMotherTests
     {
         var summary = HealthStates.Summary(total, healthy, pending);
 
-        Assert.Equal(new HealthSummary(total, healthy, pending), summary);
+        Assert.Equal(HealthSummary.Of(total, healthy, pending), summary);
         Assert.Equal(total - healthy - pending, summary.NotHealthy);
     }
 
@@ -86,7 +86,7 @@ public class HealthStatesObjectMotherTests
     {
         var pending = HealthStates.Summary(HealthStates.Pending, HealthStates.Pending, HealthStates.Pending);
 
-        Assert.Equal(new HealthSummary(3, 0, 3), pending);
+        Assert.Equal(HealthSummary.Of(3, 0, 3), pending);
         Assert.Equal(SummaryLevel.Pending, pending.Level);
 
         var everything = HealthStates.Summary(HealthStates.Healthy, HealthStates.Unhealthy, HealthStates.Pending, HealthStates.Unreachable, HealthStates.Healthy);

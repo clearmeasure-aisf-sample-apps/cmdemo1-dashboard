@@ -19,7 +19,7 @@ public class HealthSummaryLevelPrecedenceTests
     [InlineData(4, 4, 0, SummaryLevel.AllHealthy)] // nothing left to ask
     public void LevelTakesTheFirstAskThatHolds(int total, int healthy, int pending, SummaryLevel expected)
     {
-        Assert.Equal(expected, new HealthSummary(total, healthy, pending).Level);
+        Assert.Equal(expected, HealthSummary.Of(total, healthy, pending).Level);
     }
 
     [Fact]

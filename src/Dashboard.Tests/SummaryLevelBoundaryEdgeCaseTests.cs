@@ -28,7 +28,7 @@ namespace Dashboard.Tests;
 /// added, and-ed, or-ed and negated as, which is nothing but the numbers under them; what the framework turns a level
 /// into - an <see cref="int" />, a <see cref="TypeCode" />, a word, and a boolean no level except the first says true to;
 /// a level that is nothing at all, which says no word and defaults to the reading of a topology with no endpoint in it;
-/// and the level a summary falls to at the counts no round ever brings that the constructor still takes - where a total of
+/// and the level a summary falls to at the counts no round ever brings that the factory still takes - where a total of
 /// nothing outranks a problem and a pending check, and both of the level's asks are strict - and the counts a round could
 /// never produce refused before they get a level, each naming the argument it cannot hold.
 /// </para>
@@ -414,15 +414,15 @@ public class SummaryLevelBoundaryEdgeCaseTests
 
     // ----- the level a summary falls to at the counts no round brings
 
-    /// <summary>The level a summary falls to at the counts no round ever brings that the constructor still takes, which
+    /// <summary>The level a summary falls to at the counts no round ever brings that the factory still takes, which
     /// is all that is left of the four's boundaries: a total of nothing is read first, and the only total of nothing the
-    /// constructor takes is one with nothing behind it; both asks are strict, so a difference of nothing is no problem
+    /// factory takes is one with nothing behind it; both asks are strict, so a difference of nothing is no problem
     /// and a pending count of nothing is no check still owed; and the ends of <see cref="int" /> stand within the total
     /// the round counted. The counts a round could never produce - a total of less than nothing, a difference that would
     /// go negative, a part overrunning the total - are refused before they get a level: see
     /// <see cref="TheLevelIsRefusedBeforeItFallsWhenTheCountsCouldNeverHaveCounted" />.</summary>
     [Theory]
-    // The only empty topology the constructor takes is one with nothing behind it.
+    // The only empty topology the factory takes is one with nothing behind it.
     [InlineData(0, 0, 0, SummaryLevel.Empty)]
     // Both asks are strict: a difference of nothing is no problem, and no pending count is no check owed.
     [InlineData(5, 5, 0, SummaryLevel.AllHealthy)]
@@ -438,14 +438,14 @@ public class SummaryLevelBoundaryEdgeCaseTests
         int pending,
         SummaryLevel expected)
     {
-        Assert.Equal(expected, new HealthSummary(total, healthy, pending).Level);
+        Assert.Equal(expected, HealthSummary.Of(total, healthy, pending).Level);
     }
 
     /// <summary>The counts a round could never produce are refused before they get a level, and the refusal names the
     /// argument that is not a count a round could have counted out: a total of nothing cannot carry a companion of any
     /// kind, a total of less than nothing is no total at all, a difference that would go negative is no difference, and
     /// the ends of <see cref="int" /> whose healthy or pending count overruns the total are refused the same way. The
-    /// exception is the out-of-range one and nothing else, and its parameter name is the argument the constructor
+    /// exception is the out-of-range one and nothing else, and its parameter name is the argument the factory
     /// cannot hold.</summary>
     [Theory]
     // A total of nothing cannot carry a companion of any kind.
@@ -469,15 +469,15 @@ public class SummaryLevelBoundaryEdgeCaseTests
         int pending,
         string paramName)
     {
-        var fault = Assert.Throws<ArgumentOutOfRangeException>(() => new HealthSummary(total, healthy, pending));
+        var fault = Assert.Throws<ArgumentOutOfRangeException>(() => HealthSummary.Of(total, healthy, pending));
 
         Assert.Equal(paramName, fault.ParamName);
     }
 
     /// <summary>However the three counts stand - as long as they are counts a round could have counted out, swept over
     /// the ends of <see cref="int" /> and the numbers about them - the level that falls out of them is one of the four:
-    /// no counts that pass the constructor land outside the vocabulary, and every one of the four is reached. The
-    /// counts that do not pass the constructor are refused before they get a level: see
+    /// no counts that pass the factory land outside the vocabulary, and every one of the four is reached. The
+    /// counts that do not pass the factory are refused before they get a level: see
     /// <see cref="TheLevelIsRefusedBeforeItFallsWhenTheCountsCouldNeverHaveCounted" />.</summary>
     [Fact]
     public void EveryThreeCountsFallOnOneOfTheFourLevels()
@@ -502,7 +502,7 @@ public class SummaryLevelBoundaryEdgeCaseTests
                         continue;
                     }
 
-                    var level = new HealthSummary(total, healthy, pending).Level;
+                    var level = HealthSummary.Of(total, healthy, pending).Level;
 
                     Assert.Contains(level, four);
                     seen.Add(level);

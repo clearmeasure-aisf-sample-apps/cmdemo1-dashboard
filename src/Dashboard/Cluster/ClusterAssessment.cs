@@ -339,7 +339,7 @@ public sealed record ClusterAssessment(ClusterState State, string Label, string 
             problems.Add("The status file lists no node");
         }
 
-        problems.AddRange(status.Nodes.Where(node => !node.Ready).Select(node => $"{ClusterText.NodeIn(node.Name)} is not ready"));
+        problems.AddRange(status.Nodes.Where(node => !node.Ready).Select(node => $"{ClusterText.NodeIn(node.Name)} is {ClusterText.NotReady}"));
         problems.AddRange(status.Nodes
             .Where(node => node.Ready && node.Pressures.Count > 0)
             .Select(node => $"{ClusterText.NodeIn(node.Name)}: {ClusterText.Pressures(node.Pressures)}"));
@@ -355,8 +355,7 @@ public sealed record ClusterAssessment(ClusterState State, string Label, string 
     public static string PodProblem(ClusterPod pod, string space, DateTimeOffset asOf)
     {
         ArgumentNullException.ThrowIfNull(pod);
-        var words = ClusterText.PodWords(pod, PodState.Unhealthy, asOf);
-        var text = $"{ClusterText.PodIn(pod, space)}: {(new PodPhase(pod.Phase).Is(PodPhaseKind.Running) && pod.Reason is null ? "not ready" : words)}";
+        var text = $"{ClusterText.PodIn(pod, space)}: {ClusterText.UnhealthyWords(pod, asOf)}";
         return pod.Restarts > 0 ? $"{text}, {ClusterText.Restarts(pod.Restarts)}" : text;
     }
 

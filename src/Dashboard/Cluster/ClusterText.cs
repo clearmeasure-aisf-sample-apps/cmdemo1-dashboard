@@ -353,6 +353,22 @@ public static class ClusterText
         };
     }
 
+    /// <summary>The words a running pod with no reason is said in, in a problem or an event: <c>not ready</c>.</summary>
+    internal const string NotReady = "not ready";
+
+    /// <summary>
+    /// What an unhealthy pod is said in, in a problem of the cluster card or an event: <see cref="NotReady"/> for a
+    /// running pod that names no reason, its <see cref="PodWords"/> as an unhealthy pod otherwise
+    /// (<c>CrashLoopBackOff</c>, <c>Pending for 12 min</c>, <c>Failed</c>).
+    /// </summary>
+    public static string UnhealthyWords(ClusterPod pod, DateTimeOffset asOf)
+    {
+        ArgumentNullException.ThrowIfNull(pod);
+        return new PodPhase(pod.Phase).Is(PodPhaseKind.Running) && pod.Reason is null
+            ? NotReady
+            : PodWords(pod, PodState.Unhealthy, asOf);
+    }
+
     /// <summary>
     /// The state of a pod's badge: healthy when ready, checking while starting, unhealthy otherwise - and neutral
     /// for a finished job, which is no problem.

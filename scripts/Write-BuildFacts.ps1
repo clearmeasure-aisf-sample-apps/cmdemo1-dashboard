@@ -204,34 +204,11 @@ function Get-Integer {
     return [int]::Parse($Text, [System.Globalization.CultureInfo]::InvariantCulture)
 }
 
-# The recursive scan both report readers share: $null when the directory does not exist or holds no file of
-# -Filter, otherwise the files sorted by FullName, so the same directory reads the same way on every machine.
-function Get-ReportFiles {
-    param([string]$Directory, [string]$Filter)
-
-    if (-not (Test-Path -LiteralPath $Directory -PathType Container)) { return $null }
-    $files = @(Get-ChildItem -LiteralPath $Directory -Recurse -File -Filter $Filter | Sort-Object -Property FullName)
-    if ($files.Count -eq 0) { return $null }
-    return $files
-}
-
-# The parse-fold over a scan: load each file with Read-XmlFile and let -Fold, the reader's scriptblock, decide
-# what the document adds to the running -Totals. The reader's XML-specific fold code lives in the callback,
-# not here.
-function ForEach-XmlReportFile {
-    param($Files, [object]$Totals, [scriptblock]$Fold)
-
-    foreach ($file in $Files) {
-        & $Fold -File $file -Document (Read-XmlFile -Path $file.FullName) -Totals $Totals
-    }
-}
-
-# The generic scan-parse-fold: read every -Filter file under -Directory (sorted by FullName, as Get-ReportFiles
-# does), parse each with -Parser, and fold the non-null results into one accumulator with -Merger. -Parser takes a
-# [System.IO.FileInfo] and returns an object or $null (a $null is skipped); -Merger takes -Accumulator and -Item
-# and folds one parsed result into the accumulator in place. $null when -Directory does not exist or holds no
-# matching file; otherwise the accumulator. The XML readers keep their own scan-fold (ForEach-XmlReportFile) for
-# now; this is the shared shape a new reader reuses instead of re-scanning and re-folding by hand.
+# The shared scan-parse-fold: read every -Filter file under -Directory (sorted by FullName), parse each with
+# -Parser, and fold the non-null results into one accumulator with -Merger. -Parser takes a [System.IO.FileInfo]
+# and returns an object or $null (a $null is skipped); -Merger takes -Accumulator and -Item and folds one parsed
+# result into the accumulator in place. $null when -Directory does not exist or holds no matching file; otherwise
+# the accumulator.
 function Read-FilesInDirectory {
     param(
         [string]$Directory,
@@ -309,7 +286,7 @@ function Get-CodeFact {
 }
 
 function Read-TestResultFile {
-    param([System.IO.FileInfo]$File, $Document)
+    param([System.IO.FileInfo]$File, [System.Xml.XmlDocument]$Document)
 
     $run = "/*[local-name()='TestRun']"
     $counters = $Document.SelectSingleNode("$run/*[local-name()='ResultSummary']/*[local-name()='Counters']")

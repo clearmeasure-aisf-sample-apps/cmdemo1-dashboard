@@ -56,7 +56,9 @@ public static class RuntimePayloadBuilder
     // separate names. Three labels the vocabulary might have needed are not literals of this file at all: "Degraded"
     // is owned by HealthDetailText.DegradedWord and comes from the detailed health check's own words
     // (HealthDetailText.Label), "Not known" is owned by HealthDetailText (#2055) just like "Degraded" (#2430),
-    // and "Available" from Resource Health (ResourceHealthText.Label), each named in its own file. The lowercase words of a region mark (Region) and the state words at the JSON
+    // and "Available" from Resource Health (ResourceHealthText.Label), each named in its own file. The facts of a
+    // tile's last check say the same silence, owned by ProbeDefaults.NoAnswer (#2455), beside the timeout form
+    // ProbeDefaults.NoAnswerWithin. The lowercase words of a region mark (Region) and the state words at the JSON
     // boundary (RuntimeStateWords) are other vocabularies still, deliberately kept apart. The check-mark words a
 // detailed health check's entry carries (MarkOf) now live on RuntimeStateWords too, beside the tile, edge and region
 // words.
@@ -1012,7 +1014,7 @@ public static class RuntimePayloadBuilder
         var facts = last switch
         {
             null => "not checked yet",
-            { StatusCode: null } => "no answer",
+            { StatusCode: null } => ProbeDefaults.NoAnswer,
             _ => HistoryText.ResultFacts(last, PartSeparator),
         };
         var title = new List<string> { $"{node.Name}: {HealthClassifier.Label(target.State)}", target.Url.AbsoluteUri };

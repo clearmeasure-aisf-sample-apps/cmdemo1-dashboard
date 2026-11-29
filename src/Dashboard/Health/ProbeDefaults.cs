@@ -5,8 +5,8 @@ namespace Dashboard.Health;
 /// <summary>
 /// The defaults every probe of the dashboard shares: a node's check (<see cref="NodeProber" />), the pinned versions
 /// (<see cref="PinnedVersionsReader" />) and the cluster reading (<see cref="Cluster.ClusterReader" />) all wait as long,
-/// all say the same words when that wait ends with no answer (<see cref="NoAnswerWithin" />) and the same words when
-/// the browser could not read an answer at all (<see cref="NotReadable" />).
+/// all say the same words when that wait ends with nothing (<see cref="NoAnswer" />, and in its timeout form
+/// <see cref="NoAnswerWithin" />) and the same words when the browser could not read an answer at all (<see cref="NotReadable" />).
 /// </summary>
 internal static class ProbeDefaults
 {
@@ -16,6 +16,14 @@ internal static class ProbeDefaults
     /// card and the cluster card describing the same failure in the same words.
     /// </summary>
     public const string NotReadable = "the browser could not read an answer (network or CORS)";
+
+    /// <summary>
+    /// The words a probe reports when the wait ends with nothing: <c>no answer</c>. Every place that names the silence
+    /// of a probe reads them here, so a container-app tile, a web-app tile and the timeout clause
+    /// (<see cref="NoAnswerWithin" />) describe the same silence in the same words.
+    /// </summary>
+    public const string NoAnswer = "no answer";
+
     /// <summary>
     /// The shared probe wait in its whole-second form: ten, the number <see cref="DefaultTimeout" /> is made of. A
     /// caller that cannot hold a <see cref="TimeSpan" /> reads the wait here - the words that say it
@@ -32,5 +40,5 @@ internal static class ProbeDefaults
     /// The timeout reads in whole seconds, rounded (2.5 s reads "3 s"), formatted in the invariant culture.
     /// </summary>
     public static string NoAnswerWithin(TimeSpan timeout) =>
-        string.Create(CultureInfo.InvariantCulture, $"no answer within {timeout.TotalSeconds:0} {TimeText.SecondsUnit}");
+        string.Create(CultureInfo.InvariantCulture, $"{NoAnswer} within {timeout.TotalSeconds:0} {TimeText.SecondsUnit}");
 }

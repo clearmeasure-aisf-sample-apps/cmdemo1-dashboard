@@ -19,30 +19,30 @@ public class HealthSummaryNotHealthyOfTests
         Assert.Equal(expected, HealthSummary.Of(total, healthy, pending).NotHealthy);
 
     /// <summary>The rule is the plain subtraction: the arithmetic of <c>HealthSummary.NotHealthy</c> is pinned
-    /// against <c>total - healthy - pending</c> itself, so no other formula can sneak in.</summary>
+    /// against the hand-computed remainder of the same counts, so no other formula can sneak in.</summary>
     [Theory]
-    [InlineData(5, 2, 1)]
-    [InlineData(0, 0, 0)]
-    [InlineData(1, 0, 0)]
-    [InlineData(100, 30, 10)]
-    public void TheNotHealthyRuleIsThePlainSubtraction(int total, int healthy, int pending) =>
-        Assert.Equal(total - healthy - pending, HealthSummary.Of(total, healthy, pending).NotHealthy);
+    [InlineData(5, 2, 1, 2)]
+    [InlineData(0, 0, 0, 0)]
+    [InlineData(1, 0, 0, 1)]
+    [InlineData(100, 30, 10, 60)]
+    public void TheNotHealthyRuleIsThePlainSubtraction(int total, int healthy, int pending, int expected) =>
+        Assert.Equal(expected, HealthSummary.Of(total, healthy, pending).NotHealthy);
 
     /// <summary>The property is the rule: for the same counts, <c>HealthSummary.Of(t, h, p).NotHealthy</c>
     /// equals <c>t - h - p</c>, so the badge's level and the count it weighs cannot drift.</summary>
     [Theory]
-    [InlineData(5, 2, 1)]
-    [InlineData(0, 0, 0)]
-    [InlineData(1, 0, 0)]
-    [InlineData(7, 7, 0)]
-    [InlineData(3, 1, 1)]
-    [InlineData(10, 3, 1)]
-    [InlineData(100, 30, 10)]
-    public void TheNotHealthyPropertyMatchesTheSubtractionForTheSameCounts(int total, int healthy, int pending)
+    [InlineData(5, 2, 1, 2)]
+    [InlineData(0, 0, 0, 0)]
+    [InlineData(1, 0, 0, 1)]
+    [InlineData(7, 7, 0, 0)]
+    [InlineData(3, 1, 1, 1)]
+    [InlineData(10, 3, 1, 6)]
+    [InlineData(100, 30, 10, 60)]
+    public void TheNotHealthyPropertyMatchesTheSubtractionForTheSameCounts(int total, int healthy, int pending, int expected)
     {
         var summary = HealthSummary.Of(total, healthy, pending);
 
-        Assert.Equal(total - healthy - pending, summary.NotHealthy);
+        Assert.Equal(expected, summary.NotHealthy);
     }
 
     /// <summary>The Problems sentence the header prints starts with the very count the rule owns, followed by

@@ -91,7 +91,9 @@ public class ContainerAppTargetEdgeCaseTests
     [InlineData(ProbeKind.Liveness, "", "")]
     public void EveryProbeAsksTheEffectivePathWhichProbeItIs(ProbeKind kind, string healthPath, string asked)
     {
-        Assert.Equal(asked, new ContainerAppTarget(App, healthPath).PathFor(kind));
+        // The target no longer takes a probe kind: whichever kind the round ran, the path it asks is the effective path.
+        Assert.True(kind is ProbeKind.Health or ProbeKind.Liveness);
+        Assert.Equal(asked, new ContainerAppTarget(App, healthPath).PathFor());
     }
 
     /// <summary>
@@ -108,7 +110,9 @@ public class ContainerAppTargetEdgeCaseTests
     [InlineData(ProbeKind.Liveness, "", false)]
     public void TheAnswerReadsAsAHealthCheckWhileThePathItStandsOnIsNotEmpty(ProbeKind kind, string healthPath, bool reads)
     {
-        Assert.Equal(reads, new ContainerAppTarget(App, healthPath).ReadsHealth(kind));
+        // The target no longer takes a probe kind: the reading is the same whichever kind the round ran.
+        Assert.True(kind is ProbeKind.Health or ProbeKind.Liveness);
+        Assert.Equal(reads, new ContainerAppTarget(App, healthPath).ReadsHealth());
     }
 
     // ----- the record itself
@@ -196,7 +200,7 @@ public class ContainerAppTargetEdgeCaseTests
 
         var emptied = target with { HealthPath = "" };
         Assert.Equal("", emptied.EffectiveHealthPath);
-        Assert.False(emptied.ReadsHealth(ProbeKind.Health));
+        Assert.False(emptied.ReadsHealth());
     }
 
     /// <summary>The two parts read out of the target in the order they stand in it - the unnamed and the empty
@@ -240,11 +244,13 @@ public class ContainerAppTargetEdgeCaseTests
     [InlineData(ProbeKind.Liveness)]
     public void TheUnnamedTargetAsksTheDefaultPathAndReadsItsHealth(ProbeKind kind)
     {
+        // The target no longer takes a probe kind: the default path and the reading are the same for every kind.
+        Assert.True(kind is ProbeKind.Health or ProbeKind.Liveness);
         var unnamed = new ContainerAppTarget(App);
 
         Assert.Equal(ContainerAppTarget.DefaultHealthPath, unnamed.EffectiveHealthPath);
-        Assert.Equal(ContainerAppTarget.DefaultHealthPath, unnamed.PathFor(kind));
-        Assert.True(unnamed.ReadsHealth(kind));
+        Assert.Equal(ContainerAppTarget.DefaultHealthPath, unnamed.PathFor());
+        Assert.True(unnamed.ReadsHealth());
     }
 
     /// <summary>
@@ -261,13 +267,13 @@ public class ContainerAppTargetEdgeCaseTests
         var unnamed = new ContainerAppTarget(demo);
 
         Assert.Equal("/health", named.EffectiveHealthPath);
-        Assert.Equal("/health", named.PathFor(ProbeKind.Health));
-        Assert.Equal("/health", named.PathFor(ProbeKind.Liveness));
-        Assert.True(named.ReadsHealth(ProbeKind.Health));
-        Assert.True(named.ReadsHealth(ProbeKind.Liveness));
+        Assert.Equal("/health", named.PathFor());
+        Assert.Equal(named.EffectiveHealthPath, named.PathFor());
+        Assert.True(named.ReadsHealth());
         Assert.Equal(ContainerAppTarget.DefaultHealthPath, unnamed.EffectiveHealthPath);
-        Assert.Equal(ContainerAppTarget.DefaultHealthPath, unnamed.PathFor(ProbeKind.Health));
-        Assert.True(unnamed.ReadsHealth(ProbeKind.Liveness));
+        Assert.Equal(ContainerAppTarget.DefaultHealthPath, unnamed.PathFor());
+        Assert.Equal(unnamed.EffectiveHealthPath, unnamed.PathFor());
+        Assert.True(unnamed.ReadsHealth());
 
         Assert.Equal(
             "ContainerAppTarget { Url = https://ca-demo.example.io/, HealthPath = /health, EffectiveHealthPath = /health }",

@@ -19,8 +19,8 @@ public class RuntimePayloadHelperTests
         var target = RuntimeContainerAppTiles.ContainerTarget(Node());
 
         Assert.Equal(new ContainerAppTarget(AppUri, "/health"), target);
-        Assert.Equal("/health", target!.PathFor(ProbeKind.Health));
-        Assert.Equal("/health", target.PathFor(ProbeKind.Liveness));
+        Assert.Equal("/health", target!.PathFor());
+        Assert.True(target.ReadsHealth());
     }
 
     [Fact]
@@ -31,7 +31,7 @@ public class RuntimePayloadHelperTests
         Assert.Equal(new ContainerAppTarget(AppUri), target);
         Assert.Null(target!.HealthPath);
         Assert.Equal("/_healthcheck", target.EffectiveHealthPath);
-        Assert.True(target.ReadsHealth(ProbeKind.Health));
+        Assert.True(target.ReadsHealth());
     }
 
     [Fact]

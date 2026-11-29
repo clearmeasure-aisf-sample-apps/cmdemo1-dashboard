@@ -49,8 +49,8 @@ public class HealthPathsOwnerTests
 
         Assert.Equal(HealthPaths.DefaultHealthPath, deployable.PathFor(ProbeKind.Health));
         Assert.Equal(HealthPaths.DefaultHealthPath, target.EffectiveHealthPath);
-        Assert.Equal(HealthPaths.DefaultHealthPath, target.PathFor(ProbeKind.Health));
-        Assert.Equal(HealthPaths.DefaultHealthPath, target.PathFor(ProbeKind.Liveness));
+        Assert.Equal(HealthPaths.DefaultHealthPath, target.PathFor());
+        Assert.True(target.ReadsHealth());
     }
 
     /// <summary>The name a deployable gets when the topology names none is the record's own constant, the word the

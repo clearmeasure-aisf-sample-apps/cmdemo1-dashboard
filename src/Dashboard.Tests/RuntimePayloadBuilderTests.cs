@@ -561,7 +561,7 @@ public class RuntimePayloadBuilderTests
             "cax_1");
 
         Assert.Equal(new ContainerAppTarget(app.Url!), asked);
-        Assert.Equal("/_healthcheck", asked!.PathFor(ProbeKind.Health));
+        Assert.Equal("/_healthcheck", asked!.PathFor());
         Assert.Equal([("ca-ai-factory.happyisland-1.southcentralus.azurecontainerapps.io", "muted")], LinesOf(tile));
     }
 

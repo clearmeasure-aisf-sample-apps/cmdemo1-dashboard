@@ -85,11 +85,11 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
         new(HealthState.Unreachable, StatusCode: null, LatencyMs: null, checkedAt, Detail: detail);
 
     /// <summary>Asks a container app at its health path, choosing the opaque-only (<see cref="ProbeOpaqueOnly"/>) or readable-then-opaque (<see cref="ProbeReadableThenOpaque"/>) strategy by <paramref name="mode"/>.</summary>
-    public async Task<ContainerAppAnswer> ProbeContainerAppAsync(ContainerAppTarget target, ProbeKind probe, ContainerAppAskMode mode, CancellationToken cancellationToken)
+    public async Task<ContainerAppAnswer> ProbeContainerAppAsync(ContainerAppTarget target, ContainerAppAskMode mode, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(target);
-        var path = target.PathFor(probe);
-        var ask = new ContainerAppAsk(path, target.ReadsHealth(probe), ProbeUrl.Combine(target.Url, path), time.GetUtcNow());
+        var path = target.PathFor();
+        var ask = new ContainerAppAsk(path, target.ReadsHealth(), ProbeUrl.Combine(target.Url, path), time.GetUtcNow());
         var started = time.GetTimestamp();
 
         // The opaque mode asks without reading at once; the readable mode asks reading first, and its not-readable

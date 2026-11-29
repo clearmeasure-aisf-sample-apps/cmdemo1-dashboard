@@ -256,7 +256,7 @@ public sealed class DashboardMonitor
             where deployable.Info.PinUrl is not null
             select ReadPinAsync(environment, deployable, cancellationToken);
         var started = _time.GetUtcNow();
-        var containerApps = _watched.Where(app => app.IsDue(started)).Select(app => ProbeContainerAppAsync(app, probe, started, cancellationToken)).ToList();
+        var containerApps = _watched.Where(app => app.IsDue(started)).Select(app => ProbeContainerAppAsync(app, started, cancellationToken)).ToList();
         // The six system-file readings, fanned out in one order-independent set:
         //   delivery facts, work items, cost: one guard each — their address is named, and a failed read keeps the
         //   last good one; resource health: read only while a box of the runtime view asks for it; deployments:
@@ -394,10 +394,10 @@ public sealed class DashboardMonitor
     }
 
     /// <summary>One probe of a container app the runtime view shows; its result is shown as it arrives.</summary>
-    private async Task ProbeContainerAppAsync(ContainerAppProbe app, ProbeKind probe, DateTimeOffset now, CancellationToken cancellationToken)
+    private async Task ProbeContainerAppAsync(ContainerAppProbe app, DateTimeOffset now, CancellationToken cancellationToken)
     {
         app.Start(now);
-        app.Record(await _prober.ProbeContainerAppAsync(app.Target, probe, app.AskMode, cancellationToken));
+        app.Record(await _prober.ProbeContainerAppAsync(app.Target, app.AskMode, cancellationToken));
         RaiseChanged();
     }
 

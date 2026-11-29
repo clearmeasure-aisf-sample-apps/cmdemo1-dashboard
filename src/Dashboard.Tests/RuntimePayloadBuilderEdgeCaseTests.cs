@@ -1,4 +1,5 @@
 using System.Net;
+using System.Reflection;
 
 namespace Dashboard.Tests;
 
@@ -49,7 +50,10 @@ public sealed class RuntimePayloadBuilderEdgeCaseTests
     public void ALineHoldsEightMarksAndADescriptionThirtySixCharacters()
     {
         Assert.Equal(8, RuntimePayloadBuilder.MostMarks);
-        Assert.Equal(36, RuntimePayloadBuilder.DescriptionLength);
+        // DescriptionLength is public on RuntimeDependencyTiles, an internal class: the app declares no InternalsVisibleTo, so it is read by reflection.
+        var length = typeof(RuntimePayloadBuilder).Assembly.GetType("Dashboard.Runtime.RuntimeDependencyTiles")!
+            .GetField("DescriptionLength", BindingFlags.Public | BindingFlags.Static)!.GetValue(null)!;
+        Assert.Equal(36, length);
     }
 
     // ---------------------------------------------------------------- MarkOf

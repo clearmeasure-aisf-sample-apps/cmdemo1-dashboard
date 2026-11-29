@@ -70,8 +70,15 @@ public static class NodeProberMother
     /// <summary>A <see cref="NodeProber" /> on the given handler and the given time provider.</summary>
     internal static NodeProber Prober(StubHandler handler, SignallingTimeProvider time) => new(new HttpClient(handler), time);
 
+    /// <summary>The option Blazor's browser HTTP handler passes to <c>fetch</c>.</summary>
+    internal static object? FetchOption(HttpRequestMessage request, string name) =>
+        request.Options.TryGetValue(new HttpRequestOptionsKey<IDictionary<string, object>>("WebAssemblyFetchOptions"), out var options)
+        && options.TryGetValue(name, out var value)
+            ? value
+            : null;
+
     /// <summary>True for a request the browser makes without reading the answer (fetch mode no-cors).</summary>
-    internal static bool NoCors(HttpRequestMessage request) => Equals(NodeProberTests.FetchOption(request, "mode"), "no-cors");
+    internal static bool NoCors(HttpRequestMessage request) => Equals(FetchOption(request, "mode"), "no-cors");
 
     /// <summary>True for the version endpoint of a probe request: the <c>/_version</c> absolute path.</summary>
     public static bool IsVersion(HttpRequestMessage request) => request.RequestUri!.AbsolutePath == "/_version";

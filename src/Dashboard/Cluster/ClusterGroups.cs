@@ -162,6 +162,8 @@ public sealed record ClusterGroups(IReadOnlyList<NamespaceGroup> Environments, I
 }
 
 /// <summary>The sums of the cluster card.</summary>
+/// <param name="NodesReady">The nodes that are ready.</param>
+/// <param name="Nodes">The nodes.</param>
 /// <param name="PodsReady">The pods that are ready.</param>
 /// <param name="Pods">The pods that count: every pod but the finished ones.</param>
 /// <param name="PodsFinished">The finished jobs.</param>
@@ -169,6 +171,7 @@ public sealed record ClusterGroups(IReadOnlyList<NamespaceGroup> Environments, I
 /// <param name="Memory">Bytes over all nodes.</param>
 /// <param name="PodsOnNodes">The pods the nodes run, as the nodes count them.</param>
 /// <param name="PodCapacity">How many the nodes can take.</param>
+/// <param name="Restarts">The restarts the pods carry.</param>
 public sealed record ClusterTotals(
     int NodesReady,
     int Nodes,
@@ -181,6 +184,7 @@ public sealed record ClusterTotals(
     int? PodCapacity,
     int Restarts)
 {
+
     /// <param name="asOf">The moment the facts are of (<see cref="ClusterStatus.AsOf"/>).</param>
     public static ClusterTotals Of(ClusterStatus status, DateTimeOffset asOf)
     {

@@ -61,8 +61,9 @@ public static class VitalsText
     /// <summary>The CPU percent below which the tile keeps one decimal: <see cref="Cpu" /> says <c>3.2 %</c> not <c>3 %</c>.</summary>
     private const double OneDecimalBelow = 10;
 
-    /// <summary>The megabytes in one gigabyte: <see cref="Memory" /> switches from MB to GB at this point and divides by it.</summary>
-    private const double MegabytesPerGigabyte = 1024;
+    /// <summary>The megabytes in one gigabyte: <see cref="Memory" /> switches from MB to GB at this point and divides by it.
+    /// Reads the one <see cref="BinaryUnits.Step" /> the whole dashboard stands on.</summary>
+    private const double MegabytesPerGigabyte = BinaryUnits.Step;
 
     /// <summary>The digits the tile keeps for the one decimal it says below <see cref="OneDecimalBelow" />: <see cref="OneDecimalFormat" /> keeps the same count.</summary>
     private const int OneDecimalDigits = 1;

@@ -111,6 +111,14 @@ public static class HourlyCheckText
     /// </summary>
     public static readonly TimeSpan Recent = TimeSpan.FromHours(2);
 
+    /// <summary>
+    /// The one separator between the parts of a runtime box's lines: <c>HTTP 200 · 85 ms</c>,
+    /// <c>24 h: 23 of 24 · 7 d: 160 of 168</c>, <c>1 degraded · 2 available</c>. Internal so
+    /// <see cref="ContainerAppAnswer" /> and <see cref="ResourceHealthText" /> read the same value
+    /// instead of keeping their own copy.
+    /// </summary>
+    internal const string PartSeparator = " · ";
+
     /// <summary>The words of a box without a result of the last two hours.</summary>
     public const string NoRecentCheck = "no recent hourly check";
 
@@ -200,7 +208,7 @@ public static class HourlyCheckText
         public static readonly CompositeFormat WindowCount = CompositeFormat.Parse("{0}: {1}");
 
         /// <summary>The separator between the counted windows: <c>24 h: 23 of 24 · 7 d: 160 of 168</c>.</summary>
-        public const string PartSeparator = " · ";
+        public const string PartSeparator = HourlyCheckText.PartSeparator;
     }
 
     /// <summary>

@@ -90,7 +90,7 @@ public sealed record ContainerAppAnswer(
     string? Detail = null,
     bool HealthyPayload = false)
 {
-    private const string PartSeparator = " · ";
+    private const string PartSeparator = HourlyCheckText.PartSeparator;
 
     private const string AnsweredWord = "answered";
 

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 
 namespace Dashboard.Health;
 
@@ -66,4 +67,11 @@ internal static class ProbeDefaults
         var clause = NoAnswerWithin(timeout);
         return $"{char.ToUpperInvariant(clause[0])}{clause[1..]}.";
     }
+
+    /// <summary>
+    /// The sentence the runtime reader says when the architecture's repository did not answer in time:
+    /// <paramref name="address"/> did not answer in time. The runtime reader reads this here rather than
+    /// typing the words inline, so the reader and the holder say the same silence.
+    /// </summary>
+    public static string DidNotAnswerInTime(Uri address) => $"{address} did not answer in time.";
 }

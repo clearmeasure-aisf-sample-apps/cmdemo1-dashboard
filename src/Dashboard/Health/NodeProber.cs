@@ -24,7 +24,7 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
 
         var started = time.GetTimestamp();
         var outcome = await SendAsync(
-            ProbeUrl.Combine(target.BaseAddress, target.ProbePath),
+            target.ProbePath.AddressOf(target.BaseAddress),
             new ProbeTransport.ProbeSendOptions(HttpCompletionOption.ResponseHeadersRead,
                 OnLinkedToken: linkedToken => deferredVersion.Start(linkedToken)),
             caller: cancellationToken);
@@ -179,12 +179,12 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     /// <see cref="CancellationToken.ThrowIfCancellationRequested" /> after the version await. Nothing is sent when
     /// <paramref name="versionPath" /> is null.
     /// </summary>
-    private async Task<string?> StartVersionRead(Uri baseAddress, string? versionPath, CancellationToken linkedToken)
+    private async Task<string?> StartVersionRead(Uri baseAddress, NodePath? versionPath, CancellationToken linkedToken)
     {
         if (versionPath is null)
             return null;
 
-        return (await ReadOnLinkedToken(ProbeUrl.Combine(baseAddress, versionPath), NodeReads.VersionRead, linkedToken))?.Value;
+        return (await ReadOnLinkedToken(versionPath.AddressOf(baseAddress), NodeReads.VersionRead, linkedToken))?.Value;
     }
 
     /// <summary>A one-shot deferred task: the factory runs at most once, and the produced task is readable after <see cref="Start" />.</summary>
@@ -254,8 +254,8 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     /// the endpoint, or one that does not answer in time, has no numbers, and that is no failure. Status-gated like the
     /// other report reads: only a 2xx answer is read.
     /// </summary>
-    public Task<TelemetrySnapshot?> ReadTelemetryAsync(Uri baseAddress, string telemetryPath, CancellationToken cancellationToken) =>
-        ReadAsync(ProbeUrl.Combine(baseAddress, telemetryPath), NodeReads.TelemetryRead, cancellationToken);
+    public Task<TelemetrySnapshot?> ReadTelemetryAsync(Uri baseAddress, NodePath telemetryPath, CancellationToken cancellationToken) =>
+        ReadAsync(telemetryPath.AddressOf(baseAddress), NodeReads.TelemetryRead, cancellationToken);
 
     /// <summary>
     /// The entries of a node's detailed health check (<see cref="HealthDetail"/>). A courtesy like the telemetry: no
@@ -263,29 +263,31 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     /// (<see cref="OptionalRead.AnyStatus{T}"/>), unlike the status-gated report reads: a failing health check answers
     /// 503 with the same JSON, and that answer is the one worth reading.
     /// </summary>
-    public Task<HealthDetail?> ReadHealthDetailAsync(Uri baseAddress, string detailPath, CancellationToken cancellationToken) =>
-        ReadAsync(ProbeUrl.Combine(baseAddress, detailPath), NodeReads.HealthDetailRead, cancellationToken);
+    public Task<HealthDetail?> ReadHealthDetailAsync(Uri baseAddress, NodePath detailPath, CancellationToken cancellationToken) =>
+        ReadAsync(detailPath.AddressOf(baseAddress), NodeReads.HealthDetailRead, cancellationToken);
 
     /// <summary>
     /// The build a node runs (<see cref="BuildInfo"/>), from its build endpoint. A courtesy like the telemetry: no
     /// answer, another status or anything but the expected JSON is no build facts.
     /// </summary>
-    public Task<BuildInfo?> ReadBuildAsync(Uri baseAddress, string buildPath, CancellationToken cancellationToken) =>
-        ReadAsync(ProbeUrl.Combine(baseAddress, buildPath), NodeReads.BuildRead, cancellationToken);
+    public Task<BuildInfo?> ReadBuildAsync(Uri baseAddress, NodePath buildPath, CancellationToken cancellationToken) =>
+        ReadAsync(buildPath.AddressOf(baseAddress), NodeReads.BuildRead, cancellationToken);
 
     /// <summary>
     /// The build of the dashboard itself (<see cref="BuildInfo"/>): a file of the site the page is served from,
-    /// resolved from <paramref name="pageAddress"/> through <see cref="ProbeUrl.ResolveRelative"/> (the path is
+    /// resolved from <paramref name="pageAddress"/> through <see cref="NodePath.SiteAddressOf"/> (the path is
     /// taken from the site's root, as <c>topology.json</c> is, whatever it starts with; a path that names another
     /// site is no address, and nothing is read). The page's address is written here, not read from the client, so
     /// the client answers the resolved address like any other. A courtesy like a node's build: no file, or anything
     /// but the expected JSON, is no build facts.
     /// </summary>
-    public Task<BuildInfo?> ReadOwnBuildAsync(Uri pageAddress, string buildPath, CancellationToken cancellationToken)
+    public Task<BuildInfo?> ReadOwnBuildAsync(Uri pageAddress, NodePath buildPath, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(pageAddress);
-        ArgumentNullException.ThrowIfNull(buildPath);
-        return ReadAsync(ProbeUrl.ResolveRelative(pageAddress, buildPath), NodeReads.BuildRead, cancellationToken);
+        var resolved = buildPath.SiteAddressOf(pageAddress);
+        return resolved is null
+            ? Task.FromResult<BuildInfo?>(null)
+            : ReadAsync(resolved, NodeReads.BuildRead, cancellationToken);
     }
 
     /// <summary>The system's delivery facts (<see cref="DeliveryReport"/>), from the address the topology gives.</summary>
@@ -309,18 +311,14 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
         ReadAsync(address, NodeReads.ResourceHealthRead, cancellationToken);
 
     /// <summary>
-    /// The one read of an optional JSON answer, with the node's timeout: null whenever it cannot be read. No
-    /// <paramref name="address"/> (a relative path that named another site) is nothing to read and sends nothing. An
+    /// The one read of an optional JSON answer, with the node's timeout: null whenever it cannot be read. An
     /// answer the browser read is parsed only when the <paramref name="spec"/>'s status rule
     /// (<see cref="OptionalRead{T}.Reads"/>) accepts its status: 2xx for the status-gated courtesy reads, any status
     /// for the health detail.
     /// </summary>
-    private async Task<T?> ReadAsync<T>(Uri? address, OptionalRead<T> spec, CancellationToken cancellationToken)
+    private async Task<T?> ReadAsync<T>(Uri address, OptionalRead<T> spec, CancellationToken cancellationToken)
         where T : class
     {
-        if (address is null)
-            return null;
-
         var outcome = await SendAsync(address, new ProbeTransport.ProbeSendOptions(HttpCompletionOption.ResponseContentRead), caller: cancellationToken);
 
         return ParseRead(outcome, spec);
@@ -333,12 +331,9 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     /// wait — the one-timeout-at-most invariant) and parses the answer with the same classify-then-parse tail as
     /// <see cref="ReadAsync{T}" />: null whenever it cannot be read.
     /// </summary>
-    private async Task<T?> ReadOnLinkedToken<T>(Uri? address, OptionalRead<T> spec, CancellationToken linkedToken)
+    private async Task<T?> ReadOnLinkedToken<T>(Uri address, OptionalRead<T> spec, CancellationToken linkedToken)
         where T : class
     {
-        if (address is null)
-            return null;
-
         var outcome = await ProbeTransport.GetAsync(http, address, HttpCompletionOption.ResponseContentRead, linkedToken);
 
         return ParseRead(outcome, spec);

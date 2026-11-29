@@ -1,8 +1,8 @@
 namespace Dashboard.Health;
 
-/// <summary>The target one probe asks (its base address, its probe path, and its optional version path), built at the call site to remove the positional Uri/string arguments.</summary>
-public sealed record ProbeTarget(Uri BaseAddress, string ProbePath, string? VersionPath = null)
+/// <summary>The target one probe asks (its base address, its probe path, and its optional version path): the paths are carried as <see cref="NodePath"/>, node-relative paths, so the <see cref="ProbeUrl.Combine(Uri, string)" /> join lives with the path.</summary>
+public sealed record ProbeTarget(Uri BaseAddress, NodePath ProbePath, NodePath? VersionPath = null)
 {
-    /// <summary>The version's address, resolved the way the probe's is; null without a version path.</summary>
-    public Uri? VersionAddress => VersionPath is null ? null : ProbeUrl.Combine(BaseAddress, VersionPath);
+    /// <summary>The version's address, resolved the way the probe's is: <see cref="NodePath.AddressOf(Uri)"/> against the base address; null without a version path.</summary>
+    public Uri? VersionAddress => VersionPath?.AddressOf(BaseAddress);
 }

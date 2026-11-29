@@ -62,8 +62,9 @@ public static class RuntimePayloadBuilder
     /// <summary>How many characters of a health check's own words fit the line of a dependency's tile (<see cref="RuntimeDependencyTiles.Tile"/>).</summary>
     public const int DescriptionLength = 36;
 
-    /// <summary>The mark between the parts of one tile line: the request rate, then ` · p95 40 ms`.</summary>
-    internal const string PartSeparator = " · ";
+    /// <summary>The mark between the parts of one tile line: the request rate, then ` · p95 40 ms`. The value is the one
+    /// <see cref="HourlyCheckText.PartSeparator" /> holds; the name is kept so a tile line reads as a tile line.</summary>
+    internal const string PartSeparator = HourlyCheckText.PartSeparator;
 
     /// <summary>
     /// A monitor target as the payload reads it: its deployable, the target, the serving decision of the deployable,

@@ -337,7 +337,7 @@ public static class WorkItemsText
             pull.State is { } state ? $"{PullLabel(pull)} {state}" : PullLabel(pull)));
     }
 
-    public static bool IsMerged(string? state) => string.Equals(state, "merged", StringComparison.OrdinalIgnoreCase);
+    public static bool IsMerged(string? state) => string.Equals(state, WorkPullRequest.MergedState,StringComparison.OrdinalIgnoreCase);
 
     public static string SessionTitle(int index, int count) =>
         (count == 1 ? "Cursor session" : string.Create(CultureInfo.InvariantCulture, $"Cursor session {index}")) + LinkText.GitHubSuffix;

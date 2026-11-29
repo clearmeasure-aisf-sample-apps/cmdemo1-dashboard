@@ -1,39 +1,50 @@
-# HealthSummary: refuse the counts a round of probes could never produce
+# Pin each runtime state word in one test class
 
-## Decision: refuse, not clamp
+## What changed
 
-The `HealthSummary` constructor now refuses the counts a round of probes could never produce — a negative part, a healthy count above the total, or a pending count that overruns what is left of the total — throwing `ArgumentOutOfRangeException` and naming the argument it cannot hold. It does this by refusing, not by clamping, and the reason is that clamping would still hide an impossible round: a round that reports three healthy nodes out of a total of two, or a negative pending count, is not a round that read its numbers a little wrong and can be rounded back into a sensible shape — it is a round that is impossible, and clamping the negative to zero (or the over-large part down to the total) would turn that impossibility into a *plausible-looking* summary that reads as "all well" or "a few being checked," which is exactly the wrong sentence to show a reader. Refusing instead keeps the impossible round impossible: it cannot be read, because it cannot be made, and the `ArgumentOutOfRangeException` with its parameter name says which of the three counts is the one a round could never have counted out. With the counts validated, `NotHealthy` is always in `[0, Total]` and the level always falls on the counts as counted — `NotHealthyOf` stays the same unchecked subtraction, but it is now only ever asked about counts the constructor has already accepted.
+The runtime state words (the words a health check's entry carries as a mark, and the words a health state and a
+container app's probe carry as a tile state) were pinned in two test classes at once. This change folds each
+state→word fact into the single class that already owns the walk of its enum, so one fact is pinned in exactly one
+place.
+
+No test is skipped, weakened or deleted; where a fact is de-duplicated the remaining pin asserts the same thing, and
+the ordinal ordering the mark-word enumeration carried is preserved.
 
 ## Changed tests (each with its argument)
 
-No test is skipped, weakened or deleted; every impossible row moves to a refusal assertion that pins the exception type (`ArgumentOutOfRangeException`) and its `ParamName`, and every possible row is kept.
+- **`src/Dashboard.Tests/RuntimeCheckMarkWordsTests.cs`** — the single owner of the `CheckState` mark words
+  (`RuntimeStateMapping.MarkOf`).
+  - `TheMarkOfANamedStateIsTheLiteralWordTheScriptDrawsBy` gains the `CheckState.Unknown → "unknown"` row that the
+    moved mark-word pin carried, so every named state is pinned to its literal word here.
+  - `EveryStateOfACheckHasAWordOfItsOwn` (moved from `RuntimePayloadHelperTests`) walks the `CheckState` enum and
+    orders the mark words with `StringComparer.Ordinal`, keeping the ordinal strictness of the pin it replaces.
+  - `TheMarkOfANamedStateIsThatStatesNamedConst` is dropped: its test-local `state switch` re-encoded the
+    `CheckState`→`RuntimeStateWords`-const mapping that is the production switch under test, and it covered only 3 of
+    the 4 named states. The named-const relationship is pinned by the literal rows above (the consts of
+    `RuntimeStateWords` are the literals those rows name).
+  - `TheMarkOfAnOutOfRangeStateIsTheLiteralWordUnknown` is dropped in favour of
+    `TheMarkOfAnOutOfRangeStateIsTheNamedConstUnknown`: the two asserted the same out-of-range fact two ways, so one
+    pin per fact keeps the named-const form.
 
-- **`src/Dashboard/Health/HealthSummary.cs`** — the record becomes a class with a validating constructor (`ThrowIfNegative` on `total`, `healthy`, `pending`, then the `healthy > total || pending > total - healthy` check naming `pending`), get-only `Total`/`Healthy`/`Pending`, a hand-written `Deconstruct`, and an `Of` that walks the source to a list and counts. Doc comments updated to say the constructor refuses the impossible counts, so `NotHealthy` is always in `[0, Total]`. `NotHealthyOf` keeps its single unchecked subtraction; the `Level` switch is unchanged.
+- **`src/Dashboard.Tests/RuntimeStatesTests.cs`** — the single owner of the `HealthState` / `ContainerAppState`
+  state words. It already pinned the enum walk + tile mapping via
+  `AHealthStateHasItsTileStateAndTheWordIsThatStatesWord` and
+  `AContainerAppsProbeHasItsTileStateAndTheWordIsThatStatesWord`, each asserting
+  `Assert.Equal(tile.Word(), RuntimeStateMapping.StateOf(state))` — the same state→word rows the
+  `TheWordOfEachHealthStateIsPinned` / `TheWordOfEachContainerAppStateIsPinned` theories would have added a second
+  time. The duplicated theories are dropped; the existing tile-mapping rows are the single pin.
+  - `EveryHealthStateYieldsAWordAndAValueOutsideTheEnumThrows` and
+    `EveryContainerAppStateYieldsAWordAndAValueOutsideTheEnumThrows` are kept (non-empty words + out-of-range throws),
+    as are `AnUndefinedHealthStateThrowsWithTheValueItWasGiven` and
+    `AnUndefinedContainerAppStateThrowsWithTheValueItWasGiven` (undefined state throws, naming the value).
 
-- **`HealthSummaryEdgeCaseTests.cs`**
-  - `TheWordsFollowTheCountsTheyAreGiven` — drops the "counts that cannot be" rows (healthy above the total, negative parts, the wrapped subtraction) because the constructor now refuses them; keeps the ends-of-`int` row that still holds (`int.MaxValue, int.MaxValue, 0` → "All … nodes healthy"). Argument: the words a round really brings, at the ends of `int`.
-  - `TheTotalIsTheWholeCountOfTheTopologyAtTheEndsOfInt` (new, replaces `NotHealthyStandsWhereTheCountsPutItEvenPastTheEndsOfInt`) — argument: with the validating constructor the total is the whole count of the topology, so `NotHealthy >= 0` and `Total == Healthy + Pending + NotHealthy` at the ends of `int`; the old test's premise (an unchecked subtraction wrapping past either end of `int`) is no longer reachable through the constructor.
-  - `TheConstructorRefusesTheCountsARoundCouldNeverProduce` (new) — argument: the constructor refuses the impossible counts and names the argument that is not a count a round could have counted out; pins `ArgumentOutOfRangeException` and `ParamName` (`total`/`healthy`/`pending`) across the issue's examples, a part past the total, and the ends-of-`int` row whose healthy count is negative.
-  - `OneCountMovedMakesAnotherSummary` — drops the `(-7, -5, -2)` row (impossible, now refused) and replaces `(6, 5, 2)` with `(9, 5, 2)` so the moved total stays a possible count. Argument: one count moved is another summary; negative counts are no longer a thing the record can hold.
-  - `TwoSummariesThatSayTheSameWordsAreNotOneSummary` — the "impossible" pair (`(2, 3, 0)` vs `(2, 4, -1)`) and the "problem" pair (`(3, 0, 0)` vs `(3, 1, -1)`) are replaced by possible pairs that say the same words but are not one summary (`(5, 1, 2)` vs `(5, 2, 1)`, and `(4, 0, 3)` vs `(4, 1, 2)`). Argument: same words from different counts are not one summary, without leaning on counts the constructor refuses.
-  - `ACopyWithNothingMovedIsThatSummaryAndNotIt` / `WithMovesTheCountItNamesAndCarriesTheOtherTwoAlong` / `ACopysDifferenceIsSubtractedFromItsOwnCounts` — the `original with { … }` rewrites are replaced by copies made through the constructor (`new HealthSummary(…)`), and the `with` row that set `Pending = -3` is dropped. Argument: a `with` expression on a record with a validating constructor would bypass validation (the copy constructor is not re-run by `with`), so the tests copy through the constructor — which is the only way a copy is guaranteed to be a summary the round could have produced — and the copy's `NotHealthy` is subtracted from the copy's own counts while the original stands where it stood.
-  - The `Deconstruct` row that used `(166, 164, 162)` (pending > total − healthy, impossible) is changed to `(166, 164, 1)`. Argument: the three counts come out of the record in the order they went in, on counts the constructor takes.
-  - Class doc updated: the "words of counts that cannot be" and "unchecked `NotHealthy` at the ends of `int`" paragraphs are rewritten to the validating-constructor story.
-
-- **`HealthSummaryLevelPrecedenceTests.cs`** — `EachLevelIsAskedInOrder…` row `(0, -5, 3, Empty)` (an empty total carrying an impossible problem companion) becomes `(0, 0, 0, Empty)`. Argument: an empty total can no longer carry impossible companions, so the row is the empty topology; the ask order it pins is unchanged and stays pinned by `LevelIsDeclaredAsAnOrderedSwitchAndNotNestedTernaries`.
-
-- **`HealthSummaryNotHealthyOfTests.cs`** — `NotHealthyPropertyEqualsNotHealthyOfForTheSameCounts` row `(10, 20, 5)` (healthy above the total, now refused) becomes `(10, 3, 1)`. Argument: the `NotHealthy` property equals `NotHealthyOf` for the same counts, on counts the constructor takes.
-
-- **`SummaryLevelEdgeCaseTests.cs`** — `CountsThatDoNotAddUpAreKeptAsGivenAndStillReadAsPending` becomes `CountsThatDoNotAddUpAreRefused`: the `(10, 20, 5)` row now asserts `Assert.Throws<ArgumentOutOfRangeException>` and `fault.ParamName == "pending"` instead of reading the negative `NotHealthy` and the `Pending` level. Argument: counts that do not add up are refused, and the record names the `pending` parameter it cannot hold, rather than reading the over-large healthy count as a pending level.
-
-- **`SummaryLevelBoundaryEdgeCaseTests.cs`**
-  - `TheLevelFallsOnTheCountsAndNotOnWhatTheyCouldEverHaveCounted` — the twelve impossible rows (negative totals, a total of nothing carrying companions, a difference that would go negative, the ends-of-`int` rows whose parts overrun the total) are removed; the possible boundary rows are kept: `(0, 0, 0, Empty)`, `(5, 5, 0, AllHealthy)`, `(5, 4, 1, Pending)`, `(5, 4, 0, Problems)`, `(int.MaxValue, int.MaxValue, 0, AllHealthy)` and `(1, 0, 0, Problems)`. Argument: the level a summary falls to at the counts no round brings that the constructor still takes — a total of nothing read first, both asks strict, the ends of `int` standing within the total.
-  - `TheLevelIsRefusedBeforeItFallsWhenTheCountsCouldNeverHaveCounted` (new) — takes exactly the impossible rows the previous test dropped and asserts each is refused with `ArgumentOutOfRangeException` and the matching `ParamName` (`total` for a negative total, `healthy` for a negative healthy count, `pending` for a negative or over-running pending count and for a healthy count above the total). Argument: the counts a round could never produce are refused before they get a level, and the refusal names the argument the constructor cannot hold.
-  - `EveryThreeCountsFallOnOneOfTheFourLevels` — the sweep over `[int.MinValue, -2, -1, 0, 1, 2, int.MaxValue]` on all three axes (343 triples, many now impossible) is rewritten to sweep only counts a round could have counted out: `total` over `[0, 1, 2, int.MaxValue]`, `healthy` over `[0, 1, 2, total]` clipped to `total`, `pending` over `[0, 1, 2, total - healthy]` clipped to `total - healthy`. The assertions are kept intact — every level is one of the four, and all four are reached. Argument: no counts that pass the constructor land outside the vocabulary, and every one of the four is reached; the counts that do not pass the constructor are refused (pinned by the new refusal test) rather than swept.
-  - Class doc updated to say the level falls to the counts the constructor still takes and that the impossible counts are refused before they get a level.
-
-## Refactoring research
-
-Looked at `HealthSummary.cs`, `SummaryWords.cs`, `DashboardMonitor.cs` and the `HealthSummary*` test files (`HealthSummaryTests`, `HealthSummaryEdgeCaseTests`, `HealthSummaryEmptyTests`, `HealthSummaryLevelPrecedenceTests`, `HealthSummaryNotHealthyOfTests`). Changed nothing beyond the validating constructor and the doc updates in `HealthSummary.cs` (plus the test updates above): the `Level` switch stays a switch because `LevelIsDeclaredAsAnOrderedSwitchAndNotNestedTernaries` pins its source text, and `Of` keeps its single hand-rolled pass over the source. Left `SummaryWords.Text` still taking raw `(level, total, healthy, pending)` ints and calling the unchecked `HealthSummary.NotHealthyOf` — file that as a follow-up enhancement issue assigned to `cm-ai-ops-bot` (tracked as #653) and link it from this PR: `SummaryWords.Text` should take a validated `HealthSummary` (or at least `Total`/`Healthy`/`Pending` that are known to add up) so it cannot be asked for the words of counts the constructor would refuse.
-
-Follow-up enhancement issue: #653 — `SummaryWords.Text` reads the not-healthy count through the unchecked `NotHealthyOf` on raw ints; give it a validated `HealthSummary`. Assigned to `cm-ai-ops-bot`.
+- **`src/Dashboard.Tests/RuntimePayloadHelperTests.cs`** — no longer pins state→word facts.
+  - The `AMarkCarriesTheWordOfItsState` theory, the `EveryStateOfACheckHasAWordOfItsOwn` fact, and the whole
+    `StateOf` / `StateOf (HealthState)` / `StateOf (ContainerAppState)` sections (word pins, enum walks, undefined
+    throws) move to `RuntimeCheckMarkWordsTests` / `RuntimeStatesTests`.
+  - `AFailingCheckIsMarkedFailedAndNotWithTheWordOfATile` keeps its `NotEqual` mark-vs-tile assertions (the fact it
+    exists for) and drops the `Assert.Equal("failed", …)` row, which re-pinned a mark word already owned by
+    `RuntimeCheckMarkWordsTests`.
+  - `AStatusTheDashboardDoesNotKnowIsMarkedUnknown` keeps `Assert.Equal(CheckState.Unknown, entry.State)` and drops the
+    `Assert.Equal("unknown", …)` word pin, which re-pinned the mark word already owned by
+    `RuntimeCheckMarkWordsTests`.

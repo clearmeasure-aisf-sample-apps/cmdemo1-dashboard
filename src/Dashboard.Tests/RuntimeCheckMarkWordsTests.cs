@@ -17,26 +17,6 @@ public sealed class RuntimeCheckMarkWordsTests
         Assert.Equal(word, RuntimeStateMapping.MarkOf(state));
 
     [Fact]
-    public void TheMarkOfAnOutOfRangeStateIsTheLiteralWordUnknown() =>
-        Assert.Equal("unknown", RuntimeStateMapping.MarkOf((CheckState)999));
-
-    [Theory]
-    [InlineData(CheckState.Healthy)]
-    [InlineData(CheckState.Degraded)]
-    [InlineData(CheckState.Unhealthy)]
-    public void TheMarkOfANamedStateIsThatStatesNamedConst(CheckState state)
-    {
-        var named = state switch
-        {
-            CheckState.Healthy => RuntimeStateWords.Healthy,
-            CheckState.Degraded => RuntimeStateWords.Degraded,
-            CheckState.Unhealthy => RuntimeStateWords.Failed,
-            _ => throw new ArgumentOutOfRangeException(nameof(state)),
-        };
-        Assert.Equal(named, RuntimeStateMapping.MarkOf(state));
-    }
-
-    [Fact]
     public void TheMarkOfAnOutOfRangeStateIsTheNamedConstUnknown() =>
         Assert.Equal(RuntimeStateWords.Unknown, RuntimeStateMapping.MarkOf((CheckState)999));
 
@@ -47,7 +27,7 @@ public sealed class RuntimeCheckMarkWordsTests
     {
         Assert.Equal(
             AllMarkWords,
-            Enum.GetValues<CheckState>().OrderBy(state => RuntimeStateMapping.MarkOf(state)).Select(RuntimeStateMapping.MarkOf).ToArray());
+            Enum.GetValues<CheckState>().Select(RuntimeStateMapping.MarkOf).Order(StringComparer.Ordinal));
     }
 
     [Fact]

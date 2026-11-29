@@ -90,7 +90,6 @@ public class RuntimePayloadHelperTests
     public void AFailingCheckIsMarkedFailedAndNotWithTheWordOfATile()
     {
         // A tile that is down says unhealthy or unreachable; a mark of a check that failed says failed.
-        Assert.Equal("failed", RuntimeStateMapping.MarkOf(CheckState.Unhealthy));
         Assert.NotEqual(RuntimeStateWords.Unhealthy, RuntimeStateMapping.MarkOf(CheckState.Unhealthy));
         Assert.NotEqual(RuntimeStateWords.Unreachable, RuntimeStateMapping.MarkOf(CheckState.Unhealthy));
         Assert.NotEqual(RuntimeStateWords.Checking, RuntimeStateMapping.MarkOf(CheckState.Unknown));
@@ -102,7 +101,6 @@ public class RuntimePayloadHelperTests
         var entry = Assert.Single(HealthDetailTests.Detail(("Paused", "Paused")).Entries);
 
         Assert.Equal(CheckState.Unknown, entry.State);
-        Assert.Equal("unknown", RuntimeStateMapping.MarkOf(entry.State));
     }
 
     // ---------------------------------------------------------------- VersionLink

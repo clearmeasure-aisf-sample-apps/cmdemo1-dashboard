@@ -61,8 +61,7 @@ public class CheckStateEdgeCaseTests
     [Fact]
     public void AnUnsetCheckStateIsHealthyAndNothingOutsideTheFourIsAState()
     {
-        EnumVocabulary.AssertUnsetValueAndNothingOutside<CheckState>(CheckState.Healthy, 4);
-        Assert.Equal(CheckState.Healthy, EnumVocabulary.Of<CheckState>(0));
+        EnumVocabulary.AssertUnsetIsFirstAndNothingOutsideIsDefined<CheckState>(CheckState.Healthy, CheckState.Unknown, 4);
     }
 
     /// <summary>The four states are apart from one another and sort by their numbers, as the declaration orders

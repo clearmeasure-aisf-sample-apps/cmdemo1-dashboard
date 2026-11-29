@@ -183,10 +183,6 @@ public class ContainerAppStateEdgeCaseTests
 
     // ------------------------------------------------------------------------ a state out of text
 
-    /// <summary>A state read out of text is the state the text names, in the case the enum spells it, or the state
-    /// the number it holds stands on: a name is read whole and the spaces around it walked past - which is all the
-    /// trimming the page may ever count on - and a number with a cipher in front of it is still the small number it
-    /// says.</summary>
     /// <summary>A state read out of text is the state the text names, in the case the enum spells it: a name is read
     /// whole and the spaces around it walked past - which is all the trimming the page may ever count on. Text that is
     /// no state is refused - <see langword="null" />, the empty string, a blank of spaces or of a tab, a name in

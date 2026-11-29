@@ -61,32 +61,6 @@ internal static class EnumVocabulary
         }
     }
 
-    /// <summary>The value nobody chose is <see langword="default" />, the last value stands on the highest number of the
-    /// vocabulary's <paramref name="count" /> values, and every value just outside it is undefined, nameless and says the
-    /// number it stands on: <c>-1</c>, <paramref name="count" />, <c>-2147483648</c> and <c>2147483647</c>.</summary>
-    /// <typeparam name="T">The enum being pinned.</typeparam>
-    public static void AssertUnsetValueAndNothingOutside<T>(T unset, int count) where T : struct, Enum
-    {
-        Assert.True(EqualityComparer<T>.Default.Equals(default, unset), $"{TypeName<T>()}: the unset value is {default(T)}, not {unset}.");
-        Assert.True(Enum.IsDefined(unset), $"{TypeName<T>()}: {unset} is the unset value yet is not defined.");
-        var last = Enum.GetValues<T>().Max(Comparer<T>.Create((a, b) => Number<T>(a).CompareTo(Number<T>(b))));
-        Assert.True(Enum.IsDefined(last), $"{TypeName<T>()}: {last} is the last declared value yet is not defined.");
-
-        var outside = OutsideOf<T>(count);
-        Assert.False(Enum.IsDefined(outside.Below), $"{TypeName<T>()}: {outside.Below} lies outside the vocabulary yet is defined.");
-        Assert.False(Enum.IsDefined(outside.Above), $"{TypeName<T>()}: {outside.Above} lies outside the vocabulary yet is defined.");
-        Assert.False(Enum.IsDefined(outside.Lowest), $"{TypeName<T>()}: {outside.Lowest} lies outside the vocabulary yet is defined.");
-        Assert.False(Enum.IsDefined(outside.Highest), $"{TypeName<T>()}: {outside.Highest} lies outside the vocabulary yet is defined.");
-        Assert.True(Enum.GetName(outside.Below) is null, $"{TypeName<T>()}: {outside.Below} lies outside the vocabulary yet is named '{Enum.GetName(outside.Below)}'.");
-        Assert.True(Enum.GetName(outside.Above) is null, $"{TypeName<T>()}: {outside.Above} lies outside the vocabulary yet is named '{Enum.GetName(outside.Above)}'.");
-        Assert.True(Enum.GetName(outside.Lowest) is null, $"{TypeName<T>()}: {outside.Lowest} lies outside the vocabulary yet is named '{Enum.GetName(outside.Lowest)}'.");
-        Assert.True(Enum.GetName(outside.Highest) is null, $"{TypeName<T>()}: {outside.Highest} lies outside the vocabulary yet is named '{Enum.GetName(outside.Highest)}'.");
-        Assert.True(outside.Below.ToString() == "-1", $"{TypeName<T>()}: {outside.Below} says '{outside.Below}', not its number -1.");
-        Assert.True(outside.Above.ToString() == count.ToString(System.Globalization.CultureInfo.InvariantCulture), $"{TypeName<T>()}: {outside.Above} says '{outside.Above}', not its number {count.ToString(System.Globalization.CultureInfo.InvariantCulture)}.");
-        Assert.True(outside.Lowest.ToString() == "-2147483648", $"{TypeName<T>()}: {outside.Lowest} says '{outside.Lowest}', not its number -2147483648.");
-        Assert.True(outside.Highest.ToString() == "2147483647", $"{TypeName<T>()}: {outside.Highest} says '{outside.Highest}', not its number 2147483647.");
-    }
-
     /// <summary>An <see cref="int" /> underneath, and a choice rather than a set: the enum wears no
     /// <see cref="FlagsAttribute" />.</summary>
     /// <typeparam name="T">The enum being pinned.</typeparam>

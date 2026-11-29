@@ -190,14 +190,14 @@ public class EnumVocabularyTests
     [Fact]
     public void AnUnsetValueWithNothingOutsidePasses()
     {
-        EnumVocabulary.AssertUnsetValueAndNothingOutside<Three>(Three.First, 3);
+        EnumVocabulary.AssertUnsetIsFirstAndNothingOutsideIsDefined<Three>(Three.First, Three.Third, 3);
     }
 
     [Fact]
     public void AWrongUnsetValueFailsAndNamesTheEnum()
     {
         var failure = Assert.ThrowsAny<XunitException>(() =>
-            EnumVocabulary.AssertUnsetValueAndNothingOutside<Three>(Three.Second, 3));
+            EnumVocabulary.AssertUnsetIsFirstAndNothingOutsideIsDefined<Three>(Three.Second, Three.Third, 3));
 
         Assert.Contains(nameof(Three), failure.Message, StringComparison.Ordinal);
     }
@@ -207,7 +207,7 @@ public class EnumVocabularyTests
     {
         // Handed 2, the value standing on it is Third, defined; Above is no longer outside.
         var failure = Assert.ThrowsAny<XunitException>(() =>
-            EnumVocabulary.AssertUnsetValueAndNothingOutside<Three>(Three.First, 2));
+            EnumVocabulary.AssertUnsetIsFirstAndNothingOutsideIsDefined<Three>(Three.First, Three.Third, 2));
 
         Assert.Contains(nameof(Three), failure.Message, StringComparison.Ordinal);
     }

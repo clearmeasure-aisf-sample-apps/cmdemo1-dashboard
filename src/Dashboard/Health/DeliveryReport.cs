@@ -232,7 +232,10 @@ public sealed record FailoverTest(string? Environment, DateTimeOffset? At, doubl
 /// </summary>
 internal static class DeliveryFileWords
 {
-    /// <summary>The environment's name in <c>Parse</c>, and the deployable's name in <c>DeliveryEntry.Read</c>.</summary>
+    /// <summary>
+    /// The environment's name in <c>Parse</c>, the deployable's name in <c>DeliveryEntry.Read</c>, and the app's name
+    /// in <c>ContainerAppReports.Read</c>.
+    /// </summary>
     internal const string Name = "name";
 
     /// <summary>The deployable's note in <c>DeliveryEntry.Read</c>, and the sign-off's note in <c>PersonSignOff.Read</c>.</summary>
@@ -241,6 +244,9 @@ internal static class DeliveryFileWords
     /// <summary>The deployable's release page in <c>DeliveryEntry.Read</c>, and the sign-off's in <c>PersonSignOff.Read</c>.</summary>
     internal const string ReleaseUrl = "releaseUrl";
 
-    /// <summary>When the sign-off happened in <c>PersonSignOff.Read</c>, and when the failover test ended in <c>FailoverTest.Read</c>.</summary>
+    /// <summary>
+    /// When the sign-off happened in <c>PersonSignOff.Read</c>, when the failover test ended in <c>FailoverTest.Read</c>,
+    /// and when an app's report ended in <c>HourlyCheck.Read</c>.
+    /// </summary>
     internal const string At = "at";
 }

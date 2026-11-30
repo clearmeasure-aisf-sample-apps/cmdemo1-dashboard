@@ -28,12 +28,15 @@ public sealed record ContainerAppReports(string Name, HourlyCheck? Last, HealthW
     /// <summary>The list of an environment's <c>health</c> that holds an entry per container app.</summary>
     private const string ContainerApps = "containerApps";
 
+    /// <summary>The newest report of the app: the entry's <c>last</c>.</summary>
+    private const string LastWord = "last";
+
     /// <summary>An entry; null without a name.</summary>
     private static ContainerAppReports? Read(JsonElement element) =>
-        JsonRead.Text(element, "name") is { } name
+        JsonRead.Text(element, DeliveryFileWords.Name) is { } name
             ? new ContainerAppReports(
                 name,
-                HourlyCheck.Read(JsonRead.Section(element, "last")),
+                HourlyCheck.Read(JsonRead.Section(element, LastWord)),
                 HealthWindow.Read(JsonRead.Section(element, HealthWindow.DayWord)),
                 HealthWindow.Read(JsonRead.Section(element, HealthWindow.WeekWord)))
             : null;
@@ -85,9 +88,12 @@ public sealed record HourlyCheck(HourlyCheckResult Result, DateTimeOffset At)
     public const HourlyCheckResult Unhealthy = HourlyCheckResult.Unhealthy;
     public const HourlyCheckResult Unreachable = HourlyCheckResult.Unreachable;
 
+    /// <summary>The word the report writes for what it found.</summary>
+    private const string ResultWord = "result";
+
     /// <summary>The result; null unless it is one of the three words and has its time.</summary>
     internal static HourlyCheck? Read(JsonElement? section) =>
-        HourlyCheckResultWords.Of(JsonRead.Text(section, "result")) is { } result && JsonRead.Time(section, "at") is { } at
+        HourlyCheckResultWords.Of(JsonRead.Text(section, ResultWord)) is { } result && JsonRead.Time(section, DeliveryFileWords.At) is { } at
             ? new HourlyCheck(result, at)
             : null;
 }

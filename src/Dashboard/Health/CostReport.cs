@@ -317,8 +317,12 @@ public static class CostText
     /// <summary>The whole a <see cref="CostEstimate.Share"/> is a fraction of: the share is 0 to 1, so the whole is 1.</summary>
     private const double EstimateWhole = 1d;
 
-    /// <summary>The format of the whole number the estimate's share is rounded to and said with: a whole percent (<c>20</c>).</summary>
-    private const string EstimatePercentFormat = "0";
+    /// <summary>
+    /// The format of the whole number the estimate's share is rounded to and said with: a whole percent (<c>20</c>).
+    /// Reads the one <see cref="Dashboard.Shares.WholeFormat" /> the whole dashboard stands on, so the estimate's
+    /// percent and every other whole percent can never drift apart.
+    /// </summary>
+    private const string EstimatePercentFormat = Shares.WholeFormat;
 
     /// <summary>The tail of the estimate's share clause: <c> of what all pods request</c>.</summary>
     private const string EstimateShareTail = " of what all pods request";

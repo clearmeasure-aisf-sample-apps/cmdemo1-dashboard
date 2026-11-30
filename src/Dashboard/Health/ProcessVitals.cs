@@ -71,8 +71,12 @@ public static class VitalsText
     /// <summary>The digits of a number the tile says to one decimal, <c>3.2</c>: the one decimal of <see cref="OneDecimalDigits" />.</summary>
     private const string OneDecimalFormat = "0.0";
 
-    /// <summary>The digits of a number the tile says whole, <c>3</c>, <c>412</c>: no decimal.</summary>
-    private const string WholeFormat = "0";
+    /// <summary>
+    /// The digits of a number the tile says whole, <c>3</c>, <c>412</c>: no decimal, in the invariant culture.
+    /// Reads the one <see cref="Dashboard.Shares.WholeFormat" /> the whole dashboard stands on, so a whole cpu
+    /// percent, a megabyte count and a whole percent can never drift apart.
+    /// </summary>
+    private const string WholeFormat = Shares.WholeFormat;
 
     /// <summary>The unit the tile says after a cpu percent, <c> %</c>: the same sign <see cref="Trends.Cpu" /> gives its trend, reading the one <see cref="Shares.PercentSign" /> the whole dashboard stands on.</summary>
     internal const string PercentSign = Shares.PercentSign;

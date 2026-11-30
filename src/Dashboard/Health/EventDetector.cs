@@ -14,6 +14,15 @@ public static class EventDetector
     /// <summary>The words of a state seen at the page's first check, with no check before it: <c>ui: Unhealthy at the first check</c>.</summary>
     private const string AtFirstCheck = " at the first check";
 
+    /// <summary>The lead of a failover event: <c>Failover: uat-eu → uat-ui. The rotation no longer serves.</c></summary>
+    private const string FailoverLead = "Failover: ";
+
+    /// <summary>The lead of a failback event: <c>Failback: uat-ui → uat-eu. The primary is healthy again.</c></summary>
+    private const string FailbackLead = "Failback: ";
+
+    /// <summary>The lead of a no-healthy-node event: <c>No healthy node: nothing can serve traffic.</c></summary>
+    private const string NoHealthyNodeLead = "No healthy node: ";
+
     /// <summary>
     /// The events of one endpoint between the check before and this one: its health state, and for a web app the
     /// entries of its detailed health check that changed, a restart and another version. The first check of the page
@@ -153,12 +162,12 @@ public static class EventDetector
         {
             // A single node whose role is not primary: nothing failed over, it serves again or still.
             ServingState.FailedOver when after.OnlyNode is not null => known && before!.State == ServingState.Down ? Event(EventLevel.Good, ServesAgain(to)) : null,
-            ServingState.FailedOver when from is not null => Event(EventLevel.Warning, $"Failover: {from}{Arrow}{to}. {after.FailoverDetail}"),
+            ServingState.FailedOver when from is not null => Event(EventLevel.Warning, $"{FailoverLead}{from}{Arrow}{to}. {after.FailoverDetail}"),
             ServingState.FailedOver => Event(EventLevel.Warning, $"Failed over to {to}. {after.FailoverDetail}"),
-            ServingState.Primary when known && before!.State == ServingState.FailedOver => Event(EventLevel.Good, $"Failback: {from}{Arrow}{to}. The primary is healthy again."),
+            ServingState.Primary when known && before!.State == ServingState.FailedOver => Event(EventLevel.Good, $"{FailbackLead}{from}{Arrow}{to}. The primary is healthy again."),
             ServingState.Primary when known && before!.State == ServingState.Down => Event(EventLevel.Good, ServesAgain(to)),
             ServingState.Primary when known => Event(EventLevel.Info, $"Serving region: {from}{Arrow}{to}."),
-            ServingState.Down => Event(EventLevel.Problem, from is null ? "No healthy node: nothing can serve traffic." : $"No healthy node: {from} no longer serves, and nothing else can."),
+            ServingState.Down => Event(EventLevel.Problem, from is null ? NoHealthyNodeLead + "nothing can serve traffic." : $"{NoHealthyNodeLead}{from} no longer serves, and nothing else can."),
             _ => null,
         };
     }
@@ -198,11 +207,11 @@ public static class EventDetector
                 }
 
             case (ServingState.Primary, ServingState.FailedOver):
-                return [Event(EventLevel.Warning, $"Failover: the rotation{Arrow}{after.Expected!.Label}. {after.FailoverDetail}")];
+                return [Event(EventLevel.Warning, $"{FailoverLead}the rotation{Arrow}{after.Expected!.Label}. {after.FailoverDetail}")];
             case (ServingState.Primary, ServingState.Down):
-                return [Event(EventLevel.Problem, "No healthy node: the rotation no longer serves, and nothing else can.")];
+                return [Event(EventLevel.Problem, NoHealthyNodeLead + "the rotation no longer serves, and nothing else can.")];
             case (ServingState.FailedOver, ServingState.Primary):
-                return [Event(EventLevel.Good, $"Failback: {before.Expected!.Label}{Arrow}the rotation. {serve}.")];
+                return [Event(EventLevel.Good, $"{FailbackLead}{before.Expected!.Label}{Arrow}the rotation. {serve}.")];
             case (ServingState.Down, ServingState.Primary):
                 return [Event(EventLevel.Good, $"The rotation serves traffic again: {serve}.")];
             default:

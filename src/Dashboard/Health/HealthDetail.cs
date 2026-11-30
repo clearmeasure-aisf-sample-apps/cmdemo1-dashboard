@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 
 namespace Dashboard.Health;
@@ -162,9 +161,6 @@ public static class HealthDetailText
     /// <summary>The tail word of <see cref="Summary" />'s every-entry-healthy sentence: <c>4 checks healthy</c>.</summary>
     private const string HealthyTail = "healthy";
 
-    /// <summary>The tail words of <see cref="Summary" />'s some-failing sentence: <c>2 of 4 checks not healthy</c>.</summary>
-    private const string NotHealthyTail = "not healthy";
-
     /// <summary>The state's word: a mark is never colour alone.</summary>
     public static string Label(CheckState state) => state switch
     {
@@ -229,7 +225,7 @@ public static class HealthDetailText
         {
             0 => $"{Plural.Of(count, CheckNoun)} {HealthyTail}",
             1 => $"{Brief(failing[0].Name, NameLength)} {Label(failing[0].State).ToLowerInvariant()}",
-            _ => string.Create(CultureInfo.InvariantCulture, $"{failing.Count} of {count} {Plural.Noun(count, CheckNoun)} {NotHealthyTail}"),
+            _ => SummaryWords.NotHealthyOf(failing.Count, count, CheckNoun),
         };
     }
 

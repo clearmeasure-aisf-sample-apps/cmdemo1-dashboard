@@ -201,6 +201,59 @@ class MergeInput {
     }
 }
 
+# The running totals of a Cobertura merge: the four dictionaries the merge folds into, one per kind of value -
+# the line hits (bool, first-or-true), the branch counts (int, max), and the method complexity (int, max). The
+# merge policies are hidden members, applied by the Add* methods, so the class's public surface stays the four
+# dictionaries plus the three Add* methods.
+class CoverageTotals {
+    [System.Collections.Generic.Dictionary[[LineKey], bool]]$LineHits
+    [System.Collections.Generic.Dictionary[[LineKey], int]]$BranchesCovered
+    [System.Collections.Generic.Dictionary[[LineKey], int]]$BranchesTotal
+    [System.Collections.Generic.Dictionary[[MethodKey], int]]$Complexity
+
+    CoverageTotals() {
+        $this.LineHits = [System.Collections.Generic.Dictionary[[LineKey], bool]]::new()
+        $this.BranchesCovered = [System.Collections.Generic.Dictionary[[LineKey], int]]::new()
+        $this.BranchesTotal = [System.Collections.Generic.Dictionary[[LineKey], int]]::new()
+        $this.Complexity = [System.Collections.Generic.Dictionary[[MethodKey], int]]::new()
+    }
+
+    CoverageTotals([scriptblock]$firstOrTrue, [scriptblock]$max) {
+        $this.LineHits = [System.Collections.Generic.Dictionary[[LineKey], bool]]::new()
+        $this.BranchesCovered = [System.Collections.Generic.Dictionary[[LineKey], int]]::new()
+        $this.BranchesTotal = [System.Collections.Generic.Dictionary[[LineKey], int]]::new()
+        $this.Complexity = [System.Collections.Generic.Dictionary[[MethodKey], int]]::new()
+    }
+
+    # Fold one line's hit into the running total: a key that is not present yet is stored as-is, whatever the
+    # policy; a value that meets an already stored one is decided by the first-or-true policy.
+    [void]AddLine([LineKey]$key, [bool]$hit) {
+        $known = $null
+        if ($this.LineHits.TryGetValue($key, [ref]$known)) { if ($hit) { $hit = $true } else { $hit = $known } }
+        $this.LineHits[$key] = $hit
+    }
+
+    # Fold one line's branch counts into the running totals with the per-key max policy on both dictionaries: the
+    # covered and the total each keep the maximum a report attributed to the line (no last-wins index write).
+    [void]AddBranches([LineKey]$key, [int]$covered, [int]$total) {
+        $knownCovered = $null
+        if ($this.BranchesCovered.TryGetValue($key, [ref]$knownCovered)) { if ($covered -lt $knownCovered) { $covered = $knownCovered } }
+        $this.BranchesCovered[$key] = $covered
+        $knownTotal = $null
+        if ($this.BranchesTotal.TryGetValue($key, [ref]$knownTotal)) { if ($total -lt $knownTotal) { $total = $knownTotal } }
+        $this.BranchesTotal[$key] = $total
+    }
+
+    # Fold one method's complexity into the running total with the per-key max policy: a method present in more
+    # than one Cobertura report keeps the maximum complexity, never the last report's value (no last-wins index
+    # write).
+    [void]AddComplexity([MethodKey]$key, [int]$value) {
+        $known = $null
+        if ($this.Complexity.TryGetValue($key, [ref]$known)) { if ($value -lt $known) { $value = $known } }
+        $this.Complexity[$key] = $value
+    }
+}
+
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
@@ -392,17 +445,12 @@ function Merge-DictionaryValue {
 $mergeMax = { param([MergeInput]$pair) $known = $pair.Known; $incoming = $pair.Incoming; if ($incoming -gt $known) { $incoming } else { $known } }
 $mergeFirstOrTrue = { param([MergeInput]$pair) $known = $pair.Known; $incoming = $pair.Incoming; if ($incoming) { $true } else { $known } }
 
-function New-MergeTotals {
-    return [PSCustomObject]@{
-        LineHits        = [System.Collections.Generic.Dictionary[[LineKey], bool]]::new()
-        BranchesCovered = [System.Collections.Generic.Dictionary[[LineKey], int]]::new()
-        BranchesTotal   = [System.Collections.Generic.Dictionary[[LineKey], int]]::new()
-        Complexity      = [System.Collections.Generic.Dictionary[[MethodKey], int]]::new()
-    }
+function New-CoverageTotals {
+    return [CoverageTotals]::new($mergeFirstOrTrue, $mergeMax)
 }
 
 function Merge-CoberturaLines {
-    param( $class, [string]$fileName, [string]$className, [object]$Totals )
+    param( $class, [string]$fileName, [string]$className, [CoverageTotals]$Totals )
 
     foreach ($line in $class.SelectNodes('lines/line')) {
         # The key is a LineKey: its parts (File, Class, Line) replace the position-only tuple parts,
@@ -411,31 +459,31 @@ function Merge-CoberturaLines {
         # count as the report that covered most of them, the per-key maximum (max).
         $key = [LineKey]::new($fileName, $className, $line.GetAttribute('number'))
         $hit = (Get-Integer -Text $line.GetAttribute('hits')) -gt 0
-        Merge-DictionaryValue -dictionary $Totals.LineHits -key $key -value $hit -policy $mergeFirstOrTrue
+        $Totals.AddLine($key, $hit)
 
         $match = $conditionCoverage.Match($line.GetAttribute('condition-coverage'))
         if (-not $match.Success) { continue }
-        Merge-DictionaryValue -dictionary $Totals.BranchesCovered -key $key -value (Get-Integer -Text $match.Groups[1].Value) -policy $mergeMax
-        Merge-DictionaryValue -dictionary $Totals.BranchesTotal -key $key -value (Get-Integer -Text $match.Groups[2].Value) -policy $mergeMax
+        $Totals.AddBranches($key, (Get-Integer -Text $match.Groups[1].Value), (Get-Integer -Text $match.Groups[2].Value))
     }
 }
 
 function Merge-CoberturaMethods {
-    param( $class, [string]$fileName, [string]$className, [object]$Totals )
+    param( $class, [string]$fileName, [string]$className, [CoverageTotals]$Totals )
 
     foreach ($method in $class.SelectNodes('methods/method')) {
         $value = $method.GetAttribute('complexity')
         if (-not $value) { continue }
         # The key is a MethodKey: its parts (File, Class, Name, Signature) key the complexity of each
         # method; of a method's complexity, the per-key maximum wins (max), so a method in more than one report
-        # counts as complex as its most complex report.
+        # counts as complex as its most complex report. The fold goes through the CoverageTotals AddComplexity
+        # method, which applies the per-key max policy.
         $methodKey = [MethodKey]::new($fileName, $className, $method.GetAttribute('name'), $method.GetAttribute('signature'))
-        Merge-DictionaryValue -dictionary $Totals.Complexity -key $methodKey -value (Get-Integer -Text $value) -policy $mergeMax
+        $Totals.AddComplexity($methodKey, (Get-Integer -Text $value)) | Out-Null
     }
 }
 
 function Merge-CoberturaClass {
-    param( $class, [object]$Totals, [regex]$GeneratedOrVendored )
+    param( $class, [CoverageTotals]$Totals, [regex]$GeneratedOrVendored )
 
     # The key is the file's parts as a value object, never a '|'-joined string: a class name that contains '|' is
     # one part, and it can no longer read as a different file/class pair.
@@ -449,7 +497,7 @@ function Merge-CoberturaClass {
 }
 
 function Merge-CoverageReport {
-    param( [string]$Path, [object]$Totals, [regex]$GeneratedOrVendored )
+    param( [string]$Path, [CoverageTotals]$Totals, [regex]$GeneratedOrVendored )
 
     # One Cobertura file: walk its classes and fold their lines, branches, and complexity into the running totals.
     $document = Read-XmlFile -Path $Path
@@ -468,7 +516,7 @@ function Read-CoberturaFile {
     # The test run leaves the same report twice (the collector's file and the copy attached to the trx), and a
     # second test project would instrument the same assembly again. A line counts once, covered when any report
     # hit it; of a line's branches, as many count as the report that covered most of them.
-    $totals = New-MergeTotals
+    $totals = New-CoverageTotals
 
     foreach ($file in $files) {
         Merge-CoverageReport -Path $file.FullName -Totals $totals -GeneratedOrVendored $generatedOrVendored

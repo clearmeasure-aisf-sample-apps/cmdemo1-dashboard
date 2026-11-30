@@ -252,6 +252,40 @@ Describe 'Write-BuildFacts.ps1 Cobertura result shape' {
         }
     }
 
+    It 'the merge totals holder [CoverageTotals] has exactly the four typed dictionary members LineHits, BranchesCovered, BranchesTotal, Complexity' {
+        # Its type has exactly the four dictionary members, in this order.
+        $members = [CoverageTotals].GetProperties() | ForEach-Object { $_.Name }
+        $members | Should -Be @('LineHits', 'BranchesCovered', 'BranchesTotal', 'Complexity')
+
+        # Each member is the typed dictionary the merge folds into: a [System.Collections.Generic.Dictionary[[K],[V]]]
+        # keyed by LineKey (MethodKey for Complexity) and valued by the kind of count it holds.
+        # Pester 6's Should -Be does not compare System.Type objects, so each generic argument is asserted by its
+        # Name (the key value-object) or FullName (the CLR value type), never by the dictionary's own FullName (it
+        # names the runspace assembly the PowerShell class lives in).
+        $openDictionaryName = [System.Collections.Generic.Dictionary[[object], [object]]].GetGenericTypeDefinition().FullName
+        foreach ($name in @('LineHits', 'BranchesCovered', 'BranchesTotal')) {
+            $propertyType = [CoverageTotals].GetProperty($name).PropertyType
+            $propertyType.IsGenericType | Should -Be $true
+            $propertyType.GetGenericTypeDefinition().FullName | Should -Be $openDictionaryName
+            $propertyType.GetGenericArguments()[0].Name | Should -Be 'LineKey'
+        }
+        [CoverageTotals].GetProperty('LineHits').PropertyType.GetGenericArguments()[1].Name | Should -Be 'Boolean'
+        [CoverageTotals].GetProperty('BranchesCovered').PropertyType.GetGenericArguments()[1].FullName | Should -Be 'System.Int32'
+        [CoverageTotals].GetProperty('BranchesTotal').PropertyType.GetGenericArguments()[1].FullName | Should -Be 'System.Int32'
+        $complexityType = [CoverageTotals].GetProperty('Complexity').PropertyType
+        $complexityType.IsGenericType | Should -Be $true
+        $complexityType.GetGenericTypeDefinition().FullName | Should -Be $openDictionaryName
+        $complexityType.GetGenericArguments()[0].Name | Should -Be 'MethodKey'
+        $complexityType.GetGenericArguments()[1].FullName | Should -Be 'System.Int32'
+
+        # The constructor leaves every dictionary empty: nothing is folded in yet.
+        $totals = [CoverageTotals]::new()
+        $totals.LineHits.Count | Should -Be 0
+        $totals.BranchesCovered.Count | Should -Be 0
+        $totals.BranchesTotal.Count | Should -Be 0
+        $totals.Complexity.Count | Should -Be 0
+    }
+
     It 'Get-CoverageFact reads $Cobertura.Coverage' {
         $cobertura = [CoberturaFacts]::new(
             [CoverageCounts]::new(3, 2, 4, 1),
@@ -269,6 +303,81 @@ Describe 'Write-BuildFacts.ps1 Cobertura result shape' {
         $complexityFact.average | Should -Be 5.0
         $complexityFact.max | Should -Be 7
         $complexityFact.methods | Should -Be 2
+    }
+}
+
+Describe 'Write-BuildFacts.ps1 CoverageTotals merge policy' {
+    # The class is dot-loaded by the BeforeAll AST loader, as are the script-scope merge policies $mergeFirstOrTrue
+    # and $mergeMax, so the totals are constructed the way the script constructs them.
+    It 'AddLine keeps first-or-true per LineKey: false then true stores true, true then false stores true, a fresh key stores its value' {
+        $totals = [CoverageTotals]::new($mergeFirstOrTrue, $mergeMax)
+
+        $falseThenTrue = [LineKey]::new('src/C.cs', 'C', '1')
+        $totals.AddLine($falseThenTrue, $false) | Out-Null
+        $totals.AddLine($falseThenTrue, $true) | Out-Null
+        $totals.LineHits[$falseThenTrue] | Should -Be $true
+
+        $trueThenFalse = [LineKey]::new('src/C.cs', 'C', '2')
+        $totals.AddLine($trueThenFalse, $true) | Out-Null
+        $totals.AddLine($trueThenFalse, $false) | Out-Null
+        $totals.LineHits[$trueThenFalse] | Should -Be $true
+
+        # A key folded once stores the hit as-is, either way.
+        $freshHit = [LineKey]::new('src/C.cs', 'C', '3')
+        $totals.AddLine($freshHit, $true) | Out-Null
+        $totals.LineHits[$freshHit] | Should -Be $true
+        $freshMiss = [LineKey]::new('src/C.cs', 'C', '4')
+        $totals.AddLine($freshMiss, $false) | Out-Null
+        $totals.LineHits[$freshMiss] | Should -Be $false
+    }
+
+    It 'AddBranches keeps the per-key max on both branch dictionaries: (1,2) then (0,4) stores covered 1 and total 4, (4,5) then (2,3) stores covered 4 and total 5' {
+        $totals = [CoverageTotals]::new($mergeFirstOrTrue, $mergeMax)
+
+        $first = [LineKey]::new('src/C.cs', 'C', '1')
+        $totals.AddBranches($first, 1, 2) | Out-Null
+        $totals.AddBranches($first, 0, 4) | Out-Null
+        $totals.BranchesCovered[$first] | Should -Be 1
+        $totals.BranchesTotal[$first] | Should -Be 4
+
+        $second = [LineKey]::new('src/C.cs', 'C', '2')
+        $totals.AddBranches($second, 4, 5) | Out-Null
+        $totals.AddBranches($second, 2, 3) | Out-Null
+        $totals.BranchesCovered[$second] | Should -Be 4
+        $totals.BranchesTotal[$second] | Should -Be 5
+    }
+
+    It 'AddComplexity keeps the per-key max per MethodKey: 3 then 7 stores 7, 7 then 3 stores 7, a fresh key stores its value' {
+        $totals = [CoverageTotals]::new($mergeFirstOrTrue, $mergeMax)
+
+        $threeThenSeven = [MethodKey]::new('src/C.cs', 'C', 'M1', '()')
+        $totals.AddComplexity($threeThenSeven, 3) | Out-Null
+        $totals.AddComplexity($threeThenSeven, 7) | Out-Null
+        $totals.Complexity[$threeThenSeven] | Should -Be 7
+
+        $sevenThenThree = [MethodKey]::new('src/C.cs', 'C', 'M2', '()')
+        $totals.AddComplexity($sevenThenThree, 7) | Out-Null
+        $totals.AddComplexity($sevenThenThree, 3) | Out-Null
+        $totals.Complexity[$sevenThenThree] | Should -Be 7
+
+        $fresh = [MethodKey]::new('src/C.cs', 'C', 'M3', '()')
+        $totals.AddComplexity($fresh, 5) | Out-Null
+        $totals.Complexity[$fresh] | Should -Be 5
+    }
+
+    It 'the four dictionaries are the typed generic dictionaries LineHits [Dictionary[[LineKey], bool]], BranchesCovered and BranchesTotal [Dictionary[[LineKey], int]], Complexity [Dictionary[[MethodKey], int]]' {
+        # A constructed generic's FullName names each argument with its assembly: the key value objects live in
+        # the runspace assembly (never asserted exactly, as the member-shape test documents) and the CLR value
+        # types in System.Private.CoreLib (its version moves with the runtime), so each FullName is matched on the
+        # fixed parts: the open Dictionary`2 prefix, the key by Name, the value by its CLR name.
+        [CoverageTotals].GetProperty('LineHits').PropertyType.FullName |
+            Should -Match '^System\.Collections\.Generic\.Dictionary`2\[\[LineKey, .*\],\[System\.Boolean, .*\]\]$'
+        [CoverageTotals].GetProperty('BranchesCovered').PropertyType.FullName |
+            Should -Match '^System\.Collections\.Generic\.Dictionary`2\[\[LineKey, .*\],\[System\.Int32, .*\]\]$'
+        [CoverageTotals].GetProperty('BranchesTotal').PropertyType.FullName |
+            Should -Match '^System\.Collections\.Generic\.Dictionary`2\[\[LineKey, .*\],\[System\.Int32, .*\]\]$'
+        [CoverageTotals].GetProperty('Complexity').PropertyType.FullName |
+            Should -Match '^System\.Collections\.Generic\.Dictionary`2\[\[MethodKey, .*\],\[System\.Int32, .*\]\]$'
     }
 }
 

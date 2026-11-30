@@ -22,9 +22,10 @@ public class CoberturaKeyRegressionTests
     }
 
     /// <summary>
-    /// The methods loop in <c>Merge-CoberturaClass</c> no longer assigns the <c>Complexity</c> dictionary by
-    /// direct index (the last-wins pattern); it must go through <c>Merge-DictionaryValue</c> with the per-key max
-    /// policy, so a method present in more than one Cobertura report keeps the maximum complexity.
+    /// The script-level <c>$Totals.Complexity</c> dictionary is never assigned by direct index (the last-wins
+    /// pattern); the loop folds complexity through the <c>CoverageTotals</c> <c>AddComplexity</c> method with the
+    /// per-key max policy, so a method present in more than one Cobertura report keeps the maximum complexity.
+    /// The guard only targets the script-level totals, not the <c>Complexity</c> store inside the class body.
     /// </summary>
     [Fact]
     public void MethodsLoopDoesNotAssignComplexityByDirectIndex()
@@ -32,13 +33,14 @@ public class CoberturaKeyRegressionTests
         var scriptPath = Path.Combine(TestPaths.RepoRoot(), "scripts", "Write-BuildFacts.ps1");
         var text = File.ReadAllText(scriptPath);
 
-        Assert.DoesNotMatch(new System.Text.RegularExpressions.Regex(@"Complexity\s*\[[^\]]*\]\s*=", System.Text.RegularExpressions.RegexOptions.Singleline), text);
+        Assert.DoesNotMatch(new System.Text.RegularExpressions.Regex(@"\$Totals\.Complexity\s*\[[^\]]*\]\s*=", System.Text.RegularExpressions.RegexOptions.Singleline), text);
     }
 
     /// <summary>
     /// Guard against the last-wins complexity merge: the loop in <c>Merge-CoberturaClass</c> must not write
-    /// <c>$Totals.Complexity</c> via a bare index assignment; it must call <c>Merge-DictionaryValue</c> with
-    /// <c>-dictionary $Totals.Complexity</c> so repeated method keys fold by per-key max instead of last-wins.
+    /// <c>$Totals.Complexity</c> via a bare index assignment; it folds complexity through the <c>CoverageTotals</c>
+    /// <c>AddComplexity</c> method with the per-key max policy, so repeated method keys keep the maximum instead
+    /// of last-wins.
     /// </summary>
     [Fact]
     public void ComplexityMergeUsesMergeDictionaryValueNotBareIndexAssignment()
@@ -47,7 +49,7 @@ public class CoberturaKeyRegressionTests
         var text = File.ReadAllText(scriptPath);
 
         Assert.DoesNotMatch(new System.Text.RegularExpressions.Regex(@"^\s*\$Totals\.Complexity\[\["), text);
-        Assert.Contains("-dictionary $Totals.Complexity", text, StringComparison.Ordinal);
+        Assert.Contains("$Totals.AddComplexity(", text, StringComparison.Ordinal);
     }
 
     /// <summary>

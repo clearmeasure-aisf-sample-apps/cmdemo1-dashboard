@@ -26,8 +26,8 @@ public sealed record Deployment(
     DeploymentWait? WaitsFor = null)
 {
     // The entry words of the deployments file, named once so a rename in the contract cannot silently read
-    // null in one list while the true word sits untyped in the other. The six shared words are read by
-    // <see cref="DeploymentActivity"/>'s <c>RecentDeployment</c> too; the three private ones are <c>Deployment</c>'s own.
+    // null in one list while the true word sits untyped in the other. The shared words are read once, for both
+    // lists, by <c>DeploymentTaskParts</c>; the two private ones are <c>Deployment</c>'s own.
 
     /// <summary>The word of the Octopus project the deployment is to.</summary>
     internal const string ProjectWord = "project";
@@ -108,20 +108,18 @@ public sealed record Deployment(
 
     /// <summary>An entry without a project, an environment, a release or a state is left out.</summary>
     internal static Deployment? Read(JsonElement element) =>
-        JsonRead.Text(element, ProjectWord) is { } project && JsonRead.Text(element, EnvironmentWord) is { } environment
-            && JsonRead.Text(element, ReleaseWord) is { } release && JsonRead.Text(element, StateWord) is { } state
-            && Of(state) is var meant
+        DeploymentTaskParts.Read(element, StateWord) is { } parts
             ? new Deployment(
-                project,
-                environment,
-                release,
-                meant,
-                state,
-                JsonRead.Time(element, SinceWord),
-                JsonRead.Time(element, FinishedWord),
-                JsonRead.Address(element, UrlWord),
-                JsonRead.Text(element, StartedByWord),
-                meant == DeploymentState.Waiting ? DeploymentWait.Read(JsonRead.Section(element, WaitsForWord)) : null)
+                parts.Project,
+                parts.Environment,
+                parts.Release,
+                parts.Meant,
+                parts.Word,
+                parts.Since,
+                parts.Finished,
+                parts.Url,
+                parts.StartedBy,
+                parts.Meant == DeploymentState.Waiting ? DeploymentWait.Read(JsonRead.Section(element, WaitsForWord)) : null)
             : null;
 
     /// <summary>The state a word of the file means; <see cref="DeploymentState.Unknown"/> for one the page does not know.</summary>

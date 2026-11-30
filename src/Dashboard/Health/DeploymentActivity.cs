@@ -101,26 +101,28 @@ public sealed record RecentDeployment(
     /// or <see cref="DeploymentState.Canceled"/> - the three ways a deployment ends; <see cref="DeploymentState.Unknown"/>
     /// for any other word, a state of a deployment in flight included.
     /// </summary>
-    private static DeploymentState ResultOf(string result) =>
-        Deployment.Of(result) is var state && Deployment.Ended(state) ? state : DeploymentState.Unknown;
+    private static DeploymentState ResultOf(DeploymentState meant) =>
+        Deployment.Ended(meant) ? meant : DeploymentState.Unknown;
 
     /// <summary>The word of the result of the deployment, in the file's own word.</summary>
     private const string ResultWord = "result";
 
-    /// <summary>An entry without a project, an environment, a release, a result or a time it ended at is left out.</summary>
+    /// <summary>
+    /// An entry without a project, an environment, a release or a result is left out, as <see cref="Deployment"/>
+    /// leaves one out (<see cref="DeploymentTaskParts.Read"/>); a recent entry is also left out without a time it ended
+    /// at, since <see cref="Finished"/> is what the list is ordered by.
+    /// </summary>
     internal static RecentDeployment? Read(JsonElement element) =>
-        JsonRead.Text(element, Deployment.ProjectWord) is { } project && JsonRead.Text(element, Deployment.EnvironmentWord) is { } environment
-            && JsonRead.Text(element, Deployment.ReleaseWord) is { } release && JsonRead.Text(element, ResultWord) is { } result
-            && JsonRead.Time(element, Deployment.FinishedWord) is { } finished
+        DeploymentTaskParts.Read(element, ResultWord) is { Finished: { } finished } parts
             ? new RecentDeployment(
-                project,
-                environment,
-                release,
-                ResultOf(result),
-                result,
+                parts.Project,
+                parts.Environment,
+                parts.Release,
+                ResultOf(parts.Meant),
+                parts.Word,
                 finished,
-                JsonRead.Text(element, Deployment.StartedByWord),
-                JsonRead.Address(element, Deployment.UrlWord))
+                parts.StartedBy,
+                parts.Url)
             : null;
 }
 

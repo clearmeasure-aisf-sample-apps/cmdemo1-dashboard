@@ -462,8 +462,11 @@ public static class ApplicationText
 
     private const string ListSeparator = ", ";
 
-    /// <summary>The separator between the problems of a file that could not be read.</summary>
-    private const string ProblemSeparator = "; ";
+    /// <summary>
+    /// The separator between the problems of a file that could not be read, read from
+    /// <see cref="TooltipClauses.ClauseSeparator"/> so it cannot drift from the tooltip's clause separator.
+    /// </summary>
+    private const string ProblemSeparator = TooltipClauses.ClauseSeparator;
 
     /// <summary>The references of an assembly as the list names them: <c>Core, DataAccess</c>; empty when there are none.</summary>
     public static string References(ApplicationAssembly assembly)

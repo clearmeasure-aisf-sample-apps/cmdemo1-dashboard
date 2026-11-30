@@ -35,7 +35,7 @@ public sealed class DashboardMonitor
     private readonly IntervalRead<BuildInfo> _dashboardBuild = new(DashboardBuildRetry);
     private readonly IntervalRead<ResourceHealthReport> _resourceHealth = new(DeliveryInterval);
     private IReadOnlyList<ContainerAppProbe> _watched = [];
-    private readonly ResourceHealthAsk resourceHealthAsk;
+    private readonly ResourceHealthAsk _resourceHealthAsk;
     private HealthSummary? _summaryCache;
 
     /// <param name="events">
@@ -68,7 +68,7 @@ public sealed class DashboardMonitor
         _pageAddress = pageAddress;
         Events = events ?? new EventLog();
         Environments = [.. topology.Environments.Select(environment => new EnvironmentStatus(environment))];
-        resourceHealthAsk = new(_resourceHealth);
+        _resourceHealthAsk = new(_resourceHealth);
         _targets =
         [
             .. from environment in Environments
@@ -187,9 +187,9 @@ public sealed class DashboardMonitor
         }
 
         var newApps = !watched.SequenceEqual(_watched) && watched.Any(probe => probe.IsNew);
-        var newHealth = watch.ResourceHealth && !resourceHealthAsk.Wanted && Topology.System.ContainersUrl is not null && resourceHealthAsk.NeverAsked;
+        var newHealth = watch.ResourceHealth && !_resourceHealthAsk.Wanted && Topology.System.ContainersUrl is not null && _resourceHealthAsk.NeverAsked;
         _watched = watched;
-        resourceHealthAsk.Wanted = watch.ResourceHealth;
+        _resourceHealthAsk.Wanted = watch.ResourceHealth;
         return newApps || newHealth;
     }
 
@@ -414,7 +414,7 @@ public sealed class DashboardMonitor
                 ReadSystemFileAsync(_dashboardBuild, buildPath is { } path ? new Uri(_pageAddress, path) : null,
                     token => buildPath is { } build ? _prober.ReadOwnBuildAsync(_pageAddress, new NodePath(build), token) : Task.FromResult<BuildInfo?>(null),
                     KeepRule.OnceUntilAnswered),
-                ReadSystemFileAsync(_resourceHealth, resourceHealthAsk.Wanted ? Topology.System.ContainersUrl : null,
+                ReadSystemFileAsync(_resourceHealth, _resourceHealthAsk.Wanted ? Topology.System.ContainersUrl : null,
                     token => _prober.ReadResourceHealthAsync(Topology.System.ContainersUrl!, token), KeepRule.KeepLastGood),
             ];
         }
@@ -442,7 +442,8 @@ public sealed class DashboardMonitor
                 {
                     RaiseChanged();
                 }
-            },
+            }
+            ,
 
             // The reading replaces the deployments report as it is, kept or not; a deployment that leaves a file the
             // page can no longer read does not stay marked.
@@ -454,7 +455,8 @@ public sealed class DashboardMonitor
                 {
                     RaiseChanged();
                 }
-            },
+            }
+            ,
 
             // Asked once, until the read answers; the changed is raised only where the read answered.
             _ => async token =>
@@ -468,7 +470,8 @@ public sealed class DashboardMonitor
                 {
                     RaiseChanged();
                 }
-            },
+            }
+            ,
         };
     }
 

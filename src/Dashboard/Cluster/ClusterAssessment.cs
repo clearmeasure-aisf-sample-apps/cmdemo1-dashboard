@@ -405,7 +405,7 @@ public sealed record ClusterAssessment(ClusterState State, string Label, string 
     private static string? Join(params string?[] sentences)
     {
         var said = sentences.OfType<string>().ToList();
-        return said.Count == 0 ? null : string.Join(' ', said);
+        return said.Count == 0 ? null : string.Join(TooltipClauses.SentenceSeparator, said);
     }
 
     private static int Severity(ClusterPod pod) => new PodPhase(pod.Phase).Kind switch

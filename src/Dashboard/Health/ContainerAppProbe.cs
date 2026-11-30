@@ -354,7 +354,7 @@ public static class ContainerAppText
             status.Last?.CannotTell(),
             WakeCost(status.State),
         ];
-        return string.Join(' ', words.OfType<string>());
+        return string.Join(TooltipClauses.SentenceSeparator, words.OfType<string>());
     }
 
     /// <summary>

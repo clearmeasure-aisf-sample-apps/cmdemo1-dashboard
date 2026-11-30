@@ -21,7 +21,12 @@ public sealed record VersionAssessment(
     private const string NoPinnedVersion = "No pinned version";
     private const string NodeSeparator = ", ";
     private const string WordLead = ": ";
-    private const string ClauseSeparator = "; ";
+
+    /// <summary>
+    /// The separator between the known-nodes clause and the unknown-nodes clause: the version tooltip joins its clauses
+    /// the way every tooltip does, with <see cref="TooltipClauses.ClauseSeparator"/> from <see cref="TooltipClauses"/>.
+    /// </summary>
+    private const string ClauseSeparator = TooltipClauses.ClauseSeparator;
 
     public bool Differs => State == VersionState.Differs;
 

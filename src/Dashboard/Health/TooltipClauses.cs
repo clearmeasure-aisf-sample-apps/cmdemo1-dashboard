@@ -9,7 +9,7 @@ namespace Dashboard.Health;
 public static class TooltipClauses
 {
     /// <summary>The separator between the clauses of a tooltip's detail.</summary>
-    private const string ClauseSeparator = "; ";
+    internal const string ClauseSeparator = "; ";
 
     /// <summary>
     /// The clauses of a tooltip's detail joined with <c>"; "</c> - <c>Working set 412 MB; 41 threads</c> - and

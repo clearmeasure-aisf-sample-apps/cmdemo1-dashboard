@@ -185,7 +185,8 @@ public static class ResourceHealthText
     private const string NoResourceHealthWords = "no Resource Health";
     private const string NotInReadingWords = "not in the hourly reading";
     private const string NotReadYetWords = "no Resource Health read yet";
-    private const string AgeLead = ", ";
+    /// <summary>The lead before the age of the oldest reading, reading the owner <see cref="CardParts.PartSeparator"/> (`, 3 min ago`).</summary>
+    private const string AgeLead = CardParts.PartSeparator;
 
     private const string ByResourceHealthClause = "by Resource Health";
     private const string ProvisioningFallbackClause = "Resource Health has no answer for it; its provisioning state";

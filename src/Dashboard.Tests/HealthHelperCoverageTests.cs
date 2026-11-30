@@ -547,8 +547,7 @@ public partial class HealthHelperCoverageTests
         var stale = Reported with { Last = new HourlyCheck(HourlyCheck.Unhealthy, Now - TimeSpan.FromHours(3)) };
 
         Assert.Contains(
-            "The last report that asked it ended 2026-10-06 21:00 +00:00 (3 h ago) and found it unhealthy: "
-            + "none in the last two hours, so the box says no recent hourly check.",
+            HourlyReportTextFixture.Stale("2026-10-06 21:00 +00:00 (3 h ago)", "unhealthy"),
             HourlyCheckText.Title(stale, Now, Utc),
             StringComparison.Ordinal);
 

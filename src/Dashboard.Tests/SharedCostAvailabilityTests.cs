@@ -183,7 +183,7 @@ public class AvailabilityLineTests
             AvailabilityText.Parts(reports, Now));
 
         // What the line writes from them: the note, and the moment of the failure in its two forms.
-        Assert.Equal("Hourly checks by the pipeline, not continuous monitoring.", AvailabilityText.Note);
+        Assert.Equal(HourlyReportTextFixture.Note, AvailabilityText.Note);
         Assert.Equal("2026-10-06T16:13:00Z", TimeText.Iso(failed));
         Assert.Equal("2026-10-06 16:13 +00:00", TimeText.DateAndTime(failed, TimeZoneInfo.Utc));
 

@@ -1,9 +1,13 @@
 using System.Net;
+using System.Text.RegularExpressions;
 
 namespace Dashboard.Tests;
 
-public class DashboardMonitorTests
+public partial class DashboardMonitorTests
 {
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex WhitespaceCollapse { get; }
+
     private const string TwoEnvironments = """
         {
           "system": { "slug": "demo", "name": "Demo" },
@@ -351,12 +355,16 @@ public class DashboardMonitorTests
     /// The monitor's file reads are on the one owner the database view's live-file read is on (#1804): each read
     /// keeps the stamp of its last asking in an <c>IntervalRead</c>, not in a private <c>DateTimeOffset?</c>
     /// field, so the stamp-when-due rule and the keep of the last good answer stand in one place on the page's
-    /// half and the monitor's half of the dashboard alike.
+    /// half and the monitor's half of the dashboard alike. The scan compares the declarations with their
+    /// whitespace collapsed to a single space, so a pure reformat of the six field declarations (extra spaces,
+    /// tabs, line breaks) does not fail the test; only a change of what a field is declared to be does.
     /// </summary>
     [Fact]
     public void TheFilesReadsKeepTheirStampsOnTheSharedOwner()
     {
-        var text = File.ReadAllText(MarkupGuards.SourcePath("Health/DashboardMonitor.cs"));
+        // Collapse every run of whitespace to a single space so the scan is immune to a pure reformat of the
+        // six field declarations; the tokens are compared, not their spacing.
+        var text = WhitespaceCollapse.Replace(File.ReadAllText(MarkupGuards.SourcePath("Health/DashboardMonitor.cs")), " ");
 
         Assert.Contains("private readonly IntervalRead<DeliveryReport> _delivery = new(DeliveryInterval);", text, StringComparison.Ordinal);
         Assert.Contains("private readonly IntervalRead<WorkItemsReport> _workItems = new(DeliveryInterval);", text, StringComparison.Ordinal);

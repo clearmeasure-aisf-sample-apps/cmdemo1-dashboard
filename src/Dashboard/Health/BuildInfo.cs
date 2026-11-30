@@ -43,7 +43,7 @@ public sealed record BuildInfo(
             }
 
             var build = new BuildInfo(
-                VersionText.Display(JsonRead.Text(root, "version")),
+                VersionText.Read(root),
                 JsonRead.Text(root, "commit"),
                 JsonRead.Address(root, "commitUrl"),
                 JsonRead.Time(root, "builtAt"),

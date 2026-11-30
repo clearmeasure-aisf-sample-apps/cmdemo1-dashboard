@@ -1,4 +1,5 @@
 using System.Globalization;
+using Dashboard.Health;
 
 namespace Dashboard.Work;
 
@@ -9,17 +10,15 @@ internal static class WorkWeekCharts
     internal const double Height = 36;
 
     /// <summary>
-    /// How many decimals <see cref="BarHeight" /> keeps. The razor's <see cref="PixelFormat" /> writes exactly this
-    /// many, so the two must agree: change one and the bar's drawn height no longer matches its number.
+    /// How many decimals <see cref="BarHeight" /> keeps: <see cref="SvgCoordinates.Digits"/>.
     /// </summary>
-    internal const int HeightDecimals = 2;
+    internal const int HeightDecimals = SvgCoordinates.Digits;
 
     /// <summary>
-    /// The format the razor writes every bar coordinate with: at most <see cref="HeightDecimals" /> decimals, a whole
-    /// number without a point. It keeps exactly <see cref="HeightDecimals" /> places, so it must change with
-    /// <see cref="HeightDecimals" /> or a bar's number and its drawn height disagree.
+    /// The format the razor writes every bar coordinate with: <see cref="SvgCoordinates.Format"/>, at most
+    /// <see cref="SvgCoordinates.Digits"/> decimals, a whole number without a point.
     /// </summary>
-    internal const string PixelFormat = "0.##";
+    internal const string PixelFormat = SvgCoordinates.Format;
 
     /// <summary>The lead sentence of the chart's accessible title, before the bars' own sentences.</summary>
     private const string ChartLead = "Merged and deployed to prod per week. ";
@@ -30,8 +29,11 @@ internal static class WorkWeekCharts
     /// <summary>The lead of a bar's label for a week that has a start date.</summary>
     private const string WeekLead = "Week of ";
 
-    /// <summary>The date format a week start is written in, under the invariant culture.</summary>
-    private const string WeekStartFormat = "yyyy-MM-dd";
+    /// <summary>
+    /// The date format a week start is written in, under the invariant culture. The value is read from its owner,
+    /// <see cref="TimeText.DateFormat" />, so the week label never drifts from the cost day.
+    /// </summary>
+    private const string WeekStartFormat = TimeText.DateFormat;
 
     /// <summary>The label of a bar whose week has no start date.</summary>
     private const string NoStartLabel = "Week";

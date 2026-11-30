@@ -23,13 +23,19 @@ public static class TimeText
     /// <summary>The time of day: <c>15:04:05</c>.</summary>
     private const string ClockFormat = "HH:mm:ss";
 
+    /// <summary>The calendar date as the dashboard writes it: <c>2026-10-04</c>.</summary>
+    public const string DateFormat = "yyyy-MM-dd";
+
     /// <summary>Date and time to the minute with the offset from UTC: <c>2026-10-04 17:00 -05:00</c>.</summary>
-    private const string DateAndTimeFormat = "yyyy-MM-dd HH:mm zzz";
+    private const string DateAndTimeFormat = $"{DateFormat} HH:mm zzz";
 
     /// <summary>
     /// The UTC machine-readable form for a <c>time</c> element's <c>datetime</c> attribute: <c>2026-10-04T22:00:00Z</c>.
     /// </summary>
-    private const string IsoFormat = "yyyy-MM-dd'T'HH:mm:ss'Z'";
+    private const string IsoFormat = $"{DateFormat}'T'HH:mm:ss'Z'";
+
+    /// <summary>The word a length in milliseconds is said in: <c>85 ms</c>, <c>42.1 ms</c>.</summary>
+    public const string MillisecondsUnit = "ms";
 
     /// <summary>The word a length in seconds is said in: <c>45 s</c>.</summary>
     public const string SecondsUnit = "s";
@@ -52,9 +58,10 @@ public static class TimeText
     /// <see cref="Span"/> and for <see cref="DeploymentText.Age"/>, each of which keeps its own unit boundaries. Its
     /// one-decimal sibling is <see cref="Tenth"/>, which keeps the tenth rather than truncating to the whole unit,
     /// and its rounded sibling is <see cref="Rounded"/>, which rounds to the even whole instead of truncating. The
-    /// unit words themselves live here too (<see cref="SecondsUnit"/>, <see cref="MinutesUnit"/>,
-    /// <see cref="HoursUnit"/>, <see cref="DaysUnit"/>), shared with <see cref="DeliveryText.LeadTime"/> and
-    /// <see cref="HealthDetailText.Duration"/>.
+    /// unit words themselves live here too (<see cref="MillisecondsUnit"/>, <see cref="SecondsUnit"/>,
+    /// <see cref="MinutesUnit"/>, <see cref="HoursUnit"/>, <see cref="DaysUnit"/>), shared with
+    /// <see cref="DeliveryText.LeadTime"/>, <see cref="HealthDetailText.Duration"/> and
+    /// <see cref="HistoryText.Milliseconds"/>.
     /// </summary>
     internal static string Whole(double amount, string unit) =>
         string.Create(CultureInfo.InvariantCulture, $"{(int)amount} {unit}");
@@ -64,9 +71,10 @@ public static class TimeText
 
     /// <summary>
     /// The format of a length said to its tenth: at most one decimal, and a whole number is written without it
-    /// (<c>5.2</c>, <c>2</c>), in the invariant culture.
+    /// (<c>5.2</c>, <c>2</c>), in the invariant culture. The one <see cref="Dashboard.Shares.TenthFormat" /> reads it,
+    /// so the tenth word of a length and the tenth word of a percent can never drift apart.
     /// </summary>
-    private const string TenthFormat = "0.#";
+    private const string TenthFormat = Shares.TenthFormat;
 
     /// <summary>
     /// A length in one unit said to its tenth, in the invariant culture: <c>5.2 h</c>, <c>3.5 d</c>, <c>2 h</c>,
@@ -75,8 +83,8 @@ public static class TimeText
     /// (its hours and days arms), the standby seconds of <see cref="DeliveryText.Failover"/>, and
     /// <see cref="HealthDetailText.Duration"/> (its milliseconds and seconds arms), each of which keeps its own unit
     /// boundaries. Its rounded sibling is <see cref="Rounded"/>, which rounds to the even whole instead
-    /// of keeping the tenth. The unit words are the shared words (<see cref="SecondsUnit"/>, <see cref="MinutesUnit"/>,
-    /// <see cref="HoursUnit"/>, <see cref="DaysUnit"/>).
+    /// of keeping the tenth. The unit words are the shared words (<see cref="MillisecondsUnit"/>,
+    /// <see cref="SecondsUnit"/>, <see cref="MinutesUnit"/>, <see cref="HoursUnit"/>, <see cref="DaysUnit"/>).
     /// </summary>
     internal static string Tenth(double amount, string unit) =>
         string.Create(CultureInfo.InvariantCulture, $"{amount.ToString(TenthFormat, CultureInfo.InvariantCulture)} {unit}");

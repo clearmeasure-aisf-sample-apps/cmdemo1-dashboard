@@ -76,22 +76,21 @@ public sealed record Trend(IReadOnlyList<double> Points, string Title)
 
     private static string Number(double value) => value.ToString(NumberFormat, CultureInfo.InvariantCulture);
 
-    /// <summary>
-    /// How many decimals an SVG coordinate keeps: the polyline and the dot must round alike, or the dot leaves the line.
-    /// </summary>
-    private const int CoordinateDigits = 2;
+    /// <summary>How many decimals an SVG coordinate keeps: <see cref="SvgCoordinates.Digits"/>.</summary>
+    private const int CoordinateDigits = SvgCoordinates.Digits;
 
     /// <summary>
-    /// Writes <see cref="CoordinateDigits"/> decimals at most (a whole or exact coordinate is written without trailing
-    /// zeros); must change with <see cref="CoordinateDigits"/>, or the polyline and the dot no longer agree.
+    /// Writes <see cref="SvgCoordinates.Digits"/> decimals at most (a whole or exact coordinate is written without
+    /// trailing zeros); must change with <see cref="SvgCoordinates.Format"/>, or the polyline and the dot no longer
+    /// agree.
     /// </summary>
-    private const string CoordinateFormat = "0.##";
+    private const string CoordinateFormat = SvgCoordinates.Format;
 
     private static string Coordinate(double value) => value.ToString(CoordinateFormat, CultureInfo.InvariantCulture);
 
     /// <summary>
     /// The dot's half of the rule that <see cref="Coordinate"/> writes for the polyline: rounds an SVG coordinate
-    /// to <see cref="CoordinateDigits"/> decimals, so the dot and the line end agree.
+    /// to <see cref="SvgCoordinates.Digits"/> decimals, so the dot and the line end agree.
     /// </summary>
     private static double Rounded(double value) => Math.Round(value, CoordinateDigits);
 }

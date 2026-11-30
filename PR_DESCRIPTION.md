@@ -1,46 +1,29 @@
-# Shared wait-choreography helper for SignallingTimeProvider timeout tests
+# Refactor: extract shared ValueObjectBase for LineKey and MethodKey in Write-BuildFacts.ps1
 
 ## What this does
 
-Adds one small instance method to `SignallingTimeProvider` and converts the test sites that repeat the same two-step timeout choreography inline.
+Extracts a shared `ValueObjectBase` class in `scripts/Write-BuildFacts.ps1` so that `LineKey` and `MethodKey` both inherit value-object equality and hashing from one base, rather than each carrying its own `Equals` and `GetHashCode`.
 
-## The helper
+## The change
 
-**`src/Dashboard.Tests/TestSupport.cs`** — `SignallingTimeProvider` gains:
+**`scripts/Write-BuildFacts.ps1`** — a new `class ValueObjectBase` holds the ordered string `Parts` array and implements:
 
-```csharp
-/// <summary>Waits until a timer was created and then advances the clock by <paramref name="by" />.</summary>
-public async Task AwaitTimerAndAdvance(TimeSpan by)
-{
-    await TimerCreatedAsync();
-    Advance(by);
-}
-```
+- `Equals([object]$obj)` — ordinal, part-by-part comparison; returns `$false` when the other object is a different concrete type, has no `Parts`, or has a different part count.
+- `[int] GetHashCode()` — `[System.HashCode]::new()`, then `.Add($part)` for each part in order, then `.ToHashCode()`.
 
-It is exactly `await TimerCreatedAsync(); Advance(by);` — wait for the code under test to start its timer, then advance the fake clock by a named span. It does not start any work: the caller starts the probe/read first, as before, and the same provider, the same wait span, and the same assertions are kept at every converted site.
+`LineKey` and `MethodKey` are changed to `: ValueObjectBase` and define only their constructors (which populate `Parts` and their named fields). They carry no `Equals` or `GetHashCode` of their own. The two `Merge-CoberturaClass` call sites and the `New-CoverageTotals` generic arguments are updated to the new key types.
 
-## Converted sites (each: the inline `TimerCreatedAsync()` + `Advance(…)` pair becomes `AwaitTimerAndAdvance(…)`; nothing else in the test changes)
+The old single `StringKey` class (introduced in #2829) is gone; the key types can no longer compare equal across types because `Equals` checks `$obj.GetType() -ne $this.GetType()`.
 
-- `ClusterMonitorTests.cs`
-- `ClusterReaderEdgeCaseTests.cs` (two sites: the 3 s and the 1.5 s timeouts)
-- `ContainerAppProbeTests.cs`
-- `HealthDetailTests.cs`
-- `NodeProberLatencyTests.cs`
-- `NodeProberNoAnswerTests.cs` — `AContainerAppThatTimesOutAnswersWithNullsAndTheTimeoutSentence` (advances `NodeProber.DefaultTimeout`)
-- `NodeProberSendWrapperTests.cs` (the wait-before-advance step of its send timeout)
-- `PinnedVersionsReaderEdgeCaseTests.cs` (two sites: the 3 s and the 1.5 s timeouts)
-- `ProbeDefaultsEdgeCaseTests.cs` — the private `LetTheTimeoutPass` local in `TheNodeProberAndBothReadersSayTheSharedTimeoutClause` now delegates to the helper; the local stays because it is the only "fresh provider per sub-call" variant the instance method cannot express
-- `ProbeTransportEdgeCaseTests.cs`
-- `ProbeTransportSendAsyncTests.cs`
+## Tests
 
-## Deliberately left manual
+`src/Dashboard.Tests/CoberturaKeyRegressionTests.cs` gains guard assertions (pure string/regex checks on the script source):
 
-Sites that do more than "wait for the timer, advance one span" keep their manual steps, unchanged:
-
-- The caller-cancel-after-timer choreography in `ProbeTransportEdgeCaseTests.OnlyTheCallersOwnCancellationThrows`, `ClusterReaderEdgeCaseTests` (the caller-cancels test) and `ProbeTransportSendAsyncTests` (the caller-cancels test).
-- The partial 9 s + 1 s advances in `NodeProberSendWrapperTests` and `NodeProberResourceHealthTests`.
-- The poller/interval choreography.
+- `ScriptDefinesTheValueObjectBaseClass` — the base class is present.
+- `LineKeyInheritsValueObjectBase` / `MethodKeyInheritsValueObjectBase` — both keys inherit the base.
+- `LineKeyDoesNotDefineItsOwnEqualsOrGetHashCode` / `MethodKeyDoesNotDefineItsOwnEqualsOrGetHashCode` — the key class bodies carry no `Equals(` or `GetHashCode()`; both come from the base.
+- `ValueObjectBaseUsesOrdinalComparisonAndHashCode` — the base body uses `[StringComparison]::Ordinal` and `[System.HashCode]`.
 
 ## Behavior
 
-Unchanged. No production code is touched (all changes are under `src/Dashboard.Tests`); no test is skipped, weakened or deleted, and every converted site keeps its wait span, its provider, and its assertions.
+Unchanged. The keys are built from the same ordered parts, `Equals` stays ordinal part-by-part, and `GetHashCode` keeps the same `System.HashCode` combine order. No production code outside the script is touched.

@@ -121,7 +121,7 @@ public static class HourlyCheckText
     /// The one separator between the parts of a runtime box's lines: <c>HTTP 200 · 85 ms</c>,
     /// <c>24 h: 23 of 24 · 7 d: 160 of 168</c>, <c>1 degraded · 2 available</c>. Internal so
     /// <see cref="ContainerAppAnswer" />, <see cref="ResourceHealthText" />, <see cref="AvailabilityText" />, <see cref="EventText" />
-    /// and <see cref="Cluster.ClusterText" /> read the same value instead of keeping their own copy.
+    /// <see cref="Cluster.ClusterText" /> and <see cref="Work.WorkMeasureText" /> read the same value instead of keeping their own copy.
     /// </summary>
     internal const string PartSeparator = " · ";
 

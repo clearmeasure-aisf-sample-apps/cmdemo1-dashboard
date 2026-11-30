@@ -148,13 +148,12 @@ public sealed record NamespaceGroup(
                 .ThenBy(row => row.Pod.Name, StringComparer.OrdinalIgnoreCase)],
             space.Volumes);
 
-    private static int Order(PodState state) => state switch
-    {
-        PodState.Unhealthy => 0,
-        PodState.Starting => 1,
-        PodState.Ready => 2,
-        _ => 3,
-    };
+    /// <summary>The order of the states, the worst first: unhealthy, starting, ready. Any other state (today <see cref="PodState.Finished"/>) ranks just after it.</summary>
+    private static readonly PodState[] ShownFirst = [PodState.Unhealthy, PodState.Starting, PodState.Ready];
+
+    /// <summary>The state's position in <see cref="ShownFirst" />; every other state ranks just after it.</summary>
+    private static int Order(PodState state) =>
+        Array.IndexOf(ShownFirst, state) is var rank and >= 0 ? rank : ShownFirst.Length;
 }
 
 /// <summary>

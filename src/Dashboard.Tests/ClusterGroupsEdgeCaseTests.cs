@@ -505,4 +505,70 @@ public class ClusterGroupsEdgeCaseTests
         Assert.Contains($"Cpu = {RecordWords.EmptyResourceUse}", totals.ToString(), StringComparison.Ordinal);
         Assert.Contains($"Memory = {RecordWords.EmptyResourceUse}", totals.ToString(), StringComparison.Ordinal);
     }
+
+    // ----- the order of the pod rows within a namespace group (by state, then label, then name) -----
+
+    /// <summary>
+    /// The pod rows of a namespace stand in the order of the view: unhealthy first, then starting, then ready,
+    /// then finished. Given one pod in each <see cref="PodState" /> in scrambled order, the group's rows come
+    /// out Unhealthy, Starting, Ready, Finished.
+    /// </summary>
+    [Fact]
+    public void PodRowsOfANamespaceStandInTheOrderOfTheViewUnhealthyStartingReadyFinished()
+    {
+        // One pod per PodState, given in scrambled order:
+        //   Finished (Succeeded pod), Ready, Starting (young Running pod), Unhealthy (Failed pod)
+        var finishedPod = ClusterFixture.Pod("job", ClusterPod.Succeeded, ready: false);
+        var readyPod = ClusterFixture.Pod("ui");
+        var startingPod = ClusterFixture.Pod("api", ready: false, age: TimeSpan.FromSeconds(30));
+        var unhealthyPod = ClusterFixture.Pod("db", ClusterPod.Failed, ready: false, reason: "CrashLoopBackOff");
+
+        var status = ClusterFixture.Status(null, ClusterFixture.Space("apps", finishedPod, readyPod, startingPod, unhealthyPod));
+
+        var groups = ClusterGroups.Of(status, [], Generated);
+
+        var rows = Assert.Single(groups.Platform).Pods;
+
+        Assert.Equal(4, rows.Count);
+        Assert.Equal(PodState.Unhealthy, rows[0].State);
+        Assert.Equal("db", rows[0].Pod.Label);
+        Assert.Equal(PodState.Starting, rows[1].State);
+        Assert.Equal("api", rows[1].Pod.Label);
+        Assert.Equal(PodState.Ready, rows[2].State);
+        Assert.Equal("ui", rows[2].Pod.Label);
+        Assert.Equal(PodState.Finished, rows[3].State);
+        Assert.Equal("job", rows[3].Pod.Label);
+    }
+
+    /// <summary>
+    /// Ties in the pod row order are broken by label and then by name, both case-insensitive: two unhealthy pods
+    /// with the same state stand by their label, and two with the same label by their name.
+    /// </summary>
+    [Fact]
+    public void PodRowTiesAreBrokenByLabelThenNameCaseInsensitive()
+    {
+        var unreadyZ = ClusterFixture.Pod("Zeta", ClusterPod.Failed, ready: false, reason: "CrashLoopBackOff", name: "zeta-0");
+        var unreadyA = ClusterFixture.Pod("Alpha", ClusterPod.Failed, ready: false, reason: "CrashLoopBackOff", name: "alpha-0");
+        var readyB = ClusterFixture.Pod("Bravo");
+        var readyBName = ClusterFixture.Pod("Bravo", name: "bravo-1");
+
+        var status = ClusterFixture.Status(null, ClusterFixture.Space("apps", readyB, unreadyZ, unreadyA, readyBName));
+
+        var groups = ClusterGroups.Of(status, [], Generated);
+
+        var rows = Assert.Single(groups.Platform).Pods;
+
+        // Unhealthy first, by label: Alpha before Zeta.
+        Assert.Equal(PodState.Unhealthy, rows[0].State);
+        Assert.Equal("Alpha", rows[0].Pod.Label);
+        Assert.Equal(PodState.Unhealthy, rows[1].State);
+        Assert.Equal("Zeta", rows[1].Pod.Label);
+        // Ready second, same label "Bravo", by name: bravo-0 before bravo-1.
+        Assert.Equal(PodState.Ready, rows[2].State);
+        Assert.Equal("Bravo", rows[2].Pod.Label);
+        Assert.Equal("Bravo-0", rows[2].Pod.Name);
+        Assert.Equal(PodState.Ready, rows[3].State);
+        Assert.Equal("Bravo", rows[3].Pod.Label);
+        Assert.Equal("bravo-1", rows[3].Pod.Name);
+    }
 }

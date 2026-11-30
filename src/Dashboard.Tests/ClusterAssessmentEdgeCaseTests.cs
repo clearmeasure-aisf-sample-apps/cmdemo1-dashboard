@@ -337,4 +337,59 @@ public class ClusterAssessmentEdgeCaseTests
             "Stopped",
             Service(ClusterFixture.SampleService with { PowerState = AksService.Stopped }).Label);
     }
+
+    // ----- ClusterAssessment.Problems: the severity order of unhealthy pods -----
+
+    /// <summary>
+    /// The unhealthy pods of a problem list stand in the severity order of their phase: failed first, then running
+    /// without being ready, then pending for too long, then any other phase (unknown, other, succeeded). Given one
+    /// pod in each of the four phases in scrambled order, the problems name them Failed, Running, Pending, Unknown.
+    /// </summary>
+    [Fact]
+    public void UnhealthyPodsInProblemsStandInTheSeverityOrderFailedRunningPendingOther()
+    {
+        // One pod per phase, all Unhealthy per PodRules.StateOf, given in scrambled order.
+        // Unknown phase, not ready → Unhealthy (falls into the last arm of StateOf)
+        var unknownPod = Pod("unk-pod", ClusterPod.Unknown, ready: false, age: TimeSpan.FromMinutes(10));
+        // Running, not ready, age 10 min > 2 min grace → Unhealthy
+        var runningPod = Pod("run-pod", ready: false, age: TimeSpan.FromMinutes(10));
+        // Failed → Unhealthy
+        var failedPod = Pod("fail-pod", ClusterPod.Failed, ready: false, reason: "CrashLoopBackOff");
+        // Pending, age 10 min > 5 min grace → Unhealthy
+        var pendingPod = Pod("pend-pod", ClusterPod.Pending, ready: false, age: TimeSpan.FromMinutes(10));
+
+        var status = Status(null, Space("apps", unknownPod, runningPod, failedPod, pendingPod));
+
+        var problems = ClusterAssessment.Problems(status, Generated);
+
+        // All four pods are unhealthy, so the problems list has four entries.
+        Assert.Equal(4, problems.Count);
+
+        // The order: Failed (rank 0), Running (rank 1), Pending (rank 2), Unknown (rank 3 = fallback).
+        // The problem text names the pod by its Label (workload).
+        Assert.Contains(failedPod.Label, problems[0]);
+        Assert.Contains(runningPod.Label, problems[1]);
+        Assert.Contains(pendingPod.Label, problems[2]);
+        Assert.Contains(unknownPod.Label, problems[3]);
+    }
+
+    /// <summary>
+    /// Ties in the severity order of the problem list are broken by restarts, highest first: two failed pods with
+    /// the same severity stand by their restart count, the one with more restarts first.
+    /// </summary>
+    [Fact]
+    public void UnhealthyPodTiesInProblemsAreBrokenByRestartsHighestFirst()
+    {
+        var fewRestarts = Pod("few-rest", ClusterPod.Failed, ready: false, restarts: 2, reason: "CrashLoopBackOff");
+        var manyRestarts = Pod("many-rest", ClusterPod.Failed, ready: false, restarts: 7, reason: "CrashLoopBackOff");
+
+        var status = Status(null, Space("apps", fewRestarts, manyRestarts));
+
+        var problems = ClusterAssessment.Problems(status, Generated);
+
+        Assert.Equal(2, problems.Count);
+        // The problem text names the pod by its Label (workload): "many in apps: ...".
+        Assert.Contains(manyRestarts.Label, problems[0]);
+        Assert.Contains(fewRestarts.Label, problems[1]);
+    }
 }

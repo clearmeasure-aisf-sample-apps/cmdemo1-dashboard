@@ -408,11 +408,10 @@ public sealed record ClusterAssessment(ClusterState State, string Label, string 
         return said.Count == 0 ? null : string.Join(TooltipClauses.SentenceSeparator, said);
     }
 
-    private static int Severity(ClusterPod pod) => new PodPhase(pod.Phase).Kind switch
-    {
-        PodPhaseKind.Failed => 0,
-        PodPhaseKind.Running => 1,
-        PodPhaseKind.Pending => 2,
-        _ => 3,
-    };
+    /// <summary>The order of the pod phases, the worst first: failed, running, pending. <see cref="PodPhaseKind.Other"/>, <see cref="PodPhaseKind.Succeeded"/> and <see cref="PodPhaseKind.Unknown"/> rank just after it.</summary>
+    private static readonly PodPhaseKind[] WorstFirst = [PodPhaseKind.Failed, PodPhaseKind.Running, PodPhaseKind.Pending];
+
+    /// <summary>The pod phase's position in <see cref="WorstFirst" />; every other phase ranks just after it.</summary>
+    private static int Severity(ClusterPod pod) =>
+        Array.IndexOf(WorstFirst, new PodPhase(pod.Phase).Kind) is var rank and >= 0 ? rank : WorstFirst.Length;
 }

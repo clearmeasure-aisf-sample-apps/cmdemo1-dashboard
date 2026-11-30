@@ -42,4 +42,17 @@ public class TestPathsTests
             Directory.Delete(root, recursive: true);
         }
     }
+
+    /// <summary><see cref="TestPaths.ReadScriptText" /> reads the script placed under <c>scripts</c> of the repository,
+    /// returning exactly the full text of <c>&lt;RepoRoot&gt;/scripts/Write-BuildFacts.ps1</c>.</summary>
+    [Fact]
+    public void ReadScriptTextReadsAScriptPlacedUnderScripts()
+    {
+        var expected = File.ReadAllText(Path.Combine(TestPaths.RepoRoot(), "scripts", "Write-BuildFacts.ps1"));
+
+        var text = TestPaths.ReadScriptText("Write-BuildFacts.ps1");
+
+        Assert.Equal(expected, text);
+        Assert.NotEmpty(text);
+    }
 }

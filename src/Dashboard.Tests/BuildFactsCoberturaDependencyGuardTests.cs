@@ -12,8 +12,7 @@ public class BuildFactsCoberturaDependencyGuardTests
     /// <summary>
     /// The raw text of <c>scripts/Write-BuildFacts.ps1</c>, compared in the Ordinal sense.
     /// </summary>
-    private static string ScriptText() =>
-        File.ReadAllText(Path.Combine(TestPaths.RepoRoot(), "scripts", "Write-BuildFacts.ps1"));
+    private static string ScriptText() => TestPaths.ReadScriptText("Write-BuildFacts.ps1");
 
     private static int Count(string text, string value)
     {

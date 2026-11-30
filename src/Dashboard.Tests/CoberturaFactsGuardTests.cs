@@ -18,8 +18,7 @@ public class CoberturaFactsGuardTests
     [Fact]
     public void ScriptDefinesTheCoberturaFactsSplitValueObjectClasses()
     {
-        var scriptPath = Path.Combine(TestPaths.RepoRoot(), "scripts", "Write-BuildFacts.ps1");
-        var text = File.ReadAllText(scriptPath);
+        var text = TestPaths.ReadScriptText("Write-BuildFacts.ps1");
 
         Assert.Contains("class CoberturaFacts", text, StringComparison.Ordinal);
         Assert.Contains("class CoverageCounts", text, StringComparison.Ordinal);
@@ -34,8 +33,7 @@ public class CoberturaFactsGuardTests
     [Fact]
     public void ReadCoberturaFileReturnsTheCoberturaFactsValueObjectNotAHashtable()
     {
-        var scriptPath = Path.Combine(TestPaths.RepoRoot(), "scripts", "Write-BuildFacts.ps1");
-        var text = File.ReadAllText(scriptPath);
+        var text = TestPaths.ReadScriptText("Write-BuildFacts.ps1");
 
         Assert.Contains("return [CoberturaFacts]::new(", text, StringComparison.Ordinal);
         Assert.DoesNotContain("complexity      = @($totals.Complexity.Values)", text, StringComparison.Ordinal);
@@ -51,8 +49,7 @@ public class CoberturaFactsGuardTests
     [Fact]
     public void CoverageAndComplexityFactsReadNamedMembersNotHashtableKeys()
     {
-        var scriptPath = Path.Combine(TestPaths.RepoRoot(), "scripts", "Write-BuildFacts.ps1");
-        var text = File.ReadAllText(scriptPath);
+        var text = TestPaths.ReadScriptText("Write-BuildFacts.ps1");
 
         Assert.Contains("$Cobertura.Coverage.Lines", text, StringComparison.Ordinal);
         Assert.Contains("$Cobertura.Coverage.LinesCovered", text, StringComparison.Ordinal);

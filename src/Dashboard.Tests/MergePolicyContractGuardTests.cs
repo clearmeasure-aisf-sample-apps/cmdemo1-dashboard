@@ -7,7 +7,9 @@ namespace Dashboard.Tests;
 /// <c>[object]$Known</c> and <c>[object]$Incoming</c>, construct a <c>[MergeInput]::new( ... )</c> at the call
 /// site, and pass that single value object to the policy. <c>Merge-DictionaryValue</c> must keep existing, and
 /// both the max and the first-or-true policies (<c>$mergeMax</c>, <c>$mergeFirstOrTrue</c>) must remain — the
-/// contract change is about how the policy receives its input, not about removing either policy.
+/// contract change is about how the policy receives its input, not about removing either policy. Also
+/// guards the merge-policy shape for the complexity totals: the last-wins complexity merge must go through
+/// <c>Merge-DictionaryValue</c> rather than a bare index assignment into <c>$Totals.Complexity</c>.
 /// </summary>
 public class MergePolicyContractGuardTests
 {
@@ -18,8 +20,7 @@ public class MergePolicyContractGuardTests
     [Fact]
     public void ScriptDefinesTheMergeInputClass()
     {
-        var scriptPath = Path.Combine(TestPaths.RepoRoot(), "scripts", "Write-BuildFacts.ps1");
-        var text = File.ReadAllText(scriptPath);
+        var text = TestPaths.ReadScriptText("Write-BuildFacts.ps1");
 
         Assert.Contains("class MergeInput", text, StringComparison.Ordinal);
     }
@@ -32,8 +33,7 @@ public class MergePolicyContractGuardTests
     [Fact]
     public void MergeInputDeclaresObjectKnownAndObjectIncoming()
     {
-        var scriptPath = Path.Combine(TestPaths.RepoRoot(), "scripts", "Write-BuildFacts.ps1");
-        var text = File.ReadAllText(scriptPath);
+        var text = TestPaths.ReadScriptText("Write-BuildFacts.ps1");
 
         Assert.Contains("[object]$Known", text, StringComparison.Ordinal);
         Assert.Contains("[object]$Incoming", text, StringComparison.Ordinal);
@@ -47,8 +47,7 @@ public class MergePolicyContractGuardTests
     [Fact]
     public void TheImplicitNamedParameterPolicyInvocationIsGone()
     {
-        var scriptPath = Path.Combine(TestPaths.RepoRoot(), "scripts", "Write-BuildFacts.ps1");
-        var text = File.ReadAllText(scriptPath);
+        var text = TestPaths.ReadScriptText("Write-BuildFacts.ps1");
 
         Assert.DoesNotContain("& $policy -known ", text, StringComparison.Ordinal);
     }
@@ -59,8 +58,7 @@ public class MergePolicyContractGuardTests
     [Fact]
     public void MergeDictionaryValueStillExists()
     {
-        var scriptPath = Path.Combine(TestPaths.RepoRoot(), "scripts", "Write-BuildFacts.ps1");
-        var text = File.ReadAllText(scriptPath);
+        var text = TestPaths.ReadScriptText("Write-BuildFacts.ps1");
 
         Assert.Contains("function Merge-DictionaryValue", text, StringComparison.Ordinal);
     }
@@ -72,8 +70,7 @@ public class MergePolicyContractGuardTests
     [Fact]
     public void BothMergePoliciesStillExist()
     {
-        var scriptPath = Path.Combine(TestPaths.RepoRoot(), "scripts", "Write-BuildFacts.ps1");
-        var text = File.ReadAllText(scriptPath);
+        var text = TestPaths.ReadScriptText("Write-BuildFacts.ps1");
 
         Assert.Contains("$mergeMax", text, StringComparison.Ordinal);
         Assert.Contains("$mergeFirstOrTrue", text, StringComparison.Ordinal);
@@ -87,10 +84,23 @@ public class MergePolicyContractGuardTests
     [Fact]
     public void ThePolicyInvocationPassesAMergeInputAndNoPolicyDeclaresTheInputParameter()
     {
-        var scriptPath = Path.Combine(TestPaths.RepoRoot(), "scripts", "Write-BuildFacts.ps1");
-        var text = File.ReadAllText(scriptPath);
+        var text = TestPaths.ReadScriptText("Write-BuildFacts.ps1");
 
         Assert.Contains("[MergeInput]::new(", text, StringComparison.Ordinal);
         Assert.DoesNotContain("param($input)", text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Guards the last-wins complexity merge: the complexity totals merge must call
+    /// <c>Merge-DictionaryValue</c> with <c>$Totals.Complexity</c> instead of assigning straight into the
+    /// dictionary with a bare index assignment, which would bypass the shared merge policy.
+    /// </summary>
+    [Fact]
+    public void ComplexityMergeUsesMergeDictionaryValueNotBareIndexAssignment()
+    {
+        var text = TestPaths.ReadScriptText("Write-BuildFacts.ps1");
+
+        Assert.DoesNotMatch(new System.Text.RegularExpressions.Regex(@"^\s*\$Totals\.Complexity\[\["), text);
+        Assert.Contains("-dictionary $Totals.Complexity", text, StringComparison.Ordinal);
     }
 }

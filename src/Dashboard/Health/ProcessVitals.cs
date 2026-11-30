@@ -96,8 +96,12 @@ public static class VitalsText
     /// <summary>The words <see cref="MemoryDetail" /> says before the working set, <c>Working set </c>: the first clause of the memory tooltip.</summary>
     private const string WorkingSetLead = "Working set ";
 
-    /// <summary>The words <see cref="MemoryDetail" /> says between the working set and the heap within it, <c>, of which </c>.</summary>
-    private const string OfWhichLead = ", of which ";
+    /// <summary>
+    /// The words <see cref="MemoryDetail" /> says between the working set and the heap within it, <c>, of which </c>.
+    /// Reads the one <see cref="CardParts.PartSeparator" /> the whole dashboard stands on, so the comma-and-space
+    /// never drifts from every other card line.
+    /// </summary>
+    private const string OfWhichLead = CardParts.PartSeparator + "of which ";
 
     /// <summary>The words <see cref="MemoryDetail" /> says before the heap after <see cref="OfWhichLead" />, <c>managed heap </c>.</summary>
     private const string HeapWords = "managed heap ";

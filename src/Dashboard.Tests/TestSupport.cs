@@ -780,12 +780,12 @@ public static class ProbeTransportMother
     /// named and the wait named (defaulting to <see cref="Timeout" />).
     /// </summary>
     internal static ProbeTransport.ProbeRequest Request(HttpCompletionOption completion, TimeSpan? timeout = null) =>
-        new(Address, completion, timeout ?? Timeout);
+        ProbeTransport.ProbeRequest.Timed(Address, timeout ?? Timeout, completion);
 
     /// <summary>
     /// A no-wait <see cref="ProbeTransport.ProbeRequest" /> on <see cref="Address" /> with the completion option
     /// named: the caller's token already carries the wait.
     /// </summary>
     internal static ProbeTransport.ProbeRequest NoWait(HttpCompletionOption completion) =>
-        new(Address, completion, NoWait: true);
+        ProbeTransport.ProbeRequest.NoWait(Address, completion);
 }

@@ -167,7 +167,7 @@ public sealed class PinnedVersionsReader(HttpClient http, TimeProvider time)
 
     private async Task<PinnedVersions> ReadAsync(Uri address, Func<string, PinnedVersions> parse, CancellationToken cancellationToken)
     {
-        var answer = await ProbeTransport.GetAsync(http, new ProbeTransport.ProbeRequest(address, Completion: HttpCompletionOption.ResponseContentRead, Timeout: Timeout), time, cancellationToken);
+        var answer = await ProbeTransport.GetAsync(http, ProbeTransport.ProbeRequest.Timed(address, Timeout, completion: HttpCompletionOption.ResponseContentRead), time, cancellationToken);
         if (answer.Failure is { } failure)
         {
             return PinnedVersions.Unavailable(failure);

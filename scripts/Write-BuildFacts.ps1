@@ -542,6 +542,10 @@ $factSpecs = @(
     [PSCustomObject]@{ name = 'analysis'; missing = 'the build does not run Qodana'; read = { $null } }
 )
 
+# The coverage reports are read here, before the sections, so their log line lands where the old script's did
+# (right after '==> Sections'); the memo then serves the coverage and complexity sections without re-logging.
+$null = & $coberturaOnce
+
 $facts = [ordered]@{}
 foreach ($spec in $factSpecs) {
     $facts[$spec.name] = Read-FactSection -Name $spec.name -Missing $spec.missing -Read $spec.read

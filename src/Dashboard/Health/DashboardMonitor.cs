@@ -212,39 +212,37 @@ public sealed class DashboardMonitor
     /// </summary>
     public async Task CheckAllAsync(ProbeKind probe, CancellationToken cancellationToken)
     {
-        var checks = _targets.Select(entry => CheckAsync(entry.Environment, entry.Deployable, entry.Target, probe, cancellationToken));
-        var readings = Environments.Select(environment => ReadPinAsync(environment, null, cancellationToken));
-        var pins =
-            from environment in Environments
-            from deployable in environment.Deployables
-            where deployable.Info.PinUrl is not null
-            select ReadPinAsync(environment, deployable, cancellationToken);
-        var started = _time.GetUtcNow();
-        var containerApps = _watched.Where(app => app.IsDue(started)).Select(app => ProbeContainerAppAsync(app, started, cancellationToken)).ToList();
-        // The six system-file readings, fanned out in one order-independent set:
-        //   delivery facts, work items, cost: one guard each — their address is named, and a failed read keeps the
-        //   last good one; resource health: read only while a box of the runtime view asks for it; deployments:
-        //   its own guard and record (a failed read replaces the last one); the dashboard's own build: once, until
-        //   it answers.
-        await Task.WhenAll(checks.Concat(readings).Concat(pins).Concat(containerApps)
-            .Append(ReadSystemFileAsync(_delivery, Topology.System.DeliveryUrl,
-                token => _prober.ReadDeliveryAsync(Topology.System.DeliveryUrl!, token), cancellationToken))
-            .Append(ReadSystemFileAsync(_workItems, Topology.System.WorkItemsUrl,
-                token => _prober.ReadWorkItemsAsync(Topology.System.WorkItemsUrl!, token), cancellationToken))
-            .Append(ReadSystemFileAsync(_cost, Topology.System.CostUrl,
-                token => _prober.ReadCostAsync(Topology.System.CostUrl!, token), cancellationToken))
-            .Append(_resourceHealthWanted
-                ? ReadSystemFileAsync(_resourceHealth, Topology.System.ContainersUrl,
-                    token => _prober.ReadResourceHealthAsync(Topology.System.ContainersUrl!, token), cancellationToken)
-                : Task.CompletedTask)
-            .Append(ReadDeploymentsAsync(cancellationToken))
-            .Append(ReadDashboardBuildAsync(cancellationToken))
+        var checks = EndpointChecks(probe, cancellationToken);
+        var pinReads = PinReads(cancellationToken);
+        var containerApps = ContainerAppProbes(cancellationToken);
+        var systemFileReads = SystemFileReads(cancellationToken);
+        await Task.WhenAll(checks.Concat(pinReads).Concat(containerApps).Concat(systemFileReads)
             .Append(Cluster?.CheckAsync(cancellationToken) ?? Task.CompletedTask));
         var now = _time.GetUtcNow();
         AssessServingRound(now);
 
         LastRefresh = now;
         RaiseChanged();
+    }
+
+    /// <summary>Every endpoint check: one <see cref="CheckAsync" /> per target, with this round's probe.</summary>
+    private IEnumerable<Task> EndpointChecks(ProbeKind probe, CancellationToken cancellationToken) =>
+        _targets.Select(entry => CheckAsync(entry.Environment, entry.Deployable, entry.Target, probe, cancellationToken));
+
+    /// <summary>The pinned-version reads: once per environment, and once per deployable that has a pin of its own (<c>pinUrl</c>).</summary>
+    private IEnumerable<Task> PinReads(CancellationToken cancellationToken) =>
+        Environments.Select(environment => ReadPinAsync(environment, null, cancellationToken))
+        .Concat(
+            from environment in Environments
+            from deployable in environment.Deployables
+            where deployable.Info.PinUrl is not null
+            select ReadPinAsync(environment, deployable, cancellationToken));
+
+    /// <summary>The container app probes due this round: the apps the runtime view shows whose interval is due.</summary>
+    private List<Task> ContainerAppProbes(CancellationToken cancellationToken)
+    {
+        var started = _time.GetUtcNow();
+        return _watched.Where(app => app.IsDue(started)).Select(app => ProbeContainerAppAsync(app, started, cancellationToken)).ToList();
     }
 
     /// <summary>
@@ -386,6 +384,50 @@ public sealed class DashboardMonitor
         {
             RaiseChanged();
         }
+    }
+
+    /// <summary>
+    /// The six system-file readings, fanned out in one order-independent set: delivery facts, work items, cost:
+    /// one guard each — their address is named, and a failed read keeps the last good one; resource health: read only
+    /// while a box of the runtime view asks for it; deployments: its own guard and record (a failed read replaces
+    /// the last one); the dashboard's own build: once, until it answers.
+    /// </summary>
+    private IEnumerable<Task> SystemFileReads(CancellationToken cancellationToken) =>
+        [
+            ReadDeliveryAsync(cancellationToken),
+            ReadWorkItemsAsync(cancellationToken),
+            ReadCostAsync(cancellationToken),
+            ReadResourceHealthAsync(cancellationToken),
+            ReadDeploymentsAsync(cancellationToken),
+            ReadDashboardBuildAsync(cancellationToken),
+        ];
+    private async Task ReadDeliveryAsync(CancellationToken cancellationToken)
+        => await ReadSystemFileAsync(_delivery, Topology.System.DeliveryUrl,
+            token => _prober.ReadDeliveryAsync(Topology.System.DeliveryUrl!, token), cancellationToken);
+
+    /// <summary>Reads the work items beside the delivery facts, read every <see cref="DeliveryInterval"/>.</summary>
+    private async Task ReadWorkItemsAsync(CancellationToken cancellationToken)
+        => await ReadSystemFileAsync(_workItems, Topology.System.WorkItemsUrl,
+            token => _prober.ReadWorkItemsAsync(Topology.System.WorkItemsUrl!, token), cancellationToken);
+
+    /// <summary>Reads the cost beside the delivery facts, read every <see cref="DeliveryInterval"/>.</summary>
+    private async Task ReadCostAsync(CancellationToken cancellationToken)
+        => await ReadSystemFileAsync(_cost, Topology.System.CostUrl,
+            token => _prober.ReadCostAsync(Topology.System.CostUrl!, token), cancellationToken);
+
+    /// <summary>
+    /// Reads the Resource Health beside the delivery facts while a box of the runtime view asks for it, every
+    /// <see cref="DeliveryInterval"/>; nothing without the ask.
+    /// </summary>
+    private async Task ReadResourceHealthAsync(CancellationToken cancellationToken)
+    {
+        if (!_resourceHealthWanted)
+        {
+            return;
+        }
+
+        await ReadSystemFileAsync(_resourceHealth, Topology.System.ContainersUrl,
+            token => _prober.ReadResourceHealthAsync(Topology.System.ContainersUrl!, token), cancellationToken);
     }
 
     /// <summary>

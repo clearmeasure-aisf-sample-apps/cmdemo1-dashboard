@@ -4,11 +4,18 @@ namespace Dashboard.Health;
 /// The parts of one line of a card, collected in the order they are said: a part the build did not measure is given
 /// as null and is left out, so the line says only what was measured. The parts are joined with <c>", "</c>, once,
 /// here: <c>81.2 % of lines, 70.1 % of branches</c>. It serves the Code card's lines as well as the Delivery card's
-/// failover line and its behind line and the Traffic panel's count line.
+/// failover line and its behind line and the Traffic panel's count line. <see cref="BuildText" /> and
+/// <see cref="HealthDetailText" /> read its <see cref="PartSeparator" /> for their own comma lists.
 /// </summary>
 public sealed class CardParts
 {
-    private const string PartSeparator = ", ";
+    /// <summary>
+    /// The one separator between the parts of a card line: a comma and a space, <c>81.2 % of lines, 70.1 % of branches</c>.
+    /// Internal so <see cref="BuildText" /> (the Code card's language bar in words and its hover text) and
+    /// <see cref="HealthDetailText" /> (the list of entries that are not healthy) read the same value instead of keeping
+    /// their own copy.
+    /// </summary>
+    internal const string PartSeparator = ", ";
     private const string AsideLead = " ";
 
     private readonly List<string> phrases = [];

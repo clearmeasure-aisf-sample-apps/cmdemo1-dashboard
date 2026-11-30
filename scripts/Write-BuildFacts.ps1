@@ -134,6 +134,18 @@ class CoberturaFacts {
     }
 }
 
+# The value object the merge policies take: it makes the -known/-incoming contract of a merge policy explicit
+# and enforced (named members) rather than assumed from an implicit scriptblock parameter contract.
+class MergeInput {
+    [object]$Known
+    [object]$Incoming
+
+    MergeInput([object]$known, [object]$incoming) {
+        $this.Known = $known
+        $this.Incoming = $incoming
+    }
+}
+
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
@@ -296,21 +308,34 @@ function Get-TestFact {
     }
 }
 
+<#
+.SYNOPSIS
+  Folds a value into a dictionary, keyed, through a merge policy.
+
+.DESCRIPTION
+  Contract of the merge policy: the policy scriptblock is invoked as
+
+      & $policy ([MergeInput]::new(<stored>, <value>))
+
+  and it returns the value to store for the key. The policy reads the pair's named Known and Incoming members. A key that is not present yet is stored as-is, without
+  calling the policy: the first value of a key is taken in whole, and only a value that meets an already
+  stored one is decided by the policy from the known and the incoming value.
+#>
 function Merge-DictionaryValue {
     param($dictionary, $key, $value, [scriptblock]$policy)
 
     # One TryGetValue and one assignment: when the key is not there yet the incoming value is stored as is,
     # whatever the policy; when it is, the policy decides what to store from the known and the incoming value.
     $known = $null
-    if ($dictionary.TryGetValue($key, [ref]$known)) { $value = & $policy -known $known -incoming $value }
+    if ($dictionary.TryGetValue($key, [ref]$known)) { $value = & $policy ([MergeInput]::new($known, $value)) }
     $dictionary[$key] = $value
 }
 
 # The merge policies, each for one kind of value: max keeps the larger of the known and the incoming value, a
 # line's branch counts being the per-key maximum; first-or-true marks the key true when any value was true, a
-# line counting once, covered when any report hit it.
-$mergeMax = { param($known, $incoming) if ($incoming -gt $known) { $incoming } else { $known } }
-$mergeFirstOrTrue = { param($known, $incoming) if ($incoming) { $true } else { $known } }
+# line counting once, covered when any report hit it. Each policy receives a MergeInput with named Known/Incoming members.
+$mergeMax = { param([MergeInput]$pair) $known = $pair.Known; $incoming = $pair.Incoming; if ($incoming -gt $known) { $incoming } else { $known } }
+$mergeFirstOrTrue = { param([MergeInput]$pair) $known = $pair.Known; $incoming = $pair.Incoming; if ($incoming) { $true } else { $known } }
 
 function New-CoverageTotals {
     return [PSCustomObject]@{
@@ -322,14 +347,13 @@ function New-CoverageTotals {
 }
 
 function Merge-CoberturaClass {
-    param( $class, [object]$Totals )
+    param( $class, [object]$Totals, [regex]$GeneratedOrVendored )
 
     # The key is the file's parts as a value object, never a '|'-joined string: a class name that contains '|' is
     # one part, and it can no longer read as a different file/class pair.
     # What the build generates (the JSON source generator's files under obj/) is nobody's code to test.
-    # ($generatedOrVendored still rides in from script scope; passing it as a parameter is a later, optional step.)
     $fileName = $class.GetAttribute('filename').Replace('\', '/')
-    if ($generatedOrVendored.IsMatch($fileName)) { return }
+    if ($GeneratedOrVendored.IsMatch($fileName)) { return }
     $className = $class.GetAttribute('name')
 
     foreach ($line in $class.SelectNodes('lines/line')) {
@@ -359,12 +383,12 @@ function Merge-CoberturaClass {
 }
 
 function Merge-CoverageReport {
-    param( [string]$Path, [object]$Totals )
+    param( [string]$Path, [object]$Totals, [regex]$GeneratedOrVendored )
 
     # One Cobertura file: walk its classes and fold their lines, branches, and complexity into the running totals.
     $document = Read-XmlFile -Path $Path
     foreach ($class in $document.SelectNodes('//class')) {
-        Merge-CoberturaClass -class $class -Totals $Totals
+        Merge-CoberturaClass -class $class -Totals $Totals -GeneratedOrVendored $GeneratedOrVendored
     }
 }
 
@@ -381,7 +405,7 @@ function Read-CoberturaFile {
     $totals = New-CoverageTotals
 
     foreach ($file in $files) {
-        Merge-CoverageReport -Path $file.FullName -Totals $totals
+        Merge-CoverageReport -Path $file.FullName -Totals $totals -GeneratedOrVendored $generatedOrVendored
     }
 
     return [CoberturaFacts]::new(
@@ -393,7 +417,7 @@ function Read-CoberturaFile {
 }
 
 function Get-CoverageFact {
-    param([AllowNull()] [CoberturaFacts]$Cobertura)
+    param($Cobertura)
 
     if ($null -eq $Cobertura -or $Cobertura.Lines -eq 0) { return $null }
     return [ordered]@{
@@ -403,7 +427,7 @@ function Get-CoverageFact {
 }
 
 function Get-ComplexityFact {
-    param([AllowNull()] [CoberturaFacts]$Cobertura)
+    param($Cobertura)
 
     if ($null -eq $Cobertura -or $Cobertura.MethodComplexities.Count -eq 0) { return $null }
     $measured = $Cobertura.MethodComplexities | Measure-Object -Average -Maximum
@@ -453,40 +477,52 @@ Write-LogLine '==> Sections'
 $github = if ($Repository) { "$($ServerUrl.TrimEnd('/'))/$Repository" } else { '' }
 $commitUrl = if ($github -and $Commit) { "$github/commit/$Commit" } else { '' }
 $buildUrl = if ($github -and $RunId) { "$github/actions/runs/$RunId" } else { '' }
-# One Cobertura merge, read once, feeds the coverage and the complexity sections: the memo below calls
-# Read-CoberturaFile a single time, caches its [CoberturaFacts] (or $null), and writes the section's line on first
-# evaluation; a report that is missing or unreadable makes it null, with a line that says why, and the build goes on.
-$coberturaMemo = [PSCustomObject]@{ evaluated = $false; value = $null }
-function Get-CoberturaMemo {
-    if ($coberturaMemo.evaluated) { return $coberturaMemo.value }
-    $coberturaMemo.evaluated = $true
+
+# The one place a section is read and its outcome reported: the read runs once, and whether it threw, came back
+# $null or empty, or produced a value, the same lines go to the log, once, with the same words. $value is what the
+# section holds when the read succeeded, or $null when it skipped or failed, so the caller stores it as is.
+function Read-FactSection {
+    param([string]$Name, [string]$Missing, [scriptblock]$Read)
+
     try {
-        $coberturaMemo.value = Read-CoberturaFile -Directory $CoveragePath
+        $value = & $Read
     }
     catch {
+        $message = $_.Exception.Message
         if ($env:GITHUB_ACTIONS -eq 'true') {
-            Write-LogLine "::warning title=Build facts::The section 'coverage reports' could not be read: $($_.Exception.Message)"
+            Write-LogLine "::warning title=Build facts::The section '$Name' could not be read: $message"
         }
 
-        Write-LogLine "SKIP coverage reports: $($_.Exception.Message)"
+        Write-LogLine "SKIP $($Name): $message"
         return $null
     }
 
-    if ($null -eq $coberturaMemo.value) {
-        Write-LogLine "SKIP coverage reports: no *.cobertura.xml under $CoveragePath (dotnet test --collect:`"XPlat Code Coverage`" writes it)"
-    }
-    else {
-        Write-LogLine 'PASS coverage reports'
+    if ($null -eq $value -or ($value -is [string] -and [string]::IsNullOrEmpty($value))) {
+        Write-LogLine "SKIP $($Name): $Missing"
+        return $null
     }
 
-    return $coberturaMemo.value
+    Write-LogLine "PASS $($Name)"
+    $value
 }
 
-# Force the memo now, before the spec loop, so the section's SKIP/PASS line is written immediately after '==> Sections'
-# and ahead of every section line, exactly where the pre-refactor ad-hoc load block wrote it. The spec rows below still
-# declare their Cobertura input through Get-CoberturaMemo; the memo is already evaluated, so it returns the cached
-# value and Read-CoberturaFile runs a single time.
-Get-CoberturaMemo | Out-Null
+# One Cobertura merge, read once, feeds the coverage and the complexity sections: the two specs both call in, and
+# the read, and the report's line, happen once, for both. A report that is missing or unreadable makes the cached
+# value null, with a line that says why; the sections that need it then skip, and the build goes on.
+# The memo lives in script scope: the scriptblock creates a child scope of its own, so without the $script:
+# prefix the second call would re-read. The read-or-report line is the one Read-FactSection owns, as its own
+# section, 'coverage reports', named and missing-line of its own.
+$script:cobertura = $null
+$script:coberturaRead = $false
+$coberturaOnce = {
+    if ($script:coberturaRead) { return $script:cobertura }
+    $script:coberturaRead = $true
+
+    $script:cobertura = Read-FactSection -Name 'coverage reports' -Missing "no *.cobertura.xml under $CoveragePath (dotnet test --collect:`"XPlat Code Coverage`" writes it)" -Read {
+        Read-CoberturaFile -Directory $CoveragePath
+    }
+    $script:cobertura
+}
 
 # The facts, in the order they go into the file: each spec reads its value, and a value that is missing, empty, or
 # unreadable is null in the file and a SKIP line in the log that says why; the build goes on.
@@ -502,37 +538,21 @@ $factSpecs = @(
     [PSCustomObject]@{ name = 'tests'; missing = "no *.trx under $TestResultsPath (dotnet test --logger trx writes it)"; read = {
         Get-TestFact -Directory $TestResultsPath
     } }
-    [PSCustomObject]@{ name = 'coverage'; missing = 'no coverage report'; read = { Get-CoverageFact -Cobertura (Get-CoberturaMemo) } }
+    [PSCustomObject]@{ name = 'coverage'; missing = 'no coverage report'; read = { Get-CoverageFact -Cobertura (& $coberturaOnce) } }
     [PSCustomObject]@{ name = 'complexity'; missing = 'no coverage report: coverlet writes the complexity of every method there'; read = {
-        Get-ComplexityFact -Cobertura (Get-CoberturaMemo)
+        Get-ComplexityFact -Cobertura (& $coberturaOnce)
     } }
     [PSCustomObject]@{ name = 'crap'; missing = 'the build has no CRAP report and no threshold'; read = { $null } }
     [PSCustomObject]@{ name = 'analysis'; missing = 'the build does not run Qodana'; read = { $null } }
 )
 
+# The coverage reports are read here, before the sections, so their log line lands where the old script's did
+# (right after '==> Sections'); the memo then serves the coverage and complexity sections without re-logging.
+$null = & $coberturaOnce
+
 $facts = [ordered]@{}
 foreach ($spec in $factSpecs) {
-    try {
-        $value = & $spec.read
-    }
-    catch {
-        if ($env:GITHUB_ACTIONS -eq 'true') {
-            Write-LogLine "::warning title=Build facts::The section '$($spec.name)' could not be read: $($_.Exception.Message)"
-        }
-
-        Write-LogLine "SKIP $($spec.name): $($_.Exception.Message)"
-        $facts[$spec.name] = $null
-        continue
-    }
-
-    if ($null -eq $value -or ($value -is [string] -and [string]::IsNullOrEmpty($value))) {
-        Write-LogLine "SKIP $($spec.name): $($spec.missing)"
-        $facts[$spec.name] = $null
-    }
-    else {
-        Write-LogLine "PASS $($spec.name)"
-        $facts[$spec.name] = $value
-    }
+    $facts[$spec.name] = Read-FactSection -Name $spec.name -Missing $spec.missing -Read $spec.read
 }
 
 $json = $facts | ConvertTo-Json -Depth 8

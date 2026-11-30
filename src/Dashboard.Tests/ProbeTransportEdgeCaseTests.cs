@@ -26,7 +26,7 @@ public class ProbeTransportEdgeCaseTests
     {
         using var http = new HttpClient(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.OK, "ok, the node is here")));
 
-        var outcome = await ProbeTransport.GetAsync(http, Address, Timeout, new SignallingTimeProvider(), new ProbeTransport.ProbeSendOptions(HttpCompletionOption.ResponseContentRead), CancellationToken.None);
+        var outcome = await ProbeTransport.GetAsync(http, new ProbeTransport.ProbeRequest(Address, HttpCompletionOption.ResponseContentRead, Timeout), new SignallingTimeProvider(), CancellationToken.None);
         var (status, body, failure) = Of(outcome);
 
         Assert.Equal(200, status);
@@ -41,7 +41,7 @@ public class ProbeTransportEdgeCaseTests
     {
         using var http = new HttpClient(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.NotFound)));
 
-        var outcome = await ProbeTransport.GetAsync(http, Address, Timeout, new SignallingTimeProvider(), new ProbeTransport.ProbeSendOptions(HttpCompletionOption.ResponseHeadersRead), CancellationToken.None);
+        var outcome = await ProbeTransport.GetAsync(http, new ProbeTransport.ProbeRequest(Address, HttpCompletionOption.ResponseHeadersRead, Timeout), new SignallingTimeProvider(), CancellationToken.None);
         var (status, body, failure) = Of(outcome);
 
         Assert.Equal(404, status);
@@ -56,7 +56,7 @@ public class ProbeTransportEdgeCaseTests
     {
         using var http = new HttpClient(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.NotFound, "no such file")));
 
-        var outcome = await ProbeTransport.GetAsync(http, Address, Timeout, new SignallingTimeProvider(), new ProbeTransport.ProbeSendOptions(HttpCompletionOption.ResponseContentRead), CancellationToken.None);
+        var outcome = await ProbeTransport.GetAsync(http, new ProbeTransport.ProbeRequest(Address, HttpCompletionOption.ResponseContentRead, Timeout), new SignallingTimeProvider(), CancellationToken.None);
         var (status, body, failure) = Of(outcome);
 
         Assert.Equal(404, status);
@@ -72,7 +72,7 @@ public class ProbeTransportEdgeCaseTests
         var time = new SignallingTimeProvider();
         using var http = new HttpClient(new StubHandler((_, cancellation) => StubHandler.NeverAsync(cancellation)));
 
-        var task = ProbeTransport.GetAsync(http, Address, Timeout, time, new ProbeTransport.ProbeSendOptions(HttpCompletionOption.ResponseContentRead), CancellationToken.None);
+        var task = ProbeTransport.GetAsync(http, new ProbeTransport.ProbeRequest(Address, HttpCompletionOption.ResponseContentRead, Timeout), time, CancellationToken.None);
         await time.AwaitTimerAndAdvance(Timeout);
         var outcome = await task;
         var (status, body, failure) = Of(outcome);
@@ -89,7 +89,7 @@ public class ProbeTransportEdgeCaseTests
     {
         using var http = new HttpClient(new StubHandler((_, _) => throw new HttpRequestException("the network failed")));
 
-        var outcome = await ProbeTransport.GetAsync(http, Address, Timeout, new SignallingTimeProvider(), new ProbeTransport.ProbeSendOptions(HttpCompletionOption.ResponseContentRead), CancellationToken.None);
+        var outcome = await ProbeTransport.GetAsync(http, new ProbeTransport.ProbeRequest(Address, HttpCompletionOption.ResponseContentRead, Timeout), new SignallingTimeProvider(), CancellationToken.None);
         var (status, body, failure) = Of(outcome);
 
         Assert.Null(status);
@@ -106,7 +106,7 @@ public class ProbeTransportEdgeCaseTests
         using var http = new HttpClient(new StubHandler((_, cancellation) => StubHandler.NeverAsync(cancellation)));
         using var caller = new CancellationTokenSource();
 
-        var task = ProbeTransport.GetAsync(http, Address, Timeout, time, new ProbeTransport.ProbeSendOptions(HttpCompletionOption.ResponseContentRead), caller.Token);
+        var task = ProbeTransport.GetAsync(http, new ProbeTransport.ProbeRequest(Address, HttpCompletionOption.ResponseContentRead, Timeout), time, caller.Token);
         await time.TimerCreatedAsync();
         caller.Cancel();
 
@@ -120,7 +120,7 @@ public class ProbeTransportEdgeCaseTests
         var handler = new StubHandler(_ => StubHandler.Answer(HttpStatusCode.OK));
         using var http = new HttpClient(handler);
 
-        await ProbeTransport.GetAsync(http, Address, Timeout, new SignallingTimeProvider(), new ProbeTransport.ProbeSendOptions(HttpCompletionOption.ResponseContentRead), CancellationToken.None);
+        await ProbeTransport.GetAsync(http, new ProbeTransport.ProbeRequest(Address, HttpCompletionOption.ResponseContentRead, Timeout), new SignallingTimeProvider(), CancellationToken.None);
 
         Assert.Equal([Address.ToString()], handler.RequestedUrls.ToArray());
         Assert.Equal(HttpMethod.Get, handler.Requests[0].Method);

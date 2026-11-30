@@ -24,9 +24,9 @@ public static class HistoryText
     /// The list separator between counted states and between a check's facts: <c>10 healthy, 2 unreachable</c> and
     /// <c>Healthy, HTTP 200, 123 ms</c>. All three of <see cref="Describe(IReadOnlyCollection{ProbeResult})" />'s
     /// joins and <see cref="Describe(ProbeResult, TimeZoneInfo)" />'s facts lead must stay the same string, or the
-    /// one-check sentence stops reading evenly.
+    /// one-check sentence stops reading evenly. It reads <see cref="CardParts.PartSeparator" />.
     /// </summary>
-    private const string ListSeparator = ", ";
+    private const string ListSeparator = CardParts.PartSeparator;
 
     /// <summary>The lead word of the counted sentence: <c>Last check</c> and <c>Last 12 checks</c>.</summary>
     private const string LastWord = "Last";

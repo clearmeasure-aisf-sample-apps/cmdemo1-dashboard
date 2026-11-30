@@ -9,7 +9,11 @@ namespace Dashboard.Health;
 /// </summary>
 public static class NamedList
 {
-    private const string ListSeparator = ", ";
+    /// <summary>
+    /// The separator between the names a headline says, written as the card's comma:
+    /// <see cref="CardParts.PartSeparator" />.
+    /// </summary>
+    private const string ListSeparator = CardParts.PartSeparator;
     private const string LastLead = " and ";
     private const string MoreWord = "more";
     /// <summary>

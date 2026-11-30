@@ -23,13 +23,16 @@ public static class TimeText
     /// <summary>The time of day: <c>15:04:05</c>.</summary>
     private const string ClockFormat = "HH:mm:ss";
 
+    /// <summary>The calendar date as the dashboard writes it: <c>2026-10-04</c>.</summary>
+    public const string DateFormat = "yyyy-MM-dd";
+
     /// <summary>Date and time to the minute with the offset from UTC: <c>2026-10-04 17:00 -05:00</c>.</summary>
-    private const string DateAndTimeFormat = "yyyy-MM-dd HH:mm zzz";
+    private const string DateAndTimeFormat = $"{DateFormat} HH:mm zzz";
 
     /// <summary>
     /// The UTC machine-readable form for a <c>time</c> element's <c>datetime</c> attribute: <c>2026-10-04T22:00:00Z</c>.
     /// </summary>
-    private const string IsoFormat = "yyyy-MM-dd'T'HH:mm:ss'Z'";
+    private const string IsoFormat = $"{DateFormat}'T'HH:mm:ss'Z'";
 
     /// <summary>The word a length in milliseconds is said in: <c>85 ms</c>, <c>42.1 ms</c>.</summary>
     public const string MillisecondsUnit = "ms";

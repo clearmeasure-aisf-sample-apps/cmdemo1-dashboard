@@ -273,8 +273,12 @@ public static class CostText
     /// <summary>The time zone of every day of a cost.</summary>
     public const string DayZone = "UTC";
 
-    /// <summary>The format of every day of a cost: the <c>asOf</c> of the file, and every date the page prints.</summary>
-    public const string DayFormat = "yyyy-MM-dd";
+    /// <summary>
+    /// The format of every day of a cost: the <c>asOf</c> of the file, and every date the page prints. The value is
+    /// read from its owner, <see cref="TimeText.DateFormat" />, so the cost day never drifts from the work chart's
+    /// week label.
+    /// </summary>
+    public const string DayFormat = TimeText.DateFormat;
 
     /// <summary>The separator of the parts of a cost line: <c> · </c>. The value is read from its owner,
     /// <see cref="Work.WorkMeasureText.PartSeparator" />, so the cost line never drifts from the measure line.</summary>

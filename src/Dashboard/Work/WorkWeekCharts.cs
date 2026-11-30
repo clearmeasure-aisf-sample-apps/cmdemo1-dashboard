@@ -1,4 +1,5 @@
 using System.Globalization;
+using Dashboard.Health;
 
 namespace Dashboard.Work;
 
@@ -28,8 +29,11 @@ internal static class WorkWeekCharts
     /// <summary>The lead of a bar's label for a week that has a start date.</summary>
     private const string WeekLead = "Week of ";
 
-    /// <summary>The date format a week start is written in, under the invariant culture.</summary>
-    private const string WeekStartFormat = "yyyy-MM-dd";
+    /// <summary>
+    /// The date format a week start is written in, under the invariant culture. The value is read from its owner,
+    /// <see cref="TimeText.DateFormat" />, so the week label never drifts from the cost day.
+    /// </summary>
+    private const string WeekStartFormat = TimeText.DateFormat;
 
     /// <summary>The label of a bar whose week has no start date.</summary>
     private const string NoStartLabel = "Week";

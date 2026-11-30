@@ -3,7 +3,7 @@ namespace Dashboard.Tests;
 /// <summary>
 /// The ObjectMother of the NodeProber test fixtures: the well-known node and container-app Uris, a
 /// <see cref="ContainerAppTarget" />, a <see cref="SignallingTimeProvider" />, and the
-/// <see cref="NodeProber" /> factory. The four NodeProber* test classes read their fixtures from here by name
+/// <see cref="NodeProber" /> factory. The six NodeProber* test classes read their fixtures from here by name
 /// instead of re-declaring them.
 /// </summary>
 public static class NodeProberMother

@@ -81,7 +81,7 @@
         }
         else if (ApplicationBoxes is { Count: > 0 } boxes && Current is { } inside)
         {
-            <ApplicationView @key="@($"{inside.Name}/{boxes[0].Deployable}")" Architecture="boxes[0].Architecture!" Deployable="@boxes[0].Deployable"
+            <ApplicationView @key="@($"{inside.Name}/{boxes[0].Deployable}")" Architecture="boxes[0].Architecture!" Deployable="boxes[0].Deployable!"
                              Environment="@inside.Name" Version="ApplicationText.Version(boxes, Shown)" Links="ApplicationText.Links(boxes, Shown)" Entering="_entering"
                              Back="LeaveApplicationAsync" />
         }

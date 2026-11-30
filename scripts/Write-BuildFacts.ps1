@@ -392,17 +392,28 @@ function Merge-DictionaryValue {
 $mergeMax = { param([MergeInput]$pair) $known = $pair.Known; $incoming = $pair.Incoming; if ($incoming -gt $known) { $incoming } else { $known } }
 $mergeFirstOrTrue = { param([MergeInput]$pair) $known = $pair.Known; $incoming = $pair.Incoming; if ($incoming) { $true } else { $known } }
 
-function New-MergeTotals {
-    return [PSCustomObject]@{
-        LineHits        = [System.Collections.Generic.Dictionary[[LineKey], bool]]::new()
-        BranchesCovered = [System.Collections.Generic.Dictionary[[LineKey], int]]::new()
-        BranchesTotal   = [System.Collections.Generic.Dictionary[[LineKey], int]]::new()
-        Complexity      = [System.Collections.Generic.Dictionary[[MethodKey], int]]::new()
+# The running totals of a Cobertura merge: the named class CoberturaTotals holds the per-line and per-method
+# dictionaries by name, the merge functions read them by member.
+class CoberturaTotals {
+    [System.Collections.Generic.Dictionary[[LineKey], bool]]$LineHits
+    [System.Collections.Generic.Dictionary[[LineKey], int]]$BranchesCovered
+    [System.Collections.Generic.Dictionary[[LineKey], int]]$BranchesTotal
+    [System.Collections.Generic.Dictionary[[MethodKey], int]]$Complexity
+
+    CoberturaTotals() {
+        $this.LineHits        = [System.Collections.Generic.Dictionary[[LineKey], bool]]::new()
+        $this.BranchesCovered = [System.Collections.Generic.Dictionary[[LineKey], int]]::new()
+        $this.BranchesTotal   = [System.Collections.Generic.Dictionary[[LineKey], int]]::new()
+        $this.Complexity      = [System.Collections.Generic.Dictionary[[MethodKey], int]]::new()
     }
 }
 
+function New-MergeTotals {
+    return [CoberturaTotals]::new()
+}
+
 function Merge-CoberturaLines {
-    param( $class, [string]$fileName, [string]$className, [object]$Totals )
+    param( $class, [string]$fileName, [string]$className, [CoberturaTotals]$Totals )
 
     foreach ($line in $class.SelectNodes('lines/line')) {
         # The key is a LineKey: its parts (File, Class, Line) replace the position-only tuple parts,
@@ -421,7 +432,7 @@ function Merge-CoberturaLines {
 }
 
 function Merge-CoberturaMethods {
-    param( $class, [string]$fileName, [string]$className, [object]$Totals )
+    param( $class, [string]$fileName, [string]$className, [CoberturaTotals]$Totals )
 
     foreach ($method in $class.SelectNodes('methods/method')) {
         $value = $method.GetAttribute('complexity')
@@ -435,7 +446,7 @@ function Merge-CoberturaMethods {
 }
 
 function Merge-CoberturaClass {
-    param( $class, [object]$Totals, [regex]$GeneratedOrVendored )
+    param( $class, [CoberturaTotals]$Totals, [regex]$GeneratedOrVendored )
 
     # The key is the file's parts as a value object, never a '|'-joined string: a class name that contains '|' is
     # one part, and it can no longer read as a different file/class pair.
@@ -449,7 +460,7 @@ function Merge-CoberturaClass {
 }
 
 function Merge-CoverageReport {
-    param( [string]$Path, [object]$Totals, [regex]$GeneratedOrVendored )
+    param( [string]$Path, [CoberturaTotals]$Totals, [regex]$GeneratedOrVendored )
 
     # One Cobertura file: walk its classes and fold their lines, branches, and complexity into the running totals.
     $document = Read-XmlFile -Path $Path

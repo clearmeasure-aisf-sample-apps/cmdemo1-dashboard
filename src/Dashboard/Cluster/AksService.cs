@@ -37,6 +37,17 @@ public sealed record AksService(
     /// </summary>
     private const string AvailabilityField = "availability";
 
+    /// <summary>
+    /// The file's words for the service's own facts and sections. The lookup is ordinal and case-sensitive, so the
+    /// casing must stay exact.
+    /// </summary>
+    private const string NameField = "name";
+    private const string ResourceGroupField = "resourceGroup";
+    private const string LocationField = "location";
+    private const string TierField = "tier";
+    private const string PoolsField = "pools";
+    private const string MetricsField = "metrics";
+
     /// <summary>The facts are old from this age on: the workflow that publishes them may not be running.</summary>
     public static readonly TimeSpan OldAfter = TimeSpan.FromMinutes(90);
 
@@ -65,16 +76,16 @@ public sealed record AksService(
             {
                 var service = new AksService(
                     Generated: JsonRead.Generated(root),
-                    Name: JsonRead.Text(root, "name"),
-                    ResourceGroup: JsonRead.Text(root, "resourceGroup"),
-                    Location: JsonRead.Text(root, "location"),
+                    Name: JsonRead.Text(root, NameField),
+                    ResourceGroup: JsonRead.Text(root, ResourceGroupField),
+                    Location: JsonRead.Text(root, LocationField),
                     Availability: AksAvailability.Read(JsonRead.Section(root, AvailabilityField)),
                     PowerState: JsonRead.Text(root, AksFields.PowerState),
                     ProvisioningState: JsonRead.Text(root, AksFields.ProvisioningState),
                     KubernetesVersion: JsonRead.Text(root, AksFields.KubernetesVersion),
-                    Tier: JsonRead.Text(root, "tier"),
-                    Pools: JsonRead.Named(root, "pools", AksPool.Read),
-                    Metrics: AksMetrics.Read(JsonRead.Section(root, "metrics")));
+                    Tier: JsonRead.Text(root, TierField),
+                    Pools: JsonRead.Named(root, PoolsField, AksPool.Read),
+                    Metrics: AksMetrics.Read(JsonRead.Section(root, MetricsField)));
                 return service is { Availability: null, PowerState: null, ProvisioningState: null }
                     ? new Parsed<AksService>(null, $"the file says nothing about the service: no {AvailabilityField}, no {AksFields.PowerState} and no {AksFields.ProvisioningState}")
                     : new Parsed<AksService>(service);
@@ -94,9 +105,18 @@ public sealed record AksAvailability(string State, string? Summary, string? Reas
     public const string Degraded = "Degraded";
     public const string Unknown = "Unknown";
 
+    /// <summary>
+    /// The file's words inside the availability section. The lookup is ordinal and case-sensitive, so the casing must
+    /// stay exact.
+    /// </summary>
+    private const string StateField = "state";
+    private const string SummaryField = "summary";
+    private const string ReasonField = "reason";
+    private const string OccurredAtField = "occurredAt";
+
     internal static AksAvailability? Read(JsonElement? section) =>
-        JsonRead.Identified(section, "state", static (state, parts) =>
-            new AksAvailability(state, JsonRead.Text(parts, "summary"), JsonRead.Text(parts, "reason"), JsonRead.Time(parts, "occurredAt")));
+        JsonRead.Identified(section, StateField, static (state, parts) =>
+            new AksAvailability(state, JsonRead.Text(parts, SummaryField), JsonRead.Text(parts, ReasonField), JsonRead.Time(parts, OccurredAtField)));
 }
 
 /// <summary>One node pool, as Azure describes it.</summary>
@@ -113,13 +133,22 @@ public sealed record AksPool(
     string? ProvisioningState,
     string? KubernetesVersion)
 {
+    /// <summary>
+    /// The file's words for a pool's own facts; the words it shares with the service are in <c>AksFields</c>. The
+    /// lookup is ordinal and case-sensitive, so the casing must stay exact.
+    /// </summary>
+    private const string ModeField = "mode";
+    private const string CountField = "count";
+    private const string SizeField = "size";
+    private const string OsDiskGbField = "osDiskGb";
+
     internal static AksPool Read(string name, JsonElement parts) =>
         new(
             name,
-            JsonRead.Text(parts, "mode"),
-            JsonRead.Count(parts, "count"),
-            JsonRead.Text(parts, "size"),
-            JsonRead.Count(parts, "osDiskGb"),
+            JsonRead.Text(parts, ModeField),
+            JsonRead.Count(parts, CountField),
+            JsonRead.Text(parts, SizeField),
+            JsonRead.Count(parts, OsDiskGbField),
             JsonRead.Text(parts, AksFields.PowerState),
             JsonRead.Text(parts, AksFields.ProvisioningState),
             JsonRead.Text(parts, AksFields.KubernetesVersion));
@@ -151,14 +180,25 @@ public sealed record AksMetrics(
     /// <summary>True when Azure reports one number at least: without any, the card has no block of them.</summary>
     public bool HasAny => (NodeCpuPercent ?? NodeMemoryPercent ?? NodeDiskPercent ?? ApiServerCpuPercent ?? ApiServerMemoryPercent) is not null;
 
+    /// <summary>
+    /// The file's words inside the metrics section. The lookup is ordinal and case-sensitive, so the casing must stay
+    /// exact.
+    /// </summary>
+    private const string WindowMinutesField = "windowMinutes";
+    private const string NodeCpuPercentField = "nodeCpuPercent";
+    private const string NodeMemoryPercentField = "nodeMemoryPercent";
+    private const string NodeDiskPercentField = "nodeDiskPercent";
+    private const string ApiServerCpuPercentField = "apiServerCpuPercent";
+    private const string ApiServerMemoryPercentField = "apiServerMemoryPercent";
+
     internal static AksMetrics? Read(JsonElement? section) =>
         JsonRead.Present(section, static parts => new AksMetrics(
-            JsonRead.Count(parts, "windowMinutes"),
-            JsonRead.Number(parts, "nodeCpuPercent"),
-            JsonRead.Number(parts, "nodeMemoryPercent"),
-            JsonRead.Number(parts, "nodeDiskPercent"),
-            JsonRead.Number(parts, "apiServerCpuPercent"),
-            JsonRead.Number(parts, "apiServerMemoryPercent")));
+            JsonRead.Count(parts, WindowMinutesField),
+            JsonRead.Number(parts, NodeCpuPercentField),
+            JsonRead.Number(parts, NodeMemoryPercentField),
+            JsonRead.Number(parts, NodeDiskPercentField),
+            JsonRead.Number(parts, ApiServerCpuPercentField),
+            JsonRead.Number(parts, ApiServerMemoryPercentField)));
 }
 
 /// <summary>

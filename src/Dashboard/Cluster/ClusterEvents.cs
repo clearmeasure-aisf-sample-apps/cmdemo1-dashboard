@@ -21,8 +21,12 @@ public static class ClusterEventDetector
     /// </summary>
     public const int NamedPods = 10;
 
-    /// <summary>The arrow between what was and what is now in a change of the AKS service: <c>Available → Degraded</c>.</summary>
-    private const string Arrow = " → ";
+    /// <summary>
+    /// The arrow between what was and what is now in a change of the AKS service: <c>Available → Degraded</c>. The
+    /// value is the one <see cref="EventDetector.Arrow" /> holds, so a cluster event never drifts from the endpoint
+    /// events beside it in the dashboard log; the name is kept so the service text reads as the service's own.
+    /// </summary>
+    private const string Arrow = EventDetector.Arrow;
 
     /// <summary>The words the change of the AKS service starts with: <c>the AKS service: </c>.</summary>
     private const string ServiceLead = "the AKS service: ";

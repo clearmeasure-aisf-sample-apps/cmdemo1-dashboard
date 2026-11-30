@@ -29,9 +29,6 @@ public sealed record CostReport(DateTimeOffset? Generated, string? Currency, Dat
     /// <summary>The word of the whole-system sums.</summary>
     private const string SystemWord = "system";
 
-    /// <summary>The word of the time the file's content last changed.</summary>
-    private const string GeneratedWord = "generated";
-
     /// <summary>The word of the currency code.</summary>
     private const string CurrencyWord = "currency";
 
@@ -91,7 +88,7 @@ public sealed record CostReport(DateTimeOffset? Generated, string? Currency, Dat
             var asOf = ReadDay(root);
             return entries.Count == 0 && system is null
                 ? null
-                : new CostReport(JsonRead.Time(root, GeneratedWord), JsonRead.Text(root, CurrencyWord), asOf, system, entries);
+                : new CostReport(JsonRead.Generated(root), JsonRead.Text(root, CurrencyWord), asOf, system, entries);
         }
         catch (JsonException)
         {

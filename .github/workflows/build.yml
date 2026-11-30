@@ -24,9 +24,9 @@ env:
 
 jobs:
   ci:
-    uses: clearmeasure-aisf-sample-apps/cmdemo1-system/.github/workflows/std-ci.yml@std-v1.1
+    uses: clearmeasure-aisf-sample-apps/cmdemo1-system/.github/workflows/std-ci.yml@std-v1.2
     with:
-      std-ref: std-v1.1
+      std-ref: std-v1.2
     permissions:
       contents: read
       security-events: write
@@ -35,9 +35,9 @@ jobs:
   release:
     needs: ci
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
-    uses: clearmeasure-aisf-sample-apps/cmdemo1-system/.github/workflows/std-release.yml@std-v1.1
+    uses: clearmeasure-aisf-sample-apps/cmdemo1-system/.github/workflows/std-release.yml@std-v1.2
     with:
-      std-ref: std-v1.1
+      std-ref: std-v1.2
       version: ${{ needs.ci.outputs.version }}
       artifact: ${{ needs.ci.outputs.artifact }}
     permissions:

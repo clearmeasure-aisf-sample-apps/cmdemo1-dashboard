@@ -112,10 +112,17 @@ public sealed class DashboardMonitor
     private DeploymentsReport? _deploymentsReport;
 
     /// <summary>
-    /// The identity the deployments of the system in <paramref name="environment"/> are read for: the system's slug
-    /// and the environment, the one place <see cref="DeploymentSubject"/> is built in the monitor.
+    /// The identity the deployments of the system in the environment named <paramref name="name"/> are read for: the
+    /// system's slug and the environment, the one place <see cref="DeploymentSubject"/> is built in the monitor. The
+    /// environment is the topology's <see cref="EnvironmentStatus"/> of that name, matched case-insensitively as the
+    /// page matches its addresses; the bare name when the topology has none of it, so a name the topology leaves out
+    /// (the runtime view's diagram and manifest names) is read for as it is named.
     /// </summary>
-    private DeploymentSubject Subject(string environment) => new(Topology.System.Slug, environment);
+    private DeploymentSubject Subject(string name)
+    {
+        var environment = Environments.FirstOrDefault(status => status.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        return new DeploymentSubject(Topology.System.Slug, environment?.Name ?? name);
+    }
 
     /// <summary>
     /// What is marked as being deployed in an environment at <paramref name="now"/> (<see cref="DeploymentsReport.Marks"/>);

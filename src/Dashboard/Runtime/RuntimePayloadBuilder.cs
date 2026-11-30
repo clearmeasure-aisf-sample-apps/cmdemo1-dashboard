@@ -28,7 +28,12 @@ namespace Dashboard.Runtime;
 /// </summary>
 public static class RuntimePayloadBuilder
 {
-    /// <summary>The number line's placeholder where no web app reports its calls.</summary>
+    /// <summary>
+    /// The dashboard's one en-dash "no value" mark (U+2013 EN DASH, not a hyphen): a number or word that cannot
+    /// be given. The number line's placeholder where no web app reports its calls, the availability line's answer
+    /// when a window holds no report (<see cref="AvailabilityText.Percent" />), and the database list's mark for a
+    /// nullable or count the live file does not give (<see cref="DatabaseText.NotSaid" />).
+    /// </summary>
     public const string NoNumber = "–";
     public const string CallsUnit = "calls" + PerMinute;
 

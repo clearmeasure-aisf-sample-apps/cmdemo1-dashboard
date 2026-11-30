@@ -12,8 +12,8 @@ public static class AvailabilityText
     public const string Note = "Hourly checks by the pipeline, not continuous monitoring.";
 
     /// <summary>What the percent says when the window holds no report: the dash, the answer the count no report
-    /// stands behind is no share.</summary>
-    private const string NoReports = "–";
+    /// stands behind is no share. <see cref="Runtime.RuntimePayloadBuilder.NoNumber" /> is the one owner.</summary>
+    private const string NoReports = Runtime.RuntimePayloadBuilder.NoNumber;
 
     /// <summary>
     /// The highest percent said while a report failed: one tenth below the whole, so the rounding of a single

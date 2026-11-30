@@ -217,9 +217,9 @@ public static class DatabaseText
 {
     /// <summary>
     /// The database list's word for a value the live file does not give: a nullable nobody stated, a count nobody
-    /// counted. U+2013 (EN DASH), not a hyphen.
+    /// counted. U+2013 (EN DASH), not a hyphen. <see cref="RuntimePayloadBuilder.NoNumber" /> is the one owner.
     /// </summary>
-    public const string NotSaid = "\u2013";
+    public const string NotSaid = RuntimePayloadBuilder.NoNumber;
 
     /// <summary>A count as the list writes it: <c>1,234</c>, thousands grouped, no decimals, invariant culture.</summary>
     private const string CountFormat = "#,0";

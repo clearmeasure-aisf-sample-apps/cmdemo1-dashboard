@@ -318,6 +318,41 @@ public class JsonReadTests
         Assert.Equal(JsonRead.Generated(root), parsed!.Generated);
     }
 
+    // ----- Truncated: the file's word that it lists only part of what exists -----
+
+    [Fact]
+    public void TruncatedIsTrueWhenTheFlagIsTrue()
+    {
+        Assert.True(JsonRead.Truncated(Root("""{ "truncated": true }""")));
+    }
+
+    [Fact]
+    public void TruncatedIsFalseWhenTheFlagIsFalse()
+    {
+        Assert.False(JsonRead.Truncated(Root("""{ "truncated": false }""")));
+    }
+
+    [Theory]
+    [InlineData("""{ }""")] // missing
+    [InlineData("""{ "truncated": "yes" }""")] // a string
+    [InlineData("""{ "truncated": 1 }""")] // a number
+    [InlineData("""{ "truncated": null }""")] // null
+    public void TruncatedIsFalseWhenTheFlagIsMissingOrNotABoolean(string json) =>
+        Assert.False(JsonRead.Truncated(Root(json)));
+
+    [Fact]
+    public void TruncatedIsFalseOnANullParent() =>
+        Assert.False(JsonRead.Truncated(null));
+
+    [Fact]
+    public void TruncatedAgreesWithFlagUnderTruncatedWord()
+    {
+        const string json = """{ "truncated": true }""";
+        var root = Root(json);
+
+        Assert.Equal(JsonRead.Flag(root, JsonRead.TruncatedWord) ?? false, JsonRead.Truncated(root));
+    }
+
     [Fact]
     public void AParentThatIsThereNotReadsNothing()
     {
@@ -613,7 +648,7 @@ public class JsonReadTests
     /// <c>null</c>, which is what the record that keeps it expects, as in <see cref="JsonRead.Names" />.
     /// </summary>
     [Theory]
-    [InlineData("""{ }""")] // no such name
+    [InlineData("{ }")] // no such name
     [InlineData("""{ "links": [] }""")] // an array with nothing in it
     [InlineData("""{ "links": [ "" ] }""")] // the empty word only
     [InlineData("""{ "links": [ "   " ] }""")] // spaces only

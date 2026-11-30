@@ -71,8 +71,12 @@ public sealed record Trend(IReadOnlyList<double> Points, string Title)
     /// </summary>
     private const int HeightDigits = 3;
 
-    /// <summary>At most one decimal; a whole reading is written without one.</summary>
-    private const string NumberFormat = "0.#";
+    /// <summary>
+    /// The format of a reading in the title: at most one decimal, none for a whole number. Reads the one
+    /// <see cref="Shares.TenthFormat" /> the dashboard stands on, so a trend title and a length said to its
+    /// tenth can never drift apart.
+    /// </summary>
+    private const string NumberFormat = Shares.TenthFormat;
 
     private static string Number(double value) => value.ToString(NumberFormat, CultureInfo.InvariantCulture);
 

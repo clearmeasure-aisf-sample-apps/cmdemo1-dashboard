@@ -38,9 +38,10 @@ internal static class Shares
     /// <summary>
     /// The format of the number <see cref="TenthPercent" /> writes after rounding: at most one decimal, none for a
     /// whole number - <c>95.8</c>, and <c>100</c>, not <c>100.0</c>. The one owner of the one-decimal number format:
-    /// <see cref="Health.TimeText.Tenth" /> and <see cref="Health.BuildText.Number" /> (through it, 
-    /// <see cref="Health.BuildText.Percent" />) read it too, so a length said to its tenth and a number said to one
-    /// decimal can never drift apart.
+    /// <see cref="Health.TimeText.Tenth" />, <see cref="Health.BuildText.Number" /> (through it,
+    /// <see cref="Health.BuildText.Percent" />), <see cref="Health.Trend" /> (its title's min, max and now readings)
+    /// and <see cref="Cluster.ClusterText.Memory" /> (the GiB row) read it too, so a length said to its tenth, a
+    /// trend title and a GiB count can never drift apart.
     /// </summary>
     internal const string TenthFormat = "0.#";
 

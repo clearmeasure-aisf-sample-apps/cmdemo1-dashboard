@@ -96,8 +96,12 @@ public static class DeploymentText
     /// <summary>The separator between the titles of a list of marks: one per line.</summary>
     private const char TitleSeparator = '\n';
 
-    /// <summary>The separator between the sentences of a list of marks.</summary>
-    private const string SentenceSeparator = "; ";
+    /// <summary>
+    /// The separator between the sentences of a list of marks: the shared tooltip clause separator,
+    /// <see cref="TooltipClauses.ClauseSeparator"/> of <see cref="TooltipClauses"/>, so it cannot drift from the way
+    /// every tooltip joins its clauses.
+    /// </summary>
+    private const string SentenceSeparator = TooltipClauses.ClauseSeparator;
 
     /// <summary>
     /// The titles of a list of marks, one per line (<see cref="TitleSeparator"/>), for a tooltip of more than one of
@@ -111,8 +115,8 @@ public static class DeploymentText
     }
 
     /// <summary>
-    /// The sentences of a list of marks joined with <c>"; "</c> (<see cref="SentenceSeparator"/>) - what a screen
-    /// reader hears of more than one of them - and the empty string when there are none.
+    /// The sentences of a list of marks joined with <see cref="SentenceSeparator"/>, the shared tooltip clause
+    /// separator - what a screen reader hears of more than one of them - and the empty string when there are none.
     /// </summary>
     public static string Sentences(IReadOnlyCollection<DeploymentMark> marks)
     {

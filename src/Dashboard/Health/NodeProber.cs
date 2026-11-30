@@ -341,7 +341,7 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
 
         var outcome = await SendAsync(new ProbeTransport.ProbeRequest(address, Completion: HttpCompletionOption.ResponseContentRead), caller: cancellationToken);
 
-        return ParseRead(outcome, spec);
+        return spec.From(outcome, time.GetUtcNow());
     }
 
     /// <summary>
@@ -360,13 +360,7 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
             new ProbeTransport.ProbeRequest(address, Completion: HttpCompletionOption.ResponseContentRead, NoWait: true),
             null, linkedToken);
 
-        return ParseRead(outcome, spec);
+        return spec.From(outcome, time.GetUtcNow());
     }
-
-    /// <summary>The shared classify-then-parse tail of the reads: null on a failed answer, otherwise the <paramref name="spec"/> parses the body when its status rule accepts the status.</summary>
-    private T? ParseRead<T>(ProbeTransport.Outcome outcome, OptionalRead<T> spec) =>
-        outcome.Failure is null && outcome.Status is { } status && spec.Reads(status)
-            ? spec.Parse(outcome.Body, time.GetUtcNow())
-            : default;
 
 }

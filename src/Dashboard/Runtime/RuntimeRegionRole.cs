@@ -29,8 +29,11 @@ public static class RuntimeRegionRole
     /// <summary>The tail that says the named roles are the ones nothing in the region probes.</summary>
     private const string NotProbedTail = ": not probed";
 
-    /// <summary>The separator between the reachable-database clause and the unprobed roles in <see cref="Unprobed"/>.</summary>
-    private const string ClauseSeparator = "; ";
+    /// <summary>
+    /// The separator between the reachable-database clause and the unprobed roles in <see cref="Unprobed"/>, read from
+    /// <see cref="TooltipClauses.ClauseSeparator"/> so it cannot drift from the tooltip's clause separator.
+    /// </summary>
+    private const string ClauseSeparator = TooltipClauses.ClauseSeparator;
 
     /// <summary>
     /// The words for a role on the region's box, where nothing in the region is probed: <see cref="DatabaseWords"/> for

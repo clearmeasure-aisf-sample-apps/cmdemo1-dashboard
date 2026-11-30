@@ -113,8 +113,11 @@ public sealed record ClusterAssessment(ClusterState State, string Label, string 
     /// <summary>How many problems a headline names before it counts the rest.</summary>
     public const int NamedProblems = 3;
 
-    /// <summary>The separator between the named problems of a list, and before its <c>and N more</c> tail: <c>; </c>.</summary>
-    private const string ProblemSeparator = "; ";
+    /// <summary>
+    /// The separator between the named problems of a list, and before its <c>and N more</c> tail, read from
+    /// <see cref="TooltipClauses.ClauseSeparator"/> so it cannot drift from the tooltip's clause separator.
+    /// </summary>
+    private const string ProblemSeparator = TooltipClauses.ClauseSeparator;
 
     // The headline words this file says twice, named once each (#2048): a word is one word here, so a typo at a call
     // site cannot silently split the page's vocabulary. The cluster card and the AKS service card sit side by side

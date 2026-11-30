@@ -8,18 +8,11 @@ internal static class WorkWeekCharts
     /// <summary>The height of the chart, in its own units. A bar of the largest count fills it.</summary>
     internal const double Height = 36;
 
-    /// <summary>
-    /// How many decimals <see cref="BarHeight" /> keeps. The razor's <see cref="PixelFormat" /> writes exactly this
-    /// many, so the two must agree: change one and the bar's drawn height no longer matches its number.
-    /// </summary>
-    internal const int HeightDecimals = 2;
+    /// <summary>How many decimals <see cref="BarHeight" /> keeps: the <see cref="SvgCoordinates" /> digits.</summary>
+    internal const int HeightDecimals = SvgCoordinates.Digits;
 
-    /// <summary>
-    /// The format the razor writes every bar coordinate with: at most <see cref="HeightDecimals" /> decimals, a whole
-    /// number without a point. It keeps exactly <see cref="HeightDecimals" /> places, so it must change with
-    /// <see cref="HeightDecimals" /> or a bar's number and its drawn height disagree.
-    /// </summary>
-    internal const string PixelFormat = "0.##";
+    /// <summary>The format the razor writes every bar coordinate with: the <see cref="SvgCoordinates" /> format.</summary>
+    internal const string PixelFormat = SvgCoordinates.Format;
 
     /// <summary>The lead sentence of the chart's accessible title, before the bars' own sentences.</summary>
     private const string ChartLead = "Merged and deployed to prod per week. ";

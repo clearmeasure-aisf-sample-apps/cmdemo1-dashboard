@@ -42,4 +42,13 @@ internal sealed class OptionalRead<T>
 
     /// <summary>Whether an answer with <paramref name="status"/> is read at all.</summary>
     public bool Reads(int status) => readsStatus(status);
+
+    /// <summary>
+    /// The one outcome-to-value fold the courtesy reads share: <see langword="null"/> on a failed answer, otherwise parse
+    /// the body when the spec's status rule (<see cref="Reads"/>) accepts the answer's status.
+    /// </summary>
+    public T? From(ProbeTransport.Outcome outcome, DateTimeOffset readAt) =>
+        outcome.Failure is null && outcome.Status is { } status && Reads(status)
+            ? Parse(outcome.Body, readAt)
+            : default;
 }

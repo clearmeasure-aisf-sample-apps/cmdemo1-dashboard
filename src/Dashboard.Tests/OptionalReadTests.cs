@@ -46,4 +46,68 @@ public class OptionalReadTests
         Assert.True(length.Reads(200));
         Assert.False(length.Reads(404));
     }
+
+    [Fact]
+    public void FromReturnsTheParsedValueForAReadable2XxAnswer()
+    {
+        var readAt = DateTimeOffset.UnixEpoch;
+        var spec = OptionalRead.StatusGated((body, when) => $"read:{body}:{when.ToUnixTimeSeconds()}");
+        var outcome = ProbeTransport.Outcome.Answer(200, "body");
+
+        Assert.Equal($"read:body:{readAt.ToUnixTimeSeconds()}", spec.From(outcome, readAt));
+    }
+
+    [Fact]
+    public void FromReturnsDefaultOnAFailedOutcome()
+    {
+        var spec = OptionalRead.AnyStatus((_, _) => "parsed");
+        var outcome = ProbeTransport.Outcome.OfFailure(ProbeFailureKind.Timeout, "no answer");
+
+        Assert.Null(spec.From(outcome, DateTimeOffset.UnixEpoch));
+    }
+
+    [Fact]
+    public void FromReturnsDefaultWhenTheStatusRuleDoesNotAcceptTheStatus()
+    {
+        var spec = OptionalRead.StatusGated((_, _) => "parsed");
+        var outcome = ProbeTransport.Outcome.Answer(503, "body");
+
+        Assert.Null(spec.From(outcome, DateTimeOffset.UnixEpoch));
+    }
+
+    [Fact]
+    public void FromReturnsNullForAFailedOutcomeUnderEitherRule()
+    {
+        var outcome = ProbeTransport.Outcome.OfFailure(ProbeFailureKind.Timeout, "x");
+
+        Assert.Null(OptionalRead.StatusGated(Echo).From(outcome, DateTimeOffset.UnixEpoch));
+        Assert.Null(OptionalRead.AnyStatus(Echo).From(outcome, DateTimeOffset.UnixEpoch));
+    }
+
+    [Fact]
+    public void FromFoldsANon2XxAnswerToNullUnderTheStatusGatedRuleAndToTheParsedBodyUnderTheAnyStatusRule()
+    {
+        var outcome = ProbeTransport.Outcome.Answer(404, "body");
+
+        Assert.Null(OptionalRead.StatusGated(Echo).From(outcome, DateTimeOffset.UnixEpoch));
+        Assert.Equal("body", OptionalRead.AnyStatus(Echo).From(outcome, DateTimeOffset.UnixEpoch));
+    }
+
+    [Fact]
+    public void FromFoldsA2XxAnswerToTheParsedBodyWithTheReadAtPassedThrough()
+    {
+        var readAt = DateTimeOffset.UnixEpoch;
+        var spec = OptionalRead.StatusGated((body, when) => $"read:{body}:{when.ToUnixTimeSeconds()}");
+        var outcome = ProbeTransport.Outcome.Answer(200, "body");
+
+        Assert.Equal($"read:body:{readAt.ToUnixTimeSeconds()}", spec.From(outcome, readAt));
+    }
+
+    [Fact]
+    public void FromFoldsA503AnswerToTheParsedBodyUnderTheAnyStatusRule()
+    {
+        var outcome = ProbeTransport.Outcome.Answer(503, "body");
+
+        Assert.Equal("body", OptionalRead.AnyStatus(Echo).From(outcome, DateTimeOffset.UnixEpoch));
+    }
 }

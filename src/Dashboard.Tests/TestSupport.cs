@@ -789,3 +789,69 @@ public static class ProbeTransportMother
     internal static ProbeTransport.ProbeRequest NoWait(HttpCompletionOption completion) =>
         ProbeTransport.ProbeRequest.NoWait(Address, completion);
 }
+
+/// <summary>
+/// The one way a test starts the never-answering send scenario: a <see cref="StubHandler" /> wired into an
+/// <see cref="HttpClient" /> that never answers (the send ends only when it is cancelled), the
+/// <see cref="SignallingTimeProvider" /> the send links its wait to - absent where the send holds no probe wait -
+/// and the caller's <see cref="CancellationTokenSource" /> the test may cancel. The scenario is started once
+/// and the test drives the fake clock and the caller token through the parts it holds, asserting only its own
+/// outcome; the caller-cancellation-versus-probe-timeout distinction is not re-spelled across the probe
+/// transport test files.
+/// </summary>
+internal sealed class NeverAnsweringSend<T> : IDisposable
+{
+    private readonly HttpClient _http;
+
+    /// <summary>The send the scenario started, to await.</summary>
+    public Task<T> Task { get; }
+
+    /// <summary>The signalled time provider the send links its wait to; none where the send holds no probe wait.</summary>
+    public SignallingTimeProvider? Time { get; }
+
+    /// <summary>The caller's cancellation source the send's token carries.</summary>
+    public CancellationTokenSource Caller { get; }
+
+    /// <summary>
+    /// Starts the never-answering <see cref="ProbeTransport.GetAsync" /> send on the <paramref name="request" />
+    /// named: a <see cref="StubHandler" /> that never answers wired into an <see cref="HttpClient" />, the signalled
+    /// time provider absent where <paramref name="noWait" />, and the caller's own <see cref="CancellationTokenSource" />
+    /// linked to the send.
+    /// </summary>
+    public static NeverAnsweringSend<ProbeTransport.Outcome> Get(ProbeTransport.ProbeRequest request, bool noWait = false)
+    {
+        var caller = new CancellationTokenSource();
+        var http = ProbeTransportMother.Http(new StubHandler((_, cancellation) => StubHandler.NeverAsync(cancellation)));
+        var time = noWait ? null : ProbeTransportMother.Time();
+        return new NeverAnsweringSend<ProbeTransport.Outcome>(http, ProbeTransport.GetAsync(http, request, time, caller.Token), time, caller);
+    }
+
+    /// <summary>
+    /// Starts the never-answering <see cref="ProbeTransport.SendAsync" /> send on the <paramref name="request" />
+    /// named: a <see cref="StubHandler" /> that never answers wired into an <see cref="HttpClient" />, the signalled
+    /// time provider present where <paramref name="timed" />, and the caller's own <see cref="CancellationTokenSource" />
+    /// linked to the send.
+    /// </summary>
+    public static NeverAnsweringSend<HttpResponseMessage> Send(ProbeTransport.ProbeRequest request, bool timed = true)
+    {
+        var caller = new CancellationTokenSource();
+        var http = ProbeTransportMother.Http(new StubHandler((_, cancellation) => StubHandler.NeverAsync(cancellation)));
+        var time = timed ? ProbeTransportMother.Time() : null;
+        return new NeverAnsweringSend<HttpResponseMessage>(http, ProbeTransport.SendAsync(http, request, time, caller.Token), time, caller);
+    }
+
+    private NeverAnsweringSend(HttpClient http, Task<T> task, SignallingTimeProvider? time, CancellationTokenSource caller)
+    {
+        _http = http;
+        Task = task;
+        Time = time;
+        Caller = caller;
+    }
+
+    /// <summary>Disposes the http client and the caller source the scenario started.</summary>
+    public void Dispose()
+    {
+        _http.Dispose();
+        Caller.Dispose();
+    }
+}

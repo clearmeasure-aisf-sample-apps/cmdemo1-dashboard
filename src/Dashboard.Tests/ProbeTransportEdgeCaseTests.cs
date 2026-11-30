@@ -66,12 +66,10 @@ public class ProbeTransportEdgeCaseTests
     [Fact]
     public async Task ANeverAnsweringHandlerReturnsTheSharedNoAnswerClauseWithoutThrowing()
     {
-        var time = ProbeTransportMother.Time();
-        using var http = ProbeTransportMother.Http(ProbeTransportMother.Handler((_, cancellation) => StubHandler.NeverAsync(cancellation)));
+        using var send = NeverAnsweringSend<ProbeTransport.Outcome>.Get(ProbeTransportMother.Request(HttpCompletionOption.ResponseContentRead));
 
-        var task = ProbeTransport.GetAsync(http, ProbeTransportMother.Request(HttpCompletionOption.ResponseContentRead), time, CancellationToken.None);
-        await time.AwaitTimerAndAdvance(ProbeTransportMother.Timeout);
-        var outcome = await task;
+        await send.Time!.AwaitTimerAndAdvance(ProbeTransportMother.Timeout);
+        var outcome = await send.Task;
         var (status, body, failure) = Of(outcome);
 
         Assert.Null(status);
@@ -99,15 +97,12 @@ public class ProbeTransportEdgeCaseTests
     [Fact]
     public async Task OnlyTheCallersOwnCancellationThrows()
     {
-        var time = ProbeTransportMother.Time();
-        using var http = ProbeTransportMother.Http(ProbeTransportMother.Handler((_, cancellation) => StubHandler.NeverAsync(cancellation)));
-        using var caller = new CancellationTokenSource();
+        using var send = NeverAnsweringSend<ProbeTransport.Outcome>.Get(ProbeTransportMother.Request(HttpCompletionOption.ResponseContentRead));
 
-        var task = ProbeTransport.GetAsync(http, ProbeTransportMother.Request(HttpCompletionOption.ResponseContentRead), time, caller.Token);
-        await time.TimerCreatedAsync();
-        caller.Cancel();
+        await send.Time!.TimerCreatedAsync();
+        send.Caller.Cancel();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => send.Task);
     }
 
     /// <summary>The transport sends one request and only one: a GET to the address it was named.</summary>

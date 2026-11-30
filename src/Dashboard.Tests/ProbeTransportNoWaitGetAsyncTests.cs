@@ -74,13 +74,11 @@ public class ProbeTransportNoWaitGetAsyncTests
     [Fact]
     public async Task ACancelledTokenSimulatingTheProbeWaitEndingReturnsTheSharedNoAnswerClauseInsteadOfThrowing()
     {
-        using var http = ProbeTransportMother.Http(ProbeTransportMother.Handler((_, cancellation) => StubHandler.NeverAsync(cancellation)));
-        using var linked = new CancellationTokenSource();
+        using var send = NeverAnsweringSend<ProbeTransport.Outcome>.Get(ProbeTransportMother.NoWait(HttpCompletionOption.ResponseContentRead), noWait: true);
 
-        var task = ProbeTransport.GetAsync(http, ProbeTransportMother.NoWait(HttpCompletionOption.ResponseContentRead), null, linked.Token);
-        linked.Cancel();
+        send.Caller.Cancel();
 
-        var outcome = await task;
+        var outcome = await send.Task;
         var (status, body, failure) = (outcome.Status, outcome.Body, outcome.Failure);
 
         Assert.Null(status);

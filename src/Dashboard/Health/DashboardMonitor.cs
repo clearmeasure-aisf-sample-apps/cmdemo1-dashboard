@@ -451,7 +451,7 @@ public sealed class DashboardMonitor
         var address = buildPath is { } path ? new Uri(_pageAddress, path) : null;
         return new SystemFileRead(
             token => ReadSystemFileAsync(
-                _dashboardBuild, address, t => buildPath is { } path ? _prober.ReadOwnBuildAsync(_pageAddress, new NodePath(path), t) : Task.FromResult<BuildInfo?>(null), KeepRule.OnceUntilAnswered, token), null);
+                _dashboardBuild, address, t => buildPath is { } ownPath ? _prober.ReadOwnBuildAsync(_pageAddress, new NodePath(ownPath), t) : Task.FromResult<BuildInfo?>(null), KeepRule.OnceUntilAnswered, token), null);
     }
 
     /// <summary>The resource-health read: its address is named, a failed read keeps the last good one, and it runs only while a box asks for it.</summary>

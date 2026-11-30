@@ -429,10 +429,10 @@ public static class DeploymentActivity
     }
 
     /// <summary>The lead to who started a deployment, on the last ended deployment's line and its tooltip (<c>, started by ai-ops</c>).</summary>
-    private const string StartedByLead = ", " + DeploymentText.StartedByWords;
+    private const string StartedByLead = CardParts.PartSeparator + DeploymentText.StartedByWords;
 
     /// <summary>The lead to who started a deployment, on the line of a deployment that is executing (<c>, by ai-ops</c>).</summary>
-    private const string ByLead = ", by ";
+    private const string ByLead = CardParts.PartSeparator + "by ";
 
     /// <summary>The lead to who started a deployment, on a mark's brief words (<c> by ai-ops</c>).</summary>
     private const string BriefByLead = " by ";
@@ -450,7 +450,7 @@ public static class DeploymentActivity
     private const string StateTextLead = ": ";
 
     /// <summary>The lead before the age of a line (<c>, 3 min</c>).</summary>
-    private const string AgeLead = ", ";
+    private const string AgeLead = CardParts.PartSeparator;
 
     /// <summary>
     /// Who started a deployment, after the <paramref name="words"/> that lead to the name

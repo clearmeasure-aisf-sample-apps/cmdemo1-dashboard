@@ -51,14 +51,16 @@ public class CostPartSeparatorOwnerTests
     }
 
     /// <summary>
-    /// The quoted literal <c>" · "</c> lives in one file only, <c>WorkMeasureText.cs</c>; the two other files name the
-    /// owner and hold no quoted copy of the dot.
+    /// The quoted literal <c>" · "</c> lives in one file only, <c>ContainerAppReports.cs</c> (the owner
+    /// <c>HourlyCheckText.PartSeparator</c>); the three cost-strip files read <c>WorkMeasureText.PartSeparator</c>
+    /// (itself an alias of the owner) and hold no quoted copy of the dot.
     /// </summary>
     [Theory]
-    [InlineData("WorkMeasureText.cs", "Dashboard/Work", true)]
-    [InlineData("WorkCostText.cs", "Dashboard/Work", false)]
-    [InlineData("CostReport.cs", "Dashboard/Health", false)]
-    public void TheQuotedLiteralStaysInOneFile(string file, string folder, bool holdsTheLiteral)
+    [InlineData("ContainerAppReports.cs", "Dashboard/Health", true, "WorkMeasureText.PartSeparator")]
+    [InlineData("WorkMeasureText.cs", "Dashboard/Work", false, "HourlyCheckText.PartSeparator")]
+    [InlineData("WorkCostText.cs", "Dashboard/Work", false, "WorkMeasureText.PartSeparator")]
+    [InlineData("CostReport.cs", "Dashboard/Health", false, "WorkMeasureText.PartSeparator")]
+    public void TheQuotedLiteralStaysInOneFile(string file, string folder, bool holdsTheLiteral, string ownerName)
     {
         const string literal = "\" · \"";
         var source = File.ReadAllText(Path.Combine(TestPaths.RepoRoot(), "src", folder, file));
@@ -70,7 +72,7 @@ public class CostPartSeparatorOwnerTests
         else
         {
             Assert.DoesNotContain(literal, source, StringComparison.Ordinal);
-            Assert.Contains("WorkMeasureText.PartSeparator", source, StringComparison.Ordinal);
+            Assert.Contains(ownerName, source, StringComparison.Ordinal);
         }
     }
 

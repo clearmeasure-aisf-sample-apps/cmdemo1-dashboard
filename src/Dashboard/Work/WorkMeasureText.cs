@@ -9,10 +9,10 @@ internal static class WorkMeasureText
     /// <summary>A rate at or below this is a fraction (see <see cref="WorkRework.Rate"/>) and is shown as a percent.</summary>
     private const double LargestFraction = 1.0;
 
-    /// <summary>The middle dot that joins a measure's parts: <c>median 18.5 h · p85 3 d · 11 items</c>. The one
-    /// <see cref="WorkCostText" />, <see cref="WorkBotText" /> and <see cref="Health.CostText" /> read, so the
-    /// four lines never drift apart.</summary>
-    internal const string PartSeparator = " · ";
+    /// <summary>The middle dot that joins a measure's parts: <c>median 18.5 h · p85 3 d · 11 items</c>. Reads the
+    /// owner <see cref="HourlyCheckText.PartSeparator" />, so <see cref="WorkCostText" />, <see cref="WorkBotText" />
+    /// and <see cref="Health.CostText" /> and the box, event and cluster lines all say the same dot.</summary>
+    internal const string PartSeparator = HourlyCheckText.PartSeparator;
 
     /// <summary>
     /// A rate above one is shown as the file gave it, to two decimals. Reads the one

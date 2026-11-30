@@ -169,12 +169,13 @@ public sealed class ContainerAppProbe(ContainerAppTarget target)
     internal const int NotFound = 404;
 
     /// <summary>
-    /// The word a healthy health-check body says, in plain text or in its JSON <c>status</c>. Internal, so the
-    /// badge's word for a healthy app in <see cref="ContainerAppText.Label" /> reads the same word: the app is
-    /// healthy exactly when the body says it, so the badge says the word the body said, and the two spell one
-    /// word by construction rather than by agreement.
+    /// The dashboard's healthy badge word, read from <see cref="HealthClassifier.HealthyWord" />: the word a healthy
+    /// health-check body says, in plain text or in its JSON <c>status</c>. Internal, so the badge's word for a healthy
+    /// app in <see cref="ContainerAppText.Label" /> reads the same word: the app is healthy exactly when the body says
+    /// it, so the badge says the word the body said, and the two spell one word by construction rather than by
+    /// agreement. The body word, the container-app badge and the other badges are one word by construction.
     /// </summary>
-    internal const string HealthyWord = "Healthy";
+    internal const string HealthyWord = HealthClassifier.HealthyWord;
 
     private DateTimeOffset? _runStartedAt;
     private DateTimeOffset? _lastProbeAt;
@@ -314,10 +315,11 @@ public static class ContainerAppText
     private const string NotProbedYet = "not probed yet";
 
     /// <summary>
-    /// The badge's word for each state. The healthy arm reads <see cref="ContainerAppProbe.HealthyWord" />: the
-    /// app is healthy exactly when the health-check body says the word, so the badge says the word the body said,
-    /// and the two stand or fall together; a change to the server's word changes the badge with it. The other
-    /// words are the consts beside this switch, so the badge and the sentence about the badge
+    /// The badge's word for each state. The healthy arm reads <see cref="ContainerAppProbe.HealthyWord" />, which
+    /// resolves to <see cref="HealthClassifier.HealthyWord" />: the app is healthy exactly when the health-check body
+    /// says the word, so the badge says the word the body said, and the two stand or fall together; a change to the
+    /// classifier's word changes the probe's payload reading and the badge with it. The other words are the consts
+    /// beside this switch, so the badge and the sentence about the badge
     /// (<see cref="WakeCost" />) read one word by construction rather than by agreement.
     /// </summary>
     public static string Label(ContainerAppState state) => state switch

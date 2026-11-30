@@ -42,7 +42,7 @@ internal static class ProbeTransport
     /// the linked token, re-throws the caller's own cancellation, and uses
     /// <see cref="ProbeDefaults.NoAnswerWithin" /> for the probe's own wait ending.
     /// </summary>
-    static public async Task<ProbeTransport.Outcome> GetAsync(HttpClient http, ProbeRequest request, TimeProvider? time, CancellationToken caller)
+    static public async Task<Outcome> GetAsync(HttpClient http, ProbeRequest request, TimeProvider? time, CancellationToken caller)
     {
         ValidateWait(request);
         using var requestMessage = BuildRequest(request.Address, request.Configure);
@@ -91,7 +91,7 @@ internal static class ProbeTransport
     /// </summary>
     private static void ValidateWait(ProbeRequest request)
     {
-        if (request.NoWait && request.Timeout is not null)
+        if (request is { NoWait: true, Timeout: not null })
             throw new ArgumentException("A no-wait probe takes no timeout.", nameof(request));
     }
 

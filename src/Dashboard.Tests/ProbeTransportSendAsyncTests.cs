@@ -1,5 +1,4 @@
 using System.Net;
-using Dashboard.Health;
 
 namespace Dashboard.Tests;
 

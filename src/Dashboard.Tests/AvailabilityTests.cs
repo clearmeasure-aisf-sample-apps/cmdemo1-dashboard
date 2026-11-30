@@ -193,6 +193,6 @@ public class AvailabilityTests
         Assert.Contains("It is no continuous monitoring: an outage between two reports is not counted.", help, StringComparison.Ordinal);
         Assert.EndsWith("As of the last change of the delivery facts: 2026-10-07 01:00 +00:00.", help, StringComparison.Ordinal);
         Assert.DoesNotContain("As of", AvailabilityText.Help(null, TimeZoneInfo.Utc), StringComparison.Ordinal);
-        Assert.Equal("Hourly checks by the pipeline, not continuous monitoring.", AvailabilityText.Note);
+        Assert.Equal(HourlyReportTextFixture.Note, AvailabilityText.Note);
     }
 }

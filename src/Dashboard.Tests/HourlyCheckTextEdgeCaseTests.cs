@@ -193,28 +193,25 @@ public class HourlyCheckTextEdgeCaseTests
     public void TheTooltipSaysZeroOfZeroForAWindowThatCountedNothing()
     {
         var checkedApp = new HourlyCheck(HourlyCheck.Healthy, Checked);
-        const string intro =
-            "Once an hour the pipeline's runbook \"Health report\" in Octopus Deploy asks the app whether it answers, "
-            + "also while no page is open: the history, under the page's own probe. ";
-        const string report = "The last report that asked it ended 2026-10-07 00:50 +00:00 (40 min ago) and found it healthy. ";
+        var report = HourlyReportTextFixture.Report("2026-10-07 00:50 +00:00 (40 min ago)", "healthy");
 
         Assert.Equal(
-            intro + report
+            HourlyReportTextFixture.Intro + " " + report + " "
             + "Healthy in 0 of the 0 reports of 24 hours that asked it. "
             + "Healthy in 0 of the 0 reports of 7 days that asked it. "
-            + "Hourly checks by the pipeline, not continuous monitoring.",
+            + HourlyReportTextFixture.Note,
             HourlyCheckText.Title(Reports("scorecard", checkedApp, new HealthWindow(0, 0), new HealthWindow(0, 0)), Now, Utc));
 
         Assert.Equal(
-            intro + report
+            HourlyReportTextFixture.Intro + " " + report + " "
             + "Healthy in 0 of the 0 reports of 24 hours that asked it. "
-            + "Hourly checks by the pipeline, not continuous monitoring.",
+            + HourlyReportTextFixture.Note,
             HourlyCheckText.Title(Reports("scorecard", checkedApp, new HealthWindow(0, 0), null), Now, Utc));
 
         Assert.Equal(
-            intro + report
+            HourlyReportTextFixture.Intro + " " + report + " "
             + "Healthy in 0 of the 0 reports of 7 days that asked it. "
-            + "Hourly checks by the pipeline, not continuous monitoring.",
+            + HourlyReportTextFixture.Note,
             HourlyCheckText.Title(Reports("scorecard", checkedApp, null, new HealthWindow(0, 0)), Now, Utc));
     }
 
@@ -228,17 +225,16 @@ public class HourlyCheckTextEdgeCaseTests
     [Fact]
     public void TheTooltipOfAReportWithoutCountedWindowsSaysTheReportAndNothingElse()
     {
-        const string intro =
-            "Once an hour the pipeline's runbook \"Health report\" in Octopus Deploy asks the app whether it answers, "
-            + "also while no page is open: the history, under the page's own probe. ";
-        const string note = "Hourly checks by the pipeline, not continuous monitoring.";
-
         Assert.Equal(
-            intro + "The last report that asked it ended 2026-10-07 00:50 +00:00 (40 min ago) and found it healthy. " + note,
+            HourlyReportTextFixture.Intro + " "
+            + HourlyReportTextFixture.Report("2026-10-07 00:50 +00:00 (40 min ago)", "healthy") + " "
+            + HourlyReportTextFixture.Note,
             HourlyCheckText.Title(Reports("scorecard", new HourlyCheck(HourlyCheck.Healthy, Checked)), Now, Utc));
 
         Assert.Equal(
-            intro + "The last report that asked it ended 2026-10-07 00:50 +00:00 (40 min ago) and found it unreachable. " + note,
+            HourlyReportTextFixture.Intro + " "
+            + HourlyReportTextFixture.Report("2026-10-07 00:50 +00:00 (40 min ago)", "unreachable") + " "
+            + HourlyReportTextFixture.Note,
             HourlyCheckText.Title(Reports("scorecard", new HourlyCheck(HourlyCheck.Unreachable, Checked)), Now, Utc));
     }
 
@@ -252,11 +248,9 @@ public class HourlyCheckTextEdgeCaseTests
     public void TheStaleSentenceStandsAloneWhenNoWindowIsCounted()
     {
         Assert.Equal(
-            "Once an hour the pipeline's runbook \"Health report\" in Octopus Deploy asks the app whether it answers, "
-            + "also while no page is open: the history, under the page's own probe. "
-            + "The last report that asked it ended 2026-10-06 22:30 +00:00 (3 h ago) and found it unreachable: "
-            + "none in the last two hours, so the box says no recent hourly check. "
-            + "Hourly checks by the pipeline, not continuous monitoring.",
+            HourlyReportTextFixture.Intro + " "
+            + HourlyReportTextFixture.Stale("2026-10-06 22:30 +00:00 (3 h ago)", "unreachable") + " "
+            + HourlyReportTextFixture.Note,
             HourlyCheckText.Title(Reports("scorecard", new HourlyCheck(HourlyCheck.Unreachable, Stale)), Now, Utc));
     }
 
@@ -270,12 +264,10 @@ public class HourlyCheckTextEdgeCaseTests
     public void TheTooltipOfAStaleResultCountsOnlyTheWeekItCounts()
     {
         Assert.Equal(
-            "Once an hour the pipeline's runbook \"Health report\" in Octopus Deploy asks the app whether it answers, "
-            + "also while no page is open: the history, under the page's own probe. "
-            + "The last report that asked it ended 2026-10-06 22:30 +00:00 (3 h ago) and found it unhealthy: "
-            + "none in the last two hours, so the box says no recent hourly check. "
+            HourlyReportTextFixture.Intro + " "
+            + HourlyReportTextFixture.Stale("2026-10-06 22:30 +00:00 (3 h ago)", "unhealthy") + " "
             + "Healthy in 160 of the 168 reports of 7 days that asked it. "
-            + "Hourly checks by the pipeline, not continuous monitoring.",
+            + HourlyReportTextFixture.Note,
             HourlyCheckText.Title(Reports("scorecard", new HourlyCheck(HourlyCheck.Unhealthy, Stale), null, new HealthWindow(168, 160)), Now, Utc));
     }
 
@@ -291,8 +283,7 @@ public class HourlyCheckTextEdgeCaseTests
         var reports = Reports("scorecard", new HourlyCheck(HourlyCheck.Unhealthy, Stale));
 
         Assert.Contains(
-            "The last report that asked it ended 2026-10-06 17:30 -05:00 (3 h ago) and found it unhealthy: "
-            + "none in the last two hours, so the box says no recent hourly check.",
+            HourlyReportTextFixture.Stale("2026-10-06 17:30 -05:00 (3 h ago)", "unhealthy"),
             HourlyCheckText.Title(reports, Now, WestFive),
             StringComparison.Ordinal);
     }

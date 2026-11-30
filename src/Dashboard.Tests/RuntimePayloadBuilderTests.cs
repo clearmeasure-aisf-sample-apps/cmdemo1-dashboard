@@ -348,7 +348,7 @@ public class RuntimePayloadBuilderTests
         Assert.Equal("checking", tile.State);
         Assert.Equal(("no recent hourly check", "muted"), LinesOf(tile)[1]);
         Assert.Equal(("24 h: 23 of 24 · 7 d: 160 of 168", "muted"), LinesOf(tile)[2]);
-        Assert.Contains($"found it {result}: none in the last two hours, so the box says no recent hourly check.", tile.Title, StringComparison.Ordinal);
+        Assert.Contains($"found it {result}: {HourlyReportTextFixture.NoRecentCheck}.", tile.Title, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -12,6 +12,13 @@ public static class TooltipClauses
     internal const string ClauseSeparator = "; ";
 
     /// <summary>
+    /// The separator between the full sentences of a tooltip, each already ending in its own stop -
+    /// <c>ui (host): Healthy. This page asks it once a minute.</c> - unlike <see cref="ClauseSeparator" />, which
+    /// separates the clauses of one detail.
+    /// </summary>
+    internal const char SentenceSeparator = ' ';
+
+    /// <summary>
     /// The clauses of a tooltip's detail joined with <c>"; "</c> - <c>Working set 412 MB; 41 threads</c> - and
     /// <c>null</c> when there are none, since a tooltip with no detail says nothing.
     /// </summary>

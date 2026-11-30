@@ -32,7 +32,12 @@ internal static class Shares
     /// </summary>
     internal const string WholeFormat = "0";
 
-    /// <summary>The number of decimal places <see cref="TenthPercent" /> rounds to: one tenth of a percent.</summary>
+    /// <summary>
+    /// The number of decimal places <see cref="TenthPercent" /> rounds to: one tenth of a percent.
+    /// <see cref="Health.AvailabilityText.Percent" /> and <see cref="Health.VitalsText" /> (the CPU tile's
+    /// rounding below its one-decimal boundary) read it too, so every percent the dashboard says to a tenth is
+    /// cut to the same count.
+    /// </summary>
     internal const int TenthDecimals = 1;
 
     /// <summary>

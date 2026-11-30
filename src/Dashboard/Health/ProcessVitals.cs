@@ -65,8 +65,8 @@ public static class VitalsText
     /// Reads the one <see cref="BinaryUnits.Step" /> the whole dashboard stands on.</summary>
     private const double MegabytesPerGigabyte = BinaryUnits.Step;
 
-    /// <summary>The digits the tile keeps for the one decimal it says below <see cref="OneDecimalBelow" />: <see cref="OneDecimalFormat" /> keeps the same count.</summary>
-    private const int OneDecimalDigits = 1;
+    /// <summary>The digits the tile keeps for the one decimal it says below <see cref="OneDecimalBelow" />: <see cref="OneDecimalFormat" /> keeps the same count, reading the one <see cref="Shares.TenthDecimals" /> the whole dashboard stands on.</summary>
+    private const int OneDecimalDigits = Shares.TenthDecimals;
 
     /// <summary>The digits of a number the tile says to one decimal, <c>3.2</c>: the one decimal of <see cref="OneDecimalDigits" />.</summary>
     private const string OneDecimalFormat = "0.0";

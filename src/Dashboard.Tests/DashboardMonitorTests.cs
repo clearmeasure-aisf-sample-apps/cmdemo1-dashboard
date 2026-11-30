@@ -370,4 +370,46 @@ public class DashboardMonitorTests
             Assert.DoesNotContain($"DateTimeOffset? {stamp}", text, StringComparison.Ordinal);
         }
     }
+
+    /// <summary>
+    /// Resource Health is asked only while the runtime view wants it: a round that no box asks for reads no file,
+    /// and the file is read by the rounds that follow the one watch that turned the want on - the same watch again
+    /// asks nothing new, and the next round past the interval reads the file again.
+    /// </summary>
+    [Fact]
+    public async Task ResourceHealthIsAskedOnlyWhileTheRuntimeViewWantsIt()
+    {
+        const string Containers = """
+            { "resources": { "nonprod": [ ] } }
+            """;
+        const string slugAndName = "\"slug\": \"demo\", \"name\": \"Demo\"";
+        const string slugNameDelivery = "\"slug\": \"demo\", \"name\": \"Demo\", \"deliveryUrl\": \"https://raw.example.net/org/demo-system/status/delivery.json\"";
+        var systemFiles = TwoEnvironments.Replace(slugAndName, slugNameDelivery, StringComparison.Ordinal);
+        var handler = new StubHandler(request => request.RequestUri!.AbsolutePath == "/org/demo-system/status/containers.json"
+            ? StubHandler.Answer(HttpStatusCode.OK, Containers)
+            : Healthy(request));
+        var monitor = Monitor(handler, systemFiles);
+        int ContainersRequests() => handler.Requests.Count(request => request.RequestUri!.AbsolutePath == "/org/demo-system/status/containers.json");
+
+        // Before a box asks: a round reads the nodes, but never the containers file, and the read stands null.
+        await monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
+        Assert.Equal(0, ContainersRequests());
+        Assert.Null(monitor.Reads.ResourceHealth);
+
+        // A box of the runtime view asks for the readings: the watch says it made something due at once.
+        Assert.True(monitor.Watch(new RuntimeWatch([], true)));
+
+        // The next round reads the file, and the read holds the report.
+        await monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
+        Assert.Equal(1, ContainersRequests());
+        Assert.NotNull(monitor.Reads.ResourceHealth);
+
+        // The same watch again asks nothing new.
+        Assert.False(monitor.Watch(new RuntimeWatch([], true)));
+
+        // Past the interval, the next round reads the file again while the want still stands.
+        _time.Advance(DashboardMonitor.DeliveryInterval);
+        await monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
+        Assert.Equal(2, ContainersRequests());
+    }
 }

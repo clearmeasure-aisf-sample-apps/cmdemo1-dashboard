@@ -35,7 +35,7 @@ public sealed class DashboardMonitor
     private readonly IntervalRead<BuildInfo> _dashboardBuild = new(DashboardBuildRetry);
     private readonly IntervalRead<ResourceHealthReport> _resourceHealth = new(DeliveryInterval);
     private IReadOnlyList<ContainerAppProbe> _watched = [];
-    private bool _resourceHealthWanted;
+    private readonly ResourceHealthAsk _resourceHealthAsk;
     private HealthSummary? _summaryCache;
 
     /// <param name="events">
@@ -68,6 +68,7 @@ public sealed class DashboardMonitor
         _pageAddress = pageAddress;
         Events = events ?? new EventLog();
         Environments = [.. topology.Environments.Select(environment => new EnvironmentStatus(environment))];
+        _resourceHealthAsk = new(_resourceHealth);
         _targets =
         [
             .. from environment in Environments
@@ -193,9 +194,9 @@ public sealed class DashboardMonitor
         }
 
         var newApps = !watched.SequenceEqual(_watched) && watched.Any(probe => probe.IsNew);
-        var newHealth = watch.ResourceHealth && !_resourceHealthWanted && Topology.System.ContainersUrl is not null && _resourceHealth.LastAsked is null;
+        var newHealth = watch.ResourceHealth && !_resourceHealthAsk.Wanted && Topology.System.ContainersUrl is not null && _resourceHealthAsk.NeverAsked;
         _watched = watched;
-        _resourceHealthWanted = watch.ResourceHealth;
+        _resourceHealthAsk.Wanted = watch.ResourceHealth;
         return newApps || newHealth;
     }
 
@@ -367,89 +368,170 @@ public sealed class DashboardMonitor
         pinMemory.Remember(reading);
     }
 
+    /// <summary>The keep rule of one system-file read: what a reading leaves standing, and when it raises the changed.</summary>
+    private enum KeepRule
+    {
+        /// <summary>A reading that fails keeps the last good one; the changed is raised only where the read answers.</summary>
+        KeepLastGood,
+
+        /// <summary>The reading replaces the last one as it is, kept or not; the changed is raised where the report changed.</summary>
+        ReplaceOnFail,
+
+        /// <summary>Asked once, until the read answers; the changed is raised only where the read answers.</summary>
+        OnceUntilAnswered,
+    }
+
     /// <summary>
-    /// Reads one of the system files beside the delivery facts. A reading that fails keeps the last good one.
+    /// One system-file read as a value: the ask (already bound to its address and its <see cref="KeepRule"/>), and the
+    /// guard predicate that holds the read back while it is false (nothing where no guard is named).
     /// </summary>
-    private async Task ReadSystemFileAsync<T>(IntervalRead<T> read, Uri? address, Func<CancellationToken, Task<T?>> ask, CancellationToken cancellationToken)
-        where T : class
+    private sealed record SystemFileRead(Func<CancellationToken, Task> Read, Func<bool>? Guard)
+    {
+        /// <summary>Runs the read, held back while its guard predicate is false.</summary>
+        public async Task Round(CancellationToken cancellationToken)
+        {
+            if (Guard is { } guard && !guard())
+            {
+                return;
+            }
+
+            await Read(cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// The six system-file readings, fanned out in one order-independent set from the table: delivery facts, work
+    /// items, cost, deployments, the dashboard's own build and Resource Health, each under its keep rule, held back
+    /// where its address is not named - and, for Resource Health, while no box of the runtime view asks for it.
+    /// </summary>
+    private IEnumerable<Task> SystemFileReads(CancellationToken cancellationToken) =>
+        SystemFileReadTable.Select(entry => entry.Round(cancellationToken));
+
+    /// <summary>
+    /// The six system-file reads in one table: delivery facts, work items, cost: their address is named, and a
+    /// failed read keeps the last good one; deployments: a failed read replaces the last one; the dashboard's own
+    /// build: once, until it answers; resource health: read only while a box of the runtime view asks for it.
+    /// </summary>
+    private IReadOnlyList<SystemFileRead> SystemFileReadTable =>
+    [
+        DeliveryFileRead(),
+        WorkItemsFileRead(),
+        CostFileRead(),
+        DeploymentsFileRead(),
+        DashboardBuildFileRead(),
+        ResourceHealthFileRead(),
+    ];
+
+    /// <summary>The delivery-facts read: its address is named, and a failed read keeps the last good one.</summary>
+    private SystemFileRead DeliveryFileRead() =>
+        new(token => ReadSystemFileAsync(
+            _delivery, Topology.System.DeliveryUrl, t => _prober.ReadDeliveryAsync(Topology.System.DeliveryUrl!, t), KeepRule.KeepLastGood, token), null);
+
+    /// <summary>The work-items read: its address is named, and a failed read keeps the last good one.</summary>
+    private SystemFileRead WorkItemsFileRead() =>
+        new(token => ReadSystemFileAsync(
+            _workItems, Topology.System.WorkItemsUrl, t => _prober.ReadWorkItemsAsync(Topology.System.WorkItemsUrl!, t), KeepRule.KeepLastGood, token), null);
+
+    /// <summary>The cost read: its address is named, and a failed read keeps the last good one.</summary>
+    private SystemFileRead CostFileRead() =>
+        new(token => ReadSystemFileAsync(
+            _cost, Topology.System.CostUrl, t => _prober.ReadCostAsync(Topology.System.CostUrl!, t), KeepRule.KeepLastGood, token), null);
+
+    /// <summary>The deployments read: a failed read replaces the last one.</summary>
+    private SystemFileRead DeploymentsFileRead() =>
+        new(token => ReadSystemFileAsync(
+            _deployments, Topology.System.DeploymentsUrl, t => _prober.ReadDeploymentsAsync(Topology.System.DeploymentsUrl!, t), KeepRule.ReplaceOnFail, token), null);
+
+    /// <summary>The dashboard's own build read: from its build path beside the page, once, until it answers.</summary>
+    private SystemFileRead DashboardBuildFileRead()
+    {
+        var buildPath = Topology.System.Dashboard?.BuildPath;
+        var address = buildPath is { } path ? new Uri(_pageAddress, path) : null;
+        return new SystemFileRead(
+            token => ReadSystemFileAsync(
+                _dashboardBuild, address, t => buildPath is { } ownPath ? _prober.ReadOwnBuildAsync(_pageAddress, new NodePath(ownPath), t) : Task.FromResult<BuildInfo?>(null), KeepRule.OnceUntilAnswered, token), null);
+    }
+
+    /// <summary>The resource-health read: its address is named, a failed read keeps the last good one, and it runs only while a box asks for it.</summary>
+    private SystemFileRead ResourceHealthFileRead() =>
+        new(token => ReadSystemFileAsync(
+            _resourceHealth, Topology.System.ContainersUrl, t => _prober.ReadResourceHealthAsync(Topology.System.ContainersUrl!, t), KeepRule.KeepLastGood, token),
+            () => _resourceHealthAsk.Wanted);
+
+    /// <summary>
+    /// The read of one system file under its keep rule, as the round's ask: the address is named by the caller and
+    /// the guard predicate holds the read back while it is false; keep-last-good and once-until-answered go through
+    /// <see cref="IntervalRead{T}.ReadIfDueAsync" /> - the once-until-answered read standing back once it has answered -
+    /// and replace-on-fail through <see cref="IntervalRead{T}.AskIfDueAsync" />, the deployments report replaced as it
+    /// is, kept or not; the changed is raised where the rule says the read changed what is shown.
+    /// </summary>
+    private async Task ReadSystemFileAsync<T>(IntervalRead<T> read, Uri? address, Func<CancellationToken, Task<T?>> ask, KeepRule keep, CancellationToken cancellationToken) where T : class
     {
         if (address is null)
         {
             return;
         }
 
-        if (await read.ReadIfDueAsync(_time.GetUtcNow(), ask, cancellationToken) is not null)
+        switch (keep)
         {
-            RaiseChanged();
-        }
-    }
+            // A failed read keeps the last good one; the changed is raised only where the read answered.
+            case KeepRule.KeepLastGood:
+                if (await read.ReadIfDueAsync(_time.GetUtcNow(), ask, cancellationToken) is not null)
+                {
+                    RaiseChanged();
+                }
 
-    /// <summary>
-    /// The six system-file readings, fanned out in one order-independent set: delivery facts, work items, cost:
-    /// one guard each — their address is named, and a failed read keeps the last good one; resource health: read only
-    /// while a box of the runtime view asks for it; deployments: its own guard and record (a failed read replaces
-    /// the last one); the dashboard's own build: once, until it answers.
-    /// </summary>
-    private IEnumerable<Task> SystemFileReads(CancellationToken cancellationToken) =>
-        [
-            ReadDeliveryAsync(cancellationToken),
-            ReadWorkItemsAsync(cancellationToken),
-            ReadCostAsync(cancellationToken),
-            ReadResourceHealthAsync(cancellationToken),
-            ReadDeploymentsAsync(cancellationToken),
-            ReadDashboardBuildAsync(cancellationToken),
-        ];
-    private async Task ReadDeliveryAsync(CancellationToken cancellationToken)
-        => await ReadSystemFileAsync(_delivery, Topology.System.DeliveryUrl,
-            token => _prober.ReadDeliveryAsync(Topology.System.DeliveryUrl!, token), cancellationToken);
+                break;
 
-    /// <summary>Reads the work items beside the delivery facts, read every <see cref="DeliveryInterval"/>.</summary>
-    private async Task ReadWorkItemsAsync(CancellationToken cancellationToken)
-        => await ReadSystemFileAsync(_workItems, Topology.System.WorkItemsUrl,
-            token => _prober.ReadWorkItemsAsync(Topology.System.WorkItemsUrl!, token), cancellationToken);
+            // The reading replaces the deployments report as it is, kept or not; a deployment that leaves a file the
+            // page can no longer read does not stay marked.
+            case KeepRule.ReplaceOnFail:
+                var before = _deploymentsReport;
+                _deploymentsReport = await read.AskIfDueAsync(_time.GetUtcNow(), ask, cancellationToken) as DeploymentsReport;
+                if (before is not null || _deploymentsReport is not null)
+                {
+                    RaiseChanged();
+                }
 
-    /// <summary>Reads the cost beside the delivery facts, read every <see cref="DeliveryInterval"/>.</summary>
-    private async Task ReadCostAsync(CancellationToken cancellationToken)
-        => await ReadSystemFileAsync(_cost, Topology.System.CostUrl,
-            token => _prober.ReadCostAsync(Topology.System.CostUrl!, token), cancellationToken);
+                break;
 
-    /// <summary>
-    /// Reads the Resource Health beside the delivery facts while a box of the runtime view asks for it, every
-    /// <see cref="DeliveryInterval"/>; nothing without the ask.
-    /// </summary>
-    private async Task ReadResourceHealthAsync(CancellationToken cancellationToken)
-    {
-        if (!_resourceHealthWanted)
-        {
-            return;
-        }
+            // Asked once, until the read answers; the changed is raised only where the read answered.
+            default:
+                if (read.Last is not null)
+                {
+                    return;
+                }
 
-        await ReadSystemFileAsync(_resourceHealth, Topology.System.ContainersUrl,
-            token => _prober.ReadResourceHealthAsync(Topology.System.ContainersUrl!, token), cancellationToken);
-    }
+                if (await read.ReadIfDueAsync(_time.GetUtcNow(), ask, cancellationToken) is not null)
+                {
+                    RaiseChanged();
+                }
 
-    /// <summary>
-    /// Reads what is being deployed. It marks, and nothing else: no event, no state of a node, no summary. A reading
-    /// that fails marks nothing.
-    /// </summary>
-    private async Task ReadDeploymentsAsync(CancellationToken cancellationToken)
-    {
-        var now = _time.GetUtcNow();
-        if (Topology.System.DeploymentsUrl is not { } address || !_deployments.IsDue(now))
-        {
-            return;
-        }
-
-        var before = _deploymentsReport;
-        _deploymentsReport = await _deployments.AskIfDueAsync(now, token => _prober.ReadDeploymentsAsync(address, token), cancellationToken);
-        if (before is not null || _deploymentsReport is not null)
-        {
-            RaiseChanged();
+                break;
         }
     }
 
     /// <summary>A single target entry of the monitor: the environment, its deployable, and the target.</summary>
     private sealed record TargetEntry(EnvironmentStatus Environment, DeployableStatus Deployable, TargetStatus Target);
+
+    /// <summary>
+    /// The resource-health ask/answer state in one named value: whether the runtime view wants it
+    /// (<see cref="Wanted"/>), and whether it was ever asked (<see cref="NeverAsked"/>; the live
+    /// <see cref="IntervalRead{T}.LastAsked" /> is null half of the monitor's resource-health read).
+    /// </summary>
+    private sealed class ResourceHealthAsk
+    {
+        private readonly IntervalRead<ResourceHealthReport> _read;
+
+        /// <param name="read">The monitor's resource-health read, whose <see cref="IntervalRead{T}.LastAsked" /> is the ask half.</param>
+        public ResourceHealthAsk(IntervalRead<ResourceHealthReport> read) => _read = read;
+
+        /// <summary>Whether the runtime view wants resource health.</summary>
+        public bool Wanted;
+
+        /// <summary>Whether resource health was never asked; the <see cref="IntervalRead{T}.LastAsked" /> is null half.</summary>
+        public bool NeverAsked => _read.LastAsked is null;
+    }
 
     /// <summary>One probe of a container app the runtime view shows; its result is shown as it arrives.</summary>
     private async Task ProbeContainerAppAsync(ContainerAppProbe app, DateTimeOffset now, CancellationToken cancellationToken)
@@ -457,19 +539,6 @@ public sealed class DashboardMonitor
         app.Start(now);
         app.Record(await _prober.ProbeContainerAppAsync(app.Target, app.AskMode, cancellationToken));
         RaiseChanged();
-    }
-
-    private async Task ReadDashboardBuildAsync(CancellationToken cancellationToken)
-    {
-        if (Topology.System.Dashboard is not { } dashboard || _dashboardBuild.Last is not null)
-        {
-            return;
-        }
-
-        if (await _dashboardBuild.ReadIfDueAsync(_time.GetUtcNow(), token => _prober.ReadOwnBuildAsync(_pageAddress, new NodePath(dashboard.BuildPath), token), cancellationToken) is not null)
-        {
-            RaiseChanged();
-        }
     }
 
     private async Task CheckAsync(EnvironmentStatus environment, DeployableStatus status, TargetStatus target, ProbeKind probe, CancellationToken cancellationToken)

@@ -318,6 +318,28 @@ public class JsonReadTests
         Assert.Equal(JsonRead.Generated(root), parsed!.Generated);
     }
 
+    [Fact]
+    public void ATopologyFileThatCarriesGeneratedSurfacesTheSameStamp()
+    {
+        const string json = """{ "generated": "2026-11-19T06:00:00Z", "environments": [ { "name": "prod" } ] }""";
+        var parsed = TopologyParser.Parse(json);
+        var root = Root(json);
+
+        Assert.NotNull(parsed.Topology);
+        Assert.Equal(JsonRead.Generated(root), parsed.Topology!.Generated);
+    }
+
+    [Fact]
+    public void ACostFileThatCarriesGeneratedSurfacesTheSameStamp()
+    {
+        const string json = """{ "generated": "2026-11-19T06:00:00Z", "environments": [ { "name": "prod" } ] }""";
+        var parsed = CostReport.Parse(json);
+        var root = Root(json);
+
+        Assert.NotNull(parsed);
+        Assert.Equal(JsonRead.Generated(root), parsed.Generated);
+    }
+
     // ----- Truncated: the file's word that it lists only part of what exists -----
 
     [Fact]

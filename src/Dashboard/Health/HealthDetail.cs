@@ -122,14 +122,11 @@ public static class HealthDetailText
     /// </summary>
     private const double SmallestShown = 0.05;
 
-    /// <summary>The word a duration under a second is said with: <c>42.1 ms</c>.</summary>
-    private const string MillisecondsUnit = "ms";
-
     /// <summary>
     /// What <see cref="Duration" /> says below <see cref="SmallestShown" />: the floor phrase is built from
-    /// <see cref="MillisecondsUnit" />, so the words move together with the unit.
+    /// the shared word <see cref="TimeText.MillisecondsUnit" />, so the words move together with the unit.
     /// </summary>
-    private const string UnderSmallestShown = "under 0.1 " + MillisecondsUnit;
+    private const string UnderSmallestShown = "under 0.1 " + TimeText.MillisecondsUnit;
 
     /// <summary>How many characters of a failing entry's name the one-line summary holds.</summary>
     private const int NameLength = 20;
@@ -216,7 +213,7 @@ public static class HealthDetailText
     /// <summary><c>42.1 ms</c>; under a tenth of a millisecond <c>under 0.1 ms</c>; from a second on <c>1.2 s</c>.</summary>
     public static string Duration(double milliseconds) =>
         milliseconds < SmallestShown ? UnderSmallestShown
-        : milliseconds < MillisecondsPerSecond ? TimeText.Tenth(milliseconds, MillisecondsUnit)
+        : milliseconds < MillisecondsPerSecond ? TimeText.Tenth(milliseconds, TimeText.MillisecondsUnit)
         : TimeText.Tenth(milliseconds / MillisecondsPerSecond, TimeText.SecondsUnit);
 
     /// <summary>

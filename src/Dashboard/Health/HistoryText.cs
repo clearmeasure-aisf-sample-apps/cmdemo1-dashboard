@@ -71,8 +71,11 @@ public static class HistoryText
     /// <summary>The HTTP status word of a probe answer: <c>HTTP 200</c>.</summary>
     public static string Status(int code) => string.Create(CultureInfo.InvariantCulture, $"HTTP {code}");
 
-    /// <summary>The millisecond word of a probe answer: <c>85 ms</c>.</summary>
-    public static string Milliseconds(int ms) => string.Create(CultureInfo.InvariantCulture, $"{ms} ms");
+    /// <summary>
+    /// The millisecond word of a probe answer: <c>85 ms</c>, a whole count said through <see cref="TimeText.Whole" />
+    /// in the shared unit word <see cref="TimeText.MillisecondsUnit" />.
+    /// </summary>
+    public static string Milliseconds(int ms) => TimeText.Whole(ms, TimeText.MillisecondsUnit);
 
     /// <summary>The 95th-percentile latency of a minute: <c>p95 85 ms</c>.</summary>
     public static string Percentile95(int ms) => $"{Percentile95Lead}{Milliseconds(ms)}";

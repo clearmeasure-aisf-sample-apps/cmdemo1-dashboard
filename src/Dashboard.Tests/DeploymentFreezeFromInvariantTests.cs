@@ -40,6 +40,32 @@ public class DeploymentFreezeFromInvariantTests
         }
     }
 
+    [Theory]
+    [MemberData(nameof(Hours))]
+    public void AFreezeThatComesBeginsAtItsKnownStart(int hours)
+    {
+        var to = Now.AddHours(200);
+        var freeze = Freeze(Now.AddHours(hours), to, false);
+
+        Assert.Equal(Now.AddHours(hours), freeze.Beginning);
+        if (!freeze.ComesAt(Now))
+        {
+            return;
+        }
+
+        Assert.Equal(freeze.From, freeze.Beginning);
+        Assert.True(freeze.Beginning > Now);
+    }
+
+    [Fact]
+    public void AFreezeWithoutAStartBeginsNoEarlierThanItsEnd()
+    {
+        var to = Now.AddHours(48);
+
+        Assert.Equal(to, Freeze(null, to, true).Beginning);
+        Assert.Equal(to, Freeze(null, to, false).Beginning);
+    }
+
     [Fact]
     public void AFreezeInForceWithoutAStartIsSaidByItsEndAlone()
     {
@@ -84,10 +110,13 @@ public class DeploymentFreezeFromInvariantTests
         Assert.Contains("record itself never refuses a null.", docs, StringComparison.Ordinal);
         Assert.Contains("True only where <see cref=\"From\"/> is known.", source, StringComparison.Ordinal);
 
-        // The words that say a freeze from its start moved to FreezeText, the one place a freeze is put in words.
+        // The words that say a freeze from its start sit in FreezeText; the record answers the start (issue #1444),
+        // so neither file believes a From is there with a null-forgiving operator.
         var words = File.ReadAllText(Path.Combine(root, "Dashboard", "Health", "FreezeText.cs"));
-        Assert.Single(words.Split("From!.Value")[1..]);
-        Assert.Contains("private static DateTimeOffset Begins(DeploymentFreeze freeze) => freeze.From!.Value;", words, StringComparison.Ordinal);
+        Assert.DoesNotContain("From!", words, StringComparison.Ordinal);
+        Assert.DoesNotContain("From!", source, StringComparison.Ordinal);
+        Assert.Contains("internal DateTimeOffset Beginning => From ?? To;", source, StringComparison.Ordinal);
+        Assert.Equal(3, words.Split("freeze.Beginning")[1..].Length);
     }
 
     private static string SourceRoot()

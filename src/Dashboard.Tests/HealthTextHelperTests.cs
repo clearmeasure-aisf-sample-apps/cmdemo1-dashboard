@@ -86,6 +86,21 @@ public class HealthDetailTextHelperTests
         Assert.Equal(4, states.Select(HealthDetailText.Icon).Distinct().Count());
         Assert.Equal([0, 1, 2, 3], states.Select(HealthDetailText.Severity).Order());
     }
+
+    /// <summary>
+    /// Every defined <see cref="CheckState" /> gets a distinct rank, and <see cref="CheckState.Healthy" /> gets the
+    /// highest rank (the count of defined states minus one), pinning the rule that a newly added enum member must be
+    /// placed in the worst-first order.
+    /// </summary>
+    [Fact]
+    public void EveryDefinedStateGetsADistinctRankAndHealthyRanksLast()
+    {
+        var states = Enum.GetValues<CheckState>();
+        var ranks = states.Select(HealthDetailText.Severity).ToList();
+
+        Assert.Equal(states.Length, ranks.Distinct().Count());
+        Assert.Equal(states.Length - 1, HealthDetailText.Severity(CheckState.Healthy));
+    }
 }
 
 /// <summary>A part of the language bar as a whole percentage, with the one exception the page says out loud.</summary>

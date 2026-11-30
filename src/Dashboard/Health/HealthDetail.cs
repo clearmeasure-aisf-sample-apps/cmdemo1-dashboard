@@ -145,6 +145,9 @@ public static class HealthDetailText
     /// </summary>
     internal const string DegradedWord = "Degraded";
 
+    /// <summary>The order of the states, the worst first: unhealthy, degraded, unknown. Healthy and any state the enum does not name rank just after it.</summary>
+    private static readonly CheckState[] WorstFirst = [CheckState.Unhealthy, CheckState.Degraded, CheckState.Unknown];
+
     /// <summary>The lead words of <see cref="Failed" />'s sentence, before the list of the entries that failed.</summary>
     private const string NotHealthyLead = "Not healthy: ";
 
@@ -170,14 +173,9 @@ public static class HealthDetailText
         _ => NotKnown,
     };
 
-    /// <summary>The order of the states, the worst first: unhealthy, degraded, not known, healthy.</summary>
-    public static int Severity(CheckState state) => state switch
-    {
-        CheckState.Unhealthy => 0,
-        CheckState.Degraded => 1,
-        CheckState.Unknown => 2,
-        _ => 3,
-    };
+    /// <summary>The state's position in <see cref="WorstFirst" />; every other state ranks just after it.</summary>
+    public static int Severity(CheckState state) =>
+        Array.IndexOf(WorstFirst, state) is var rank and >= 0 ? rank : WorstFirst.Length;
 
     /// <summary>The icon of a mark, by shape: check, warning triangle, cross, dots.</summary>
     public static HealthState Icon(CheckState state) => state switch

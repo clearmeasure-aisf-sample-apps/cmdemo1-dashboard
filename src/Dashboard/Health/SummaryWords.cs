@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Dashboard.Health;
 
 /// <summary>
@@ -10,6 +12,27 @@ namespace Dashboard.Health;
 /// </summary>
 public static class SummaryWords
 {
+    /// <summary>
+    /// The noun the header's sentences count: <c>node</c> for one, <c>nodes</c> for every other total. Named once here so the
+    /// sentences that weave it between their own other words move together if the word moves.
+    /// </summary>
+    private const string NodeNoun = "node";
+
+    /// <summary>The tail words of the counted not-healthy sentence: <c>not healthy</c>.</summary>
+    private const string NotHealthyTail = "not healthy";
+
+    /// <summary>
+    /// The counted not-healthy sentence, <c>N of M &lt;noun&gt; not healthy</c>, said once here and read from both the
+    /// header summary and the per-target detailed-health line, so the two cannot drift apart. The noun is
+    /// pluralized on the total, and the counts are written in the invariant culture, so neither the digits nor the
+    /// words change with whoever looks.
+    /// </summary>
+    /// <param name="notHealthy">How many are not healthy.</param>
+    /// <param name="total">The total the counts fall against.</param>
+    /// <param name="singularNoun">The noun of the one: <c>node</c> or <c>check</c>.</param>
+    internal static string NotHealthyOf(int notHealthy, int total, string singularNoun) =>
+        string.Create(CultureInfo.InvariantCulture, $"{notHealthy} of {total} {Plural.Noun(total, singularNoun)} {NotHealthyTail}");
+
     /// <summary>
     /// The sentence the header announces for the summary's counts: <see cref="HealthSummary.Total" /> is every node
     /// (Front Door endpoints and web apps), <see cref="HealthSummary.Healthy" /> is how many answered HTTP 200, and
@@ -26,12 +49,12 @@ public static class SummaryWords
         var healthy = summary.Healthy;
         var pending = summary.Pending;
         var notHealthy = summary.NotHealthy;
-        var noun = Plural.Noun(total, "node");
+        var noun = Plural.Noun(total, NodeNoun);
 
         return level switch
         {
             SummaryLevel.Empty => $"No {noun} in the topology",
-            SummaryLevel.Problems => $"{notHealthy} of {total} {noun} not healthy",
+            SummaryLevel.Problems => NotHealthyOf(notHealthy, total, NodeNoun),
             SummaryLevel.Pending => healthy == 0
                 ? $"Checking {total} {noun}"
                 : $"{healthy} of {total} {noun} healthy, {pending} being checked",

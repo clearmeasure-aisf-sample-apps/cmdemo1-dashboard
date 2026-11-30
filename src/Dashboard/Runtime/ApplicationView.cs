@@ -460,7 +460,12 @@ public static class ApplicationText
         return package.Version is { } version ? $"{package.Name} {version}" : package.Name;
     }
 
-    private const string ListSeparator = ", ";
+    /// <summary>
+    /// The separator between the references and the packages of an assembly's list: <c>Core, DataAccess</c> and
+    /// <c>Serilog 4.0.1, MediatR</c>. The value is the one <see cref="CardParts.PartSeparator" /> holds; the name
+    /// is kept so a runtime line reads as a list.
+    /// </summary>
+    private const string ListSeparator = CardParts.PartSeparator;
 
     /// <summary>
     /// The separator between the problems of a file that could not be read, read from

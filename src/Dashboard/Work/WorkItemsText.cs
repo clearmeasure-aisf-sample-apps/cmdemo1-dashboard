@@ -397,6 +397,12 @@ public static class WorkItemsText
 
     private const string PullWords = "Pull request";
     private const string ItemWords = "Work item";
-    private const string ListSeparator = ", ";
+
+    /// <summary>
+    /// The separator between the numbers and the pull requests of a list: <c>#12, #15</c> and
+    /// <c>#181 merged, #182 open</c>. The value is the one <see cref="CardParts.PartSeparator" /> holds; the name
+    /// is kept so a work line reads as a list.
+    /// </summary>
+    private const string ListSeparator = CardParts.PartSeparator;
     private const string ColumnIdPrefix = "work-col-";
 }

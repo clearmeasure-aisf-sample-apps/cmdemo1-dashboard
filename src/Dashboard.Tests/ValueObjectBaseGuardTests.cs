@@ -146,8 +146,8 @@ public class ValueObjectBaseGuardTests
         var document = System.Text.Json.JsonDocument.Parse(json);
         Assert.True(document.RootElement.TryGetProperty("coverage", out var coverageValue));
         Assert.True(document.RootElement.TryGetProperty("complexity", out var complexityValue));
-        Assert.NotEqual(System.Text.Json.JsonValueKind.Null, coverageValue!.ValueKind);
-        Assert.NotEqual(System.Text.Json.JsonValueKind.Null, complexityValue!.ValueKind);
+        Assert.NotEqual(System.Text.Json.JsonValueKind.Null, coverageValue.ValueKind);
+        Assert.NotEqual(System.Text.Json.JsonValueKind.Null, complexityValue.ValueKind);
 
         try
         {

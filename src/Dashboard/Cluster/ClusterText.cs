@@ -81,8 +81,12 @@ public static class ClusterText
     /// <summary>The unit a number of KiB is said with: <c>512 KiB</c>.</summary>
     private const string KibibyteUnit = "KiB";
 
-    /// <summary>The tail of a node's meter label: <c>, used of what it offers</c>.</summary>
-    private const string UsedOfWhatItOffers = ", used of what it offers";
+    /// <summary>
+    /// The tail of a node's meter label: <c>, used of what it offers</c>. Reads the one
+    /// <see cref="CardParts.PartSeparator" /> the whole dashboard stands on, so the comma-and-space
+    /// never drifts from every other card line.
+    /// </summary>
+    private const string UsedOfWhatItOffers = CardParts.PartSeparator + "used of what it offers";
 
     /// <summary>The tail of a pod's meter label: <c> against its limit</c>.</summary>
     private const string AgainstItsLimit = " against its limit";

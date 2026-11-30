@@ -11,10 +11,12 @@ namespace Dashboard.Tests;
 /// <see cref="ProbeTransport.ProbeRequest" /> whose <c>Completion</c> says whether the body is read.
 /// <list type="bullet">
 /// <item>The <em>timed</em> overload,
-/// <c>SendAsync(HttpClient, Uri, TimeSpan, TimeProvider, ProbeRequest, CancellationToken)</c>, links the
-/// probe's own wait to the caller's cancellation.</item>
-/// <item>The <em>untimed</em> overload,
-/// <c>SendAsync(HttpClient, Uri, ProbeRequest, CancellationToken)</c>, ties the send only to the caller's
+/// <c>SendAsync(HttpClient, ProbeRequest, TimeProvider, CancellationToken)</c> with a
+/// <see cref="ProbeTransport.ProbeRequest" /> that carries a <c>Timeout</c>, links the probe's own wait to the
+/// caller's cancellation.</item>
+/// <item>The <em>untimed</em> overload, the same
+/// <c>SendAsync(HttpClient, ProbeRequest, TimeProvider, CancellationToken)</c> with a
+/// <see cref="ProbeTransport.ProbeRequest" /> that has <c>NoWait</c> set, ties the send only to the caller's
 /// token - for callers with no probe wait of their own.</item>
 /// </list>
 /// Neither overload classifies: a probe timeout surfaces as an <see cref="OperationCanceledException" /> the caller
@@ -26,6 +28,12 @@ namespace Dashboard.Tests;
 /// The <c>ProbeTransport</c> class is internal, and the app declares <c>InternalsVisibleTo</c> for the test
 /// assembly, so the tests reach <c>ProbeTransport</c> in <c>Dashboard.Health</c> directly (the way
 /// <see cref="ProbeTransportEdgeCaseTests" /> does) and call the <c>SendAsync</c> overloads directly.
+/// </para>
+/// <para>
+/// Every test stands on the shared <see cref="SendFixture" />: a StubHandler HttpClient, the signalling clock,
+/// and the caller's token, wired once so a test names the behaviour it wants and the overload it tests, and
+/// asserts the raw result - the timed and untimed pairs differ only in which send they call.
+/// </para>
 /// </summary>
 public class ProbeTransportSendAsyncTests
 {
@@ -33,39 +41,57 @@ public class ProbeTransportSendAsyncTests
     private static readonly Uri Address = new("https://node.example.net/");
 
     /// <summary>
-    /// The timed overload: the address, the wait, the clock and the completion option named through the
-    /// <see cref="ProbeTransport.ProbeRequest" />, the caller's cancellation linked. The call's own task is
-    /// awaited, and the raw <see cref="HttpResponseMessage" /> it holds is what comes back. The caller's
-    /// cancellation still throws out of the call, and a probe timeout (with the caller not cancelled) also throws
-    /// <see cref="OperationCanceledException" /> - the caller distinguishes the two via
-    /// <c>caller.IsCancellationRequested</c>.
+    /// The one send fixture every <c>ProbeTransport.SendAsync</c> test stands on: the StubHandler HttpClient, the
+    /// signalling clock, and the caller's token where one is named. A test names the behaviour it wants (an answer,
+    /// a never-answer, a failure) through one of the factory methods, then calls the one send of the overload it
+    /// tests - timed or untimed - and asserts the raw result. The fixture builds the HttpClient, wires the clock
+    /// and the token, and holds the send call, so a test says what it asserts and nothing about how the handler,
+    /// the clock or the token are constructed. The timed and untimed pairs that used to repeat the fixture shape
+    /// across two private send helpers now differ only in which send they call on the one fixture.
     /// </summary>
-    private static async Task<HttpResponseMessage> SendTimedAsync(
-        HttpClient http,
-        Uri address,
-        TimeSpan timeout,
-        TimeProvider time,
-        HttpCompletionOption completionOption,
-        CancellationToken cancellationToken)
+    private sealed class SendFixture : IDisposable
     {
-        return await ProbeTransport.SendAsync(http, new ProbeTransport.ProbeRequest(address, completionOption, timeout), time, cancellationToken);
-    }
+        private readonly HttpClient _http;
 
-    /// <summary>
-    /// The untimed overload: the address, the completion option named through the
-    /// <see cref="ProbeTransport.ProbeRequest" />, the caller's cancellation tied in. The send is bound only
-    /// to the caller's token - no probe wait - so a caller cancellation throws
-    /// <see cref="OperationCanceledException" /> and a browser read failure surfaces as the raw
-    /// <see cref="HttpRequestException" />, but there is no probe timeout of its own to surface. The raw
-    /// <see cref="HttpResponseMessage" /> is what comes back.
-    /// </summary>
-    private static async Task<HttpResponseMessage> SendUntimedAsync(
-        HttpClient http,
-        Uri address,
-        HttpCompletionOption completionOption,
-        CancellationToken cancellationToken)
-    {
-        return await ProbeTransport.SendAsync(http, new ProbeTransport.ProbeRequest(address, completionOption, NoWait: true), null, cancellationToken);
+        /// <summary>The signalling clock; the timed overload's wait is linked through it, and a test advances it
+        /// to fire the wait or observes timer creation.</summary>
+        internal SignallingTimeProvider Time { get; }
+
+        /// <summary>The caller's token: the one the send is tied to (the caller's own cancellation, where named;
+        /// <see cref="CancellationToken.None" /> otherwise).</summary>
+        private CancellationToken Caller { get; }
+
+        private SendFixture(HttpClient http, SignallingTimeProvider time, CancellationToken caller)
+        {
+            _http = http;
+            Time = time;
+            Caller = caller;
+        }
+
+        /// <summary>An answered send: the handler returns the <paramref name="status" /> and, where named, the
+        /// <paramref name="body" />.</summary>
+        internal static SendFixture Answered(HttpStatusCode status, string body = "", CancellationToken caller = default) =>
+            new(new HttpClient(new StubHandler(_ => StubHandler.Answer(status, body))), new SignallingTimeProvider(), caller);
+
+        /// <summary>A never-answering send: the handler waits until it is cancelled.</summary>
+        internal static SendFixture NeverAnswering(CancellationToken caller = default) =>
+            new(new HttpClient(new StubHandler((_, cancellation) => StubHandler.NeverAsync(cancellation))), new SignallingTimeProvider(), caller);
+
+        /// <summary>A failing send: the handler throws the <see cref="HttpRequestException" /> with the
+        /// <paramref name="message" /> named.</summary>
+        internal static SendFixture Failing(string message) =>
+            new(new HttpClient(new StubHandler((_, _) => throw new HttpRequestException(message))), new SignallingTimeProvider(), CancellationToken.None);
+
+        /// <summary>The one send of the timed overload: the wait and the completion option named, the caller's
+        /// cancellation linked through the clock.</summary>
+        internal Task<HttpResponseMessage> SendTimed(TimeSpan timeout, HttpCompletionOption completion) =>
+            ProbeTransport.SendAsync(_http, new ProbeTransport.ProbeRequest(Address, completion, timeout), Time, Caller);
+
+        /// <summary>The one send of the untimed overload: no probe wait, tied to the caller's token only.</summary>
+        internal Task<HttpResponseMessage> SendUntimed(HttpCompletionOption completion) =>
+            ProbeTransport.SendAsync(_http, new ProbeTransport.ProbeRequest(Address, completion, NoWait: true), null, Caller);
+
+        public void Dispose() => _http.Dispose();
     }
 
     // ── Timed overload ──────────────────────────────────────────────────────────────────────
@@ -75,9 +101,9 @@ public class ProbeTransportSendAsyncTests
     [Fact]
     public async Task A200AnswerReturnsAResponseWithOkStatusAndAReadableBody()
     {
-        using var http = new HttpClient(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.OK, "ok, the node is here")));
+        using var fixture = SendFixture.Answered(HttpStatusCode.OK, "ok, the node is here");
 
-        var response = await SendTimedAsync(http, Address, Timeout, new SignallingTimeProvider(), HttpCompletionOption.ResponseContentRead, CancellationToken.None);
+        var response = await fixture.SendTimed(Timeout, HttpCompletionOption.ResponseContentRead);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("ok, the node is here", await response.Content.ReadAsStringAsync(CancellationToken.None));
@@ -89,9 +115,9 @@ public class ProbeTransportSendAsyncTests
     [Fact]
     public async Task A404AnswerReturnsAResponseWithNotFoundStatusAndNoException()
     {
-        using var http = new HttpClient(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.NotFound, "no such file")));
+        using var fixture = SendFixture.Answered(HttpStatusCode.NotFound, "no such file");
 
-        var response = await SendTimedAsync(http, Address, Timeout, new SignallingTimeProvider(), HttpCompletionOption.ResponseContentRead, CancellationToken.None);
+        var response = await fixture.SendTimed(Timeout, HttpCompletionOption.ResponseContentRead);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
@@ -101,9 +127,9 @@ public class ProbeTransportSendAsyncTests
     [Fact]
     public async Task A500AnswerReturnsAResponseWithThatStatusAndNoException()
     {
-        using var http = new HttpClient(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.InternalServerError, "boom")));
+        using var fixture = SendFixture.Answered(HttpStatusCode.InternalServerError, "boom");
 
-        var response = await SendTimedAsync(http, Address, Timeout, new SignallingTimeProvider(), HttpCompletionOption.ResponseContentRead, CancellationToken.None);
+        var response = await fixture.SendTimed(Timeout, HttpCompletionOption.ResponseContentRead);
 
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
     }
@@ -115,12 +141,11 @@ public class ProbeTransportSendAsyncTests
     [Fact]
     public async Task ANeverAnsweringHandlerThrowsOperationCanceledWithoutCancellingTheCaller()
     {
-        var time = new SignallingTimeProvider();
-        using var http = new HttpClient(new StubHandler((_, cancellation) => StubHandler.NeverAsync(cancellation)));
         using var caller = new CancellationTokenSource();
+        using var fixture = SendFixture.NeverAnswering(caller.Token);
 
-        var task = SendTimedAsync(http, Address, Timeout, time, HttpCompletionOption.ResponseContentRead, caller.Token);
-        await time.AwaitTimerAndAdvance(Timeout);
+        var task = fixture.SendTimed(Timeout, HttpCompletionOption.ResponseContentRead);
+        await fixture.Time.AwaitTimerAndAdvance(Timeout);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
         Assert.False(caller.IsCancellationRequested);
@@ -132,10 +157,10 @@ public class ProbeTransportSendAsyncTests
     [Fact]
     public async Task ABrowserReadFailureSurfacesTheRawHttpRequestExceptionWithItsMessageIntact()
     {
-        using var http = new HttpClient(new StubHandler((_, _) => throw new HttpRequestException("the network failed")));
+        using var fixture = SendFixture.Failing("the network failed");
 
         var ex = await Assert.ThrowsAnyAsync<HttpRequestException>(
-            () => SendTimedAsync(http, Address, Timeout, new SignallingTimeProvider(), HttpCompletionOption.ResponseContentRead, CancellationToken.None));
+            () => fixture.SendTimed(Timeout, HttpCompletionOption.ResponseContentRead));
 
         Assert.Equal("the network failed", ex.Message);
     }
@@ -145,12 +170,11 @@ public class ProbeTransportSendAsyncTests
     [Fact]
     public async Task ACallerThatCancelsGetsOperationCanceledAndACancelledCallerToken()
     {
-        var time = new SignallingTimeProvider();
-        using var http = new HttpClient(new StubHandler((_, cancellation) => StubHandler.NeverAsync(cancellation)));
         using var caller = new CancellationTokenSource();
+        using var fixture = SendFixture.NeverAnswering(caller.Token);
 
-        var task = SendTimedAsync(http, Address, Timeout, time, HttpCompletionOption.ResponseContentRead, caller.Token);
-        await time.TimerCreatedAsync();
+        var task = fixture.SendTimed(Timeout, HttpCompletionOption.ResponseContentRead);
+        await fixture.Time.TimerCreatedAsync();
         caller.Cancel();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
@@ -164,9 +188,9 @@ public class ProbeTransportSendAsyncTests
     [Fact]
     public async Task UntimedA200AnswerReturnsAResponseWithOkStatusAndNoException()
     {
-        using var http = new HttpClient(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.OK, "ok")));
+        using var fixture = SendFixture.Answered(HttpStatusCode.OK, "ok");
 
-        var response = await SendUntimedAsync(http, Address, HttpCompletionOption.ResponseContentRead, CancellationToken.None);
+        var response = await fixture.SendUntimed(HttpCompletionOption.ResponseContentRead);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
@@ -176,9 +200,9 @@ public class ProbeTransportSendAsyncTests
     [Fact]
     public async Task UntimedA404AnswerReturnsAResponseWithNotFoundStatusAndNoException()
     {
-        using var http = new HttpClient(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.NotFound)));
+        using var fixture = SendFixture.Answered(HttpStatusCode.NotFound);
 
-        var response = await SendUntimedAsync(http, Address, HttpCompletionOption.ResponseContentRead, CancellationToken.None);
+        var response = await fixture.SendUntimed(HttpCompletionOption.ResponseContentRead);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
@@ -188,10 +212,10 @@ public class ProbeTransportSendAsyncTests
     [Fact]
     public async Task UntimedABrowserReadFailureSurfacesTheRawHttpRequestExceptionWithItsMessageIntact()
     {
-        using var http = new HttpClient(new StubHandler((_, _) => throw new HttpRequestException("the network failed")));
+        using var fixture = SendFixture.Failing("the network failed");
 
         var ex = await Assert.ThrowsAnyAsync<HttpRequestException>(
-            () => SendUntimedAsync(http, Address, HttpCompletionOption.ResponseContentRead, CancellationToken.None));
+            () => fixture.SendUntimed(HttpCompletionOption.ResponseContentRead));
 
         Assert.Equal("the network failed", ex.Message);
     }
@@ -201,10 +225,10 @@ public class ProbeTransportSendAsyncTests
     [Fact]
     public async Task UntimedACallerThatCancelsGetsOperationCanceled()
     {
-        using var http = new HttpClient(new StubHandler((_, cancellation) => StubHandler.NeverAsync(cancellation)));
         using var caller = new CancellationTokenSource();
+        using var fixture = SendFixture.NeverAnswering(caller.Token);
 
-        var task = SendUntimedAsync(http, Address, HttpCompletionOption.ResponseContentRead, caller.Token);
+        var task = fixture.SendUntimed(HttpCompletionOption.ResponseContentRead);
         caller.Cancel();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);

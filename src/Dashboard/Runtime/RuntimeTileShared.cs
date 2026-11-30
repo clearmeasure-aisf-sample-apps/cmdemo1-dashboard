@@ -14,8 +14,11 @@ internal static class RuntimeTileShared
     /// <summary>The label of a neutral tile this page does not check.</summary>
     private const string NotProbed = "Not probed";
 
-    /// <summary>The mark between the app names a reachable title speaks: `app1, app2`.</summary>
-    private const string NameSeparator = ", ";
+    /// <summary>
+    /// The mark between the app names a reachable title speaks: <c>app1, app2</c>. It reads the one owner,
+    /// <see cref="CardParts.PartSeparator" />, instead of keeping its own copy.
+    /// </summary>
+    private const string NameSeparator = CardParts.PartSeparator;
 
     /// <summary>The label of a neutral tile whose address is not known.</summary>
     internal const string NoAddress = "No address";

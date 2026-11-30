@@ -239,8 +239,11 @@ public static class DatabaseText
     /// <summary>The file mark between the words of a column's key list.</summary>
     private const char KeyMark = ',';
 
-    /// <summary>The page separator between the words of a column's key list.</summary>
-    private const string KeySeparator = ", ";
+    /// <summary>
+    /// The page separator between the words of a column's key list: <c>primary key, foreign key</c>. It reads the one
+    /// owner, <see cref="CardParts.PartSeparator" />, instead of keeping its own copy.
+    /// </summary>
+    private const string KeySeparator = CardParts.PartSeparator;
 
     /// <summary>The page word of a column that takes null.</summary>
     private const string TakesNull = "yes";

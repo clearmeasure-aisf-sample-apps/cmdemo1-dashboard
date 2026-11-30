@@ -66,8 +66,12 @@ public sealed record TrafficPlan(string Environment, IReadOnlyList<Uri> Addresse
     /// <summary>The target lead of the start sentence, before the targets it calls: <c> to </c>.</summary>
     private const string ToWords = " to ";
 
-    /// <summary>The separator the start sentence joins its targets with: <c>, </c>.</summary>
-    private const string TargetSeparator = ", ";
+    /// <summary>
+    /// The separator the start sentence joins its targets with: the one <see cref="CardParts.PartSeparator" /> holds,
+    /// so the targets list never drifts from the card lines beside it. The name is kept so the join reads as the
+    /// separator of the plan's targets, not of card parts.
+    /// </summary>
+    private const string TargetSeparator = CardParts.PartSeparator;
 
     /// <summary>The words of a target between the deployable and its public host: <c> at </c>.</summary>
     private const string AtWords = " at ";

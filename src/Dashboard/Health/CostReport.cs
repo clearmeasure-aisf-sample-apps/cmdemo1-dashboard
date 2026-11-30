@@ -295,8 +295,12 @@ public static class CostText
     /// <see cref="Work.WorkMeasureText.PartSeparator" />, so the cost line never drifts from the measure line.</summary>
     private const string PartSeparator = Work.WorkMeasureText.PartSeparator;
 
-    /// <summary>The separator of the services of a cost's <see cref="Services"/>: <c>SQL Database $0.97, Azure Container Apps $0.62</c>.</summary>
-    private const string ServiceSeparator = ", ";
+    /// <summary>
+    /// The separator of the services of a cost's <see cref="Services"/>: <c>SQL Database $0.97, Azure Container Apps
+    /// $0.62</c>. The value is read from the owner <see cref="CardParts.PartSeparator" />, the one separator for comma
+    /// lists in the Health namespace, so the services line never drifts from the card lines beside it.
+    /// </summary>
+    private const string ServiceSeparator = CardParts.PartSeparator;
 
     /// <summary>The format of a month named for a viewer of a different month: <c>September</c>.</summary>
     private const string MonthName = "MMMM";

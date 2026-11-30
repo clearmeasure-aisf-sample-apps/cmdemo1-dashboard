@@ -71,8 +71,11 @@ public static class FreezeText
         return names.Count == 0 ? WholeSystem : string.Join(ListSeparator, names);
     }
 
-    /// <summary>The separator between the names of a list: <c>demo-ui, demo-system</c>.</summary>
-    private const string ListSeparator = ", ";
+    /// <summary>
+    /// The separator between the names a freeze covers: <c>demo-ui, demo-system</c>. It reads
+    /// <see cref="CardParts.PartSeparator" />.
+    /// </summary>
+    private const string ListSeparator = CardParts.PartSeparator;
 
     /// <summary>What a freeze that names no projects or environments covers: the system as a whole.</summary>
     private const string WholeSystem = "the system";

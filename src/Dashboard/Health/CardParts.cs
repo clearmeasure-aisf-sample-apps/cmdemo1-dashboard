@@ -4,16 +4,18 @@ namespace Dashboard.Health;
 /// The parts of one line of a card, collected in the order they are said: a part the build did not measure is given
 /// as null and is left out, so the line says only what was measured. The parts are joined with <c>", "</c>, once,
 /// here: <c>81.2 % of lines, 70.1 % of branches</c>. It serves the Code card's lines as well as the Delivery card's
-/// failover line and its behind line and the Traffic panel's count line. <see cref="BuildText" /> and
-/// <see cref="HealthDetailText" /> read its <see cref="PartSeparator" /> for their own comma lists.
+/// failover line and its behind line and the Traffic panel's count line. <see cref="BuildText" />,
+/// <see cref="HealthDetailText" />, <see cref="HistoryText" />, <see cref="FreezeText" /> and <see cref="NamedList" />
+/// read its <see cref="PartSeparator" /> for their own comma lists.
 /// </summary>
 public sealed class CardParts
 {
     /// <summary>
     /// The one separator between the parts of a card line: a comma and a space, <c>81.2 % of lines, 70.1 % of branches</c>.
-    /// Internal so <see cref="BuildText" /> (the Code card's language bar in words and its hover text) and
-    /// <see cref="HealthDetailText" /> (the list of entries that are not healthy) read the same value instead of keeping
-    /// their own copy.
+    /// Internal so <see cref="BuildText" /> (the Code card's language bar in words and its hover text),
+    /// <see cref="HealthDetailText" /> (the list of entries that are not healthy), <see cref="HistoryText" />
+    /// (the counted states of a history and a check's facts), <see cref="FreezeText" /> (the names a freeze covers)
+    /// and <see cref="NamedList" /> (the names a headline says) read the same value instead of keeping their own copy.
     /// </summary>
     internal const string PartSeparator = ", ";
     private const string AsideLead = " ";

@@ -319,6 +319,39 @@ public class JsonReadTests
     }
 
     [Fact]
+    public void ACostFileThatCarriesGeneratedSurfacesTheSameStamp()
+    {
+        const string json = """{ "generated": "2026-11-19T06:00:00Z", "environments": [ { "name": "prod" } ] }""";
+        var parsed = CostReport.Parse(json);
+        var root = Root(json);
+
+        Assert.NotNull(parsed);
+        Assert.Equal(JsonRead.Generated(root), parsed!.Generated);
+    }
+
+    [Fact]
+    public void ADatabaseLiveFileThatCarriesGeneratedSurfacesTheSameStamp()
+    {
+        const string json = """{ "generated": "2026-11-19T06:00:00Z", "tables": [ { "name": "Employee" } ] }""";
+        var parsed = Dashboard.Runtime.DatabaseParser.ParseLive(json);
+        var root = Root(json);
+
+        Assert.NotNull(parsed);
+        Assert.Equal(JsonRead.Generated(root), parsed!.Generated);
+    }
+
+    [Fact]
+    public void ATopologyFileThatCarriesGeneratedSurfacesTheSameStamp()
+    {
+        const string json = """{ "generated": "2026-11-19T06:00:00Z", "environments": [ { "name": "prod", "nodes": [ { "url": "https://a.example/" } ] } ] }""";
+        var parsed = TopologyParser.Parse(json);
+        var root = Root(json);
+
+        Assert.NotNull(parsed.Topology);
+        Assert.Equal(JsonRead.Generated(root), parsed.Topology!.Generated);
+    }
+
+    [Fact]
     public void AParentThatIsThereNotReadsNothing()
     {
         Assert.Null(JsonRead.Section(null, "metrics"));

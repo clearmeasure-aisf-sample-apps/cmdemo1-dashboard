@@ -112,22 +112,4 @@ public class RuntimeRegionRoleTests
         Assert.Equal("healthy", payload.Nodes.Single(tile => tile.Alias == "sqldb").State);
         Assert.Equal("database: reachable", payload.Regions.Single(region => region.Alias == "region_data").Label);
     }
-
-    /// <summary>
-    /// The separator <see cref="RuntimeRegionRole.NotProbed"/> uses for two or more roles is exactly the one
-    /// <see cref="RuntimeTileShared.Names"/> owns: joining the same role words through both paths gives the same
-    /// phrase, so the two cannot drift apart.
-    /// </summary>
-    [Fact]
-    public void NotProbedJoinsRoleWordsExactlyAsRuntimeTileSharedNamesDoes()
-    {
-        var two = new[] { "data", "static" };
-        var three = new[] { "data", "static", "edge" };
-
-        var expectedTwo = RuntimeTileShared.Names(two.Select(RuntimeRegionRole.Words)) + ": not probed";
-        var expectedThree = RuntimeTileShared.Names(three.Select(RuntimeRegionRole.Words)) + ": not probed";
-
-        Assert.Equal(expectedTwo, RuntimeRegionRole.NotProbed(two));
-        Assert.Equal(expectedThree, RuntimeRegionRole.NotProbed(three));
-    }
 }

@@ -53,7 +53,7 @@ public sealed class RuntimeLoader(HttpClient http, TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(source);
         var outcome = await ProbeTransport.GetAsync(http, ProbeTransport.ProbeRequest.Timed(source, Timeout, completion: HttpCompletionOption.ResponseContentRead), time, cancellationToken);
-        return outcome.Failure is null && outcome.Status is >= 200 and < 300
+        return outcome.Failure is null && outcome.Status is { } status && ContainerAppProbe.IsSuccess(status)
             ? DatabaseParser.ParseLive(outcome.Body)
             : null;
     }

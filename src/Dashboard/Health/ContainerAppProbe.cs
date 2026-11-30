@@ -238,8 +238,9 @@ public sealed class ContainerAppProbe(ContainerAppTarget target)
     /// The 2xx window, the one the probe reads as a success: from <see cref="FirstSuccess" /> up to, not including,
     /// <see cref="PastSuccess" />. Wider than <see cref="HealthClassifier.FromStatusCode(int)" />'s one status: a
     /// node is healthy on 200 alone, a container app on any 2xx with a healthy payload.
-    /// Internal, so <see cref="OptionalRead.StatusGated{T}" /> and <see cref="PinnedVersionsReader" /> read the
-    /// same window: the 2xx rule lives here, and the two read it rather than retype it.
+    /// Internal, so <see cref="OptionalRead.StatusGated{T}" />, <see cref="PinnedVersionsReader" /> and
+    /// <see cref="Dashboard.Runtime.RuntimeLoader.ReadLiveDatabaseAsync(Uri, CancellationToken)" /> read the
+    /// same window: the 2xx rule lives here, and the three read it rather than retype it.
     /// </summary>
     internal static bool IsSuccess(int statusCode) => statusCode is >= FirstSuccess and < PastSuccess;
 

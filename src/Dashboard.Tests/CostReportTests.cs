@@ -68,6 +68,34 @@ public class CostReportTests
     }
 
     [Fact]
+    public void DisplayEntriesAreTheOthersThenTheSharedAndNothingElse()
+    {
+        var report = new CostReport(null, "USD", null, null, [
+            new CostEntry("tdd", Amounts(0, 1.5, 1.59), []),
+            new CostEntry("uat", Amounts(1.52, 9.8, 11.02), []),
+            new CostEntry("retired", Amounts(null, 0.2, 0.2), []),
+            new CostEntry("Shared", Amounts(1.1, 7.7, 8.2), []),
+            new CostEntry("staging", Amounts(0.4, 2.1, 3.7), [])
+        ]);
+
+        // The entries the cost page shows after the environments: what no environment of the page owns, in the
+        // file's order, then the one the environments share; the shown environments themselves never appear.
+        var display = report.DisplayEntries(["TDD", "UAT"]);
+        Assert.Equal(["retired", "staging", "Shared"], display.Select(entry => entry.Name));
+
+        // The shared entry is skipped when the file has none.
+        var noShared = new CostReport(null, "USD", null, null, [
+            new CostEntry("tdd", Amounts(0, 1.5, 1.59), []),
+            new CostEntry("retired", Amounts(null, 0.2, 0.2), [])
+        ]);
+        Assert.Equal(["retired"], noShared.DisplayEntries(["tdd", "uat"]).Select(entry => entry.Name));
+
+        // Nothing to show: no others (all shown), no shared entry in the file.
+        Assert.Empty(noShared.DisplayEntries(["tdd", "uat", "retired"]));
+        Assert.Throws<ArgumentNullException>(() => report.DisplayEntries(null!));
+    }
+
+    [Fact]
     public void AnEntryAzureGaveNoNumberToHasNoAmountAndNoServices()
     {
         var report = CostReport.Parse(

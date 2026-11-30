@@ -58,6 +58,17 @@ public sealed record CostReport(DateTimeOffset? Generated, string? Currency, Dat
         return [.. Entries.Where(entry => !IsShared(entry.Name) && !shown.Contains(entry.Name))];
     }
 
+    /// <summary>
+    /// The entries the cost page shows after the environments: what Azure still bills under the name of an
+    /// environment the topology no longer has, then the entry of what the environments share
+    /// (<see cref="Shared"/>), skipped when the file has none. Nothing else.
+    /// </summary>
+    public IReadOnlyList<CostEntry> DisplayEntries(IEnumerable<string> environmentNames)
+    {
+        ArgumentNullException.ThrowIfNull(environmentNames);
+        return [.. Others(environmentNames).Append(Shared).OfType<CostEntry>()];
+    }
+
     /// <summary>The file's content; null when it is not a JSON object with <c>system</c> or <c>environments</c>.</summary>
     public static CostReport? Parse(string? json)
     {

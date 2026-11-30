@@ -50,4 +50,19 @@ public class CoberturaKeyRegressionTests
         Assert.Contains("-dictionary $Totals.Complexity", text, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// The merge keys are the <c>LineKey</c> and <c>MethodKey</c> value objects derived from the shared
+    /// <c>ValueObjectBase</c>; the old single <c>StringKey</c> class is gone.
+    /// </summary>
+    [Fact]
+    public void ScriptDefinesLineKeyAndMethodKeyNotStringKey()
+    {
+        var scriptPath = Path.Combine(TestPaths.RepoRoot(), "scripts", "Write-BuildFacts.ps1");
+        var text = File.ReadAllText(scriptPath);
+
+        Assert.Contains("class LineKey", text, StringComparison.Ordinal);
+        Assert.Contains("class MethodKey", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("class StringKey", text, StringComparison.Ordinal);
+    }
+
 }

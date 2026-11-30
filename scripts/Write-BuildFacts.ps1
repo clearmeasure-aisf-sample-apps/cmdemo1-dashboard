@@ -82,38 +82,59 @@ param(
     [string]$CoveragePath = ''
 )
 
-# The key of the merge, as a class with value semantics: StringKey stores the string parts (File, Class,
-# Line, and Name and Signature for complexity): a PSCustomObject has reference equality and cannot key a
-# .NET Dictionary, so the Equals and GetHashCode of the parts decide. It is internal to the merge: the keys
-# are never a '|'-joined string, and equality is the Ordinal comparison of the parts; the keys never leave
-# the script's memory.
-class StringKey {
-    [string[]]$Parts
-
-    StringKey([string]$file, [string]$className, [string]$line) {
-        $this.Parts = @($file, $className, $line)
-    }
-
-    StringKey([string]$file, [string]$className, [string]$name, [string]$signature) {
-        $this.Parts = @($file, $className, $name, $signature)
-    }
+# The shared base for LineKey and MethodKey: value-object equality over an ordered list of string parts,
+# ordinal comparison, HashCode.Combine-equivalent ordering.
+class ValueObjectBase {
+    [string[]] $Parts
 
     [bool] Equals([object]$obj) {
-        if ($obj -isnot [StringKey]) { return $false }
-        $other = $obj
-        if ($this.Parts.Count -ne $other.Parts.Count) { return $false }
-        for ($i = 0; $i -lt $this.Parts.Count; $i++) {
-            if (-not [string]::Equals($this.Parts[$i], $other.Parts[$i], [StringComparison]::Ordinal)) { return $false }
+        if ($null -eq $obj) { return $false }
+        if ($obj.GetType() -ne $this.GetType()) { return $false }
+        $otherParts = $obj.Parts
+        if ($null -eq $otherParts -or $otherParts.Length -ne $this.Parts.Length) { return $false }
+        for ($i = 0; $i -lt $this.Parts.Length; $i++) {
+            if (-not [string]::Equals($this.Parts[$i], $otherParts[$i], [StringComparison]::Ordinal)) { return $false }
         }
         return $true
     }
 
     [int] GetHashCode() {
-        $hashCode = [System.HashCode]::new()
-        foreach ($part in $this.Parts) {
-            $hashCode.Add($part)
-        }
-        return $hashCode.ToHashCode()
+        $hash = [System.HashCode]::new()
+        foreach ($part in $this.Parts) { $hash.Add($part) }
+        return $hash.ToHashCode()
+    }
+}
+
+# The key of a merged coverage line. LineKey inherits value semantics from ValueObjectBase: equality and
+# hashing come from its Parts (File, Class, Line), so it carries no hand-written Equals or GetHashCode.
+class LineKey : ValueObjectBase {
+    [string]$File
+    [string]$Class
+    [string]$Line
+
+    LineKey([string]$file, [string]$className, [string]$line) {
+        $this.Parts = @($file, $className, $line)
+        $this.File = $file
+        $this.Class = $className
+        $this.Line = $line
+    }
+}
+
+# The key of a merged method's complexity. Named replacement for the tuple dictionary key: MethodKey inherits
+# value semantics from ValueObjectBase, so equality and hashing come from its Parts (File, Class, Name, Signature)
+# and it carries no hand-written Equals or GetHashCode.
+class MethodKey : ValueObjectBase {
+    [string]$File
+    [string]$Class
+    [string]$Name
+    [string]$Signature
+
+    MethodKey([string]$file, [string]$className, [string]$name, [string]$signature) {
+        $this.Parts = @($file, $className, $name, $signature)
+        $this.File = $file
+        $this.Class = $className
+        $this.Name = $name
+        $this.Signature = $signature
     }
 }
 
@@ -314,10 +335,10 @@ $mergeFirstOrTrue = { param($known, $incoming) if ($incoming) { $true } else { $
 
 function New-CoverageTotals {
     return [PSCustomObject]@{
-        LineHits        = [System.Collections.Generic.Dictionary[[StringKey], bool]]::new()
-        BranchesCovered = [System.Collections.Generic.Dictionary[[StringKey], int]]::new()
-        BranchesTotal   = [System.Collections.Generic.Dictionary[[StringKey], int]]::new()
-        Complexity      = [System.Collections.Generic.Dictionary[[StringKey], int]]::new()
+        LineHits        = [System.Collections.Generic.Dictionary[[LineKey], bool]]::new()
+        BranchesCovered = [System.Collections.Generic.Dictionary[[LineKey], int]]::new()
+        BranchesTotal   = [System.Collections.Generic.Dictionary[[LineKey], int]]::new()
+        Complexity      = [System.Collections.Generic.Dictionary[[MethodKey], int]]::new()
     }
 }
 
@@ -333,11 +354,11 @@ function Merge-CoberturaClass {
     $className = $class.GetAttribute('name')
 
     foreach ($line in $class.SelectNodes('lines/line')) {
-        # The key is a StringKey: its parts (File, Class, Line) replace the position-only tuple parts,
+        # The key is a LineKey: its parts (File, Class, Line) replace the position-only tuple parts,
         # so the file, class, and line are read by name rather than by their order in the tuple.
         # A line counts once, covered when any report hit it (first-or-true); of a line's branches, as many
         # count as the report that covered most of them, the per-key maximum (max).
-        $key = [StringKey]::new($fileName, $className, $line.GetAttribute('number'))
+        $key = [LineKey]::new($fileName, $className, $line.GetAttribute('number'))
         $hit = (Get-Integer -Text $line.GetAttribute('hits')) -gt 0
         Merge-DictionaryValue -dictionary $Totals.LineHits -key $key -value $hit -policy $mergeFirstOrTrue
 
@@ -350,10 +371,10 @@ function Merge-CoberturaClass {
     foreach ($method in $class.SelectNodes('methods/method')) {
         $value = $method.GetAttribute('complexity')
         if (-not $value) { continue }
-        # The key is a StringKey: its parts (File, Class, Name, Signature) key the complexity of each
+        # The key is a MethodKey: its parts (File, Class, Name, Signature) key the complexity of each
         # method; of a method's complexity, the per-key maximum wins (max), so a method in more than one report
         # counts as complex as its most complex report.
-        $methodKey = [StringKey]::new($fileName, $className, $method.GetAttribute('name'), $method.GetAttribute('signature'))
+        $methodKey = [MethodKey]::new($fileName, $className, $method.GetAttribute('name'), $method.GetAttribute('signature'))
         Merge-DictionaryValue -dictionary $Totals.Complexity -key $methodKey -value (Get-Integer -Text $value) -policy $mergeMax
     }
 }

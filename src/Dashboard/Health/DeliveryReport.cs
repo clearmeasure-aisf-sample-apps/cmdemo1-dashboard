@@ -46,6 +46,18 @@ public sealed record DeliveryReport(DateTimeOffset? Generated, IReadOnlyList<Del
     /// <summary>The name of the entry of the system project itself.</summary>
     public const string SystemName = "system";
 
+    /// <summary>The list of environments at the root of the file, read in <c>Parse</c>.</summary>
+    private const string EnvironmentsWord = "environments";
+
+    /// <summary>The deployables of an environment, read in <c>Parse</c>.</summary>
+    private const string DeployablesWord = "deployables";
+
+    /// <summary>The environment's health section, read in <c>Parse</c>.</summary>
+    private const string HealthWord = "health";
+
+    /// <summary>The system's last failover test at the root of the file, read in <c>Parse</c>.</summary>
+    private const string FailoverWord = "failover";
+
     public static bool IsSystem(string name) => string.Equals(name, SystemName, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The file's content; null when it is not a JSON object with <c>environments</c> or <c>failover</c>.</summary>
@@ -65,15 +77,15 @@ public sealed record DeliveryReport(DateTimeOffset? Generated, IReadOnlyList<Del
                 return null;
             }
 
-            var environments = JsonRead.Items(root, "environments")
+            var environments = JsonRead.Items(root, EnvironmentsWord)
                 .Select(environment => (Name: JsonRead.Text(environment, DeliveryFileWords.Name), Element: environment))
                 .Where(environment => environment.Name is not null)
                 .Select(environment => new DeliveryEnvironment(
                     environment.Name!,
-                    [.. JsonRead.Items(environment.Element, "deployables").Select(DeliveryEntry.Read).OfType<DeliveryEntry>()],
-                    HealthReports.Read(JsonRead.Section(environment.Element, "health"))))
+                    [.. JsonRead.Items(environment.Element, DeployablesWord).Select(DeliveryEntry.Read).OfType<DeliveryEntry>()],
+                    HealthReports.Read(JsonRead.Section(environment.Element, HealthWord))))
                 .ToList();
-            var failover = FailoverTest.Read(JsonRead.Section(root, "failover"));
+            var failover = FailoverTest.Read(JsonRead.Section(root, FailoverWord));
             return environments.Count == 0 && failover is null ? null : new DeliveryReport(JsonRead.Generated(root), environments, failover);
         }
         catch (JsonException)
@@ -100,11 +112,14 @@ public sealed record DeliveryEnvironment(string Name, IReadOnlyList<DeliveryEntr
 /// </param>
 public sealed record HealthReports(HealthWindow? Last24Hours, HealthWindow? Last7Days, DateTimeOffset? LastFailure, IReadOnlyList<ContainerAppReports>? ContainerApps = null)
 {
+    /// <summary>The moment the last failed health report ended, in an environment's <c>health</c> section, read in <c>Read</c>.</summary>
+    private const string LastFailureWord = "lastFailure";
+
     internal static HealthReports? Read(JsonElement? section)
     {
         var day = HealthWindow.Read(JsonRead.Section(section, HealthWindow.DayWord));
         var week = HealthWindow.Read(JsonRead.Section(section, HealthWindow.WeekWord));
-        return day is null && week is null ? null : new HealthReports(day, week, JsonRead.Time(section, "lastFailure"), ContainerAppReports.ReadAll(section));
+        return day is null && week is null ? null : new HealthReports(day, week, JsonRead.Time(section, LastFailureWord), ContainerAppReports.ReadAll(section));
     }
 }
 
@@ -161,6 +176,39 @@ public sealed record DeliveryEntry(
     Uri? ReleaseUrl,
     PersonSignOff? LastPersonSignOff = null)
 {
+    /// <summary>The deployable's distance behind the first environment, in an entry, read in <c>Read</c>.</summary>
+    private const string BehindFirstWord = "behindFirst";
+
+    /// <summary>When the deployable's last deployment ended, in an entry, read in <c>Read</c>.</summary>
+    private const string DeployedAtWord = "deployedAt";
+
+    /// <summary>Who signed the deployable's last deployment off, in an entry, read in <c>Read</c>.</summary>
+    private const string SignedOffByWord = "signedOffBy";
+
+    /// <summary>The commit of the deployable's version, in an entry, read in <c>Read</c>.</summary>
+    private const string CommitWord = "commit";
+
+    /// <summary>When the deployable's version commit was made, in an entry, read in <c>Read</c>.</summary>
+    private const string CommitAtWord = "commitAt";
+
+    /// <summary>Hours from the commit to the deployable's last deployment, in an entry, read in <c>Read</c>.</summary>
+    private const string LeadTimeHoursWord = "leadTimeHours";
+
+    /// <summary>Deployments of the deployable to the environment in the last seven days, in an entry, read in <c>Read</c>.</summary>
+    private const string DeploymentsLast7DaysWord = "deploymentsLast7Days";
+
+    /// <summary>Of those deployments, the failed ones, in an entry, read in <c>Read</c>.</summary>
+    private const string FailedLast7DaysWord = "failedLast7Days";
+
+    /// <summary>The newest deployment a person signed off, in an entry, read in <c>Read</c>.</summary>
+    private const string LastPersonSignOffWord = "lastPersonSignOff";
+
+    /// <summary>How many releases the first environment is ahead, in the entry's <c>behindFirst</c> section, read in <c>Read</c>.</summary>
+    private const string BehindVersionsWord = "versions";
+
+    /// <summary>Days since the environment and the first one last ran the same release, in the entry's <c>behindFirst</c> section, read in <c>Read</c>.</summary>
+    private const string BehindDaysWord = "days";
+
     internal static DeliveryEntry? Read(JsonElement element)
     {
         if (JsonRead.Text(element, DeliveryFileWords.Name) is not { } name)
@@ -168,21 +216,21 @@ public sealed record DeliveryEntry(
             return null;
         }
 
-        var behind = JsonRead.Section(element, "behindFirst");
+        var behind = JsonRead.Section(element, BehindFirstWord);
         return new DeliveryEntry(
             name,
             VersionText.Read(element),
-            JsonRead.Time(element, "deployedAt"),
-            JsonRead.Text(element, "signedOffBy"),
+            JsonRead.Time(element, DeployedAtWord),
+            JsonRead.Text(element, SignedOffByWord),
             JsonRead.Text(element, DeliveryFileWords.Reason),
-            JsonRead.Text(element, "commit"),
-            JsonRead.Time(element, "commitAt"),
-            JsonRead.Number(element, "leadTimeHours"),
-            behind is null ? null : new BehindFirst(JsonRead.Count(behind, "versions"), JsonRead.Number(behind, "days")),
-            JsonRead.Count(element, "deploymentsLast7Days"),
-            JsonRead.Count(element, "failedLast7Days"),
+            JsonRead.Text(element, CommitWord),
+            JsonRead.Time(element, CommitAtWord),
+            JsonRead.Number(element, LeadTimeHoursWord),
+            behind is null ? null : new BehindFirst(JsonRead.Count(behind, BehindVersionsWord), JsonRead.Number(behind, BehindDaysWord)),
+            JsonRead.Count(element, DeploymentsLast7DaysWord),
+            JsonRead.Count(element, FailedLast7DaysWord),
             JsonRead.Address(element, DeliveryFileWords.ReleaseUrl),
-            PersonSignOff.Read(JsonRead.Section(element, "lastPersonSignOff")));
+            PersonSignOff.Read(JsonRead.Section(element, LastPersonSignOffWord)));
     }
 }
 
@@ -198,11 +246,14 @@ public sealed record DeliveryEntry(
 /// <param name="ReleaseUrl">The page of that release.</param>
 public sealed record PersonSignOff(string? Version, string? By, DateTimeOffset? At, string? Reason, Uri? ReleaseUrl)
 {
+    /// <summary>The person who signed off, in a <c>lastPersonSignOff</c> section, read in <c>Read</c>.</summary>
+    private const string ByWord = "by";
+
     /// <summary>The sign-off; null unless it names a version or a person.</summary>
     internal static PersonSignOff? Read(JsonElement? section)
     {
         var version = VersionText.Read(section);
-        var by = JsonRead.Text(section, "by");
+        var by = JsonRead.Text(section, ByWord);
         return version is null && by is null
             ? null
             : new PersonSignOff(version, by, JsonRead.Time(section, DeliveryFileWords.At), JsonRead.Text(section, DeliveryFileWords.Reason), JsonRead.Address(section, DeliveryFileWords.ReleaseUrl));
@@ -219,9 +270,15 @@ public sealed record BehindFirst(int? Versions, double? Days);
 /// <param name="Seconds">How long the public address took to answer from the standby.</param>
 public sealed record FailoverTest(string? Environment, DateTimeOffset? At, double? Seconds)
 {
+    /// <summary>The environment the failover test ran in, in the <c>failover</c> section, read in <c>Read</c>.</summary>
+    private const string EnvironmentWord = "environment";
+
+    /// <summary>How long the public address took to answer from the standby, in the <c>failover</c> section, read in <c>Read</c>.</summary>
+    private const string SecondsWord = "seconds";
+
     internal static FailoverTest? Read(JsonElement? section)
     {
-        var test = new FailoverTest(JsonRead.Text(section, "environment"), JsonRead.Time(section, DeliveryFileWords.At), JsonRead.Number(section, "seconds"));
+        var test = new FailoverTest(JsonRead.Text(section, EnvironmentWord), JsonRead.Time(section, DeliveryFileWords.At), JsonRead.Number(section, SecondsWord));
         return test == new FailoverTest(null, null, null) ? null : test;
     }
 }

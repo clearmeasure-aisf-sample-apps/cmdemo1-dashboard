@@ -36,8 +36,6 @@ namespace Dashboard.Tests;
 /// </summary>
 public class ProbeTransportSendAsyncTests
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
-    private static readonly Uri Address = new("https://node.example.net/");
 
     /// <summary>
     /// The one fixture shape every send test stands on: the <see cref="StubHandler" /> wired into an
@@ -68,10 +66,8 @@ public class ProbeTransportSendAsyncTests
             TimeProvider? time,
             CancellationTokenSource? caller)
         {
-            _http = new HttpClient(new StubHandler(respond));
-            Request = timed
-                ? new ProbeTransport.ProbeRequest(Address, HttpCompletionOption.ResponseContentRead, Timeout)
-                : new ProbeTransport.ProbeRequest(Address, HttpCompletionOption.ResponseContentRead, NoWait: true);
+            _http = ProbeTransportMother.Http(respond);
+            Request = timed ? ProbeTransportMother.Timed() : ProbeTransportMother.Untimed();
             Time = time;
             Caller = caller?.Token ?? CancellationToken.None;
         }
@@ -160,7 +156,7 @@ public class ProbeTransportSendAsyncTests
             caller: caller);
 
         var task = fixture.Send();
-        await time.AwaitTimerAndAdvance(Timeout);
+        await time.AwaitTimerAndAdvance(ProbeTransportMother.Timeout);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
         Assert.False(caller.IsCancellationRequested);

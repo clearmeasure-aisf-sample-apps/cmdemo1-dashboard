@@ -114,6 +114,40 @@ internal sealed class SignallingTimeProvider : FakeTimeProvider
     }
 }
 
+/// <summary>
+/// The shared fixture for the three ProbeTransport test files: the well-known probe address, the five-second
+/// timeout, the timed and untimed <see cref="ProbeTransport.ProbeRequest" /> builders, and the
+/// <see cref="SignallingTimeProvider" /> and <see cref="StubHandler" /> setup. Each test names only the part
+/// it moves - the handler's answer, the wait linkage, the cancellation - and nothing else.
+/// </summary>
+public static class ProbeTransportMother
+{
+    /// <summary>The probe address every ProbeTransport test probes.</summary>
+    public static readonly Uri Address = new("https://node.example.net/");
+
+    /// <summary>The five-second timeout the timed ProbeTransport tests wait for.</summary>
+    public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
+
+    /// <summary>A timed probe request to the well-known address, reading the body.</summary>
+    internal static ProbeTransport.ProbeRequest Timed(HttpCompletionOption completion = HttpCompletionOption.ResponseContentRead) =>
+        new(Address, completion, Timeout);
+
+    /// <summary>An untimed probe request to the well-known address, reading the body.</summary>
+    internal static ProbeTransport.ProbeRequest Untimed(HttpCompletionOption completion = HttpCompletionOption.ResponseContentRead) =>
+        new(Address, completion, NoWait: true);
+
+    /// <summary>A fresh <see cref="SignallingTimeProvider" /> for the test to advance.</summary>
+    internal static SignallingTimeProvider Time() => new();
+
+    /// <summary>A <see cref="HttpClient" /> wired with the given stub handler answer.</summary>
+    internal static HttpClient Http(Func<HttpRequestMessage, HttpResponseMessage> respond) =>
+        new(new StubHandler(respond));
+
+    /// <summary>A <see cref="HttpClient" /> wired with the given async stub handler answer.</summary>
+    internal static HttpClient Http(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> respond) =>
+        new(new StubHandler(respond));
+}
+
 /// <summary>An answer of one check of one endpoint: the state, the status, the latency, the moment, the version and the word for why - each one call away from its default.</summary>
 public static class ProbeResults
 {

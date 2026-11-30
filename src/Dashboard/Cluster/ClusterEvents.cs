@@ -22,7 +22,7 @@ public static class ClusterEventDetector
     public const int NamedPods = 10;
 
     /// <summary>The arrow between what was and what is now in a change of the AKS service: <c>Available → Degraded</c>.</summary>
-    private const string Arrow = " → ";
+    private const string Arrow = EventDetector.Arrow;
 
     /// <summary>The words the change of the AKS service starts with: <c>the AKS service: </c>.</summary>
     private const string ServiceLead = "the AKS service: ";

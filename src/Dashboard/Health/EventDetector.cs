@@ -8,8 +8,11 @@ namespace Dashboard.Health;
 /// </summary>
 public static class EventDetector
 {
-    /// <summary>The arrow between what was and what is now in a change event: <c>ui: 2.4.14 → 2.4.15, deployed</c>.</summary>
-    private const string Arrow = " → ";
+    /// <summary>
+    /// The arrow between what was and what is now in a change event: <c>ui: 2.4.14 → 2.4.15, deployed</c>.
+    /// The cluster events read it (<see cref="Cluster.ClusterEventDetector"/>'s own private alias), so this is its owner.
+    /// </summary>
+    internal const string Arrow = " → ";
 
     /// <summary>The words of a state seen at the page's first check, with no check before it: <c>ui: Unhealthy at the first check</c>.</summary>
     private const string AtFirstCheck = " at the first check";

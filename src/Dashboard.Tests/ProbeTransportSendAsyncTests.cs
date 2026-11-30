@@ -28,10 +28,13 @@ namespace Dashboard.Tests;
 /// <see cref="ProbeTransportEdgeCaseTests" /> does) and call the <c>SendAsync</c> overloads directly.
 /// </para>
 /// <para>
-/// The timed and untimed pairs share one <see cref="SendFixture" /> builder: it produces the stub handler, the
+/// The answer tests share one <see cref="SendFixture" /> builder: it produces the stub handler, the
 /// probe request (with or without a wait), the time provider (real or null), and the caller token. Each test
-/// method then names the one part it moves - the handler's answer, the wait linkage, the cancellation - and
-/// asserts the response or exception it expects, keeping every assertion and wait span of the original.
+/// method names the one part it moves - the handler's answer, the wait linkage, the cancellation - and asserts
+/// the response or exception it expects. The never-answering sends stand on the shared
+/// <see cref="NeverAnsweringSend{HttpResponseMessage}" /> scenario in <c>TestSupport.cs</c>: the handler that never answers, the
+/// signalled time provider and the caller source, started once and driven by the test that asserts only its
+/// own outcome.
 /// </para>
 /// </summary>
 public class ProbeTransportSendAsyncTests
@@ -149,20 +152,12 @@ public class ProbeTransportSendAsyncTests
     [Fact]
     public async Task ANeverAnsweringHandlerThrowsOperationCanceledWithoutCancellingTheCaller()
     {
-        var time = ProbeTransportMother.Time();
-        var caller = new CancellationTokenSource();
-        using var fixture = new SendFixture(
-            (_, cancellation) => StubHandler.NeverAsync(cancellation),
-            timed: true,
-            time: time,
-            caller: caller);
+        using var send = NeverAnsweringSend<HttpResponseMessage>.Send(ProbeTransportMother.Request(HttpCompletionOption.ResponseContentRead));
 
-        var task = fixture.Send();
-        await time.AwaitTimerAndAdvance(ProbeTransportMother.Timeout);
+        await send.Time!.AwaitTimerAndAdvance(ProbeTransportMother.Timeout);
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
-        Assert.False(caller.IsCancellationRequested);
-        caller.Dispose();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => send.Task);
+        Assert.False(send.Caller.IsCancellationRequested);
     }
 
     /// <summary>A handler that throws <c>HttpRequestException</c>: the call does not swallow it into a
@@ -187,21 +182,13 @@ public class ProbeTransportSendAsyncTests
     [Fact]
     public async Task ACallerThatCancelsGetsOperationCanceledAndACancelledCallerToken()
     {
-        var time = ProbeTransportMother.Time();
-        var caller = new CancellationTokenSource();
-        using var fixture = new SendFixture(
-            (_, cancellation) => StubHandler.NeverAsync(cancellation),
-            timed: true,
-            time: time,
-            caller: caller);
+        using var send = NeverAnsweringSend<HttpResponseMessage>.Send(ProbeTransportMother.Request(HttpCompletionOption.ResponseContentRead));
 
-        var task = fixture.Send();
-        await time.TimerCreatedAsync();
-        caller.Cancel();
+        await send.Time!.TimerCreatedAsync();
+        send.Caller.Cancel();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
-        Assert.True(caller.IsCancellationRequested);
-        caller.Dispose();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => send.Task);
+        Assert.True(send.Caller.IsCancellationRequested);
     }
 
     // ── Untimed overload ────────────────────────────────────────────────────────────────────
@@ -259,17 +246,10 @@ public class ProbeTransportSendAsyncTests
     [Fact]
     public async Task UntimedACallerThatCancelsGetsOperationCanceled()
     {
-        var caller = new CancellationTokenSource();
-        using var fixture = new SendFixture(
-            (_, cancellation) => StubHandler.NeverAsync(cancellation),
-            timed: false,
-            time: null,
-            caller: caller);
+        using var send = NeverAnsweringSend<HttpResponseMessage>.Send(ProbeTransportMother.NoWait(HttpCompletionOption.ResponseContentRead), timed: false);
 
-        var task = fixture.Send();
-        caller.Cancel();
+        send.Caller.Cancel();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
-        caller.Dispose();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => send.Task);
     }
 }

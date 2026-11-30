@@ -5,17 +5,21 @@ namespace Dashboard.Health;
 /// <summary>Times as the dashboard shows them, in the time zone of the viewer.</summary>
 public static class TimeText
 {
-    /// <summary>Seconds before the unit rolls up to a minute.</summary>
-    private const double SecondsUntilMinutes = 60;
+    /// <summary>The count of the next unit a length reaches before it rolls up to that unit: <c>Span</c> says a unit is used until two of the next.</summary>
+    private const double UnitsBeforeRollUp = 2;
 
-    /// <summary>Minutes (two hours) before the unit rolls up to an hour.</summary>
-    private const double MinutesUntilHours = 120;
+    /// <summary>Seconds before the unit rolls up to a minute: the BCL's <see cref="TimeSpan.SecondsPerMinute" />.</summary>
+    private const double SecondsUntilMinutes = TimeSpan.SecondsPerMinute;
+
+    /// <summary>Minutes (two hours) before the unit rolls up to an hour: <see cref="UnitsBeforeRollUp" /> of the BCL's <see cref="TimeSpan.MinutesPerHour" />.</summary>
+    private const double MinutesUntilHours = UnitsBeforeRollUp * TimeSpan.MinutesPerHour;
 
     /// <summary>
-    /// Hours (two days) before the unit rolls up to a day: the one home of the two-days boundary, for
+    /// Hours (two days) before the unit rolls up to a day, <see cref="UnitsBeforeRollUp" /> of the BCL's
+    /// <see cref="TimeSpan.HoursPerDay" />: the one home of the two-days boundary, for
     /// <see cref="Span" />, <see cref="DeploymentText.Age" /> and <see cref="DeliveryText.LeadTime" />.
     /// </summary>
-    internal const double HoursUntilDays = 48;
+    internal const double HoursUntilDays = UnitsBeforeRollUp * TimeSpan.HoursPerDay;
 
     /// <summary>Moments newer than this are "just now".</summary>
     private static readonly TimeSpan JustNow = TimeSpan.FromMinutes(1);

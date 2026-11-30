@@ -13,6 +13,17 @@ public class TestPathsTests
         Assert.True(Directory.Exists(Path.Combine(root, "src", "Dashboard.Tests")));
     }
 
+    /// <summary><see cref="TestPaths.ScriptText" /> reads the named script from the repository's <c>scripts</c>
+    /// directory, and <c>Write-BuildFacts.ps1</c> carries its <c>CoberturaFacts</c> class.</summary>
+    [Fact]
+    public void ScriptTextReadsTheBuildFactsScript()
+    {
+        var text = TestPaths.ScriptText("Write-BuildFacts.ps1");
+
+        Assert.False(string.IsNullOrWhiteSpace(text));
+        Assert.Contains("class CoberturaFacts", text);
+    }
+
     /// <summary><see cref="TestPaths.FilesSaying" /> names the files that say the needle on a code line: a file under
     /// an <c>obj/</c> or a <c>bin/</c> directory, and a file that says it only on a <c>///</c> doc-comment line, are
     /// both left out.</summary>

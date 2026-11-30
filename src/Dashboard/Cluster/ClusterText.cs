@@ -46,8 +46,12 @@ public static class ClusterText
     /// <summary>The unit a number of millicores is said with: <c>14 m</c>.</summary>
     private const string MillicoreUnit = "m";
 
-    /// <summary>The format of a number of cores: at most two digits after the point.</summary>
-    private const string CoresFormat = "0.##";
+    /// <summary>
+    /// The format of a number of cores: at most two digits after the point. Reads the one
+    /// <see cref="Shares.HundredthFormat" /> the whole dashboard stands on, so a count of cores and a rework rate
+    /// can never drift apart.
+    /// </summary>
+    private const string CoresFormat = Shares.HundredthFormat;
 
     /// <summary>The word a quantity of CPU is said in: <c>0.81 cores</c>, <c>1.5 cores</c>.</summary>
     internal const string CoresUnit = "cores";

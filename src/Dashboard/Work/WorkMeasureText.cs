@@ -14,8 +14,12 @@ internal static class WorkMeasureText
     /// four lines never drift apart.</summary>
     internal const string PartSeparator = " · ";
 
-    /// <summary>A rate above one is shown as the file gave it, to two decimals.</summary>
-    private const string KeptFormat = "0.##";
+    /// <summary>
+    /// A rate above one is shown as the file gave it, to two decimals. Reads the one
+    /// <see cref="Shares.HundredthFormat" /> the whole dashboard stands on, so a rework rate and a count of cores
+    /// can never drift apart.
+    /// </summary>
+    private const string KeptFormat = Shares.HundredthFormat;
 
     /// <summary>The lead word of a duration's median: <c>median 18.5 h</c>.</summary>
     private const string MedianLead = "median ";

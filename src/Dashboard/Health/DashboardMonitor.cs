@@ -384,10 +384,10 @@ public sealed class DashboardMonitor
     }
 
     /// <summary>
-    /// One system-file read as a value: the address source, the ask, the named <see cref="KeepRule"/>, and the
+    /// One system-file read as a value: the ask (already bound to its address and its <see cref="KeepRule"/>), and the
     /// guard predicate that holds the read back while it is false (nothing where no guard is named).
     /// </summary>
-    private sealed record SystemFileRead(Func<Uri?> Address, Func<CancellationToken, Task> Read, KeepRule Keep, Func<bool>? Guard)
+    private sealed record SystemFileRead(Func<CancellationToken, Task> Read, Func<bool>? Guard)
     {
         /// <summary>Runs the read, held back while its guard predicate is false.</summary>
         public async Task Round(CancellationToken cancellationToken)
@@ -414,30 +414,51 @@ public sealed class DashboardMonitor
     /// failed read keeps the last good one; deployments: a failed read replaces the last one; the dashboard's own
     /// build: once, until it answers; resource health: read only while a box of the runtime view asks for it.
     /// </summary>
-    private IReadOnlyList<SystemFileRead> SystemFileReadTable
+    private IReadOnlyList<SystemFileRead> SystemFileReadTable =>
+    [
+        DeliveryFileRead(),
+        WorkItemsFileRead(),
+        CostFileRead(),
+        DeploymentsFileRead(),
+        DashboardBuildFileRead(),
+        ResourceHealthFileRead(),
+    ];
+
+    /// <summary>The delivery-facts read: its address is named, and a failed read keeps the last good one.</summary>
+    private SystemFileRead DeliveryFileRead() =>
+        new(token => ReadSystemFileAsync(
+            _delivery, Topology.System.DeliveryUrl, t => _prober.ReadDeliveryAsync(Topology.System.DeliveryUrl!, t), KeepRule.KeepLastGood, token), null);
+
+    /// <summary>The work-items read: its address is named, and a failed read keeps the last good one.</summary>
+    private SystemFileRead WorkItemsFileRead() =>
+        new(token => ReadSystemFileAsync(
+            _workItems, Topology.System.WorkItemsUrl, t => _prober.ReadWorkItemsAsync(Topology.System.WorkItemsUrl!, t), KeepRule.KeepLastGood, token), null);
+
+    /// <summary>The cost read: its address is named, and a failed read keeps the last good one.</summary>
+    private SystemFileRead CostFileRead() =>
+        new(token => ReadSystemFileAsync(
+            _cost, Topology.System.CostUrl, t => _prober.ReadCostAsync(Topology.System.CostUrl!, t), KeepRule.KeepLastGood, token), null);
+
+    /// <summary>The deployments read: a failed read replaces the last one.</summary>
+    private SystemFileRead DeploymentsFileRead() =>
+        new(token => ReadSystemFileAsync(
+            _deployments, Topology.System.DeploymentsUrl, t => _prober.ReadDeploymentsAsync(Topology.System.DeploymentsUrl!, t), KeepRule.ReplaceOnFail, token), null);
+
+    /// <summary>The dashboard's own build read: from its build path beside the page, once, until it answers.</summary>
+    private SystemFileRead DashboardBuildFileRead()
     {
-        get
-        {
-            var buildPath = Topology.System.Dashboard?.BuildPath;
-            return
-            [
-                new SystemFileRead(() => Topology.System.DeliveryUrl,
-                    token => ReadSystemFileAsync(_delivery, Topology.System.DeliveryUrl, t => _prober.ReadDeliveryAsync(Topology.System.DeliveryUrl!, t), KeepRule.KeepLastGood, token), KeepRule.KeepLastGood, null),
-                new SystemFileRead(() => Topology.System.WorkItemsUrl,
-                    token => ReadSystemFileAsync(_workItems, Topology.System.WorkItemsUrl, t => _prober.ReadWorkItemsAsync(Topology.System.WorkItemsUrl!, t), KeepRule.KeepLastGood, token), KeepRule.KeepLastGood, null),
-                new SystemFileRead(() => Topology.System.CostUrl,
-                    token => ReadSystemFileAsync(_cost, Topology.System.CostUrl, t => _prober.ReadCostAsync(Topology.System.CostUrl!, t), KeepRule.KeepLastGood, token), KeepRule.KeepLastGood, null),
-                new SystemFileRead(() => Topology.System.DeploymentsUrl,
-                    token => ReadSystemFileAsync(_deployments, Topology.System.DeploymentsUrl, t => _prober.ReadDeploymentsAsync(Topology.System.DeploymentsUrl!, t), KeepRule.ReplaceOnFail, token), KeepRule.ReplaceOnFail, null),
-                new SystemFileRead(() => buildPath is { } path ? new Uri(_pageAddress, path) : null,
-                    token => ReadSystemFileAsync(_dashboardBuild, buildPath is { } path ? new Uri(_pageAddress, path) : null,
-                        t => buildPath is { } build ? _prober.ReadOwnBuildAsync(_pageAddress, new NodePath(build), t) : Task.FromResult<BuildInfo?>(null), KeepRule.OnceUntilAnswered, token), KeepRule.OnceUntilAnswered, null),
-                new SystemFileRead(() => Topology.System.ContainersUrl,
-                    token => ReadSystemFileAsync(_resourceHealth, Topology.System.ContainersUrl, t => _prober.ReadResourceHealthAsync(Topology.System.ContainersUrl!, t), KeepRule.KeepLastGood, token), KeepRule.KeepLastGood,
-                    () => _resourceHealthAsk.Wanted),
-            ];
-        }
+        var buildPath = Topology.System.Dashboard?.BuildPath;
+        var address = buildPath is { } path ? new Uri(_pageAddress, path) : null;
+        return new SystemFileRead(
+            token => ReadSystemFileAsync(
+                _dashboardBuild, address, t => buildPath is { } path ? _prober.ReadOwnBuildAsync(_pageAddress, new NodePath(path), t) : Task.FromResult<BuildInfo?>(null), KeepRule.OnceUntilAnswered, token), null);
     }
+
+    /// <summary>The resource-health read: its address is named, a failed read keeps the last good one, and it runs only while a box asks for it.</summary>
+    private SystemFileRead ResourceHealthFileRead() =>
+        new(token => ReadSystemFileAsync(
+            _resourceHealth, Topology.System.ContainersUrl, t => _prober.ReadResourceHealthAsync(Topology.System.ContainersUrl!, t), KeepRule.KeepLastGood, token),
+            () => _resourceHealthAsk.Wanted);
 
     /// <summary>
     /// The read of one system file under its keep rule, as the round's ask: the address is named by the caller and

@@ -44,7 +44,7 @@ public class SharedCostTests
         var text = File.ReadAllText(SharedCostComponent());
 
         const string Loop =
-            """foreach (var entry in cost.Others(Monitor.Environments.Select(environment => environment.Name)).Append(cost.Shared).OfType<CostEntry>())""";
+            """foreach (var entry in cost.DisplayEntries(Monitor.Environments.Select(environment => environment.Name)))""";
         Assert.Contains(Loop, text, StringComparison.Ordinal);
         Assert.Contains("var id = $\"cost-entry-{index++}\";", text, StringComparison.Ordinal);
         Assert.Contains("""<section class="environment environment--cost" aria-labelledby="@id">""", text, StringComparison.Ordinal);
@@ -73,10 +73,7 @@ public class SharedCostTests
         var cost = monitor.Reads.Cost!;
         // The loop's input, from the file the monitor read and the environments the page shows: the entries no
         // environment of the page owns, then the one the environments share.
-        var entries = cost.Others(monitor.Environments.Select(environment => environment.Name))
-            .Append(cost.Shared)
-            .OfType<CostEntry>()
-            .ToArray();
+        var entries = cost.DisplayEntries(monitor.Environments.Select(environment => environment.Name));
 
         Assert.Equal(["tdd", "uat"], monitor.Environments.Select(environment => environment.Name));
         Assert.Equal(["cost-entry-0", "cost-entry-1"], entries.Select((_, position) => $"cost-entry-{position}"));
@@ -105,7 +102,7 @@ public class SharedCostTests
             """)!;
 
         Assert.Null(report.Shared);
-        Assert.Empty(report.Others(["tdd", "uat"]).Append(report.Shared).OfType<CostEntry>());
+        Assert.Empty(report.DisplayEntries(["tdd", "uat"]));
     }
 
     private static int CountOccurrences(string text, string value)

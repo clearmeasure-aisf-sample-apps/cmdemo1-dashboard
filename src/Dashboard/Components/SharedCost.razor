@@ -4,7 +4,7 @@
 @if (Monitor.Reads.Cost is { } cost)
 {
     var index = 0;
-    foreach (var entry in cost.Others(Monitor.Environments.Select(environment => environment.Name)).Append(cost.Shared).OfType<CostEntry>())
+    foreach (var entry in cost.DisplayEntries(Monitor.Environments.Select(environment => environment.Name)))
     {
         var id = $"cost-entry-{index++}";
         var shared = CostReport.IsShared(entry.Name);

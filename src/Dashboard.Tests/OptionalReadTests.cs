@@ -48,7 +48,7 @@ public class OptionalReadTests
     }
 
     [Fact]
-    public void FromReturnsTheParsedValueForAReadable2xxAnswer()
+    public void FromReturnsTheParsedValueForAReadable2XxAnswer()
     {
         var readAt = DateTimeOffset.UnixEpoch;
         var spec = OptionalRead.StatusGated((body, when) => $"read:{body}:{when.ToUnixTimeSeconds()}");
@@ -85,7 +85,7 @@ public class OptionalReadTests
     }
 
     [Fact]
-    public void FromFoldsANon2xxAnswerToNullUnderTheStatusGatedRuleAndToTheParsedBodyUnderTheAnyStatusRule()
+    public void FromFoldsANon2XxAnswerToNullUnderTheStatusGatedRuleAndToTheParsedBodyUnderTheAnyStatusRule()
     {
         var outcome = ProbeTransport.Outcome.Answer(404, "body");
 
@@ -94,7 +94,7 @@ public class OptionalReadTests
     }
 
     [Fact]
-    public void FromFoldsA2xxAnswerToTheParsedBodyWithTheReadAtPassedThrough()
+    public void FromFoldsA2XxAnswerToTheParsedBodyWithTheReadAtPassedThrough()
     {
         var readAt = DateTimeOffset.UnixEpoch;
         var spec = OptionalRead.StatusGated((body, when) => $"read:{body}:{when.ToUnixTimeSeconds()}");

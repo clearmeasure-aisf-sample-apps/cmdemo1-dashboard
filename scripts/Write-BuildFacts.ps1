@@ -343,14 +343,13 @@ function New-CoverageTotals {
 }
 
 function Merge-CoberturaClass {
-    param( $class, [object]$Totals )
+    param( $class, [object]$Totals, [regex]$GeneratedOrVendored )
 
     # The key is the file's parts as a value object, never a '|'-joined string: a class name that contains '|' is
     # one part, and it can no longer read as a different file/class pair.
     # What the build generates (the JSON source generator's files under obj/) is nobody's code to test.
-    # ($generatedOrVendored still rides in from script scope; passing it as a parameter is a later, optional step.)
     $fileName = $class.GetAttribute('filename').Replace('\', '/')
-    if ($generatedOrVendored.IsMatch($fileName)) { return }
+    if ($GeneratedOrVendored.IsMatch($fileName)) { return }
     $className = $class.GetAttribute('name')
 
     foreach ($line in $class.SelectNodes('lines/line')) {
@@ -380,12 +379,12 @@ function Merge-CoberturaClass {
 }
 
 function Merge-CoverageReport {
-    param( [string]$Path, [object]$Totals )
+    param( [string]$Path, [object]$Totals, [regex]$GeneratedOrVendored )
 
     # One Cobertura file: walk its classes and fold their lines, branches, and complexity into the running totals.
     $document = Read-XmlFile -Path $Path
     foreach ($class in $document.SelectNodes('//class')) {
-        Merge-CoberturaClass -class $class -Totals $Totals
+        Merge-CoberturaClass -class $class -Totals $Totals -GeneratedOrVendored $GeneratedOrVendored
     }
 }
 
@@ -402,7 +401,7 @@ function Read-CoberturaFile {
     $totals = New-CoverageTotals
 
     foreach ($file in $files) {
-        Merge-CoverageReport -Path $file.FullName -Totals $totals
+        Merge-CoverageReport -Path $file.FullName -Totals $totals -GeneratedOrVendored $generatedOrVendored
     }
 
     return [CoberturaFacts]::new(
@@ -474,28 +473,51 @@ Write-LogLine '==> Sections'
 $github = if ($Repository) { "$($ServerUrl.TrimEnd('/'))/$Repository" } else { '' }
 $commitUrl = if ($github -and $Commit) { "$github/commit/$Commit" } else { '' }
 $buildUrl = if ($github -and $RunId) { "$github/actions/runs/$RunId" } else { '' }
-# One Cobertura merge, read once, feeds the coverage and the complexity sections: a report that is missing or
-# unreadable makes it null, with a line that says why; the sections that need it then skip, and the build goes on.
-$cobertura = $null
-$coberturaFailed = $false
-try {
-    $cobertura = Read-CoberturaFile -Directory $CoveragePath
-}
-catch {
-    $coberturaFailed = $true
-    if ($env:GITHUB_ACTIONS -eq 'true') {
-        Write-LogLine "::warning title=Build facts::The section 'coverage reports' could not be read: $($_.Exception.Message)"
+
+# The one place a section is read and its outcome reported: the read runs once, and whether it threw, came back
+# $null or empty, or produced a value, the same lines go to the log, once, with the same words. $value is what the
+# section holds when the read succeeded, or $null when it skipped or failed, so the caller stores it as is.
+function Read-FactSection {
+    param([string]$Name, [string]$Missing, [scriptblock]$Read)
+
+    try {
+        $value = & $Read
+    }
+    catch {
+        $message = $_.Exception.Message
+        if ($env:GITHUB_ACTIONS -eq 'true') {
+            Write-LogLine "::warning title=Build facts::The section '$Name' could not be read: $message"
+        }
+
+        Write-LogLine "SKIP $($Name): $message"
+        return $null
     }
 
-    Write-LogLine "SKIP coverage reports: $($_.Exception.Message)"
-}
-if ($null -eq $cobertura) {
-    if (-not $coberturaFailed) {
-        Write-LogLine "SKIP coverage reports: no *.cobertura.xml under $CoveragePath (dotnet test --collect:`"XPlat Code Coverage`" writes it)"
+    if ($null -eq $value -or ($value -is [string] -and [string]::IsNullOrEmpty($value))) {
+        Write-LogLine "SKIP $($Name): $Missing"
+        return $null
     }
+
+    Write-LogLine "PASS $($Name)"
+    $value
 }
-else {
-    Write-LogLine 'PASS coverage reports'
+
+# One Cobertura merge, read once, feeds the coverage and the complexity sections: the two specs both call in, and
+# the read, and the report's line, happen once, for both. A report that is missing or unreadable makes the cached
+# value null, with a line that says why; the sections that need it then skip, and the build goes on.
+# The memo lives in script scope: the scriptblock creates a child scope of its own, so without the $script:
+# prefix the second call would re-read. The read-or-report line is the one Read-FactSection owns, as its own
+# section, 'coverage reports', named and missing-line of its own.
+$script:cobertura = $null
+$script:coberturaRead = $false
+$coberturaOnce = {
+    if ($script:coberturaRead) { return $script:cobertura }
+    $script:coberturaRead = $true
+
+    $script:cobertura = Read-FactSection -Name 'coverage reports' -Missing "no *.cobertura.xml under $CoveragePath (dotnet test --collect:`"XPlat Code Coverage`" writes it)" -Read {
+        Read-CoberturaFile -Directory $CoveragePath
+    }
+    $script:cobertura
 }
 
 # The facts, in the order they go into the file: each spec reads its value, and a value that is missing, empty, or
@@ -512,9 +534,9 @@ $factSpecs = @(
     [PSCustomObject]@{ name = 'tests'; missing = "no *.trx under $TestResultsPath (dotnet test --logger trx writes it)"; read = {
         Get-TestFact -Directory $TestResultsPath
     } }
-    [PSCustomObject]@{ name = 'coverage'; missing = 'no coverage report'; read = { Get-CoverageFact -Cobertura $cobertura } }
+    [PSCustomObject]@{ name = 'coverage'; missing = 'no coverage report'; read = { Get-CoverageFact -Cobertura (& $coberturaOnce) } }
     [PSCustomObject]@{ name = 'complexity'; missing = 'no coverage report: coverlet writes the complexity of every method there'; read = {
-        Get-ComplexityFact -Cobertura $cobertura
+        Get-ComplexityFact -Cobertura (& $coberturaOnce)
     } }
     [PSCustomObject]@{ name = 'crap'; missing = 'the build has no CRAP report and no threshold'; read = { $null } }
     [PSCustomObject]@{ name = 'analysis'; missing = 'the build does not run Qodana'; read = { $null } }
@@ -522,27 +544,7 @@ $factSpecs = @(
 
 $facts = [ordered]@{}
 foreach ($spec in $factSpecs) {
-    try {
-        $value = & $spec.read
-    }
-    catch {
-        if ($env:GITHUB_ACTIONS -eq 'true') {
-            Write-LogLine "::warning title=Build facts::The section '$($spec.name)' could not be read: $($_.Exception.Message)"
-        }
-
-        Write-LogLine "SKIP $($spec.name): $($_.Exception.Message)"
-        $facts[$spec.name] = $null
-        continue
-    }
-
-    if ($null -eq $value -or ($value -is [string] -and [string]::IsNullOrEmpty($value))) {
-        Write-LogLine "SKIP $($spec.name): $($spec.missing)"
-        $facts[$spec.name] = $null
-    }
-    else {
-        Write-LogLine "PASS $($spec.name)"
-        $facts[$spec.name] = $value
-    }
+    $facts[$spec.name] = Read-FactSection -Name $spec.name -Missing $spec.missing -Read $spec.read
 }
 
 $json = $facts | ConvertTo-Json -Depth 8

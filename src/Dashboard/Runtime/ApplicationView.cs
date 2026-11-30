@@ -98,7 +98,6 @@ public static class ApplicationParser
     private const string ReferencesField = "references";
     private const string KindField = "kind";
     private const string ProcessField = "process";
-    private const string TruncatedField = "truncated";
     private const string VersionField = "version";
 
     public static ApplicationArchitecture? Parse(string? json)
@@ -118,7 +117,7 @@ public static class ApplicationParser
                 .OfType<ApplicationAssembly>()
                 .ToList();
 
-            return new ApplicationArchitecture(Text(root, KindField), Text(root, ProcessField), entry, assemblies, JsonRead.Flag(root, TruncatedField) ?? false);
+            return new ApplicationArchitecture(Text(root, KindField), Text(root, ProcessField), entry, assemblies, JsonRead.Truncated(root));
         }
     }
 

@@ -3,13 +3,13 @@ namespace Dashboard.Tests;
 /// <summary>
 /// Guards the CoberturaTotals class in <c>scripts/Write-BuildFacts.ps1</c>: the running totals of the merge used
 /// to be a hand-built <c>[PSCustomObject]</c> with lowercase-key access risk; the script must instead define the
-/// named <c>CoberturaTotals</c> class with typed dictionary members, construct it from <c>New-CoverageTotals</c>,
+/// named <c>CoberturaTotals</c> class with typed dictionary members, construct it from <c>New-MergeTotals</c>,
 /// and have the merge functions read its named members.
 /// </summary>
 public class CoberturaTotalsGuardTests
 {
     /// <summary>
-    /// The script defines the <c>CoberturaTotals</c> class: without it, <c>New-CoberturaTotals</c> would fall back
+    /// The script defines the <c>CoberturaTotals</c> class: without it, <c>New-MergeTotals</c> would fall back
     /// to a hand-built <c>[PSCustomObject]</c> and the merge functions would read keys again.
     /// </summary>
     [Fact]
@@ -22,11 +22,11 @@ public class CoberturaTotalsGuardTests
     }
 
     /// <summary>
-    /// <c>New-CoverageTotals</c> constructs and returns the <c>CoberturaTotals</c> class, not the old hand-built
+    /// <c>New-MergeTotals</c> constructs and returns the <c>CoberturaTotals</c> class, not the old hand-built
     /// <c>[PSCustomObject]</c> hashtable of four dictionaries.
     /// </summary>
     [Fact]
-    public void NewCoverageTotalsConstructsCoberturaTotalsNotAHandBuiltHashtable()
+    public void NewMergeTotalsConstructsCoberturaTotalsNotAHandBuiltHashtable()
     {
         var scriptPath = Path.Combine(TestPaths.RepoRoot(), "scripts", "Write-BuildFacts.ps1");
         var text = File.ReadAllText(scriptPath);

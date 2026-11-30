@@ -138,20 +138,40 @@ class MethodKey : ValueObjectBase {
     }
 }
 
-# Named, unit-carrying facts of one Cobertura merge, replacing the mixed hashtable Read-CoberturaFile used to return.
-class CoberturaFacts {
+# The value objects of one Cobertura merge, replacing the mixed hashtable Read-CoberturaFile used to return:
+# the bag is now two coherent shapes, CoverageCounts and ComplexityCounts, and CoberturaFacts holds exactly
+# those two, so a reader reaches a count by a named member of the value object it belongs to, never by a
+# primitive key of one merged bag.
+
+class CoverageCounts {
     [int]$Lines
     [int]$LinesCovered
     [int]$Branches
     [int]$BranchesCovered
-    [int[]]$MethodComplexities
 
-    CoberturaFacts([int]$lines, [int]$linesCovered, [int]$branches, [int]$branchesCovered, [int[]]$methodComplexities) {
+    CoverageCounts([int]$lines, [int]$linesCovered, [int]$branches, [int]$branchesCovered) {
         $this.Lines = $lines
         $this.LinesCovered = $linesCovered
         $this.Branches = $branches
         $this.BranchesCovered = $branchesCovered
+    }
+}
+
+class ComplexityCounts {
+    [int[]]$MethodComplexities
+
+    ComplexityCounts([int[]]$methodComplexities) {
         $this.MethodComplexities = $methodComplexities
+    }
+}
+
+class CoberturaFacts {
+    [CoverageCounts]$Coverage
+    [ComplexityCounts]$Complexity
+
+    CoberturaFacts([CoverageCounts]$coverage, [ComplexityCounts]$complexity) {
+        $this.Coverage = $coverage
+        $this.Complexity = $complexity
     }
 }
 
@@ -374,19 +394,12 @@ class CoberturaTotals {
     }
 }
 
-function New-CoverageTotals {
+function New-MergeTotals {
     return [CoberturaTotals]::new()
 }
 
-function Merge-CoberturaClass {
-    param( $class, [CoberturaTotals]$Totals, [regex]$GeneratedOrVendored )
-
-    # The key is the file's parts as a value object, never a '|'-joined string: a class name that contains '|' is
-    # one part, and it can no longer read as a different file/class pair.
-    # What the build generates (the JSON source generator's files under obj/) is nobody's code to test.
-    $fileName = $class.GetAttribute('filename').Replace('\', '/')
-    if ($GeneratedOrVendored.IsMatch($fileName)) { return }
-    $className = $class.GetAttribute('name')
+function Merge-CoberturaLines {
+    param( $class, [string]$fileName, [string]$className, [CoberturaTotals]$Totals )
 
     foreach ($line in $class.SelectNodes('lines/line')) {
         # The key is a LineKey: its parts (File, Class, Line) replace the position-only tuple parts,
@@ -402,6 +415,10 @@ function Merge-CoberturaClass {
         Merge-DictionaryValue -dictionary $Totals.BranchesCovered -key $key -value (Get-Integer -Text $match.Groups[1].Value) -policy $mergeMax
         Merge-DictionaryValue -dictionary $Totals.BranchesTotal -key $key -value (Get-Integer -Text $match.Groups[2].Value) -policy $mergeMax
     }
+}
+
+function Merge-CoberturaMethods {
+    param( $class, [string]$fileName, [string]$className, [CoberturaTotals]$Totals )
 
     foreach ($method in $class.SelectNodes('methods/method')) {
         $value = $method.GetAttribute('complexity')
@@ -412,6 +429,20 @@ function Merge-CoberturaClass {
         $methodKey = [MethodKey]::new($fileName, $className, $method.GetAttribute('name'), $method.GetAttribute('signature'))
         Merge-DictionaryValue -dictionary $Totals.Complexity -key $methodKey -value (Get-Integer -Text $value) -policy $mergeMax
     }
+}
+
+function Merge-CoberturaClass {
+    param( $class, [CoberturaTotals]$Totals, [regex]$GeneratedOrVendored )
+
+    # The key is the file's parts as a value object, never a '|'-joined string: a class name that contains '|' is
+    # one part, and it can no longer read as a different file/class pair.
+    # What the build generates (the JSON source generator's files under obj/) is nobody's code to test.
+    $fileName = $class.GetAttribute('filename').Replace('\', '/')
+    if ($GeneratedOrVendored.IsMatch($fileName)) { return }
+    $className = $class.GetAttribute('name')
+
+    Merge-CoberturaLines -class $class -fileName $fileName -className $className -Totals $Totals
+    Merge-CoberturaMethods -class $class -fileName $fileName -className $className -Totals $Totals
 }
 
 function Merge-CoverageReport {
@@ -434,35 +465,36 @@ function Read-CoberturaFile {
     # The test run leaves the same report twice (the collector's file and the copy attached to the trx), and a
     # second test project would instrument the same assembly again. A line counts once, covered when any report
     # hit it; of a line's branches, as many count as the report that covered most of them.
-    $totals = New-CoverageTotals
+    $totals = New-MergeTotals
 
     foreach ($file in $files) {
         Merge-CoverageReport -Path $file.FullName -Totals $totals -GeneratedOrVendored $generatedOrVendored
     }
 
     return [CoberturaFacts]::new(
-        $totals.LineHits.Count,
-        @($totals.LineHits.Values | Where-Object { $_ }).Count,
-        [int]($totals.BranchesTotal.Values | Measure-Object -Sum).Sum,
-        [int]($totals.BranchesCovered.Values | Measure-Object -Sum).Sum,
-        @($totals.Complexity.Values))
+        [CoverageCounts]::new(
+            $totals.LineHits.Count,
+            @($totals.LineHits.Values | Where-Object { $_ }).Count,
+            [int]($totals.BranchesTotal.Values | Measure-Object -Sum).Sum,
+            [int]($totals.BranchesCovered.Values | Measure-Object -Sum).Sum),
+        [ComplexityCounts]::new(@($totals.Complexity.Values)))
 }
 
 function Get-CoverageFact {
     param($Cobertura)
 
-    if ($null -eq $Cobertura -or $Cobertura.Lines -eq 0) { return $null }
+    if ($null -eq $Cobertura -or $Cobertura.Coverage.Lines -eq 0) { return $null }
     return [ordered]@{
-        linePercent   = [Math]::Round(100.0 * $Cobertura.LinesCovered / $Cobertura.Lines, 1)
-        branchPercent = if ($Cobertura.Branches -gt 0) { [Math]::Round(100.0 * $Cobertura.BranchesCovered / $Cobertura.Branches, 1) } else { $null }
+        linePercent   = [Math]::Round(100.0 * $Cobertura.Coverage.LinesCovered / $Cobertura.Coverage.Lines, 1)
+        branchPercent = if ($Cobertura.Coverage.Branches -gt 0) { [Math]::Round(100.0 * $Cobertura.Coverage.BranchesCovered / $Cobertura.Coverage.Branches, 1) } else { $null }
     }
 }
 
 function Get-ComplexityFact {
     param($Cobertura)
 
-    if ($null -eq $Cobertura -or $Cobertura.MethodComplexities.Count -eq 0) { return $null }
-    $measured = $Cobertura.MethodComplexities | Measure-Object -Average -Maximum
+    if ($null -eq $Cobertura -or $Cobertura.Complexity.MethodComplexities.Count -eq 0) { return $null }
+    $measured = $Cobertura.Complexity.MethodComplexities | Measure-Object -Average -Maximum
     return [ordered]@{
         average = [Math]::Round([double]$measured.Average, 1)
         max     = [int]$measured.Maximum

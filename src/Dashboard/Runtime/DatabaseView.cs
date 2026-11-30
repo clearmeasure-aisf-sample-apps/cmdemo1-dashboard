@@ -86,9 +86,6 @@ public static class DatabaseParser
     /// <summary>The file word of a table's column list, in the manifest and in the live file.</summary>
     internal const string ColumnsField = "columns";
 
-    /// <summary>The file word of the flag that the database has more tables than are listed.</summary>
-    private const string TruncatedField = "truncated";
-
     /// <summary>The file word of the environment's name, required in the manifest.</summary>
     private const string EnvironmentField = "environment";
 
@@ -155,7 +152,7 @@ public static class DatabaseParser
             names.Database,
             JsonRead.Time(root, ReadAtField),
             Source(root),
-            JsonRead.Flag(root, TruncatedField) ?? false,
+            JsonRead.Truncated(root),
             tables,
             JsonRead.Count(root, DrawnField) ?? tables.Count);
 
@@ -193,7 +190,7 @@ public static class DatabaseParser
                 tables.Add(new DatabaseLiveTable(JsonRead.Text(element, SchemaField) ?? string.Empty, name, JsonRead.Long(element, RowsField), columns));
             }
 
-            return new DatabaseLive(JsonRead.Time(root, GeneratedField), tables, JsonRead.Flag(root, TruncatedField) ?? false);
+            return new DatabaseLive(JsonRead.Time(root, GeneratedField), tables, JsonRead.Truncated(root));
         }
     }
 

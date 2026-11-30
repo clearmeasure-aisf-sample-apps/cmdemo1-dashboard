@@ -350,24 +350,15 @@ public sealed class DashboardMonitor
         // Compared with the last good reading: a reading that failed in between hides no change.
         var known = pinMemory.LastGood ?? pinMemory.Pinned ?? PinnedVersions.Pending;
         var now = _time.GetUtcNow();
-        if (deployable is null)
-        {
-            foreach (var pin in environment.Deployables)
-            {
-                if (pin.Info.PinUrl is not null)
-                {
-                    continue;
-                }
 
-                if (EventDetector.Pinned(known, reading, environment.Name, pin.Info.Name, now) is { } change)
-                {
-                    onPinned(change);
-                }
-            }
-        }
-        else
+        // Every environment deployable without its own pin, or the single named deployable.
+        var candidates = deployable is null
+            ? environment.Deployables.Where(pin => pin.Info.PinUrl is null).Select(pin => pin.Info.Name)
+            : [deployable.Info.Name];
+
+        foreach (var name in candidates)
         {
-            if (EventDetector.Pinned(known, reading, environment.Name, deployable.Info.Name, now) is { } change)
+            if (EventDetector.Pinned(known, reading, environment.Name, name, now) is { } change)
             {
                 onPinned(change);
             }

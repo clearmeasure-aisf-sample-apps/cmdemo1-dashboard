@@ -77,4 +77,60 @@ public class SuccessWindowOwnershipTests
         Assert.Equal(PinnedVersionsState.Unavailable, pinned.State);
         Assert.Equal("the server answered HTTP 302", pinned.Detail);
     }
+
+    // ----- the live database read reads the same window
+
+    private static RuntimeLoader LiveLoader(StubHandler handler) =>
+        new(new HttpClient(handler) { BaseAddress = new Uri("https://dashboard.example.net/") }, TimeProvider.System);
+
+    private static readonly Uri LiveSource =
+        new("https://raw.githubusercontent.com/org/repo/main/environments/tdd/database.json");
+
+    private const string LiveBody = """{ "tables": [ { "name": "Employee" } ] }""";
+
+    /// <summary>A 204 with a valid live body is a 2xx, so the live read parses it: the window the probe names lets
+    /// the answer through, pinning the inside of the window beyond 200.</summary>
+    [Fact]
+    public async Task ALiveReadAnsweredNoContentWithAValidBodyParsesIt()
+    {
+        var live = await LiveLoader(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.NoContent, LiveBody))).ReadLiveDatabaseAsync(LiveSource, CancellationToken.None);
+
+        Assert.NotNull(live);
+    }
+
+    /// <summary>A 302 is past the window, so the live read does not parse it: it is none, pinning the upper edge.</summary>
+    [Fact]
+    public async Task ALiveReadAnsweredFoundIsNone()
+    {
+        var live = await LiveLoader(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.Found, LiveBody))).ReadLiveDatabaseAsync(LiveSource, CancellationToken.None);
+
+        Assert.Null(live);
+    }
+
+    /// <summary>A 300 is past the window, so the live read does not parse it: it is none, pinning the upper edge.</summary>
+    [Fact]
+    public async Task ALiveReadAnsweredMultipleChoicesIsNone()
+    {
+        var live = await LiveLoader(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.MultipleChoices, LiveBody))).ReadLiveDatabaseAsync(LiveSource, CancellationToken.None);
+
+        Assert.Null(live);
+    }
+
+    /// <summary>For every status, the live read reads exactly the window the probe names: the two agree, so one copy
+    /// of the 2xx rule is not retyped beside the other.</summary>
+    [Theory]
+    [InlineData(199)]
+    [InlineData(200)]
+    [InlineData(299)]
+    [InlineData(300)]
+    [InlineData(404)]
+    [InlineData(503)]
+    public async Task TheLiveReadReadsTheWindowTheProbeNames(int status)
+    {
+        var handler = new StubHandler(_ => StubHandler.Answer((HttpStatusCode)status, LiveBody));
+
+        var live = await LiveLoader(handler).ReadLiveDatabaseAsync(LiveSource, CancellationToken.None);
+
+        Assert.Equal(ContainerAppProbe.IsSuccess(status), live is not null);
+    }
 }

@@ -6,7 +6,8 @@ namespace Dashboard.Health;
 /// here: <c>81.2 % of lines, 70.1 % of branches</c>. It serves the Code card's lines as well as the Delivery card's
 /// failover line and its behind line and the Traffic panel's count line. <see cref="BuildText" />,
 /// <see cref="HealthDetailText" />, <see cref="HistoryText" />, <see cref="FreezeText" /> and <see cref="NamedList" />,
-/// along with <c>ClusterText</c>, <c>WorkItemsText</c> and <c>ApplicationText</c>, and the Runtime folder's
+/// along with <c>ClusterText</c>, <c>WorkItemsText</c>, <c>ApplicationText</c> and <see cref="DeploymentActivity" />
+/// (the age, by and started-by leads of its lines), and the Runtime folder's
 /// <see cref="Dashboard.Runtime.DatabaseText" /> and <see cref="Dashboard.Runtime.RuntimeTileShared" />,
 /// read its <see cref="PartSeparator" /> for their own comma lists.
 /// </summary>
@@ -20,8 +21,9 @@ public sealed class CardParts
     /// and <see cref="NamedList" /> (the names a headline says), and the list separators of <c>ClusterText</c>
     /// (the node pressures, the platform summary, the volume line and the pool states), <c>WorkItemsText</c>
     /// (the carried numbers and the pull requests) and <c>ApplicationText</c> (the assembly references and packages),
-    /// and <see cref="Dashboard.Runtime.DatabaseText" /> (a column's key words) and
-    /// <see cref="Dashboard.Runtime.RuntimeTileShared" /> (the app names in a reachable title), read the same value instead of keeping their own copy.
+    /// and <see cref="Dashboard.Runtime.DatabaseText" /> (a column's key words), <see cref="Dashboard.Runtime.RuntimeTileShared" />
+    /// (the app names in a reachable title) and <see cref="DeploymentActivity" /> (the age, by and started-by
+    /// leads of its lines), read the same value instead of keeping their own copy.
     /// </summary>
     internal const string PartSeparator = ", ";
     private const string AsideLead = " ";

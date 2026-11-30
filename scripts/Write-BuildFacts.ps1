@@ -378,7 +378,7 @@ function Merge-DictionaryValue {
 $mergeMax = { param([MergeInput]$pair) $known = $pair.Known; $incoming = $pair.Incoming; if ($incoming -gt $known) { $incoming } else { $known } }
 $mergeFirstOrTrue = { param([MergeInput]$pair) $known = $pair.Known; $incoming = $pair.Incoming; if ($incoming) { $true } else { $known } }
 
-function New-CoverageTotals {
+function New-MergeTotals {
     return [PSCustomObject]@{
         LineHits        = [System.Collections.Generic.Dictionary[[LineKey], bool]]::new()
         BranchesCovered = [System.Collections.Generic.Dictionary[[LineKey], int]]::new()
@@ -387,15 +387,8 @@ function New-CoverageTotals {
     }
 }
 
-function Merge-CoberturaClass {
-    param( $class, [object]$Totals, [regex]$GeneratedOrVendored )
-
-    # The key is the file's parts as a value object, never a '|'-joined string: a class name that contains '|' is
-    # one part, and it can no longer read as a different file/class pair.
-    # What the build generates (the JSON source generator's files under obj/) is nobody's code to test.
-    $fileName = $class.GetAttribute('filename').Replace('\', '/')
-    if ($GeneratedOrVendored.IsMatch($fileName)) { return }
-    $className = $class.GetAttribute('name')
+function Merge-CoberturaLines {
+    param( $class, [string]$fileName, [string]$className, [object]$Totals )
 
     foreach ($line in $class.SelectNodes('lines/line')) {
         # The key is a LineKey: its parts (File, Class, Line) replace the position-only tuple parts,
@@ -411,6 +404,10 @@ function Merge-CoberturaClass {
         Merge-DictionaryValue -dictionary $Totals.BranchesCovered -key $key -value (Get-Integer -Text $match.Groups[1].Value) -policy $mergeMax
         Merge-DictionaryValue -dictionary $Totals.BranchesTotal -key $key -value (Get-Integer -Text $match.Groups[2].Value) -policy $mergeMax
     }
+}
+
+function Merge-CoberturaMethods {
+    param( $class, [string]$fileName, [string]$className, [object]$Totals )
 
     foreach ($method in $class.SelectNodes('methods/method')) {
         $value = $method.GetAttribute('complexity')
@@ -421,6 +418,20 @@ function Merge-CoberturaClass {
         $methodKey = [MethodKey]::new($fileName, $className, $method.GetAttribute('name'), $method.GetAttribute('signature'))
         Merge-DictionaryValue -dictionary $Totals.Complexity -key $methodKey -value (Get-Integer -Text $value) -policy $mergeMax
     }
+}
+
+function Merge-CoberturaClass {
+    param( $class, [object]$Totals, [regex]$GeneratedOrVendored )
+
+    # The key is the file's parts as a value object, never a '|'-joined string: a class name that contains '|' is
+    # one part, and it can no longer read as a different file/class pair.
+    # What the build generates (the JSON source generator's files under obj/) is nobody's code to test.
+    $fileName = $class.GetAttribute('filename').Replace('\', '/')
+    if ($GeneratedOrVendored.IsMatch($fileName)) { return }
+    $className = $class.GetAttribute('name')
+
+    Merge-CoberturaLines -class $class -fileName $fileName -className $className -Totals $Totals
+    Merge-CoberturaMethods -class $class -fileName $fileName -className $className -Totals $Totals
 }
 
 function Merge-CoverageReport {
@@ -443,7 +454,7 @@ function Read-CoberturaFile {
     # The test run leaves the same report twice (the collector's file and the copy attached to the trx), and a
     # second test project would instrument the same assembly again. A line counts once, covered when any report
     # hit it; of a line's branches, as many count as the report that covered most of them.
-    $totals = New-CoverageTotals
+    $totals = New-MergeTotals
 
     foreach ($file in $files) {
         Merge-CoverageReport -Path $file.FullName -Totals $totals -GeneratedOrVendored $generatedOrVendored

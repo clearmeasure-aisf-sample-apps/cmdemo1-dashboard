@@ -618,6 +618,132 @@ public class TargetStatusEdgeCaseTests
         Assert.Equal(", last 2 checks: 10 to 30, now 30", tile.TrendOf(telemetry => telemetry.Requests, string.Empty)!.Title);
     }
 
+    // ----- the comparable observation of a tile, as before the round is recorded
+
+    /// <summary>
+    /// The comparable observation is the input of the comparison that follows a round's recording: the state, the
+    /// version and the last check as they stand before this round is recorded, the detailed health check the tile
+    /// last read, and the last non-null telemetry sample - read before the recording, so none of the round's own
+    /// answers are in it. Before the first check there is nothing to compare with: <c>Pending</c>, no version, no
+    /// telemetry, no last check, no entries.
+    /// </summary>
+    [Fact]
+    public void AComparedObservationBeforeAnyCheckIsPendingWithNothingBehindIt()
+    {
+        var tile = Node();
+
+        var before = tile.ComparableObservation;
+
+        Assert.Equal(HealthState.Pending, before.State);
+        Assert.Null(before.Version);
+        Assert.Null(before.Telemetry);
+        Assert.Null(before.Last);
+        Assert.Null(before.Checks);
+    }
+
+    /// <summary>
+    /// A comparable observation is what the tile knew before the round: the state of its last check, the version it
+    /// last reported, the last check itself, the detailed health check it last read, and the last telemetry sample -
+    /// each of them taken from the tile as it stands, so the next check can be compared with this one. The entries of
+    /// the observation are the last read, not the round's own answer: a check that read nothing still compares with
+    /// the entries it last had.
+    /// </summary>
+    [Fact]
+    public void AComparedObservationIsWhatTheTileKnewBeforeTheRound()
+    {
+        var tile = Node();
+        var checks = new HealthDetail([new HealthCheckEntry("DataAccess", CheckState.Healthy)], Start);
+        var reading = Sample(42);
+
+        tile.Record(Result(HealthState.Healthy, 0, "2.4.21"));
+        tile.RecordTelemetry(reading);
+        tile.RecordHealthDetail(checks);
+
+        var before = tile.ComparableObservation;
+
+        Assert.Equal(HealthState.Healthy, before.State);
+        Assert.Equal("2.4.21", before.Version);
+        Assert.Same(reading, before.Telemetry);
+        Assert.Same(tile.Last, before.Last);
+        Assert.Equal(200, before.Last!.StatusCode);
+        Assert.Same(checks, before.Checks);
+        Assert.Same(checks, tile.LastReadHealthDetail);
+
+        // The observation is a snapshot: the round that records after it moves the tile and not the observation.
+        tile.Record(Result(HealthState.Unhealthy, 30, "2.4.22"));
+
+        Assert.Equal(HealthState.Healthy, before.State);
+        Assert.Equal("2.4.21", before.Version);
+        Assert.Same(reading, before.Telemetry);
+        Assert.Equal(HealthState.Unhealthy, tile.ComparableObservation.State);
+    }
+
+    /// <summary>
+    /// The telemetry a comparable observation carries is the last reading that had one, not the last round: a node
+    /// that went quiet records a null sample on top of the last reading, and the round that follows is compared with
+    /// the reading the node last said rather than with the silence - the last non-null sample, wherever it sits in
+    /// the run kept.
+    /// </summary>
+    [Fact]
+    public void AComparedObservationTakesTheLastTelemetryThatHadOneAndNotTheQuietRound()
+    {
+        var tile = Node();
+
+        tile.RecordTelemetry(Sample(10));
+
+        Assert.Same(tile.Samples.Last, tile.ComparableObservation.Telemetry);
+        Assert.Equal(10, tile.ComparableObservation.Telemetry!.Requests);
+
+        // The round goes quiet: the newest sample is null, the last reading that had one stands behind it.
+        tile.RecordTelemetry(null);
+
+        Assert.Null(tile.Telemetry);
+        Assert.Equal(10, tile.ComparableObservation.Telemetry!.Requests);
+
+        // Another reading, then silence again: the last non-null is the reading, not the silence after it.
+        tile.RecordTelemetry(Sample(30));
+        tile.RecordTelemetry(null);
+
+        Assert.Null(tile.Telemetry);
+        Assert.Equal(30, tile.ComparableObservation.Telemetry!.Requests);
+
+        // A node that never reported has nothing to compare with: no sample, no silence to read back.
+        Assert.Null(Node().ComparableObservation.Telemetry);
+    }
+
+    /// <summary>
+    /// The entries of a comparable observation are the detailed health check the tile last read, not what its own
+    /// check answered: a check that reads nothing - the probe is Liveness, the deployable has no detail path, or the
+    /// read failed - still compares with the entries it last read, so a silence hides no change. A check that reads
+    /// without entries is an answer: it stands as the last read and is what the next round is compared with.
+    /// </summary>
+    [Fact]
+    public void AComparedObservationKeepsTheLastReadEntriesAndNotTheRoundOwnAnswer()
+    {
+        var tile = Node();
+        var checks = new HealthDetail([new HealthCheckEntry("DataAccess", CheckState.Healthy)], Start);
+
+        tile.Record(Result(HealthState.Healthy));
+        tile.RecordHealthDetail(checks);
+
+        Assert.Same(checks, tile.ComparableObservation.Checks);
+
+        // A round that reads nothing keeps the last read standing as the thing compared with.
+        tile.Record(Result(HealthState.Unhealthy, 30));
+        tile.RecordHealthDetail(null);
+
+        Assert.Null(tile.HealthDetail);
+        Assert.Same(checks, tile.ComparableObservation.Checks);
+
+        // A read without entries is an answer and becomes the last read: the comparison follows it.
+        var empty = new HealthDetail([], Start);
+        tile.RecordHealthDetail(empty);
+
+        Assert.Same(empty, tile.HealthDetail);
+        Assert.Same(empty, tile.LastReadHealthDetail);
+        Assert.Same(empty, tile.ComparableObservation.Checks);
+    }
+
     // ----- the two records a tile is asked for
 
     /// <summary>A tile's health is its four parts as they stand at the call - the name, the region and the role the

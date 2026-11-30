@@ -161,6 +161,15 @@ public sealed class TargetStatus(TargetKind kind, string name, Uri url, string? 
         History.Add(result);
     }
 
+    /// <summary>
+    /// The last comparison-worthy observation of this endpoint: the state, version and last check as before the
+    /// current round is recorded, the detailed health check it last read, and the last non-null telemetry sample.
+    /// Read before the round's recording, it is the input of the comparison that follows it, so the monitor no
+    /// longer reaches into <see cref="LastReadHealthDetail"/> or <see cref="Samples"/> to build one.
+    /// </summary>
+    public NodeObservation ComparableObservation =>
+        new(State, Version, Samples.Reverse().FirstOrDefault(sample => sample is not null), Last, LastReadHealthDetail);
+
     public NodeHealth ToNodeHealth() => new(Name, Region, IsPrimary, State);
 
     public NodeVersion ToNodeVersion() => new(Label, State, Version);

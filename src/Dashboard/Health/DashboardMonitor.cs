@@ -572,7 +572,7 @@ public sealed class DashboardMonitor
 
         var tasks = StartProbeTasks(kind, probe, target, deployable, cancellationToken);
         var result = await tasks.Probe;
-        var before = NodeObservation.BeforeRecording(target);
+        var before = target.ComparableObservation;
         target.Record(result with { Probe = probe });
         target.RecordTelemetry(await tasks.Telemetry);
         target.RecordHealthDetail(await tasks.Detail);
@@ -589,7 +589,7 @@ public sealed class DashboardMonitor
         var kind = target.Behavior;
 
         Events.AddRange(EventDetector.Node(
-            NodeObservation.WithLastTelemetry(before, target),
+            before,
             NodeObservation.Of(target),
             environment.Name,
             deployable.Name,

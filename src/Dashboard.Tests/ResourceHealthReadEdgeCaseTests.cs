@@ -126,7 +126,7 @@ public class ResourceHealthReadEdgeCaseTests
         Assert.Equal("available", report.Find(Id)?.Status);
     }
 
-    /// <summary>A summary of exactly <see cref="T:string" /> length 200 is kept whole by the reading, cut through <c>Clip.At</c>.</summary>
+    /// <summary>A summary of exactly <see cref="string" /> length 200 is kept whole by the reading, cut through <c>Clip.At</c>.</summary>
     [Fact]
     public void ASummaryOfExactlyTwoHundredCharactersIsKeptWhole()
     {

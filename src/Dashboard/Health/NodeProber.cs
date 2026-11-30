@@ -234,7 +234,7 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     {
         /// <summary>Telemetry: status-gated (only a 2xx answer is read).</summary>
         public static readonly OptionalRead<TelemetrySnapshot> TelemetryRead =
-            OptionalRead.StatusGated((body, readAt) => TelemetrySnapshot.Parse(body!, readAt));
+            OptionalRead.StatusGated((body, readAt) => body is { } text ? TelemetrySnapshot.Parse(text, readAt) : null);
 
         /// <summary>Health detail: status-agnostic (a failing check answers 503 with the same JSON).</summary>
         public static readonly OptionalRead<HealthDetail> HealthDetailRead =

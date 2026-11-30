@@ -79,8 +79,8 @@
     /// <summary>The style of a state: in sync, differs, or neutral for everything that is not known.</summary>
     internal static string Level(VersionState state) => state switch
     {
-        VersionState.InSync => "insync",
-        VersionState.Differs => "differs",
-        _ => "unknown",
+        VersionState.InSync => RuntimeLineTone.InSync,
+        VersionState.Differs => RuntimeLineTone.Differs,
+        _ => RuntimeLineTone.Unknown,
     };
 }

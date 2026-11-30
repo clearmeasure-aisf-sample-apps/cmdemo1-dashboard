@@ -27,12 +27,12 @@ public static class RuntimeLineTone
     /// <summary>A line that says something is wrong: drawn with the warning icon.</summary>
     public const string Warn = "warn";
 
-    /// <summary>The running version matches the pinned one: drawn with the dashboard's =.</summary>
+    /// <summary>The running version matches the pinned one: drawn with the dashboard's =. Also read by <c>VersionLine.Level</c> (and so <c>VersionIcon</c>) for the version-line style.</summary>
     public const string InSync = "insync";
 
-    /// <summary>The running version differs from the pinned one: drawn with the dashboard's ≠.</summary>
+    /// <summary>The running version differs from the pinned one: drawn with the dashboard's ≠. Also read by <c>VersionLine.Level</c> (and so <c>VersionIcon</c>) for the version-line style.</summary>
     public const string Differs = "differs";
 
-    /// <summary>The comparison with the pinned version is not known: drawn with the dashboard's dots.</summary>
+    /// <summary>The comparison with the pinned version is not known: drawn with the dashboard's dots. Also read by <c>VersionLine.Level</c> (and so <c>VersionIcon</c>) for the version-line style.</summary>
     public const string Unknown = "unknown";
 }

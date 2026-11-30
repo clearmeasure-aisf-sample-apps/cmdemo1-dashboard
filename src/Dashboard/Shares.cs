@@ -31,9 +31,10 @@ internal static class Shares
 
     /// <summary>
     /// The format of the number <see cref="TenthPercent" /> writes after rounding: at most one decimal, none for a
-    /// whole number - <c>95.8</c>, and <c>100</c>, not <c>100.0</c>.
+    /// whole number - <c>95.8</c>, and <c>100</c>, not <c>100.0</c>. The one owner of the dashboard's one-decimal number
+    /// format, which <see cref="TimeText.Tenth" /> and <see cref="BuildText.Number" /> also read through local aliases.
     /// </summary>
-    private const string TenthFormat = "0.#";
+    internal const string TenthFormat = "0.#";
 
     /// <summary>
     /// The percent a part holds of a whole: <c>part / whole * <see cref="PercentScale" /></c> - the part over the

@@ -68,9 +68,9 @@ public static class TimeText
 
     /// <summary>
     /// The format of a length said to its tenth: at most one decimal, and a whole number is written without it
-    /// (<c>5.2</c>, <c>2</c>), in the invariant culture.
+    /// (<c>5.2</c>, <c>2</c>), in the invariant culture - the one <see cref="Dashboard.Shares.TenthFormat" /> owns.
     /// </summary>
-    private const string TenthFormat = "0.#";
+    private const string TenthFormat = Dashboard.Shares.TenthFormat;
 
     /// <summary>
     /// A length in one unit said to its tenth, in the invariant culture: <c>5.2 h</c>, <c>3.5 d</c>, <c>2 h</c>,

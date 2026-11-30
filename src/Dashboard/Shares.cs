@@ -62,6 +62,14 @@ internal static class Shares
     internal const string HundredthFormat = "0.##";
 
     /// <summary>
+    /// The format of a count: a whole number with thousands grouped and no decimal, in the invariant culture -
+    /// <c>84,210</c>, <c>1,234</c>, <c>0</c>. The one owner of the grouped-count format:
+    /// <see cref="Health.BuildText.Count" /> and <see cref="Runtime.DatabaseText.Number" /> read it, so a build count
+    /// and a table's row count can never drift apart.
+    /// </summary>
+    internal const string CountFormat = "#,0";
+
+    /// <summary>
     /// The percent a part holds of a whole: <c>part / whole * <see cref="PercentScale" /></c> - the part over the
     /// whole first, then the scale, in the order the rule says it.
     /// </summary>

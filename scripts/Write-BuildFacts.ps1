@@ -189,17 +189,6 @@ class TestRunFacts {
     }
 }
 
-# The value object the merge policies take: it makes the -known/-incoming contract of a merge policy explicit
-# and enforced (named members) rather than assumed from an implicit scriptblock parameter contract.
-class MergeInput {
-    [object]$Known
-    [object]$Incoming
-
-    MergeInput([object]$known, [object]$incoming) {
-        $this.Known = $known
-        $this.Incoming = $incoming
-    }
-}
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -363,37 +352,10 @@ function Get-TestFact {
     }
 }
 
-<#
-.SYNOPSIS
-  Folds a value into a dictionary, keyed, through a merge policy.
-
-.DESCRIPTION
-  Contract of the merge policy: the policy scriptblock is invoked as
-
-      & $policy ([MergeInput]::new(<stored>, <value>))
-
-  and it returns the value to store for the key. The policy reads the pair's named Known and Incoming members. A key that is not present yet is stored as-is, without
-  calling the policy: the first value of a key is taken in whole, and only a value that meets an already
-  stored one is decided by the policy from the known and the incoming value.
-#>
-function Merge-DictionaryValue {
-    param($dictionary, $key, $value, [scriptblock]$policy)
-
-    # One TryGetValue and one assignment: when the key is not there yet the incoming value is stored as is,
-    # whatever the policy; when it is, the policy decides what to store from the known and the incoming value.
-    $known = $null
-    if ($dictionary.TryGetValue($key, [ref]$known)) { $value = & $policy ([MergeInput]::new($known, $value)) }
-    $dictionary[$key] = $value
-}
-
-# The merge policies, each for one kind of value: max keeps the larger of the known and the incoming value, a
-# line's branch counts being the per-key maximum; first-or-true marks the key true when any value was true, a
-# line counting once, covered when any report hit it. Each policy receives a MergeInput with named Known/Incoming members.
-$mergeMax = { param([MergeInput]$pair) $known = $pair.Known; $incoming = $pair.Incoming; if ($incoming -gt $known) { $incoming } else { $known } }
-$mergeFirstOrTrue = { param([MergeInput]$pair) $known = $pair.Known; $incoming = $pair.Incoming; if ($incoming) { $true } else { $known } }
-
 # The running totals of a Cobertura merge: the named class CoberturaTotals holds the per-line and per-method
-# dictionaries by name, the merge functions read them by member.
+# dictionaries by name, and its typed Add* methods apply the merge policies internally - first-or-true for
+# line hits (a line counts once, covered when any report hit it), max for branch counts and complexity
+# (the per-key maximum wins) - so the merge functions call the policy on the totals object, not a scriptblock.
 class CoberturaTotals {
     [System.Collections.Generic.Dictionary[[LineKey], bool]]$LineHits
     [System.Collections.Generic.Dictionary[[LineKey], int]]$BranchesCovered
@@ -406,10 +368,33 @@ class CoberturaTotals {
         $this.BranchesTotal   = [System.Collections.Generic.Dictionary[[LineKey], int]]::new()
         $this.Complexity      = [System.Collections.Generic.Dictionary[[MethodKey], int]]::new()
     }
-}
 
-function New-MergeTotals {
-    return [CoberturaTotals]::new()
+    # first-or-true: a key that is not present yet is stored as-is; when it is, the value becomes true when
+    # any incoming value was true, a line counting once, covered when any report hit it.
+    [void] AddLine([LineKey]$key, [bool]$hit) {
+        $known = $false
+        if (-not $this.LineHits.TryGetValue($key, [ref]$known)) { $this.LineHits[$key] = $hit; return }
+        $this.LineHits[$key] = if ($hit) { $true } else { $known }
+    }
+
+    # max: a key that is not present yet is stored as-is; when it is, the per-key maximum wins, a line's
+    # branch counts counting as many as the report that covered most of them.
+    [void] AddBranches([LineKey]$key, [int]$covered, [int]$total) {
+        $knownCovered = 0
+        if ($this.BranchesCovered.TryGetValue($key, [ref]$knownCovered)) { if ($covered -gt $knownCovered) { $this.BranchesCovered[$key] = $covered } }
+        else { $this.BranchesCovered[$key] = $covered }
+        $knownTotal = 0
+        if ($this.BranchesTotal.TryGetValue($key, [ref]$knownTotal)) { if ($total -gt $knownTotal) { $this.BranchesTotal[$key] = $total } }
+        else { $this.BranchesTotal[$key] = $total }
+    }
+
+    # max: a key that is not present yet is stored as-is; when it is, the per-key maximum wins, a method in
+    # more than one report counting as complex as its most complex report.
+    [void] AddComplexity([MethodKey]$key, [int]$complexity) {
+        $known = 0
+        if ($this.Complexity.TryGetValue($key, [ref]$known)) { if ($complexity -gt $known) { $this.Complexity[$key] = $complexity } }
+        else { $this.Complexity[$key] = $complexity }
+    }
 }
 
 function Merge-CoberturaLines {
@@ -422,12 +407,11 @@ function Merge-CoberturaLines {
         # count as the report that covered most of them, the per-key maximum (max).
         $key = [LineKey]::new($fileName, $className, $line.GetAttribute('number'))
         $hit = (Get-Integer -Text $line.GetAttribute('hits')) -gt 0
-        Merge-DictionaryValue -dictionary $Totals.LineHits -key $key -value $hit -policy $mergeFirstOrTrue
+        $Totals.AddLine($key, $hit)
 
         $match = $conditionCoverage.Match($line.GetAttribute('condition-coverage'))
         if (-not $match.Success) { continue }
-        Merge-DictionaryValue -dictionary $Totals.BranchesCovered -key $key -value (Get-Integer -Text $match.Groups[1].Value) -policy $mergeMax
-        Merge-DictionaryValue -dictionary $Totals.BranchesTotal -key $key -value (Get-Integer -Text $match.Groups[2].Value) -policy $mergeMax
+        $Totals.AddBranches($key, (Get-Integer -Text $match.Groups[1].Value), (Get-Integer -Text $match.Groups[2].Value))
     }
 }
 
@@ -441,7 +425,7 @@ function Merge-CoberturaMethods {
         # method; of a method's complexity, the per-key maximum wins (max), so a method in more than one report
         # counts as complex as its most complex report.
         $methodKey = [MethodKey]::new($fileName, $className, $method.GetAttribute('name'), $method.GetAttribute('signature'))
-        Merge-DictionaryValue -dictionary $Totals.Complexity -key $methodKey -value (Get-Integer -Text $value) -policy $mergeMax
+        $Totals.AddComplexity($methodKey, (Get-Integer -Text $value))
     }
 }
 
@@ -479,7 +463,7 @@ function Read-CoberturaFile {
     # The test run leaves the same report twice (the collector's file and the copy attached to the trx), and a
     # second test project would instrument the same assembly again. A line counts once, covered when any report
     # hit it; of a line's branches, as many count as the report that covered most of them.
-    $totals = New-MergeTotals
+    $totals = [CoberturaTotals]::new()
 
     foreach ($file in $files) {
         Merge-CoverageReport -Path $file.FullName -Totals $totals -GeneratedOrVendored $generatedOrVendored

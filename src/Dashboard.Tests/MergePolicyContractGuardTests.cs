@@ -1,96 +1,114 @@
 namespace Dashboard.Tests;
 
 /// <summary>
-/// Guards the EXPLICIT merge-policy contract in <c>scripts/Write-BuildFacts.ps1</c>: the policy scriptblock no
-/// longer receives its arguments as implicit named parameters (<c>&amp; $policy -known &lt;stored&gt; -incoming
-/// &lt;value&gt;</c>). Instead the script must define a <c>MergeInput</c> class with the typed properties
-/// <c>[object]$Known</c> and <c>[object]$Incoming</c>, construct a <c>[MergeInput]::new( ... )</c> at the call
-/// site, and pass that single value object to the policy. <c>Merge-DictionaryValue</c> must keep existing, and
-/// both the max and the first-or-true policies (<c>$mergeMax</c>, <c>$mergeFirstOrTrue</c>) must remain — the
-/// contract change is about how the policy receives its input, not about removing either policy.
+/// Guards the EXPLICIT merge-policy contract in <c>scripts/Write-BuildFacts.ps1</c>: the <c>CoberturaTotals</c>
+/// class owns the four merge dictionaries and exposes typed <c>AddLine</c>, <c>AddBranches</c>, and
+/// <c>AddComplexity</c> methods that apply the merge policies (first-or-true for line hits, max for branch
+/// counts and complexity) internally. The old scattered <c>Merge-DictionaryValue</c> call sites, the
+/// <c>MergeInput</c> wrapper class, and the <c>$mergeMax</c> / <c>$mergeFirstOrTrue</c> scriptblocks are gone —
+/// the policy is a member of the totals class, not a scriptblock passed at the call site.
 /// </summary>
 public class MergePolicyContractGuardTests
 {
     /// <summary>
-    /// The script defines the <c>MergeInput</c> value-object class: without it there is no explicit carrier for
-    /// the policy's two inputs and the old implicit named-parameter invocation would remain the only option.
+    /// The script defines the <c>CoberturaTotals</c> class with typed <c>AddLine</c>, <c>AddBranches</c>, and
+    /// <c>AddComplexity</c> methods: without them the merge policies would be applied at scattered call sites
+    /// rather than owned by the totals class.
     /// </summary>
     [Fact]
-    public void ScriptDefinesTheMergeInputClass()
+    public void CoberturaTotalsDefinesTypedAddMethods()
     {
         var scriptPath = Path.Combine(TestPaths.RepoRoot(), "scripts", "Write-BuildFacts.ps1");
         var text = File.ReadAllText(scriptPath);
 
-        Assert.Contains("class MergeInput", text, StringComparison.Ordinal);
+        Assert.Contains("class CoberturaTotals", text, StringComparison.Ordinal);
+        Assert.Contains("AddLine([LineKey]", text, StringComparison.Ordinal);
+        Assert.Contains("AddBranches([LineKey]", text, StringComparison.Ordinal);
+        Assert.Contains("AddComplexity([MethodKey]", text, StringComparison.Ordinal);
     }
 
     /// <summary>
-    /// <c>MergeInput</c> declares its two properties explicitly as <c>[object]$Known</c> and
-    /// <c>[object]$Incoming</c>: the stored value and the incoming value are both arbitrary objects, and the
-    /// policy must be able to read them by these named members rather than by implicit parameter binding.
+    /// The Add methods are <c>[void]</c> with typed parameters: <c>AddLine</c> takes a <c>[bool]</c> hit,
+    /// <c>AddBranches</c> takes two <c>[int]</c> counts, and <c>AddComplexity</c> takes an <c>[int]</c> — the
+    /// merge policy is applied from typed values, never from untyped <c>[object]</c> pairs.
     /// </summary>
     [Fact]
-    public void MergeInputDeclaresObjectKnownAndObjectIncoming()
+    public void AddMethodsAreVoidWithTypedParameters()
     {
         var scriptPath = Path.Combine(TestPaths.RepoRoot(), "scripts", "Write-BuildFacts.ps1");
         var text = File.ReadAllText(scriptPath);
 
-        Assert.Contains("[object]$Known", text, StringComparison.Ordinal);
-        Assert.Contains("[object]$Incoming", text, StringComparison.Ordinal);
+        Assert.Contains("[void] AddLine", text, StringComparison.Ordinal);
+        Assert.Contains("[bool]$hit", text, StringComparison.Ordinal);
+        Assert.Contains("[void] AddBranches", text, StringComparison.Ordinal);
+        Assert.Contains("[int]$covered", text, StringComparison.Ordinal);
+        Assert.Contains("[int]$total", text, StringComparison.Ordinal);
+        Assert.Contains("[void] AddComplexity", text, StringComparison.Ordinal);
+        Assert.Contains("[int]$complexity", text, StringComparison.Ordinal);
     }
 
     /// <summary>
-    /// The old implicit named-parameter invocation <c>&amp; $policy -known </c> is gone: a leftover call of that
-    /// shape would bind the policy by parameter name instead of passing the explicit <c>MergeInput</c> value
-    /// object the new contract requires.
+    /// The old <c>Merge-DictionaryValue</c> function, the <c>MergeInput</c> wrapper class, and the
+    /// <c>$mergeMax</c> / <c>$mergeFirstOrTrue</c> policy scriptblocks are all gone: the merge machinery is
+    /// collapsed into the typed Add* methods, not re-contracted around a scriptblock policy.
     /// </summary>
     [Fact]
-    public void TheImplicitNamedParameterPolicyInvocationIsGone()
+    public void TheOldMergeMachineryIsGone()
     {
         var scriptPath = Path.Combine(TestPaths.RepoRoot(), "scripts", "Write-BuildFacts.ps1");
         var text = File.ReadAllText(scriptPath);
 
-        Assert.DoesNotContain("& $policy -known ", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("function Merge-DictionaryValue", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("class MergeInput", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("$mergeMax", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("$mergeFirstOrTrue", text, StringComparison.Ordinal);
     }
 
     /// <summary>
-    /// <c>Merge-DictionaryValue</c> still exists: the merge machinery is being re-contracted, not deleted.
+    /// The merge call sites use the typed Add* methods on <c>$Totals</c>: <c>$Totals.AddLine</c>,
+    /// <c>$Totals.AddBranches</c>, and <c>$Totals.AddComplexity</c> appear in the script, and no
+    /// <c>Merge-DictionaryValue</c> call remains at a merge site.
     /// </summary>
     [Fact]
-    public void MergeDictionaryValueStillExists()
+    public void TheCallSitesUseTypedAddMethods()
     {
         var scriptPath = Path.Combine(TestPaths.RepoRoot(), "scripts", "Write-BuildFacts.ps1");
         var text = File.ReadAllText(scriptPath);
 
-        Assert.Contains("function Merge-DictionaryValue", text, StringComparison.Ordinal);
+        Assert.Contains("$Totals.AddLine(", text, StringComparison.Ordinal);
+        Assert.Contains("$Totals.AddBranches(", text, StringComparison.Ordinal);
+        Assert.Contains("$Totals.AddComplexity(", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Merge-DictionaryValue -dictionary", text, StringComparison.Ordinal);
     }
 
     /// <summary>
-    /// Both policies still exist — <c>$mergeMax</c> and <c>$mergeFirstOrTrue</c>: the contract change must not
-    /// drop either merge policy while re-shaping how they receive their input.
+    /// The merge policies are applied inside the class methods via <c>TryGetValue</c>: a key that is not
+    /// present yet is stored as-is, and a key that is present is merged with the known value — the
+    /// first-or-true and max logic lives in the class, not in a scriptblock.
     /// </summary>
     [Fact]
-    public void BothMergePoliciesStillExist()
+    public void TheMergePoliciesAreAppliedInternallyViaTryGetValue()
     {
         var scriptPath = Path.Combine(TestPaths.RepoRoot(), "scripts", "Write-BuildFacts.ps1");
         var text = File.ReadAllText(scriptPath);
 
-        Assert.Contains("$mergeMax", text, StringComparison.Ordinal);
-        Assert.Contains("$mergeFirstOrTrue", text, StringComparison.Ordinal);
+        Assert.Contains("$this.LineHits.TryGetValue", text, StringComparison.Ordinal);
+        Assert.Contains("$this.BranchesCovered.TryGetValue", text, StringComparison.Ordinal);
+        Assert.Contains("$this.BranchesTotal.TryGetValue", text, StringComparison.Ordinal);
+        Assert.Contains("$this.Complexity.TryGetValue", text, StringComparison.Ordinal);
     }
 
     /// <summary>
-    /// The policy invocation now passes a <c>MergeInput</c>: the call site constructs
-    /// <c>[MergeInput]::new( ... )</c>, and no policy declares the automatic variable as a parameter
-    /// (<c>param($input)</c>): the policy reads the input's named members, it does not re-declare them.
+    /// The <c>New-MergeTotals</c> factory is gone: the totals are constructed directly as
+    /// <c>[CoberturaTotals]::new()</c>, matching the class name.
     /// </summary>
     [Fact]
-    public void ThePolicyInvocationPassesAMergeInputAndNoPolicyDeclaresTheInputParameter()
+    public void TheOldFactoryFunctionIsGone()
     {
         var scriptPath = Path.Combine(TestPaths.RepoRoot(), "scripts", "Write-BuildFacts.ps1");
         var text = File.ReadAllText(scriptPath);
 
-        Assert.Contains("[MergeInput]::new(", text, StringComparison.Ordinal);
-        Assert.DoesNotContain("param($input)", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("function New-MergeTotals", text, StringComparison.Ordinal);
+        Assert.Contains("[CoberturaTotals]::new()", text, StringComparison.Ordinal);
     }
 }

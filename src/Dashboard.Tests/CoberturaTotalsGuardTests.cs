@@ -22,36 +22,37 @@ public class CoberturaTotalsGuardTests
     }
 
     /// <summary>
-    /// <c>New-MergeTotals</c> constructs and returns the <c>CoberturaTotals</c> class, not the old hand-built
-    /// <c>[PSCustomObject]</c> hashtable of four dictionaries.
+    /// The totals are constructed directly as <c>[CoberturaTotals]::new()</c>, not via a factory function
+    /// and not as the old hand-built <c>[PSCustomObject]</c> hashtable of four dictionaries.
     /// </summary>
     [Fact]
-    public void NewMergeTotalsConstructsCoberturaTotalsNotAHandBuiltHashtable()
+    public void TotalsAreConstructedDirectlyNotViaAFactorFunction()
     {
         var scriptPath = Path.Combine(TestPaths.RepoRoot(), "scripts", "Write-BuildFacts.ps1");
         var text = File.ReadAllText(scriptPath);
 
-        Assert.Contains("return [CoberturaTotals]::new(", text, StringComparison.Ordinal);
+        Assert.Contains("[CoberturaTotals]::new()", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("function New-MergeTotals", text, StringComparison.Ordinal);
         Assert.DoesNotContain("return [PSCustomObject]@{", text, StringComparison.Ordinal);
     }
 
     /// <summary>
-    /// <c>Merge-CoberturaClass</c> and <c>Merge-CoverageReport</c> take the totals as <c>[CoberturaTotals]</c>, and
-    /// read the named members (<c>$Totals.LineHits</c>, <c>$Totals.BranchesCovered</c>, <c>$Totals.BranchesTotal</c>,
-    /// <c>$Totals.Complexity</c>) rather than primitive key access.
+    /// <c>Merge-CoberturaClass</c>, <c>Merge-CoverageReport</c>, <c>Merge-CoberturaLines</c>, and
+    /// <c>Merge-CoberturaMethods</c> take the totals as <c>[CoberturaTotals]</c>, and the merge call sites use
+    /// the typed <c>$Totals.AddLine</c>, <c>$Totals.AddBranches</c>, and <c>$Totals.AddComplexity</c> methods
+    /// rather than primitive key access or scattered <c>Merge-DictionaryValue</c> calls.
     /// </summary>
     [Fact]
-    public void MergeFunctionsTakeCoberturaTotalsAndReadNamedMembers()
+    public void MergeFunctionsTakeCoberturaTotalsAndUseTypedAddMethods()
     {
         var scriptPath = Path.Combine(TestPaths.RepoRoot(), "scripts", "Write-BuildFacts.ps1");
         var text = File.ReadAllText(scriptPath);
 
         Assert.Contains("param( $class, [CoberturaTotals]$Totals", text, StringComparison.Ordinal);
         Assert.Contains("param( [string]$Path, [CoberturaTotals]$Totals", text, StringComparison.Ordinal);
-        Assert.Contains("-dictionary $Totals.LineHits", text, StringComparison.Ordinal);
-        Assert.Contains("-dictionary $Totals.BranchesCovered", text, StringComparison.Ordinal);
-        Assert.Contains("-dictionary $Totals.BranchesTotal", text, StringComparison.Ordinal);
-        Assert.Contains("-dictionary $Totals.Complexity", text, StringComparison.Ordinal);
+        Assert.Contains("$Totals.AddLine(", text, StringComparison.Ordinal);
+        Assert.Contains("$Totals.AddBranches(", text, StringComparison.Ordinal);
+        Assert.Contains("$Totals.AddComplexity(", text, StringComparison.Ordinal);
     }
 
     /// <summary>

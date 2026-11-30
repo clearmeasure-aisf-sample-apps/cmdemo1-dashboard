@@ -36,8 +36,6 @@ namespace Dashboard.Tests;
 /// </summary>
 public class ProbeTransportSendAsyncTests
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
-    private static readonly Uri Address = new("https://node.example.net/");
 
     /// <summary>
     /// The one fixture shape every send test stands on: the <see cref="StubHandler" /> wired into an
@@ -70,8 +68,8 @@ public class ProbeTransportSendAsyncTests
         {
             _http = new HttpClient(new StubHandler(respond));
             Request = timed
-                ? new ProbeTransport.ProbeRequest(Address, HttpCompletionOption.ResponseContentRead, Timeout)
-                : new ProbeTransport.ProbeRequest(Address, HttpCompletionOption.ResponseContentRead, NoWait: true);
+                ? ProbeTransportMother.Request(HttpCompletionOption.ResponseContentRead)
+                : ProbeTransportMother.NoWait(HttpCompletionOption.ResponseContentRead);
             Time = time;
             Caller = caller?.Token ?? CancellationToken.None;
         }
@@ -102,7 +100,7 @@ public class ProbeTransportSendAsyncTests
         using var fixture = new SendFixture(
             _ => StubHandler.Answer(HttpStatusCode.OK, "ok, the node is here"),
             timed: true,
-            time: new SignallingTimeProvider(),
+            time: ProbeTransportMother.Time(),
             caller: null);
 
         var response = await fixture.Send();
@@ -120,7 +118,7 @@ public class ProbeTransportSendAsyncTests
         using var fixture = new SendFixture(
             _ => StubHandler.Answer(HttpStatusCode.NotFound, "no such file"),
             timed: true,
-            time: new SignallingTimeProvider(),
+            time: ProbeTransportMother.Time(),
             caller: null);
 
         var response = await fixture.Send();
@@ -136,7 +134,7 @@ public class ProbeTransportSendAsyncTests
         using var fixture = new SendFixture(
             _ => StubHandler.Answer(HttpStatusCode.InternalServerError, "boom"),
             timed: true,
-            time: new SignallingTimeProvider(),
+            time: ProbeTransportMother.Time(),
             caller: null);
 
         var response = await fixture.Send();
@@ -151,7 +149,7 @@ public class ProbeTransportSendAsyncTests
     [Fact]
     public async Task ANeverAnsweringHandlerThrowsOperationCanceledWithoutCancellingTheCaller()
     {
-        var time = new SignallingTimeProvider();
+        var time = ProbeTransportMother.Time();
         var caller = new CancellationTokenSource();
         using var fixture = new SendFixture(
             (_, cancellation) => StubHandler.NeverAsync(cancellation),
@@ -160,7 +158,7 @@ public class ProbeTransportSendAsyncTests
             caller: caller);
 
         var task = fixture.Send();
-        await time.AwaitTimerAndAdvance(Timeout);
+        await time.AwaitTimerAndAdvance(ProbeTransportMother.Timeout);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
         Assert.False(caller.IsCancellationRequested);
@@ -176,7 +174,7 @@ public class ProbeTransportSendAsyncTests
         using var fixture = new SendFixture(
             (_, _) => throw new HttpRequestException("the network failed"),
             timed: true,
-            time: new SignallingTimeProvider(),
+            time: ProbeTransportMother.Time(),
             caller: null);
 
         var ex = await Assert.ThrowsAnyAsync<HttpRequestException>(fixture.Send);
@@ -189,7 +187,7 @@ public class ProbeTransportSendAsyncTests
     [Fact]
     public async Task ACallerThatCancelsGetsOperationCanceledAndACancelledCallerToken()
     {
-        var time = new SignallingTimeProvider();
+        var time = ProbeTransportMother.Time();
         var caller = new CancellationTokenSource();
         using var fixture = new SendFixture(
             (_, cancellation) => StubHandler.NeverAsync(cancellation),

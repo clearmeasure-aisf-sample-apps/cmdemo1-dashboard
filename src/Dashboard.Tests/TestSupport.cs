@@ -747,3 +747,45 @@ public static class Tiles
             Process = cpu is null ? null : new ProcessVitals(cpu, null, null, null, null, null, 600),
         };
 }
+
+/// <summary>
+/// The one mother for the <see cref="ProbeTransport" /> test fixtures: the well-known address the probe sends to,
+/// the one wait the timed overloads name, a fresh <see cref="SignallingTimeProvider" />, and the named
+/// <see cref="StubHandler" /> and <see cref="HttpClient" /> wiring. The three ProbeTransport* test classes read
+/// their shared constants from here by name instead of re-declaring them, so a moved default is changed in one
+/// place and not chased into three files.
+/// </summary>
+public static class ProbeTransportMother
+{
+    /// <summary>The address every probe transport test sends to.</summary>
+    public static readonly Uri Address = new("https://node.example.net/");
+
+    /// <summary>The one wait the timed overloads name: five seconds.</summary>
+    public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
+
+    /// <summary>A fresh <see cref="SignallingTimeProvider" /> for the test to advance.</summary>
+    internal static SignallingTimeProvider Time() => new();
+
+    /// <summary>A <see cref="StubHandler" /> with the sync answer the test names.</summary>
+    internal static StubHandler Handler(Func<HttpRequestMessage, HttpResponseMessage> respond) => new(respond);
+
+    /// <summary>A <see cref="StubHandler" /> with the async answer the test names.</summary>
+    internal static StubHandler Handler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> respond) => new(respond);
+
+    /// <summary>An <see cref="HttpClient" /> wired to <paramref name="handler" />.</summary>
+    internal static HttpClient Http(StubHandler handler) => new(handler);
+
+    /// <summary>
+    /// A timed <see cref="ProbeTransport.ProbeRequest" /> on <see cref="Address" /> with the completion option
+    /// named and the wait named (defaulting to <see cref="Timeout" />).
+    /// </summary>
+    internal static ProbeTransport.ProbeRequest Request(HttpCompletionOption completion, TimeSpan? timeout = null) =>
+        new(Address, completion, timeout ?? Timeout);
+
+    /// <summary>
+    /// A no-wait <see cref="ProbeTransport.ProbeRequest" /> on <see cref="Address" /> with the completion option
+    /// named: the caller's token already carries the wait.
+    /// </summary>
+    internal static ProbeTransport.ProbeRequest NoWait(HttpCompletionOption completion) =>
+        new(Address, completion, NoWait: true);
+}

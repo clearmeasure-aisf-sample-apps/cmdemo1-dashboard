@@ -19,8 +19,9 @@ BeforeAll {
     $script:repoRoot   = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 
     # Dot-load the script's reader functions (and the classes and script-scope variables they use) from the file,
-    # without running the main flow: parse it, and execute each class, function, and top-level assignment the
-    # readers depend on.
+    # without running the main flow: parse it, and execute every class, every top-level assignment, and every
+    # function definition it holds, so a class or variable the script gains later is picked up without editing
+    # this loader.
     # The AST node types, looked up as Type objects (a [type] literal of them does not resolve in the Pester runspace).
     # PowerShell 7.6 renamed AssignStatementAst to AssignmentStatementAst and ClassTypeDefinitionAst to TypeDefinitionAst,
     # so each is found by its current name first, then its former one.
@@ -30,11 +31,16 @@ BeforeAll {
     $script:functionType = & $findType @('FunctionDefinitionAst')
     $script:assignType   = & $findType @('AssignmentStatementAst', 'AssignStatementAst')
     $script:variableType = & $findType @('VariableExpressionAst')
+    $script:bodyType     = & $findType @('ScriptBlockAst')
+    $script:namedBlockType = & $findType @('NamedBlockAst')
 
-    $wantedVariables = @('languageByExtension', 'generatedOrVendored', 'nonBlankLine', 'conditionCoverage', 'mergeMax', 'mergeFirstOrTrue')
     $tokens = $null; $parseErrors = $null
     $ast = [System.Management.Automation.Language.Parser]::ParseFile($script:scriptPath, [ref]$tokens, [ref]$parseErrors)
     if ($parseErrors.Count -gt 0) { throw "scripts/Write-BuildFacts.ps1 does not parse: $($parseErrors[0])" }
+
+    # The file body, as a ScriptBlockAst: this parser's ParseFile returns the body ScriptBlockAst directly,
+    # while an older parser wraps it in a FileAst whose Body is the ScriptBlockAst.
+    if ($script:bodyType.IsInstanceOfType($ast)) { $script:body = $ast } else { $script:body = $ast.Body }
 
     # The matched nodes go into a throwaway .ps1 that is dot-sourced: a class defined through Invoke-Expression
     # would vanish with its scope, and dot-sourcing keeps the classes and functions in this session, with the
@@ -45,8 +51,13 @@ BeforeAll {
             param($s)
             if ($classType.IsInstanceOfType($s)) { return $true }
             if ($functionType.IsInstanceOfType($s)) { return $s.Extent.Text -match '^\s*function\b' }
-            if ($assignType.IsInstanceOfType($s) -and $variableType.IsInstanceOfType($s.Left)) {
-                return $wantedVariables -contains $s.Left.VariablePath.UserPath
+            # A top-level assignment: a variable assignment that is a direct statement of the file body - whose
+            # parent is the body itself or the body's unnamed block, never a block nested in a function, class
+            # member, or statement. An assignment to $null (as in `$null = & $coberturaOnce`) invokes a command;
+            # it is a statement, not state, and is left out.
+            if ($assignType.IsInstanceOfType($s) -and $variableType.IsInstanceOfType($s.Left) -and $s.Left.VariablePath.UserPath -ne 'null') {
+                if ($script:bodyType.IsInstanceOfType($s.Parent)) { return $s.Parent -eq $script:body }
+                return $script:namedBlockType.IsInstanceOfType($s.Parent) -and $script:bodyType.IsInstanceOfType($s.Parent.Parent) -and $s.Parent.Parent -eq $script:body
             }
             return $false
         }, $true)
@@ -60,6 +71,30 @@ BeforeAll {
 
     # The script resolves its paths through the provider; the expected SKIP lines use the same form.
     $script:resolve = { param([string]$Path) $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path) }
+
+    # The fixture trx for the TestRun shape tests: one passed test, the run finishing at the Times/@finish instant,
+    # the tests having run from My.Tests.dll. Set here (not in a Describe body) so the It blocks see it.
+    $script:trxFixture = @'
+<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="1" name="run" runUser="u" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2024-01-01T00:00:00.000Z" start="2024-01-01T00:00:01.000Z" finish="2024-01-01T00:00:02.000Z"/>
+  <Results>
+    <UnitTestResult executionId="1" testId="1" testName="t" computerName="c" duration="00:00:01" startTime="2024-01-01T00:00:01.000Z" endTime="2024-01-01T00:00:02.000Z" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="1" relativeResultsDirectory="1">
+      <Output><StdOut>t</StdOut></Output>
+    </UnitTestResult>
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="t" storage="C:\Tests\My.Tests.dll" id="1">
+      <Execution id="1"/>
+      <TestMethod codeBase="file:///C:/Tests/My.Tests.dll" adapterTypeId="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b"/>
+      <CodeBase>C:\Tests\My.Tests.dll</CodeBase>
+    </UnitTest>
+  </TestDefinitions>
+  <ResultSummary outcome="Passed">
+    <Counters total="1" executed="1" passed="1" failed="0" error="0" timeout="0" aborted="0" inconclusive="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0"/>
+  </ResultSummary>
+</TestRun>
+'@
 
     # The script's Information stream lines, byte for byte.
     function Invoke-BuildFactsLog {
@@ -87,6 +122,36 @@ Describe 'Write-BuildFacts.ps1 reader functions' {
         $empty = Join-Path $script:work.FullName 'TestResults-empty'
         New-Item -ItemType Directory -Path $empty | Out-Null
         Get-TestFact -Directory $empty | Should -Be $null
+    }
+
+    It 'Read-TestResultFile: a trx with ResultSummary Counters yields a TestRunFacts with Assembly, Finished and Passed' {
+        $dir = Join-Path $script:work.FullName 'testrun-readers'
+        New-Item -ItemType Directory -Path $dir | Out-Null
+        $trxPath = Join-Path $dir 'run.trx'
+        Set-Content -LiteralPath $trxPath -Value $script:trxFixture
+
+        $result = Read-TestResultFile -File (Get-Item -LiteralPath $trxPath)
+
+        $result | Should -BeOfType [TestRunFacts]
+        $result.Assembly | Should -Be 'My.Tests.dll'
+        $result.Finished | Should -BeOfType [datetimeoffset]
+        $result.Finished | Should -Be ([datetimeoffset]::Parse('2024-01-01T00:00:02.000Z', [System.Globalization.CultureInfo]::InvariantCulture))
+        $result.Passed | Should -Be 1
+    }
+
+    It 'Read-TestResultFile: a trx with no Counters node yields $null' {
+        $dir = Join-Path $script:work.FullName 'testrun-no-counters'
+        New-Item -ItemType Directory -Path $dir | Out-Null
+        $trxPath = Join-Path $dir 'run-no-counters.trx'
+        Set-Content -LiteralPath $trxPath -Value @'
+<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="1" name="run" runUser="u" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2024-01-01T00:00:00.000Z" start="2024-01-01T00:00:01.000Z" finish="2024-01-01T00:00:02.000Z"/>
+  <ResultSummary outcome="Passed"/>
+</TestRun>
+'@
+
+        Read-TestResultFile -File (Get-Item -LiteralPath $trxPath) | Should -Be $null
     }
 
     It 'Read-CoberturaFile: an absent directory yields $null' {
@@ -204,6 +269,42 @@ Describe 'Write-BuildFacts.ps1 Cobertura result shape' {
         $complexityFact.average | Should -Be 5.0
         $complexityFact.max | Should -Be 7
         $complexityFact.methods | Should -Be 2
+    }
+}
+
+Describe 'Write-BuildFacts.ps1 TestRun result shape' {
+    It 'Read-TestResultFile returns a [TestRunFacts] whose type has exactly the typed members Assembly ([string]), Finished ([datetimeoffset]) and Passed ([int])' {
+        $dir = Join-Path $script:work.FullName 'testrun-shape'
+        New-Item -ItemType Directory -Path $dir | Out-Null
+        Set-Content -LiteralPath (Join-Path $dir 'run.trx') -Value $script:trxFixture
+
+        $result = Read-TestResultFile -File (Get-ChildItem -LiteralPath $dir -Filter '*.trx' | Select-Object -First 1)
+
+        # The result is a [TestRunFacts].
+        $result | Should -BeOfType [TestRunFacts]
+
+        # Its type has exactly the typed members Assembly, Finished, Passed.
+        $members = [TestRunFacts].GetProperties() | ForEach-Object { $_.Name }
+        $members | Should -Be @('Assembly', 'Finished', 'Passed')
+        # Pester 6's Should -Be does not compare System.Type objects, so the CLR type is asserted by its FullName.
+        [TestRunFacts].GetProperty('Assembly').PropertyType.FullName | Should -Be 'System.String'
+        [TestRunFacts].GetProperty('Finished').PropertyType.FullName | Should -Be 'System.DateTimeOffset'
+        [TestRunFacts].GetProperty('Passed').PropertyType.FullName | Should -Be 'System.Int32'
+
+        # The members hold the run's values.
+        $result.Assembly | Should -Be 'My.Tests.dll'
+        $result.Finished | Should -Be ([datetimeoffset]::Parse('2024-01-01T00:00:02.000Z', [System.Globalization.CultureInfo]::InvariantCulture))
+        $result.Passed | Should -Be 1
+    }
+
+    It 'Get-TestFact derives its unit total from TestRunFacts' {
+        $dir = Join-Path $script:work.FullName 'testrun-fact'
+        New-Item -ItemType Directory -Path $dir | Out-Null
+        Set-Content -LiteralPath (Join-Path $dir 'run.trx') -Value $script:trxFixture
+
+        $fact = Get-TestFact -Directory $dir
+
+        $fact.unit | Should -Be 1
     }
 }
 

@@ -175,6 +175,20 @@ class CoberturaFacts {
     }
 }
 
+# The value object one parsed trx file holds: the assembly the tests ran from, the time the run finished, and the
+# tests that passed - the named, typed replacement for the hashtable Read-TestResultFile used to return.
+class TestRunFacts {
+    [string]$Assembly
+    [datetimeoffset]$Finished
+    [int]$Passed
+
+    TestRunFacts([string]$assembly, [datetimeoffset]$finished, [int]$passed) {
+        $this.Assembly = $assembly
+        $this.Finished = $finished
+        $this.Passed = $passed
+    }
+}
+
 # The value object the merge policies take: it makes the -known/-incoming contract of a merge policy explicit
 # and enforced (named members) rather than assumed from an implicit scriptblock parameter contract.
 class MergeInput {
@@ -323,7 +337,7 @@ function Read-TestResultFile {
         $finished = [datetimeoffset]::Parse($times.GetAttribute('finish'), [System.Globalization.CultureInfo]::InvariantCulture)
     }
 
-    return @{ assembly = $assembly; finished = $finished; passed = Get-Integer -Text $counters.GetAttribute('passed') }
+    return [TestRunFacts]::new($assembly, $finished, (Get-Integer -Text $counters.GetAttribute('passed')))
 }
 
 function Get-TestFact {
@@ -335,8 +349,8 @@ function Get-TestFact {
     foreach ($file in Get-ChildItem -LiteralPath $Directory -Recurse -File -Filter '*.trx' | Sort-Object -Property FullName) {
         $result = Read-TestResultFile -File $file
         if ($null -eq $result) { continue }
-        if (-not $latest.ContainsKey($result.assembly) -or $result.finished -gt $latest[$result.assembly].finished) {
-            $latest[$result.assembly] = $result
+        if (-not $latest.ContainsKey($result.Assembly) -or $result.Finished -gt $latest[$result.Assembly].Finished) {
+            $latest[$result.Assembly] = $result
         }
     }
 
@@ -345,7 +359,7 @@ function Get-TestFact {
     # The dashboard's tests are unit tests, all of them: no browser, no network, no database. The kinds an app
     # also has (integration, acceptance) are left out, not zero: the card then says "<n> unit" and claims no more.
     return [ordered]@{
-        unit = [int]($latest.Values | ForEach-Object { $_.passed } | Measure-Object -Sum).Sum
+        unit = [int]($latest.Values | ForEach-Object { $_.Passed } | Measure-Object -Sum).Sum
     }
 }
 

@@ -97,8 +97,11 @@ public static class ClusterText
     /// one <see cref="HourlyCheckText.PartSeparator" /> holds; the name is kept so a cluster line reads as a cluster line.</summary>
     private const string PartSeparator = HourlyCheckText.PartSeparator;
 
-    /// <summary>The separator between the words of a list: <c>Running, Succeeded</c>.</summary>
-    private const string ListSeparator = ", ";
+    /// <summary>
+    /// The separator between the words of a list: <c>Running, Succeeded</c>. The value is the one
+    /// <see cref="CardParts.PartSeparator" /> holds; the name is kept so a cluster line reads as a list.
+    /// </summary>
+    private const string ListSeparator = CardParts.PartSeparator;
 
     /// <summary>The word a used amount is said against its whole: <c>258 of 512 MiB</c>.</summary>
     private const string OfWord = " of ";

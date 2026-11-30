@@ -191,13 +191,8 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     /// <see cref="CancellationToken.ThrowIfCancellationRequested" /> after the version await. Nothing is sent when
     /// the target has no version path (<see cref="ProbeTarget.VersionAddress" /> is null).
     /// </summary>
-    private async Task<string?> StartVersionRead(ProbeTarget target, CancellationToken linkedToken)
-    {
-        if (target.VersionAddress is null)
-            return null;
-
-        return (await ReadOnLinkedToken(target.VersionAddress, NodeReads.VersionRead, linkedToken));
-    }
+    private Task<string?> StartVersionRead(ProbeTarget target, CancellationToken linkedToken) =>
+        ReadOnLinkedToken(target.VersionAddress, NodeReads.VersionRead, linkedToken);
 
     /// <summary>A one-shot deferred task: the factory runs at most once, and the produced task is readable after <see cref="Start" />.</summary>
     private sealed class DeferredTask<T>
@@ -334,15 +329,10 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     /// (<see cref="OptionalRead{T}.Reads"/>) accepts its status: 2xx for the status-gated courtesy reads, any status
     /// for the health detail.
     /// </summary>
-    private async Task<T?> ReadAsync<T>(Uri? address, OptionalRead<T> spec, CancellationToken cancellationToken)
-    {
-        if (address is null)
-            return default;
-
-        var outcome = await SendAsync(new ProbeTransport.ProbeRequest(address, Completion: HttpCompletionOption.ResponseContentRead), caller: cancellationToken);
-
-        return ParseRead(outcome, spec);
-    }
+    private Task<T?> ReadAsync<T>(Uri? address, OptionalRead<T> spec, CancellationToken cancellationToken) =>
+        ReadCore(
+            address is null ? null : SendAsync(new ProbeTransport.ProbeRequest(address, Completion: HttpCompletionOption.ResponseContentRead), caller: cancellationToken),
+            spec);
 
     /// <summary>
     /// The read of an optional JSON answer on the probe's pre-linked token: sends the no-wait
@@ -351,14 +341,22 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     /// wait — the one-timeout-at-most invariant) and parses the answer with the same classify-then-parse tail as
     /// <see cref="ReadAsync{T}" />: null whenever it cannot be read.
     /// </summary>
-    private async Task<T?> ReadOnLinkedToken<T>(Uri? address, OptionalRead<T> spec, CancellationToken linkedToken)
+    private Task<T?> ReadOnLinkedToken<T>(Uri? address, OptionalRead<T> spec, CancellationToken linkedToken) =>
+        ReadCore(
+            address is null ? null : ProbeTransport.GetAsync(http, new ProbeTransport.ProbeRequest(address, Completion: HttpCompletionOption.ResponseContentRead, NoWait: true), null, linkedToken),
+            spec);
+
+    /// <summary>
+    /// The shared core of the optional reads: the null guard (a null <paramref name="sent" /> task means no address
+    /// was supplied, so nothing is sent and the read is no answer), the await of the supplied send, and the
+    /// classify-then-parse tail (<see cref="ParseRead{T}" />) — null whenever it cannot be read.
+    /// </summary>
+    private async Task<T?> ReadCore<T>(Task<ProbeTransport.Outcome>? sent, OptionalRead<T> spec)
     {
-        if (address is null)
+        if (sent is null)
             return default;
 
-        var outcome = await ProbeTransport.GetAsync(http,
-            new ProbeTransport.ProbeRequest(address, Completion: HttpCompletionOption.ResponseContentRead, NoWait: true),
-            null, linkedToken);
+        var outcome = await sent;
 
         return ParseRead(outcome, spec);
     }

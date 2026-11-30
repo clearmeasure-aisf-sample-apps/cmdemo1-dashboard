@@ -241,6 +241,22 @@ public class KustomizationPinMonitorTests
     }
 
     [Fact]
+    public async Task ChangedIsRaisedForEveryPinThatFailsToo()
+    {
+        var monitor = Monitor(new StubHandler(request => IsPin(request)
+            ? StubHandler.Answer(HttpStatusCode.BadGateway)
+            : Answer(request)));
+        var changes = 0;
+        monitor.Changed += () => Interlocked.Increment(ref changes);
+
+        await monitor.CheckAllAsync(ProbeKind.Health, CancellationToken.None);
+
+        // A failed kustomization or versions.json still raises the changed once, and adds no pinned event.
+        Assert.Equal(10, changes);
+        Assert.DoesNotContain(monitor.Events.Newest, change => change.Kind == EventKind.Pinned);
+    }
+
+    [Fact]
     public void ThePinHistoryIsTheDeployablesOwnOrElseThatOfVersionsJson()
     {
         var monitor = Monitor(new StubHandler(request => Answer(request)));

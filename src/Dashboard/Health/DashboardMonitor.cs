@@ -288,17 +288,12 @@ public sealed class DashboardMonitor
             return;
         }
 
-        Action<DashboardEvent?> onPinned = evt => { if (evt is not null) Events.Add(evt); };
-        IPinMemory memory = deployable;
-        await ReadPinReadingAsync(
-            memory,
-            token => _versions.ReadKustomizationAsync(address, deployable.Info.Name, token),
+        await ReadPinForAsync(
+            deployable,
             environment,
             deployable,
-            onPinned,
+            token => _versions.ReadKustomizationAsync(address, deployable.Info.Name, token),
             cancellationToken);
-
-        RaiseChanged();
     }
 
     /// <summary>
@@ -314,15 +309,22 @@ public sealed class DashboardMonitor
             return;
         }
 
+        await ReadPinForAsync(environment, environment, null, token => _versions.ReadAsync(address, token), cancellationToken);
+    }
+
+    /// <summary>
+    /// Reads one pin through <paramref name="ask" />, adds every <see cref="EventDetector.Pinned" /> result to
+    /// <see cref="Events" />, and raises the changed once: the shared body of both pin holders' reads.
+    /// </summary>
+    private async Task ReadPinForAsync(
+        IPinMemory pinMemory,
+        EnvironmentStatus environment,
+        DeployableStatus? deployable,
+        Func<CancellationToken, Task<PinnedVersions>> ask,
+        CancellationToken cancellationToken)
+    {
         Action<DashboardEvent?> onPinned = evt => { if (evt is not null) Events.Add(evt); };
-        IPinMemory memory = environment;
-        await ReadPinReadingAsync(
-            memory,
-            token => _versions.ReadAsync(address, token),
-            environment,
-            null,
-            onPinned,
-            cancellationToken);
+        await ReadPinReadingAsync(pinMemory, ask, environment, deployable, onPinned, cancellationToken);
 
         RaiseChanged();
     }

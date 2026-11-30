@@ -1145,7 +1145,7 @@ src/Dashboard                the Blazor WebAssembly app
                              topology.json and runtime/
 src/Dashboard.Tests          xUnit tests of the health logic; Samples/ holds a cluster.json and an aks.json
 scripts/Write-BuildFacts.ps1 the Build's step that writes build-facts.json, the dashboard's own build facts
-.github/workflows            build.yml, release.yml, secret-scan.yml
+.github/workflows            build.yml, secret-scan.yml
 ```
 
 The health logic is in `src/Dashboard/Health` and has no dependency on the browser: reading the topology
@@ -1182,12 +1182,10 @@ The site is static and expects to be served from the root of its host (`<base hr
   `TestResults/`), publishes the site, writes `version.json` and `build-facts.json` next to `index.html` and uploads
   the content of the published `wwwroot` folder as the artifact `dashboard-site`. The job `Build result` is the check
   the default-branch ruleset requires.
-- **Release** (`.github/workflows/release.yml`): after a green Build of `master`. It zips the content of
-  `dashboard-site` (`index.html` at the root of the zip) as `<SYSTEM_SLUG>-<DEPLOYABLE_NAME>.<version>.zip`, pushes
-  it to the Octopus built-in feed and creates the release `<version>` of the Octopus project
-  `<SYSTEM_SLUG>-<DEPLOYABLE_NAME>`. It signs in to Octopus with GitHub OIDC (environment `release`) and reads the
-  repository variables `SYSTEM_SLUG`, `DEPLOYABLE_NAME`, `OCTOPUS_URL`, `OCTOPUS_SPACE_NAME` and
-  `OCTOPUS_SERVICE_ACCOUNT_ID`.
+- **Release** (job `release` of `build.yml`, the pipeline standard's `std-release`): after a green Build of `master`
+  it zips `dashboard-site` (`index.html` at the root of the zip), pushes it to the Octopus built-in feed and creates
+  the release `<version>` of the Octopus project `<SYSTEM_SLUG>-<DEPLOYABLE_NAME>`, signed in with GitHub OIDC
+  (environment `release`). The former `release.yml` is gone (rollout step 15).
 - **secret-scan** (`.github/workflows/secret-scan.yml`): gitleaks over the history of the commit every pull request and push checks out.
 
 For a system that serves the dashboard from its cluster (runtime aks-argocd), the release is an image instead:

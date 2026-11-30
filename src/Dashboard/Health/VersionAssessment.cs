@@ -19,7 +19,12 @@ public sealed record VersionAssessment(
     private const string DiffersWord = "Differs";
     private const string NotComparedWord = "Not compared";
     private const string NoPinnedVersion = "No pinned version";
-    private const string NodeSeparator = ", ";
+    /// <summary>
+    /// The separator between the node clauses of <see cref="Nodes"/>: the one <see cref="CardParts.PartSeparator" />
+    /// holds, so the node list never drifts from the card lines beside it. The name is kept so the join reads as the
+    /// separator of nodes, not of card parts.
+    /// </summary>
+    private const string NodeSeparator = CardParts.PartSeparator;
     private const string WordLead = ": ";
 
     /// <summary>

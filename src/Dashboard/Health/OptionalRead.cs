@@ -10,7 +10,7 @@ internal static class OptionalRead
 {
     /// <summary>The status-gated rule: only a 2xx answer is read; any other status means there is nothing to read.</summary>
     public static OptionalRead<T> StatusGated<T>(Func<string?, DateTimeOffset, T?> parse) =>
-        new(status => status is >= 200 and < 300, parse);
+        new(ContainerAppProbe.IsSuccess, parse);
 
     /// <summary>The status-agnostic rule: every answer the browser read is parsed, whatever its status.</summary>
     public static OptionalRead<T> AnyStatus<T>(Func<string?, DateTimeOffset, T?> parse) =>

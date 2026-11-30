@@ -178,7 +178,7 @@ public sealed class PinnedVersionsReader(HttpClient http, TimeProvider time)
             return PinnedVersions.Missing;
         }
 
-        return answer.Status is >= 200 and < 300
+        return answer.Status is { } status && ContainerAppProbe.IsSuccess(status)
             ? parse(answer.Body!)
             : PinnedVersions.Unavailable($"the server answered HTTP {answer.Status}");
     }

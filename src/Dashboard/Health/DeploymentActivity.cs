@@ -353,7 +353,7 @@ public static class DeploymentActivity
         var last = report.Recent.FirstOrDefault(recent => string.Equals(recent.Environment, environment, StringComparison.OrdinalIgnoreCase));
         if (last is not null && !marks.Any(mark => !mark.InFlight && string.Equals(mark.Project, last.Project, StringComparison.OrdinalIgnoreCase) && mark.Release == last.Release))
         {
-            lines.Add(Last(last, now, zone, $"last: {Sentence(last, now)}{By(last.StartedBy, StartedByLead)}"));
+            lines.Add(Last(last, now, zone, $"{LastLead}{Sentence(last, now)}{By(last.StartedBy, StartedByLead)}"));
         }
 
         return lines;
@@ -377,13 +377,13 @@ public static class DeploymentActivity
                 return OfWait(deployment, now, age, title);
 
             case DeploymentState.Executing:
-                return new ActivityLine(ActivityKind.Deploying, $"deploying {deployment.Release}{After(age)}{By(deployment.StartedBy, ByLead)}", title, deployment.Url);
+                return new ActivityLine(ActivityKind.Deploying, $"{DeployingLead}{deployment.Release}{After(age)}{By(deployment.StartedBy, ByLead)}", title, deployment.Url);
 
             case DeploymentState.Queued:
-                return new ActivityLine(ActivityKind.Queued, $"{deployment.Release} queued{After(age)}", title, deployment.Url);
+                return new ActivityLine(ActivityKind.Queued, $"{deployment.Release}{QueuedTail}{After(age)}", title, deployment.Url);
 
             default:
-                return new ActivityLine(ActivityKind.Queued, $"{deployment.Release}: {deployment.StateText}", title, deployment.Url);
+                return new ActivityLine(ActivityKind.Queued, $"{deployment.Release}{StateTextLead}{deployment.StateText}", title, deployment.Url);
         }
     }
 
@@ -428,6 +428,21 @@ public static class DeploymentActivity
     /// <summary>The lead to who started a deployment, on a mark's brief words (<c> by ai-ops</c>).</summary>
     private const string BriefByLead = " by ";
 
+    /// <summary>The lead of the last ended deployment's line, under an environment's name (<c>last: demo-ui 2.4.43 reached uat 5 h ago</c>).</summary>
+    private const string LastLead = "last: ";
+
+    /// <summary>The lead of the line of a deployment that is executing (<c>deploying 2.4.44</c>).</summary>
+    private const string DeployingLead = "deploying ";
+
+    /// <summary>The tail of the line of a deployment that is queued (<c>2.4.44 queued</c>).</summary>
+    private const string QueuedTail = " queued";
+
+    /// <summary>The lead before the state word of a deployment in an unknown state (<c>2.4.44: paused</c>).</summary>
+    private const string StateTextLead = ": ";
+
+    /// <summary>The lead before the age of a line (<c>, 3 min</c>).</summary>
+    private const string AgeLead = ", ";
+
     /// <summary>
     /// Who started a deployment, after the <paramref name="words"/> that lead to the name
     /// (<see cref="StartedByLead"/>, <see cref="ByLead"/>, <see cref="BriefByLead"/>; <c>, started by ai-ops</c>);
@@ -436,7 +451,7 @@ public static class DeploymentActivity
     private static string By(string? startedBy, string words) => startedBy is { } who ? $"{words}{who}" : string.Empty;
 
     /// <summary>An age after the words of a line (<c>, 3 min</c>); nothing when there is no age to say.</summary>
-    private static string After(string? age) => age is null ? string.Empty : $", {age}";
+    private static string After(string? age) => age is null ? string.Empty : $"{AgeLead}{age}";
 
     /// <summary>The words of a mark that ended, for the last deployment: <c>cmdemo2-ui 2.4.43 reached uat 5 h ago</c>.</summary>
     private static string Sentence(RecentDeployment last, DateTimeOffset now)

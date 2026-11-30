@@ -98,7 +98,7 @@ internal static class RuntimeEdgeMarks
             ? Counted(CallsWord, telemetry is null
                 ? null
                 : string.Create(CultureInfo.InvariantCulture, $"{telemetry.Http} outgoing HTTP calls, all of them (it has this one dependency)"))
-            : PerMinute(CallsWord, "the web app counts its outgoing HTTP calls as one number, and it has more than one dependency.");
+            : PerMinute(CallsWord, NotCountedApartClause);
         return new RuntimeEdgeMark(
             Id: edge.Id,
             State: state.Word(),
@@ -191,14 +191,14 @@ internal static class RuntimeEdgeMarks
         {
             var counted = origins.Select(origin => origin?.Telemetry).OfType<TelemetrySnapshot>().ToList();
             return counted.Count == 0
-                ? (RuntimePayloadBuilder.NoNumber, PerMinute(CallsWord, "no origin reports them."), null)
-                : (Number(counted.Sum(telemetry => telemetry.FromFrontDoor)), PerMinute(CallsWord, "the sum of what its origins counted from Front Door."), Trends.Sum(origins.OfType<TargetStatus>()));
+                ? (RuntimePayloadBuilder.NoNumber, PerMinute(CallsWord, NoOriginReportsClause), null)
+                : (Number(counted.Sum(telemetry => telemetry.FromFrontDoor)), PerMinute(CallsWord, OriginsSumClause), Trends.Sum(origins.OfType<TargetStatus>()));
         }
 
         var direct = index.Entry(edge.To)?.Target;
         return direct?.Telemetry is not { } own
             ? (RuntimePayloadBuilder.NoNumber, ReportsNone(CallsWord), null)
-            : (Number(own.Direct), PerMinute(CallsWord, "counted by the web app."), Trends.Direct(direct));
+            : (Number(own.Direct), PerMinute(CallsWord, CountedByAppClause), Trends.Direct(direct));
     }
 
     /// <summary>A count as the number line says it: <see cref="RuntimePayloadBuilder.NoNumber"/> where there is none.</summary>
@@ -218,11 +218,26 @@ internal static class RuntimeEdgeMarks
     private const string OutgoingCalls = "outgoing HTTP calls";
     private const string NotCountedApart = "not counted apart";
 
+    // The per-minute clauses that follow the unit word in every "per minute" sentence (#3052): one home for each,
+    // so the edges cannot drift apart, beside the counting words above.
+    /// <summary>The clause after the unit word where a web app has more than one dependency and its outgoing calls are not counted apart.</summary>
+    private const string NotCountedApartClause = "the web app counts its outgoing HTTP calls as one number, and it has more than one dependency.";
+    /// <summary>The clause after the unit word where no origin of a Front Door endpoint has reported its count.</summary>
+    private const string NoOriginReportsClause = "no origin reports them.";
+    /// <summary>The clause after the unit word where the number is the combined count of a Front Door endpoint's origins.</summary>
+    private const string OriginsSumClause = "the sum of what its origins counted from Front Door.";
+    /// <summary>The clause after the unit word where the web app's own direct calls are the number.</summary>
+    private const string CountedByAppClause = "counted by the web app.";
+    /// <summary>The clause after the unit word where the web app has no telemetry at all.</summary>
+    private const string ReportsNoneClause = "the web app reports none.";
+    /// <summary>The clause after the unit word on a container app's arrow to the database, whose SQL count the page does not ask for.</summary>
+    private const string SqlNotCountedClause = "this page does not count a container app's SQL commands.";
+
     /// <summary>A sentence about the unit's rate: the unit word, "per minute", then the words.</summary>
     private static string PerMinute(string unit, string words) => $"{unit} per minute: {words}";
 
     /// <summary>The unit's sentence where the web app reports no number.</summary>
-    private static string ReportsNone(string unit) => PerMinute(unit, "the web app reports none.");
+    private static string ReportsNone(string unit) => PerMinute(unit, ReportsNoneClause);
 
     /// <summary>
     /// The tooltip sentence of a counted edge: the unit's "none" sentence where the web app reports no number, else
@@ -244,7 +259,7 @@ internal static class RuntimeEdgeMarks
             Number: RuntimePayloadBuilder.NoNumber,
             Unit: RuntimePayloadBuilder.CallsUnit,
             Text: null,
-            Title: $"{edge.From} to the database. {state.Sentence()} {PerMinute(QueriesWord, "this page does not count a container app's SQL commands.")}");
+            Title: $"{edge.From} to the database. {state.Sentence()} {PerMinute(QueriesWord, SqlNotCountedClause)}");
     }
 
     /// <summary>The state of a container app's SQL arrow, one arm per state so a new state fails the build.</summary>

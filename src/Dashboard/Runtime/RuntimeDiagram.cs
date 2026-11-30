@@ -8,9 +8,6 @@ public sealed record RuntimeDiagram(string Environment, RuntimeManifest? Manifes
     /// <summary>The lead of the sentence under the picture: "The diagram lacks ".</summary>
     private const string LacksLead = "The diagram lacks ";
 
-    /// <summary>The separator between two missing box names in <see cref="Lacks"/> - a plain ", ", never an <c>and</c>.</summary>
-    private const string ListSeparator = ", ";
-
     /// <summary>The tail that says the manifest and the SVG of the deployment do not match.</summary>
     private const string MismatchTail = ": the manifest and the SVG of this deployment do not match.";
 
@@ -18,5 +15,5 @@ public sealed record RuntimeDiagram(string Environment, RuntimeManifest? Manifes
     public static string? Lacks(IReadOnlyList<string> missing) =>
         missing.Count == 0
             ? null
-            : $"{LacksLead}{string.Join(ListSeparator, missing)}{MismatchTail}";
+            : $"{LacksLead}{RuntimeTileShared.Names(missing)}{MismatchTail}";
 }

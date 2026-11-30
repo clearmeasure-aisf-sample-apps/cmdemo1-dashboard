@@ -112,8 +112,8 @@ public sealed record HealthDetail(IReadOnlyList<HealthCheckEntry> Entries, DateT
 /// <summary>The entries of a detailed health check in the words of the tiles.</summary>
 public static class HealthDetailText
 {
-    /// <summary>The milliseconds in one second: the boundary and the divisor are the same fact.</summary>
-    private const double MillisecondsPerSecond = 1000;
+    /// <summary>The milliseconds in one second (the BCL's <see cref="TimeSpan.MillisecondsPerSecond"/>): the boundary and the divisor are the same fact.</summary>
+    private const double MillisecondsPerSecond = TimeSpan.MillisecondsPerSecond;
 
     /// <summary>
     /// The smallest duration shown in digits: below this <see cref="TimeText.Tenth" /> rounds to 0.1, so these
@@ -152,8 +152,8 @@ public static class HealthDetailText
     /// <summary>The lead words of <see cref="Failed" />'s sentence, before the list of the entries that failed.</summary>
     private const string NotHealthyLead = "Not healthy: ";
 
-    /// <summary>The separator between the entries in <see cref="Failed" />'s list.</summary>
-    private const string ListSeparator = ", ";
+    /// <summary>The separator between the entries in <see cref="Failed" />'s list: the one <see cref="CardParts.PartSeparator" /> holds.</summary>
+    private const string ListSeparator = CardParts.PartSeparator;
 
     /// <summary>
     /// The noun of the checks a detailed health check counts, asked of <see cref="Plural" /> by

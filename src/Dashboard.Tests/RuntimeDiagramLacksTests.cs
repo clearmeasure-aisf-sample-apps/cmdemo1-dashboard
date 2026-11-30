@@ -71,4 +71,24 @@ public class RuntimeDiagramLacksTests
         // The last name is joined with ", " like every other, not with an and.
         Assert.Contains("cache, queue:", four, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// The separator <see cref="RuntimeDiagram.Lacks"/> uses for two or more names is exactly the one
+    /// <see cref="RuntimeTileShared.Names"/> owns: joining the same names through both paths gives the same
+    /// phrase, so the two cannot drift apart.
+    /// </summary>
+    [Fact]
+    public void LacksJoinsMissingNamesExactlyAsRuntimeTileSharedNamesDoes()
+    {
+        var two = new[] { "api", "db" };
+        var three = new[] { "api", "db", "cache" };
+        var four = new[] { "api", "db", "cache", "queue" };
+
+        Assert.Equal(RuntimeTileShared.Names(two),
+            RuntimeDiagram.Lacks(two)!["The diagram lacks ".Length..^": the manifest and the SVG of this deployment do not match.".Length]);
+        Assert.Equal(RuntimeTileShared.Names(three),
+            RuntimeDiagram.Lacks(three)!["The diagram lacks ".Length..^": the manifest and the SVG of this deployment do not match.".Length]);
+        Assert.Equal(RuntimeTileShared.Names(four),
+            RuntimeDiagram.Lacks(four)!["The diagram lacks ".Length..^": the manifest and the SVG of this deployment do not match.".Length]);
+    }
 }

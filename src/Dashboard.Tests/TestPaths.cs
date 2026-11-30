@@ -30,11 +30,17 @@ internal static class TestPaths
         var root = src ?? Path.Combine(RepoRoot(), "src", "Dashboard");
         return Directory.EnumerateFiles(root, "*.*", SearchOption.AllDirectories)
             .Where(file => extensions.Contains(Path.GetExtension(file).TrimStart('.'), StringComparer.Ordinal))
-            .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
-                && !file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            .Where(file => !IsBuildArtifact(file))
             .Where(file => File.ReadLines(file).Any(line => !line.TrimStart().StartsWith("///", StringComparison.Ordinal)
                 && line.Contains(needle, StringComparison.Ordinal)))
             .Select(file => Path.GetFileName(file)!)
             .ToList();
+    }
+
+    /// <summary>True when <paramref name="file" /> sits under an <c>obj/</c> or a <c>bin/</c> directory.</summary>
+    private static bool IsBuildArtifact(string file)
+    {
+        return file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+            || file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal);
     }
 }

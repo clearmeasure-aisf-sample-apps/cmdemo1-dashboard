@@ -134,6 +134,18 @@ class CoberturaFacts {
     }
 }
 
+# The value object the merge policies take: it makes the -known/-incoming contract of a merge policy explicit
+# and enforced (named members) rather than assumed from an implicit scriptblock parameter contract.
+class MergeInput {
+    [object]$Known
+    [object]$Incoming
+
+    MergeInput([object]$known, [object]$incoming) {
+        $this.Known = $known
+        $this.Incoming = $incoming
+    }
+}
+
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
@@ -296,21 +308,34 @@ function Get-TestFact {
     }
 }
 
+<#
+.SYNOPSIS
+  Folds a value into a dictionary, keyed, through a merge policy.
+
+.DESCRIPTION
+  Contract of the merge policy: the policy scriptblock is invoked as
+
+      & $policy ([MergeInput]::new(<stored>, <value>))
+
+  and it returns the value to store for the key. The policy reads the pair's named Known and Incoming members. A key that is not present yet is stored as-is, without
+  calling the policy: the first value of a key is taken in whole, and only a value that meets an already
+  stored one is decided by the policy from the known and the incoming value.
+#>
 function Merge-DictionaryValue {
     param($dictionary, $key, $value, [scriptblock]$policy)
 
     # One TryGetValue and one assignment: when the key is not there yet the incoming value is stored as is,
     # whatever the policy; when it is, the policy decides what to store from the known and the incoming value.
     $known = $null
-    if ($dictionary.TryGetValue($key, [ref]$known)) { $value = & $policy -known $known -incoming $value }
+    if ($dictionary.TryGetValue($key, [ref]$known)) { $value = & $policy ([MergeInput]::new($known, $value)) }
     $dictionary[$key] = $value
 }
 
 # The merge policies, each for one kind of value: max keeps the larger of the known and the incoming value, a
 # line's branch counts being the per-key maximum; first-or-true marks the key true when any value was true, a
-# line counting once, covered when any report hit it.
-$mergeMax = { param($known, $incoming) if ($incoming -gt $known) { $incoming } else { $known } }
-$mergeFirstOrTrue = { param($known, $incoming) if ($incoming) { $true } else { $known } }
+# line counting once, covered when any report hit it. Each policy receives a MergeInput with named Known/Incoming members.
+$mergeMax = { param([MergeInput]$pair) $known = $pair.Known; $incoming = $pair.Incoming; if ($incoming -gt $known) { $incoming } else { $known } }
+$mergeFirstOrTrue = { param([MergeInput]$pair) $known = $pair.Known; $incoming = $pair.Incoming; if ($incoming) { $true } else { $known } }
 
 function New-CoverageTotals {
     return [PSCustomObject]@{

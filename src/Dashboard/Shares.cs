@@ -46,6 +46,15 @@ internal static class Shares
     internal const string TenthFormat = "0.#";
 
     /// <summary>
+    /// The format of a number said to its hundredth: at most two decimals, none for a whole number - <c>0.81</c>,
+    /// <c>1.5</c>, and <c>2</c>, not <c>2.00</c>. The one owner of the two-decimal number format:
+    /// <see cref="Cluster.ClusterText.Cores" /> and <see cref="Work.WorkMeasureText" /> (a rework rate above one)
+    /// read it, so a count of cores and a rework rate can never drift apart. <see cref="SvgCoordinates.Format" />
+    /// spells the same string but stays its own owner: it must change with <see cref="SvgCoordinates.Digits" />.
+    /// </summary>
+    internal const string HundredthFormat = "0.##";
+
+    /// <summary>
     /// The percent a part holds of a whole: <c>part / whole * <see cref="PercentScale" /></c> - the part over the
     /// whole first, then the scale, in the order the rule says it.
     /// </summary>

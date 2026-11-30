@@ -55,8 +55,12 @@ public static class ClusterText
     /// <summary>The word the quantity of exactly one core is said in: <c>1 core</c>.</summary>
     private const string CoreUnit = "core";
 
-    /// <summary>The format of a number of GiB: at most one digit after the point.</summary>
-    private const string GibibyteFormat = "0.#";
+    /// <summary>
+    /// The format of a number of GiB: at most one digit after the point. Reads the one
+    /// <see cref="Shares.TenthFormat" /> the whole dashboard stands on, so a GiB count and a number said to
+    /// one decimal can never drift apart.
+    /// </summary>
+    private const string GibibyteFormat = Shares.TenthFormat;
 
     /// <summary>The unit a number of GiB is said with: <c>9.2 GiB</c>.</summary>
     private const string GibibyteUnit = "GiB";

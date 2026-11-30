@@ -13,7 +13,8 @@ internal static class TestPaths
         }
 
         Assert.NotNull(directory);
-        return directory.FullName;
+        var root = directory!;
+        return root.FullName;
     }
 
     /// <summary>The file names of the files under <c>src/Dashboard</c> of the repository (or under <paramref name="src" />

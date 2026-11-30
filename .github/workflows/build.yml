@@ -1,5 +1,5 @@
 # Build of the health dashboard (a Blazor WebAssembly site) on the cmdemo1 pipeline standard: std-ci from
-# cmdemo1-system, pinned to std-v1, runs every gate (G1 build warnings-as-errors, G2 format, G3/G4 tests, G5 coverage
+# cmdemo1-system, pinned to std-v1.1, runs every gate (G1 build warnings-as-errors, G2 format, G3/G4 tests, G5 coverage
 # ratchet, G5b CRAP, G6 CodeQL, G7 vulnerable dependencies, G8 secrets, G10 Qodana, G12 10-minute integration build)
 # with the settings in pipeline.json. The integration build publishes the site with version.json and build-facts.json
 # and keeps it as the artifact dashboard-site. On master, std-release (same pin) turns that artifact, unchanged, into
@@ -24,9 +24,9 @@ env:
 
 jobs:
   ci:
-    uses: clearmeasure-aisf-sample-apps/cmdemo1-system/.github/workflows/std-ci.yml@std-v1
+    uses: clearmeasure-aisf-sample-apps/cmdemo1-system/.github/workflows/std-ci.yml@std-v1.1
     with:
-      std-ref: std-v1
+      std-ref: std-v1.1
     permissions:
       contents: read
       security-events: write
@@ -35,9 +35,9 @@ jobs:
   release:
     needs: ci
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
-    uses: clearmeasure-aisf-sample-apps/cmdemo1-system/.github/workflows/std-release.yml@std-v1
+    uses: clearmeasure-aisf-sample-apps/cmdemo1-system/.github/workflows/std-release.yml@std-v1.1
     with:
-      std-ref: std-v1
+      std-ref: std-v1.1
       version: ${{ needs.ci.outputs.version }}
       artifact: ${{ needs.ci.outputs.artifact }}
     permissions:

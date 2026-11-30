@@ -48,7 +48,7 @@ public static class TopologyParser
             var root = document.RootElement;
             var errors = new List<string>();
             var system = ReadSystem(root, errors);
-            var generated = JsonRead.Time(root, "generated");
+            var generated = JsonRead.Generated(root);
             var environments = ReadEnvironments(root, errors);
             var cluster = ReadCluster(root, errors);
             return TopologyParseResult.Collected(errors, () => new Topology(system, generated, environments, cluster));

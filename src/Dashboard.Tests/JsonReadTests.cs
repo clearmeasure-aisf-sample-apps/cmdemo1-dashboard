@@ -1,5 +1,7 @@
 using System.Text.Json;
 using Dashboard.Cluster;
+using Dashboard.Health;
+using Dashboard.Runtime;
 
 namespace Dashboard.Tests;
 
@@ -316,6 +318,39 @@ public class JsonReadTests
 
         Assert.NotNull(parsed);
         Assert.Equal(JsonRead.Generated(root), parsed!.Generated);
+    }
+
+    [Fact]
+    public void ACostFileThatCarriesGeneratedSurfacesTheSameStamp()
+    {
+        const string json = """{ "generated": "2026-11-19T06:00:00Z", "system": { "yesterday": 1.5 } }""";
+        var parsed = CostReport.Parse(json);
+        var root = Root(json);
+
+        Assert.NotNull(parsed);
+        Assert.Equal(JsonRead.Generated(root), parsed!.Generated);
+    }
+
+    [Fact]
+    public void ADatabaseLiveFileThatCarriesGeneratedSurfacesTheSameStamp()
+    {
+        const string json = """{ "generated": "2026-11-19T06:00:00Z", "tables": [ { "schema": "dbo", "name": "Employee" } ] }""";
+        var parsed = DatabaseParser.ParseLive(json);
+        var root = Root(json);
+
+        Assert.NotNull(parsed);
+        Assert.Equal(JsonRead.Generated(root), parsed!.Generated);
+    }
+
+    [Fact]
+    public void ATopologyFileThatCarriesGeneratedSurfacesTheSameStamp()
+    {
+        const string json = """{ "generated": "2026-11-19T06:00:00Z", "environments": [] }""";
+        var parsed = TopologyParser.Parse(json);
+        var root = Root(json);
+
+        Assert.NotNull(parsed.Topology);
+        Assert.Equal(JsonRead.Generated(root), parsed.Topology!.Generated);
     }
 
     [Fact]

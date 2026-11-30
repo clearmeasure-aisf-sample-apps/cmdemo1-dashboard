@@ -104,9 +104,6 @@ public static class DatabaseParser
     /// <summary>The file word of the live file's address.</summary>
     private const string SourceField = "source";
 
-    /// <summary>The file word of when the live file was written.</summary>
-    private const string GeneratedField = "generated";
-
     /// <summary>The manifest: its shape checked here, its names, its tables and the rest each read in their own step.</summary>
     public static RuntimeParseResult<DatabaseManifest> ParseManifest(string? json)
     {
@@ -193,7 +190,7 @@ public static class DatabaseParser
                 tables.Add(new DatabaseLiveTable(JsonRead.Text(element, SchemaField) ?? string.Empty, name, JsonRead.Long(element, RowsField), columns));
             }
 
-            return new DatabaseLive(JsonRead.Time(root, GeneratedField), tables, JsonRead.Flag(root, TruncatedField) ?? false);
+            return new DatabaseLive(JsonRead.Generated(root), tables, JsonRead.Flag(root, TruncatedField) ?? false);
         }
     }
 

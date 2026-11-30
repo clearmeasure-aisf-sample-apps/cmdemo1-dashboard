@@ -66,8 +66,12 @@ public static class TimeText
     internal static string Whole(double amount, string unit) =>
         string.Create(CultureInfo.InvariantCulture, $"{(int)amount} {unit}");
 
-    /// <summary>The format of a length rounded to its whole unit: no decimal, in the invariant culture: <c>60</c>, <c>0</c>.</summary>
-    private const string WholeFormat = "0";
+    /// <summary>
+    /// The format of a length rounded to its whole unit: no decimal, in the invariant culture: <c>60</c>, <c>0</c>.
+    /// Reads the one <see cref="Dashboard.Shares.WholeFormat" /> the whole dashboard stands on, so a rounded length
+    /// and a whole percent can never drift apart.
+    /// </summary>
+    private const string WholeFormat = Shares.WholeFormat;
 
     /// <summary>
     /// The format of a length said to its tenth: at most one decimal, and a whole number is written without it

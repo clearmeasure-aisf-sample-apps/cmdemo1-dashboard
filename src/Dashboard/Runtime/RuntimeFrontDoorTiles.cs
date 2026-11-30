@@ -18,31 +18,44 @@ internal static class RuntimeFrontDoorTiles
     internal static RuntimeTile Tile(RuntimePayloadBuilder.RuntimeTileContext ctx, RuntimeNode node, RuntimePayloadBuilder.Entry entry)
     {
         var assessment = entry.Assessment;
-        var lines = new List<RuntimeTileLine> { VersionLine(entry.Target, null) };
-        lines.Add(assessment.State switch
-        {
-            ServingState.Primary when assessment.Rotation is { } rotation => new RuntimeTileLine(
-                assessment.Serving.Count == rotation.Count
-                    ? string.Create(CultureInfo.InvariantCulture, $"rotates over {rotation.Count} regions")
-                    : string.Create(CultureInfo.InvariantCulture, $"rotates over {assessment.Serving.Count} of {rotation.Count} regions"),
-                RuntimeLineTone.Plain),
-            ServingState.Primary => new RuntimeTileLine($"routes to {assessment.Expected!.Label} (priority 1)", RuntimeLineTone.Plain),
-            ServingState.FailedOver => new RuntimeTileLine($"routes to {assessment.Expected!.Label} (failed over)", RuntimeLineTone.Serving),
-            ServingState.Down => new RuntimeTileLine("no healthy origin", RuntimeLineTone.Plain),
-            ServingState.NoNodes => new RuntimeTileLine("no origins in the topology", RuntimeLineTone.Muted),
-            _ => new RuntimeTileLine("origins being checked", RuntimeLineTone.Muted),
-        });
-        lines.Add(assessment.FrontDoor switch
-        {
-            FrontDoorAgreement.Agrees => new RuntimeTileLine("agrees with the web apps", RuntimeLineTone.Ok),
-            FrontDoorAgreement.Disagrees => new RuntimeTileLine("disagrees with the web apps", RuntimeLineTone.Warn),
-            _ => new RuntimeTileLine("being compared with the web apps", RuntimeLineTone.Muted),
-        });
+        var lines = new List<RuntimeTileLine> { VersionLine(entry.Target, null), RoutingLine(assessment), AgreementLine(assessment.FrontDoor) };
         return Checked(ctx, node, entry.Target, lines, assessment.FrontDoorText) with
         {
             NameLink = RuntimeTargetLink.To(entry.Target, LinkSet.FrontDoor, entry.Deployable.Info.Name),
         };
     }
+
+    /// <summary>
+    /// The routing line of the Front Door tile: how the deployable's serving decision routes traffic, in the words
+    /// of the assessment's state. Shared with no other tile; the web app tile says the same in its own words.
+    /// </summary>
+    private static RuntimeTileLine RoutingLine(ServingAssessment assessment) => assessment.State switch
+    {
+        ServingState.Primary when assessment.Rotation is { } rotation => new RuntimeTileLine(
+            assessment.Serving.Count == rotation.Count
+                ? string.Create(CultureInfo.InvariantCulture, $"rotates over {rotation.Count} regions")
+                : string.Create(CultureInfo.InvariantCulture, $"rotates over {assessment.Serving.Count} of {rotation.Count} regions"),
+            RuntimeLineTone.Plain),
+        ServingState.Primary => new RuntimeTileLine($"routes to {assessment.Expected!.Label} (priority 1)", RuntimeLineTone.Plain),
+        ServingState.FailedOver => new RuntimeTileLine($"routes to {assessment.Expected!.Label} (failed over)", RuntimeLineTone.Serving),
+        ServingState.Down => new RuntimeTileLine("no healthy origin", RuntimeLineTone.Plain),
+        ServingState.NoNodes => new RuntimeTileLine("no origins in the topology", RuntimeLineTone.Muted),
+        _ => new RuntimeTileLine("origins being checked", RuntimeLineTone.Muted),
+    };
+
+    /// <summary>
+    /// The agreement line of the Front Door tile: whether the Front Door endpoint's own check agrees with the web
+    /// apps, in the words of the assessment's agreement. The three arms share the ending <c>the web apps</c>.
+    /// </summary>
+    private static RuntimeTileLine AgreementLine(FrontDoorAgreement agreement) => agreement switch
+    {
+        FrontDoorAgreement.Agrees => new RuntimeTileLine($"agrees with {WebAppsWord}", RuntimeLineTone.Ok),
+        FrontDoorAgreement.Disagrees => new RuntimeTileLine($"disagrees with {WebAppsWord}", RuntimeLineTone.Warn),
+        _ => new RuntimeTileLine($"being compared with {WebAppsWord}", RuntimeLineTone.Muted),
+    };
+
+    /// <summary>The ending the three agreement arms share: <c>the web apps</c>.</summary>
+    private const string WebAppsWord = "the web apps";
 
     /// <summary>A Front Door endpoint the deployment found no address for: not deployed yet.</summary>
     internal static RuntimeTile Undeployed(RuntimeNode node) =>

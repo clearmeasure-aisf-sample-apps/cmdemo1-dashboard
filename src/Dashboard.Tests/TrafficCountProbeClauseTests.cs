@@ -6,17 +6,30 @@ namespace Dashboard.Tests;
 /// </summary>
 public class TrafficCountProbeClauseTests
 {
+    /// <summary>
+    /// The fixture the two given-up tests share (#2932): the same reading, so a rewording of the clause changes both the
+    /// way and the count the way reads. A third clause test would make this duplication load-bearing, so the shared
+    /// fixture lives here rather than in each test body.
+    /// </summary>
+    private static TrafficCount FixtureReading() => TrafficCount.From([119, 109, 0, 10, 0]);
+
+    /// <summary>
+    /// The shared expected-sentence shape: the sentence a reading with 10 with the clause is said in, so a
+    /// rewording of the clause and a change to the reading cannot be mixed.
+    /// </summary>
+    private static string ExpectedGivenUpSentence(string clause) => $"119 sent, 109 answered, 10 with {clause}";
+
     [Fact]
     public void TheGivenUpPartIsTheProbeClauseForTheTrafficWait()
     {
         var clause = ProbeDefaults.NoAnswerWithin(TimeSpan.FromSeconds(TrafficPlan.AnswerWithinSeconds));
 
-        Assert.Equal($"119 sent, 109 answered, 10 with {clause}", TrafficCount.From([119, 109, 0, 10, 0]).Counts);
+        Assert.Equal(ExpectedGivenUpSentence(clause), FixtureReading().Counts);
     }
 
     /// <summary>
     /// The given-up part is said over the wait the plan holds as a duration beside its whole seconds
-    /// (<see cref="TrafficPlan.AnswerWithin"/>, #1795): the sentence is the probe's clause for that duration, so the
+    /// (<see cref="TrafficPlan.AnswerWithin" />, #1795): the sentence is the probe's clause for that duration, so the
     /// words and the shared wait cannot come apart.
     /// </summary>
     [Fact]
@@ -24,7 +37,7 @@ public class TrafficCountProbeClauseTests
     {
         var clause = ProbeDefaults.NoAnswerWithin(TrafficPlan.AnswerWithin);
 
-        Assert.Equal($"119 sent, 109 answered, 10 with {clause}", TrafficCount.From([119, 109, 0, 10, 0]).Counts);
+        Assert.Equal(ExpectedGivenUpSentence(clause), FixtureReading().Counts);
     }
 
     /// <summary>

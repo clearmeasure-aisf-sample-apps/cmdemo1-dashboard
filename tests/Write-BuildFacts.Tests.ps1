@@ -345,3 +345,72 @@ Describe 'Write-BuildFacts.ps1 PASS/SKIP Information lines' {
         $log | Should -Contain 'PASS coverage reports'
     }
 }
+
+Describe 'Write-BuildFacts.ps1 CoberturaTotals Add* merge policies' {
+    It 'AddLine: first value stored as-is; later true wins over false (first-or-true)' {
+        $totals = [CoberturaTotals]::new()
+        $key = [LineKey]::new('a.cs', 'C', '1')
+
+        $totals.AddLine($key, $false)
+        $totals.LineHits[$key] | Should -Be $false
+
+        $totals.AddLine($key, $true)
+        $totals.LineHits[$key] | Should -Be $true
+
+        $totals.AddLine($key, $false)
+        $totals.LineHits[$key] | Should -Be $true
+
+        $totals.AddLine($key, $true)
+        $totals.LineHits[$key] | Should -Be $true
+    }
+
+    It 'AddBranches: first values stored as-is; later per-key maximum wins (max)' {
+        $totals = [CoberturaTotals]::new()
+        $key = [LineKey]::new('a.cs', 'C', '1')
+
+        $totals.AddBranches($key, 1, 2)
+        $totals.BranchesCovered[$key] | Should -Be 1
+        $totals.BranchesTotal[$key] | Should -Be 2
+
+        $totals.AddBranches($key, 2, 4)
+        $totals.BranchesCovered[$key] | Should -Be 2
+        $totals.BranchesTotal[$key] | Should -Be 4
+
+        # A smaller incoming value must not shrink the stored maximum.
+        $totals.AddBranches($key, 0, 1)
+        $totals.BranchesCovered[$key] | Should -Be 2
+        $totals.BranchesTotal[$key] | Should -Be 4
+    }
+
+    It 'AddComplexity: first value stored as-is; later per-key maximum wins (max)' {
+        $totals = [CoberturaTotals]::new()
+        $key = [MethodKey]::new('a.cs', 'C', 'M', '()')
+
+        $totals.AddComplexity($key, 3)
+        $totals.Complexity[$key] | Should -Be 3
+
+        $totals.AddComplexity($key, 7)
+        $totals.Complexity[$key] | Should -Be 7
+
+        # A smaller incoming value must not shrink the stored maximum.
+        $totals.AddComplexity($key, 1)
+        $totals.Complexity[$key] | Should -Be 7
+    }
+
+    It 'AddLine and AddBranches on distinct keys are independent' {
+        $totals = [CoberturaTotals]::new()
+        $key1 = [LineKey]::new('a.cs', 'C', '1')
+        $key2 = [LineKey]::new('a.cs', 'C', '2')
+
+        $totals.AddLine($key1, $true)
+        $totals.AddLine($key2, $false)
+        $totals.AddBranches($key1, 1, 2)
+        $totals.AddBranches($key2, 0, 2)
+
+        $totals.LineHits.Count | Should -Be 2
+        $totals.LineHits[$key1] | Should -Be $true
+        $totals.LineHits[$key2] | Should -Be $false
+        $totals.BranchesCovered[$key1] | Should -Be 1
+        $totals.BranchesTotal[$key2] | Should -Be 2
+    }
+}

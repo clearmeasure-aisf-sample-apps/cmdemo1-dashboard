@@ -41,13 +41,13 @@ public class HealthPathsOwnerTests
         var deployable = new DeployableInfo(
             "ui",
             Door,
-            DeployableInfo.DefaultHealthPath,
-            DeployableInfo.DefaultAlivePath,
-            DeployableInfo.DefaultVersionPath,
+            new NodePath(DeployableInfo.DefaultHealthPath),
+            new NodePath(DeployableInfo.DefaultAlivePath),
+            new NodePath(DeployableInfo.DefaultVersionPath),
             []);
         var target = new ContainerAppTarget(App);
 
-        Assert.Equal(HealthPaths.DefaultHealthPath, deployable.PathFor(ProbeKind.Health));
+        Assert.Equal(HealthPaths.DefaultHealthPath, deployable.PathFor(ProbeKind.Health).Value);
         Assert.Equal(HealthPaths.DefaultHealthPath, target.EffectiveHealthPath);
         Assert.Equal(HealthPaths.DefaultHealthPath, target.PathFor());
         Assert.True(target.ReadsHealth());

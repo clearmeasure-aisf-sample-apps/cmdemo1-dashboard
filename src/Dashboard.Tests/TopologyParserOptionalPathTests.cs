@@ -36,7 +36,7 @@ public class TopologyParserOptionalPathTests
         var dashboard = WithSystem($$"""{ "dashboard": { "buildPath": {{path}} } }""").Topology!.System.Dashboard!;
 
         Assert.Equal(expected, dashboard.BuildPath);
-        Assert.Equal(deployable.BuildPath, dashboard.BuildPath);
+        Assert.Equal(deployable.BuildPath!.Value, dashboard.BuildPath);
     }
 
     private static TopologyParseResult WithSystem(string system) =>

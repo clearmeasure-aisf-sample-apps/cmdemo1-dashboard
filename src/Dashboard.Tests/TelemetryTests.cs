@@ -73,8 +73,8 @@ public class TelemetryTests
         var topology = TopologyReading.Valid(WithTelemetry);
 
         var ui = topology.Environments[0].Deployables[0];
-        Assert.Equal("/_telemetry", ui.TelemetryPath);
-        Assert.Equal(["/", "/api/workorders/summary"], ui.TrafficPaths);
+        Assert.Equal("/_telemetry", ui.TelemetryPath!.Value);
+        Assert.Equal(["/", "/api/workorders/summary"], ui.TrafficPaths!.Select(path => path.Value));
         Assert.Null(topology.Environments[1].Deployables[0].TelemetryPath);
         Assert.Null(topology.Environments[1].Deployables[0].TrafficPaths);
     }

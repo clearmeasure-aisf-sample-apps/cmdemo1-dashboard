@@ -34,7 +34,7 @@ public class EnvironmentInfoEdgeCaseTests
     private static readonly IReadOnlyList<NodeInfo> OneNode = [West];
 
     private static readonly DeployableInfo Ui =
-        new("ui", null, DeployableInfo.DefaultHealthPath, DeployableInfo.DefaultAlivePath, DeployableInfo.DefaultVersionPath, OneNode);
+        new("ui", null, new NodePath(DeployableInfo.DefaultHealthPath), new NodePath(DeployableInfo.DefaultAlivePath), new NodePath(DeployableInfo.DefaultVersionPath), OneNode);
     private static readonly IReadOnlyList<DeployableInfo> OneDeployable = [Ui];
 
     private static readonly PageLink Scorecard = new("Scorecard", new Uri("https://ca-demo-uat-scorecard.example.net/scorecard"), "scorecard");
@@ -43,7 +43,7 @@ public class EnvironmentInfoEdgeCaseTests
 
     private static readonly Uri FrontDoor = new("https://demo.azurefd.net");
     private static readonly DeployableInfo AtDoor =
-        new("ui", FrontDoor, DeployableInfo.DefaultHealthPath, DeployableInfo.DefaultAlivePath, DeployableInfo.DefaultVersionPath, OneNode);
+        new("ui", FrontDoor, new NodePath(DeployableInfo.DefaultHealthPath), new NodePath(DeployableInfo.DefaultAlivePath), new NodePath(DeployableInfo.DefaultVersionPath), OneNode);
     private static readonly IReadOnlyList<DeployableInfo> TwoDeployables = new[] { Ui, AtDoor };
 
     private static readonly Uri Versions = new("https://raw.example.net/org/demo-system/main/environments/uat/versions.json");

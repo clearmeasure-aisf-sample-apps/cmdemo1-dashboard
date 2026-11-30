@@ -44,8 +44,8 @@ public class DeployableInfoEdgeCaseTests
     private static readonly IReadOnlyList<NodeInfo> OneNode = [West];
     private static readonly IReadOnlyList<NodeInfo> TwoNodes = [West, East];
     private static readonly IReadOnlyList<NodeInfo> NoNodes = [];
-    private static readonly IReadOnlyList<string> TwoPaths = ["/", "/api/workorders/summary"];
-    private static readonly IReadOnlyList<string> NoPaths = [];
+    private static readonly IReadOnlyList<NodePath> TwoPaths = [new NodePath("/"), new NodePath("/api/workorders/summary")];
+    private static readonly IReadOnlyList<NodePath> NoPaths = [];
     private static readonly LinkSet Links = new([new KeyValuePair<string, Uri>(LinkSet.FrontDoor, new Uri("https://portal.example.net/#afd"))]);
 
     /// <summary>A deployable with every part named and the fourteen values apart from one another, so that an
@@ -53,22 +53,22 @@ public class DeployableInfoEdgeCaseTests
     private static DeployableInfo Full => new(
         "ui",
         Door,
-        "/_healthcheck",
-        "/alive",
-        "/_version",
+        new NodePath("/_healthcheck"),
+        new NodePath("/alive"),
+        new NodePath("/_version"),
         OneNode,
         Project,
-        "/_telemetry",
+        new NodePath("/_telemetry"),
         TwoPaths,
-        "/_build",
+        new NodePath("/_build"),
         Links,
         Pin,
         PinHistory,
-        "/_healthcheck/detailed");
+        new NodePath("/_healthcheck/detailed"));
 
     /// <summary>A deployable named by nothing but its six required parts, the eight a caller may leave out all
     /// standing as they stand when nobody names them.</summary>
-    private static DeployableInfo Bare => new("api", null, "/_healthcheck", "/alive", "/_version", NoNodes);
+    private static DeployableInfo Bare => new("api", null, new NodePath("/_healthcheck"), new NodePath("/alive"), new NodePath("/_version"), NoNodes);
 
     // ------------------------------------------------------------------ the three fixed paths
 
@@ -106,18 +106,18 @@ public class DeployableInfoEdgeCaseTests
 
         Assert.Equal("ui", deployable.Name);
         Assert.Equal(Door, deployable.FrontDoor);
-        Assert.Equal("/_healthcheck", deployable.HealthPath);
-        Assert.Equal("/alive", deployable.AlivePath);
-        Assert.Equal("/_version", deployable.VersionPath);
+        Assert.Equal(new NodePath("/_healthcheck"), deployable.HealthPath);
+        Assert.Equal(new NodePath("/alive"), deployable.AlivePath);
+        Assert.Equal(new NodePath("/_version"), deployable.VersionPath);
         Assert.Same(OneNode, deployable.Nodes);
         Assert.Equal(Project, deployable.ProjectUrl);
-        Assert.Equal("/_telemetry", deployable.TelemetryPath);
+        Assert.Equal(new NodePath("/_telemetry"), deployable.TelemetryPath);
         Assert.Same(TwoPaths, deployable.TrafficPaths);
-        Assert.Equal("/_build", deployable.BuildPath);
+        Assert.Equal(new NodePath("/_build"), deployable.BuildPath);
         Assert.Same(Links, deployable.Links);
         Assert.Equal(Pin, deployable.PinUrl);
         Assert.Equal(PinHistory, deployable.PinHistoryUrl);
-        Assert.Equal("/_healthcheck/detailed", deployable.HealthDetailPath);
+        Assert.Equal(new NodePath("/_healthcheck/detailed"), deployable.HealthDetailPath);
     }
 
     /// <summary>The eight parts a caller may leave out stand absent when it does, and only then: the six it must
@@ -129,9 +129,9 @@ public class DeployableInfoEdgeCaseTests
 
         Assert.Equal("api", deployable.Name);
         Assert.Null(deployable.FrontDoor);
-        Assert.Equal("/_healthcheck", deployable.HealthPath);
-        Assert.Equal("/alive", deployable.AlivePath);
-        Assert.Equal("/_version", deployable.VersionPath);
+        Assert.Equal(new NodePath("/_healthcheck"), deployable.HealthPath);
+        Assert.Equal(new NodePath("/alive"), deployable.AlivePath);
+        Assert.Equal(new NodePath("/_version"), deployable.VersionPath);
         Assert.Empty(deployable.Nodes);
 
         Assert.Null(deployable.ProjectUrl);
@@ -152,24 +152,24 @@ public class DeployableInfoEdgeCaseTests
     public void ADeployableKeepsItsWordsAsItIsGivenThem()
     {
         var empty = new DeployableInfo(
-            string.Empty, null, string.Empty, string.Empty, string.Empty, NoNodes,
-            TelemetryPath: string.Empty, BuildPath: string.Empty, HealthDetailPath: string.Empty);
+            string.Empty, null, new NodePath(string.Empty), new NodePath(string.Empty), new NodePath(string.Empty), NoNodes,
+            TelemetryPath: new NodePath(string.Empty), BuildPath: new NodePath(string.Empty), HealthDetailPath: new NodePath(string.Empty));
 
-        var spaced = new DeployableInfo("  ui  ", Door, " /_healthcheck ", "\t/alive", "/_version ", NoNodes, TelemetryPath: " /_telemetry");
+        var spaced = new DeployableInfo("  ui  ", Door, new NodePath(" /_healthcheck "), new NodePath("\t/alive"), new NodePath("/_version "), NoNodes, TelemetryPath: new NodePath(" /_telemetry"));
 
         Assert.Equal(string.Empty, empty.Name);
-        Assert.Equal(string.Empty, empty.HealthPath);
-        Assert.Equal(string.Empty, empty.AlivePath);
-        Assert.Equal(string.Empty, empty.VersionPath);
-        Assert.Equal(string.Empty, empty.TelemetryPath);
-        Assert.Equal(string.Empty, empty.BuildPath);
-        Assert.Equal(string.Empty, empty.HealthDetailPath);
+        Assert.Equal(string.Empty, empty.HealthPath.Value);
+        Assert.Equal(string.Empty, empty.AlivePath.Value);
+        Assert.Equal(string.Empty, empty.VersionPath.Value);
+        Assert.Equal(string.Empty, empty.TelemetryPath!.Value);
+        Assert.Equal(string.Empty, empty.BuildPath!.Value);
+        Assert.Equal(string.Empty, empty.HealthDetailPath!.Value);
 
         Assert.Equal("  ui  ", spaced.Name);
-        Assert.Equal(" /_healthcheck ", spaced.HealthPath);
-        Assert.Equal("\t/alive", spaced.AlivePath);
-        Assert.Equal("/_version ", spaced.VersionPath);
-        Assert.Equal(" /_telemetry", spaced.TelemetryPath);
+        Assert.Equal(" /_healthcheck ", spaced.HealthPath.Value);
+        Assert.Equal("\t/alive", spaced.AlivePath.Value);
+        Assert.Equal("/_version ", spaced.VersionPath.Value);
+        Assert.Equal(" /_telemetry", spaced.TelemetryPath!.Value);
     }
 
     /// <summary>The empty list and no list at all are two different things: a deployable of no nodes and no
@@ -199,8 +199,8 @@ public class DeployableInfoEdgeCaseTests
     [InlineData(ProbeKind.Liveness, "/alive")]
     public void EachProbeAsksThePathItOwns(ProbeKind probe, string asked)
     {
-        Assert.Equal(asked, Full.PathFor(probe));
-        Assert.Equal(asked, Bare.PathFor(probe));
+        Assert.Equal(asked, Full.PathFor(probe).Value);
+        Assert.Equal(asked, Bare.PathFor(probe).Value);
     }
 
     /// <summary>Only liveness is answered with the alive path: a number the enum does not name is not liveness,
@@ -210,7 +210,7 @@ public class DeployableInfoEdgeCaseTests
     {
         foreach (var probe in new[] { (ProbeKind)(-1), (ProbeKind)2, (ProbeKind)7, (ProbeKind)int.MaxValue })
         {
-            Assert.Equal("/_healthcheck", Full.PathFor(probe));
+            Assert.Equal("/_healthcheck", Full.PathFor(probe).Value);
         }
     }
 
@@ -221,16 +221,16 @@ public class DeployableInfoEdgeCaseTests
     [Fact]
     public void ADeployableAsksThePathItHoldsAndNeverTheDefault()
     {
-        var empty = new DeployableInfo("ui", null, string.Empty, string.Empty, string.Empty, NoNodes);
-        var unslashed = new DeployableInfo("ui", null, "health", "alive", "version", NoNodes);
+        var empty = new DeployableInfo("ui", null, new NodePath(string.Empty), new NodePath(string.Empty), new NodePath(string.Empty), NoNodes);
+        var unslashed = new DeployableInfo("ui", null, new NodePath("health"), new NodePath("alive"), new NodePath("version"), NoNodes);
 
-        Assert.Equal(string.Empty, empty.PathFor(ProbeKind.Health));
-        Assert.Equal(string.Empty, empty.PathFor(ProbeKind.Liveness));
-        Assert.NotEqual(DeployableInfo.DefaultHealthPath, empty.PathFor(ProbeKind.Health));
-        Assert.NotEqual(DeployableInfo.DefaultAlivePath, empty.PathFor(ProbeKind.Liveness));
+        Assert.Equal(string.Empty, empty.PathFor(ProbeKind.Health).Value);
+        Assert.Equal(string.Empty, empty.PathFor(ProbeKind.Liveness).Value);
+        Assert.NotEqual(DeployableInfo.DefaultHealthPath, empty.PathFor(ProbeKind.Health).Value);
+        Assert.NotEqual(DeployableInfo.DefaultAlivePath, empty.PathFor(ProbeKind.Liveness).Value);
 
-        Assert.Equal("health", unslashed.PathFor(ProbeKind.Health));
-        Assert.Equal("alive", unslashed.PathFor(ProbeKind.Liveness));
+        Assert.Equal("health", unslashed.PathFor(ProbeKind.Health).Value);
+        Assert.Equal("alive", unslashed.PathFor(ProbeKind.Liveness).Value);
     }
 
     /// <summary>The path is read from the deployable as it stands, not as it was built: the copy that turns the
@@ -238,11 +238,11 @@ public class DeployableInfoEdgeCaseTests
     [Fact]
     public void ADeployableAsksThePathsTheCopyCarries()
     {
-        var swapped = Full with { HealthPath = "/live", AlivePath = "/health" };
+        var swapped = Full with { HealthPath = new NodePath("/live"), AlivePath = new NodePath("/health") };
 
-        Assert.Equal("/live", swapped.PathFor(ProbeKind.Health));
-        Assert.Equal("/health", swapped.PathFor(ProbeKind.Liveness));
-        Assert.Equal("/_healthcheck", Full.PathFor(ProbeKind.Health));
+        Assert.Equal("/live", swapped.PathFor(ProbeKind.Health).Value);
+        Assert.Equal("/health", swapped.PathFor(ProbeKind.Liveness).Value);
+        Assert.Equal("/_healthcheck", Full.PathFor(ProbeKind.Health).Value);
     }
 
     // ------------------------------------------------------------------ the file the pin stands in
@@ -313,7 +313,7 @@ public class DeployableInfoEdgeCaseTests
     {
         var one = Full with { Nodes = TwoNodes, TrafficPaths = TwoPaths };
         var holdingTheSameLists = Full with { Nodes = TwoNodes, TrafficPaths = TwoPaths };
-        var holdingOtherLists = Full with { Nodes = [West, East], TrafficPaths = ["/", "/api/workorders/summary"] };
+        var holdingOtherLists = Full with { Nodes = [West, East], TrafficPaths = [new NodePath("/"), new NodePath("/api/workorders/summary")] };
 
         Assert.Equal(one, holdingTheSameLists);
         Assert.Equal(one.GetHashCode(), holdingTheSameLists.GetHashCode());
@@ -338,10 +338,10 @@ public class DeployableInfoEdgeCaseTests
         Assert.NotEqual(deployable, deployable with { Name = "api" });
         Assert.NotEqual(deployable, deployable with { FrontDoor = null });
         Assert.NotEqual(deployable, deployable with { FrontDoor = new Uri("https://other.azurefd.net") });
-        Assert.NotEqual(deployable, deployable with { HealthPath = "/healthcheck" });
-        Assert.NotEqual(deployable, deployable with { HealthPath = string.Empty });
-        Assert.NotEqual(deployable, deployable with { AlivePath = "/Alive" });
-        Assert.NotEqual(deployable, deployable with { VersionPath = string.Empty });
+        Assert.NotEqual(deployable, deployable with { HealthPath = new NodePath("/healthcheck") });
+        Assert.NotEqual(deployable, deployable with { HealthPath = new NodePath(string.Empty) });
+        Assert.NotEqual(deployable, deployable with { AlivePath = new NodePath("/Alive") });
+        Assert.NotEqual(deployable, deployable with { VersionPath = new NodePath(string.Empty) });
         Assert.NotEqual(deployable, deployable with { Nodes = TwoNodes });
         Assert.NotEqual(deployable, deployable with { Nodes = [] });
         Assert.NotEqual(deployable, deployable with { ProjectUrl = null });
@@ -350,9 +350,9 @@ public class DeployableInfoEdgeCaseTests
         // keeps the fragment it reads is TopologyParserTests'.)
         Assert.Equal(deployable, deployable with { ProjectUrl = new Uri("https://octopus.example.net/app#/Spaces-43/projects/demo-api") });
         Assert.NotEqual(deployable, deployable with { ProjectUrl = new Uri("https://octopus-other.example.net/app#/Spaces-42/projects/demo-ui") });
-        Assert.NotEqual(deployable, deployable with { TelemetryPath = string.Empty });
+        Assert.NotEqual(deployable, deployable with { TelemetryPath = new NodePath(string.Empty) });
         Assert.NotEqual(deployable, deployable with { TrafficPaths = null });
-        Assert.NotEqual(deployable, deployable with { BuildPath = "/_build/" });
+        Assert.NotEqual(deployable, deployable with { BuildPath = new NodePath("/_build/") });
         Assert.NotEqual(deployable, deployable with { Links = null });
         Assert.NotEqual(deployable, deployable with { Links = LinkSet.None });
         Assert.NotEqual(deployable, deployable with { PinUrl = null });
@@ -361,7 +361,7 @@ public class DeployableInfoEdgeCaseTests
 
         // The absent and the empty are two things in every one of the words, and no part is filled in by a copy.
         Assert.NotEqual(
-            new DeployableInfo("ui", null, string.Empty, string.Empty, string.Empty, NoNodes),
+            new DeployableInfo("ui", null, new NodePath(string.Empty), new NodePath(string.Empty), new NodePath(string.Empty), NoNodes),
             new DeployableInfo("ui", null, null!, null!, null!, NoNodes));
     }
 
@@ -381,12 +381,12 @@ public class DeployableInfoEdgeCaseTests
         Assert.Equal("fd-other.example.net", moved.FrontDoor!.Host);
         Assert.Equal("https://fd-other.example.net/", moved.FrontDoor.AbsoluteUri);
         Assert.Equal("ui", moved.Name);
-        Assert.Equal("/_healthcheck", moved.HealthPath);
+        Assert.Equal("/_healthcheck", moved.HealthPath.Value);
         Assert.Same(OneNode, moved.Nodes);
         Assert.Same(Links, moved.Links);
-        Assert.Equal("/_telemetry", moved.TelemetryPath);
-        Assert.Equal(["/", "/api/workorders/summary"], moved.TrafficPaths!);
-        Assert.Equal("/_healthcheck/detailed", moved.HealthDetailPath);
+        Assert.Equal("/_telemetry", moved.TelemetryPath!.Value);
+        Assert.Equal(["/", "/api/workorders/summary"], moved.TrafficPaths!.Select(path => path.Value));
+        Assert.Equal("/_healthcheck/detailed", moved.HealthDetailPath!.Value);
 
         var emptied = deployable with { TelemetryPath = null, TrafficPaths = null, Links = null };
 
@@ -405,26 +405,26 @@ public class DeployableInfoEdgeCaseTests
 
         Assert.Equal("ui", name);
         Assert.Equal(Door, frontDoor);
-        Assert.Equal("/_healthcheck", healthPath);
-        Assert.Equal("/alive", alivePath);
-        Assert.Equal("/_version", versionPath);
+        Assert.Equal("/_healthcheck", healthPath.Value);
+        Assert.Equal("/alive", alivePath.Value);
+        Assert.Equal("/_version", versionPath.Value);
         Assert.Same(OneNode, nodes);
         Assert.Equal(Project, projectUrl);
-        Assert.Equal("/_telemetry", telemetryPath);
+        Assert.Equal("/_telemetry", telemetryPath!.Value);
         Assert.Same(TwoPaths, trafficPaths);
-        Assert.Equal("/_build", buildPath);
+        Assert.Equal("/_build", buildPath!.Value);
         Assert.Same(Links, links);
         Assert.Equal(Pin, pinUrl);
         Assert.Equal(PinHistory, pinHistoryUrl);
-        Assert.Equal("/_healthcheck/detailed", healthDetailPath);
+        Assert.Equal("/_healthcheck/detailed", healthDetailPath!.Value);
 
         var (bareName, bareDoor, bareHealth, bareAlive, bareVersion, bareNodes, bareProject, bareTelemetry, bareTraffic, bareBuild, bareLinks, barePin, bareHistory, bareDetail) = Bare;
 
         Assert.Equal("api", bareName);
         Assert.Null(bareDoor);
-        Assert.Equal("/_healthcheck", bareHealth);
-        Assert.Equal("/alive", bareAlive);
-        Assert.Equal("/_version", bareVersion);
+        Assert.Equal("/_healthcheck", bareHealth.Value);
+        Assert.Equal("/alive", bareAlive.Value);
+        Assert.Equal("/_version", bareVersion.Value);
         Assert.Same(NoNodes, bareNodes);
         Assert.Null(bareProject);
         Assert.Null(bareTelemetry);
@@ -447,35 +447,35 @@ public class DeployableInfoEdgeCaseTests
         var spoken = new DeployableInfo(
             "ui",
             Door,
-            "/_healthcheck",
-            "/alive",
-            "/_version",
+            new NodePath("/_healthcheck"),
+            new NodePath("/alive"),
+            new NodePath("/_version"),
             new List<NodeInfo> { West, East },
             Project,
-            "/_telemetry",
-            new List<string> { "/", "/api/workorders/summary" },
-            "/_build",
+            new NodePath("/_telemetry"),
+            new List<NodePath> { new NodePath("/"), new NodePath("/api/workorders/summary") },
+            new NodePath("/_build"),
             Links,
             Pin,
             PinHistory,
-            "/_healthcheck/detailed");
+            new NodePath("/_healthcheck/detailed"));
 
         Assert.Equal(
-            "DeployableInfo { Name = ui, FrontDoor = https://demo.azurefd.net/, HealthPath = /_healthcheck, "
-                + "AlivePath = /alive, VersionPath = /_version, "
+            "DeployableInfo { Name = ui, FrontDoor = https://demo.azurefd.net/, HealthPath = NodePath { Value = /_healthcheck }, "
+                + "AlivePath = NodePath { Value = /alive }, VersionPath = NodePath { Value = /_version }, "
                 + "Nodes = System.Collections.Generic.List`1[Dashboard.Health.NodeInfo], "
                 + "ProjectUrl = https://octopus.example.net/app#/Spaces-42/projects/demo-ui, "
-                + "TelemetryPath = /_telemetry, TrafficPaths = System.Collections.Generic.List`1[System.String], "
-                + "BuildPath = /_build, Links = Dashboard.Health.LinkSet, "
+                + "TelemetryPath = NodePath { Value = /_telemetry }, TrafficPaths = System.Collections.Generic.List`1[Dashboard.Health.NodePath], "
+                + "BuildPath = NodePath { Value = /_build }, Links = Dashboard.Health.LinkSet, "
                 + "PinUrl = https://raw.example.net/org/demo-system/main/gitops/environments/uat/ui/kustomization.yaml, "
                 + "PinHistoryUrl = https://github.example.net/org/demo-system/commits/main/gitops/environments/uat/ui/kustomization.yaml, "
-                + "HealthDetailPath = /_healthcheck/detailed, PinFile = kustomization.yaml }",
+                + "HealthDetailPath = NodePath { Value = /_healthcheck/detailed }, PinFile = kustomization.yaml }",
             spoken.ToString());
 
         // The same line with the eight parts a caller may leave out, each named and saying nothing.
         Assert.Equal(
-            "DeployableInfo { Name = api, FrontDoor = , HealthPath = /_healthcheck, AlivePath = /alive, "
-                + "VersionPath = /_version, Nodes = Dashboard.Health.NodeInfo[], ProjectUrl = , TelemetryPath = , "
+            "DeployableInfo { Name = api, FrontDoor = , HealthPath = NodePath { Value = /_healthcheck }, AlivePath = NodePath { Value = /alive }, "
+                + "VersionPath = NodePath { Value = /_version }, Nodes = Dashboard.Health.NodeInfo[], ProjectUrl = , TelemetryPath = , "
                 + "TrafficPaths = , BuildPath = , Links = , PinUrl = , PinHistoryUrl = , HealthDetailPath = , "
                 + "PinFile = versions.json }",
             Bare.ToString());
@@ -515,18 +515,18 @@ public class DeployableInfoEdgeCaseTests
 
         Assert.Equal(typeof(string), properties["Name"].PropertyType);
         Assert.Equal(typeof(Uri), properties["FrontDoor"].PropertyType);
-        Assert.Equal(typeof(string), properties["HealthPath"].PropertyType);
-        Assert.Equal(typeof(string), properties["AlivePath"].PropertyType);
-        Assert.Equal(typeof(string), properties["VersionPath"].PropertyType);
+        Assert.Equal(typeof(NodePath), properties["HealthPath"].PropertyType);
+        Assert.Equal(typeof(NodePath), properties["AlivePath"].PropertyType);
+        Assert.Equal(typeof(NodePath), properties["VersionPath"].PropertyType);
         Assert.Equal(typeof(IReadOnlyList<NodeInfo>), properties["Nodes"].PropertyType);
         Assert.Equal(typeof(Uri), properties["ProjectUrl"].PropertyType);
-        Assert.Equal(typeof(string), properties["TelemetryPath"].PropertyType);
-        Assert.Equal(typeof(IReadOnlyList<string>), properties["TrafficPaths"].PropertyType);
-        Assert.Equal(typeof(string), properties["BuildPath"].PropertyType);
+        Assert.Equal(typeof(NodePath), properties["TelemetryPath"].PropertyType);
+        Assert.Equal(typeof(IReadOnlyList<NodePath>), properties["TrafficPaths"].PropertyType);
+        Assert.Equal(typeof(NodePath), properties["BuildPath"].PropertyType);
         Assert.Equal(typeof(LinkSet), properties["Links"].PropertyType);
         Assert.Equal(typeof(Uri), properties["PinUrl"].PropertyType);
         Assert.Equal(typeof(Uri), properties["PinHistoryUrl"].PropertyType);
-        Assert.Equal(typeof(string), properties["HealthDetailPath"].PropertyType);
+        Assert.Equal(typeof(NodePath), properties["HealthDetailPath"].PropertyType);
         Assert.Equal(typeof(string), properties["PinFile"].PropertyType);
 
         // The one constructor, naming its fourteen parts as the properties are named: a part may be left out only

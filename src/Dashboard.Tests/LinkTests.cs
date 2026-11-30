@@ -101,7 +101,7 @@ public class LinkTests
 
         Assert.Equal(["ui"], uat.Deployables.Select(deployable => deployable.Name));
         Assert.Equal("ca-cmdemo1-uat-ui", Assert.Single(uat.Deployables[0].Nodes).Name);
-        Assert.Equal("/_healthcheck/detailed", uat.Deployables[0].HealthDetailPath);
+        Assert.Equal("/_healthcheck/detailed", uat.Deployables[0].HealthDetailPath!.Value);
         Assert.Equal($"{Group}/providers/Microsoft.Sql/servers/sql-cmdemo1-uat/databases/sqldb-cmdemo1-uat/overview", uat.Links![LinkSet.Database]!.AbsoluteUri);
         Assert.Equal($"{Group}/overview", uat.Links[LinkSet.ResourceGroup]!.AbsoluteUri);
         Assert.Equal($"{Group}/providers/microsoft.insights/components/appi-cmdemo1-uat/overview", uat.Links[LinkSet.ApplicationInsights]!.AbsoluteUri);

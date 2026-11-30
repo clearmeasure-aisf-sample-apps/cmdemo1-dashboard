@@ -21,11 +21,11 @@ public class DeployableStatusBoundaryEdgeCaseTests
         new(new DeployableInfo(
             "ui",
             null,
-            DeployableInfo.DefaultHealthPath,
-            DeployableInfo.DefaultAlivePath,
-            DeployableInfo.DefaultVersionPath,
+            new NodePath(DeployableInfo.DefaultHealthPath),
+            new NodePath(DeployableInfo.DefaultAlivePath),
+            new NodePath(DeployableInfo.DefaultVersionPath),
             nodes,
-            BuildPath: buildPath,
+            BuildPath: buildPath is null ? null : new NodePath(buildPath),
             PinUrl: pinUrl));
 
     private static ProbeResult Answer(HealthState state) => new(state, 200, 12, Start);

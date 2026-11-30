@@ -41,7 +41,7 @@ public sealed class TargetLabelOwnershipTests
     [Fact]
     public void TheFrontDoorEndpointAnswersToTheOneFrontDoorWord()
     {
-        var deployable = new DeployableInfo("Web", new Uri("https://web.example.com/"), DeployableInfo.DefaultHealthPath, DeployableInfo.DefaultAlivePath, DeployableInfo.DefaultVersionPath, []);
+        var deployable = new DeployableInfo("Web", new Uri("https://web.example.com/"), new NodePath(DeployableInfo.DefaultHealthPath), new NodePath(DeployableInfo.DefaultAlivePath), new NodePath(DeployableInfo.DefaultVersionPath), []);
         var tile = TargetStatus.ForFrontDoor(deployable)!;
 
         Assert.Equal("Front Door", TargetStatus.FrontDoorName);

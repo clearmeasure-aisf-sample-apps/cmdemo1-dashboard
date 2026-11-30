@@ -12,8 +12,8 @@ public class TrafficPlanPublicAddressTests
     private static readonly NodeInfo East = new("east", "eastus", NodeInfo.PrimaryRole, new Uri("https://east.example.net"));
     private static readonly NodeInfo North = new("north", "northus", NodeInfo.StandbyRole, new Uri("https://north.example.net"));
 
-    private static DeployableInfo Deployable(string name, Uri? frontDoor, IReadOnlyList<NodeInfo> nodes, IReadOnlyList<string>? paths = null) =>
-        new(name, frontDoor, DeployableInfo.DefaultHealthPath, DeployableInfo.DefaultAlivePath, DeployableInfo.DefaultVersionPath, nodes, TrafficPaths: paths);
+    private static DeployableInfo Deployable(string name, Uri? frontDoor, IReadOnlyList<NodeInfo> nodes, IReadOnlyList<NodePath>? paths = null) =>
+        new(name, frontDoor, new NodePath(DeployableInfo.DefaultHealthPath), new NodePath(DeployableInfo.DefaultAlivePath), new NodePath(DeployableInfo.DefaultVersionPath), nodes, TrafficPaths: paths);
 
     private static TrafficPlan? PlanOf(params DeployableInfo[] deployables) => TrafficPlan.For(new EnvironmentInfo("uat", null, deployables));
 
@@ -58,7 +58,7 @@ public class TrafficPlanPublicAddressTests
     {
         var plan = PlanOf(
             Deployable("dashboard", Door, [East], []),
-            Deployable("ui", null, [West], ["/", "/api/summary"]))!;
+            Deployable("ui", null, [West], [new NodePath("/"), new NodePath("/api/summary")]))!;
 
         Assert.Equal(["https://west.example.net/", "https://west.example.net/api/summary"], plan.Addresses.Select(address => address.AbsoluteUri));
         Assert.Equal(["ui at west.example.net"], plan.Targets);

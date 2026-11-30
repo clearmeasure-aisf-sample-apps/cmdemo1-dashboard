@@ -52,10 +52,10 @@ public class SitePathTests
             """);
 
         var deployable = Assert.Single(Assert.Single(result.Topology!.Environments).Deployables);
-        Assert.Equal("//health", deployable.HealthPath);
+        Assert.Equal("//health", deployable.HealthPath.Value);
         Assert.Equal(
             "https://app.example.net/health",
-            ProbeUrl.Combine(new Uri("https://app.example.net/"), deployable.HealthPath).AbsoluteUri);
+            ProbeUrl.Combine(new Uri("https://app.example.net/"), deployable.HealthPath.Value).AbsoluteUri);
     }
 
     /// <summary>The traffic paths are the one list of paths the reader does not trim: a padded entry is kept as the
@@ -69,8 +69,8 @@ public class SitePathTests
             """);
 
         var deployable = Assert.Single(Assert.Single(result.Topology!.Environments).Deployables);
-        Assert.Equal("/health", deployable.HealthPath);
-        Assert.Equal("/_telemetry", deployable.TelemetryPath);
-        Assert.Equal(["/ api "], deployable.TrafficPaths!);
+        Assert.Equal("/health", deployable.HealthPath.Value);
+        Assert.Equal("/_telemetry", deployable.TelemetryPath!.Value);
+        Assert.Equal(["/ api "], deployable.TrafficPaths!.Select(path => path.Value));
     }
 }

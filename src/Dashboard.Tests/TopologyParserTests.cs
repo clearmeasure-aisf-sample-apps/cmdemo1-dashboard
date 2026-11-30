@@ -25,8 +25,8 @@ public class TopologyParserTests
         {
             var ui = Assert.Single(environment.Deployables);
             Assert.Equal("ui", ui.Name);
-            Assert.Equal("/_healthcheck", ui.HealthPath);
-            Assert.Equal("/_healthcheck/detailed", ui.HealthDetailPath);
+            Assert.Equal("/_healthcheck", ui.HealthPath.Value);
+            Assert.Equal("/_healthcheck/detailed", ui.HealthDetailPath!.Value);
             Assert.Equal($"ca-cmdemo1-{environment.Name}-ui", Assert.Single(ui.Nodes).Name);
         });
         Assert.False(topology.HasFrontDoor);
@@ -214,8 +214,8 @@ public class TopologyParserTests
               { "healthPath": "/health", "alivePath": "/live", "nodes": [ { "url": "https://a.example.net" } ] } ] } ] }
             """).Environments[0].Deployables[0];
 
-        Assert.Equal("/health", deployable.PathFor(ProbeKind.Health));
-        Assert.Equal("/live", deployable.PathFor(ProbeKind.Liveness));
+        Assert.Equal("/health", deployable.PathFor(ProbeKind.Health).Value);
+        Assert.Equal("/live", deployable.PathFor(ProbeKind.Liveness).Value);
     }
 
     [Theory]
@@ -243,9 +243,9 @@ public class TopologyParserTests
 
         var deployable = topology.Environments[0].Deployables[0];
         Assert.Equal("app", deployable.Name);
-        Assert.Equal("/_healthcheck", deployable.HealthPath);
-        Assert.Equal("/alive", deployable.AlivePath);
-        Assert.Equal("/_version", deployable.VersionPath);
+        Assert.Equal("/_healthcheck", deployable.HealthPath.Value);
+        Assert.Equal("/alive", deployable.AlivePath.Value);
+        Assert.Equal("/_version", deployable.VersionPath.Value);
 
         // Without a name the host names the node; without a role the first node is the primary.
         Assert.Equal(["one.example.net", "two.example.net"], deployable.Nodes.Select(node => node.Name));
@@ -282,7 +282,7 @@ public class TopologyParserTests
         Assert.Equal("System", topology.System.Name);
         Assert.Null(topology.Generated);
         Assert.Equal("app", deployable.Name);
-        Assert.Equal("/_healthcheck", deployable.HealthPath);
+        Assert.Equal("/_healthcheck", deployable.HealthPath.Value);
         Assert.Equal("primary", deployable.Nodes[0].Role);
     }
 
@@ -306,7 +306,7 @@ public class TopologyParserTests
             { "environments": [ { "name": "tdd", "deployables": [ { "healthPath": "health", "nodes": [] } ] } ] }
             """).Environments[0].Deployables[0];
 
-        Assert.Equal("/health", deployable.HealthPath);
+        Assert.Equal("/health", deployable.HealthPath.Value);
     }
 
     [Fact]

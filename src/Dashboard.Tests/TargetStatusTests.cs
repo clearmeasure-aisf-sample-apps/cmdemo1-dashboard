@@ -68,9 +68,9 @@ public class TargetStatusTests
         var deployable = new DeployableStatus(new DeployableInfo(
             "ui",
             new Uri("https://demo.azurefd.net"),
-            "/_healthcheck",
-            "/alive",
-            "/_version",
+            new NodePath("/_healthcheck"),
+            new NodePath("/alive"),
+            new NodePath("/_version"),
             [
                 new NodeInfo("app-west", "westus3", "primary", new Uri("https://app-west.example.net")),
                 new NodeInfo("app-east", "eastus2", "standby", new Uri("https://app-east.example.net")),
@@ -87,7 +87,7 @@ public class TargetStatusTests
     public void ADeployableWithoutFrontDoorHasOnlyItsNodes()
     {
         var deployable = new DeployableStatus(new DeployableInfo(
-            "ui", null, "/_healthcheck", "/alive", "/_version", [new NodeInfo("app", "westus3", "primary", new Uri("https://app.example.net"))]));
+            "ui", null, new NodePath("/_healthcheck"), new NodePath("/alive"), new NodePath("/_version"), [new NodeInfo("app", "westus3", "primary", new Uri("https://app.example.net"))]));
 
         Assert.Null(deployable.FrontDoor);
         Assert.False(deployable.HasFrontDoor);
@@ -101,9 +101,9 @@ public class TargetStatusTests
         var deployable = new DeployableStatus(new DeployableInfo(
             "ui",
             new Uri("https://demo.azurefd.net"),
-            "/_healthcheck",
-            "/alive",
-            "/_version",
+            new NodePath("/_healthcheck"),
+            new NodePath("/alive"),
+            new NodePath("/_version"),
             [
                 new NodeInfo("app", "westus3", "primary", new Uri("https://app-west.example.net")),
                 new NodeInfo("app", "westus3", "standby", new Uri("https://app-east.example.net")),
@@ -123,7 +123,7 @@ public class TargetStatusTests
     public void NoTileIsExpectedToServeWhenNoNodeIsHealthy()
     {
         var deployable = new DeployableStatus(new DeployableInfo(
-            "ui", null, "/_healthcheck", "/alive", "/_version", [new NodeInfo("app", "westus3", "primary", new Uri("https://app.example.net"))]));
+            "ui", null, new NodePath("/_healthcheck"), new NodePath("/alive"), new NodePath("/_version"), [new NodeInfo("app", "westus3", "primary", new Uri("https://app.example.net"))]));
         deployable.Nodes[0].Record(Result(HealthState.Unreachable));
 
         Assert.Equal(ServingState.Down, deployable.Assess(out var expected).State);

@@ -439,15 +439,15 @@ public sealed class DashboardMonitor
 
         // A regional node also reports its calls; a Front Door address would only answer for the node behind it.
         var telemetry = kind.ReadsTelemetry && deployable.TelemetryPath is { } path
-            ? _prober.ReadTelemetryAsync(new ProbeTarget(target.Url, new NodePath(path)), cancellationToken)
+            ? _prober.ReadTelemetryAsync(new ProbeTarget(target.Url, path), cancellationToken)
             : Task.FromResult<TelemetrySnapshot?>(null);
 
         // And what its health check found, entry by entry: only with the probe Health check, because the detailed
         // check connects to the database like the health check itself, and Liveness is there to leave it alone.
         var detail = kind.ReadsHealthDetail && probe == ProbeKind.Health && deployable.HealthDetailPath is { } detailPath
-            ? _prober.ReadHealthDetailAsync(new ProbeTarget(target.Url, new NodePath(detailPath)), cancellationToken)
+            ? _prober.ReadHealthDetailAsync(new ProbeTarget(target.Url, detailPath), cancellationToken)
             : Task.FromResult<HealthDetail?>(null);
-        var result = await _prober.ProbeAsync(new ProbeTarget(target.Url, new NodePath(deployable.PathFor(probe)), new NodePath(deployable.VersionPath)), cancellationToken);
+        var result = await _prober.ProbeAsync(new ProbeTarget(target.Url, deployable.PathFor(probe), deployable.VersionPath), cancellationToken);
         var before = NodeObservation.Of(target) with { Checks = target.LastReadHealthDetail };
         target.Record(result with { Probe = probe });
         target.RecordTelemetry(await telemetry);
@@ -481,7 +481,7 @@ public sealed class DashboardMonitor
         }
 
         var version = target.Version;
-        status.RecordBuild(await _prober.ReadBuildAsync(new ProbeTarget(target.Url, new NodePath(buildPath)), cancellationToken), version);
+        status.RecordBuild(await _prober.ReadBuildAsync(new ProbeTarget(target.Url, buildPath), cancellationToken), version);
         RaiseChanged();
     }
 }

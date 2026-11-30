@@ -19,7 +19,8 @@ namespace Dashboard.Health;
 /// </summary>
 public sealed record TrafficPlan(string Environment, IReadOnlyList<Uri> Addresses, IReadOnlyList<string> Targets)
 {
-    public static readonly IReadOnlyList<string> DefaultPaths = ["/"];
+    /// <summary>The start page, as the one path a deployable takes when the file names none of its own.</summary>
+    public static readonly IReadOnlyList<NodePath> DefaultPaths = [new NodePath("/")];
 
     /// <summary>
     /// How long a request waits for its answer before the browser gives it up: as long as a check of the page
@@ -135,7 +136,7 @@ public sealed record TrafficPlan(string Environment, IReadOnlyList<Uri> Addresse
             }
 
             targets.Add(Target(deployable.Name, publicAddress.Host));
-            addresses.AddRange(paths.Select(path => ProbeUrl.Combine(publicAddress, path)));
+            addresses.AddRange(paths.Select(path => path.AddressOf(publicAddress)));
         }
 
         return addresses.Count == 0 ? null : new TrafficPlan(environment.Name, addresses, targets);
@@ -155,7 +156,7 @@ public sealed record TrafficPlan(string Environment, IReadOnlyList<Uri> Addresse
     /// when the list is empty, which is said on purpose: a deployable that takes no generated traffic (a dashboard the
     /// topology lists as a node).
     /// </summary>
-    private static IReadOnlyList<string>? PathsOf(DeployableInfo deployable) =>
+    private static IReadOnlyList<NodePath>? PathsOf(DeployableInfo deployable) =>
         deployable.TrafficPaths switch
         {
             null => DefaultPaths,

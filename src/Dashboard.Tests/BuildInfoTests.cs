@@ -162,8 +162,8 @@ public class BuildInfoTests
     {
         var topology = TopologyReading.Valid(Optics.Topology);
 
-        Assert.Equal("/_build", topology.Environments[0].Deployables[0].BuildPath);
-        Assert.Equal("/_build", topology.Environments[1].Deployables[0].BuildPath);
+        Assert.Equal("/_build", topology.Environments[0].Deployables[0].BuildPath!.Value);
+        Assert.Equal("/_build", topology.Environments[1].Deployables[0].BuildPath!.Value);
         Assert.Null(TopologyReading.Valid("""{ "environments": [ { "name": "tdd", "deployables": [ { "nodes": [] } ] } ] }""").Environments[0].Deployables[0].BuildPath);
     }
 

@@ -7,7 +7,7 @@ namespace Dashboard.Health;
 /// <param name="TelemetryPath">
 /// Where a node reports its own calls of the last minute (<c>/_telemetry</c>); null when the app has no such endpoint.
 /// </param>
-/// <param name="TrafficPaths">The paths the traffic button calls: representative requests, the start page first.</param>
+/// <param name="TrafficPaths">The paths the traffic button calls: representative requests, the start page first. Held as <see cref="NodePath" /> the way the parser writes them.</param>
 /// <param name="BuildPath">
 /// Where the primary node reports the build it runs (<c>/_build</c>, see <see cref="BuildInfo"/>); null when the app
 /// has no such endpoint.
@@ -25,18 +25,18 @@ namespace Dashboard.Health;
 public sealed record DeployableInfo(
     string Name,
     Uri? FrontDoor,
-    string HealthPath,
-    string AlivePath,
-    string VersionPath,
+    NodePath HealthPath,
+    NodePath AlivePath,
+    NodePath VersionPath,
     IReadOnlyList<NodeInfo> Nodes,
     Uri? ProjectUrl = null,
-    string? TelemetryPath = null,
-    IReadOnlyList<string>? TrafficPaths = null,
-    string? BuildPath = null,
+    NodePath? TelemetryPath = null,
+    IReadOnlyList<NodePath>? TrafficPaths = null,
+    NodePath? BuildPath = null,
     LinkSet? Links = null,
     Uri? PinUrl = null,
     Uri? PinHistoryUrl = null,
-    string? HealthDetailPath = null)
+    NodePath? HealthDetailPath = null)
 {
     /// <summary>The name a deployable gets when the topology names none.</summary>
     public const string DefaultName = "app";
@@ -50,5 +50,5 @@ public sealed record DeployableInfo(
     public string PinFile => PinUrl is null ? PinnedVersions.FileName : PinnedVersions.FileOf(PinUrl);
 
     /// <summary>The path the chosen probe calls on every node of this deployable.</summary>
-    public string PathFor(ProbeKind probe) => probe == ProbeKind.Liveness ? AlivePath : HealthPath;
+    public NodePath PathFor(ProbeKind probe) => probe == ProbeKind.Liveness ? AlivePath : HealthPath;
 }

@@ -83,11 +83,11 @@ public class DeployableStatusEdgeCaseTests
         new(new DeployableInfo(
             name,
             frontDoor,
-            DeployableInfo.DefaultHealthPath,
-            DeployableInfo.DefaultAlivePath,
-            DeployableInfo.DefaultVersionPath,
+            new NodePath(DeployableInfo.DefaultHealthPath),
+            new NodePath(DeployableInfo.DefaultAlivePath),
+            new NodePath(DeployableInfo.DefaultVersionPath),
             nodes ?? [Node("app-west")],
-            BuildPath: buildPath,
+            BuildPath: buildPath is null ? null : new NodePath(buildPath),
             PinUrl: pinUrl,
             Links: links));
 
@@ -126,11 +126,11 @@ public class DeployableStatusEdgeCaseTests
         var info = new DeployableInfo(
             "ui",
             Door,
-            DeployableInfo.DefaultHealthPath,
-            DeployableInfo.DefaultAlivePath,
-            DeployableInfo.DefaultVersionPath,
+            new NodePath(DeployableInfo.DefaultHealthPath),
+            new NodePath(DeployableInfo.DefaultAlivePath),
+            new NodePath(DeployableInfo.DefaultVersionPath),
             listed,
-            BuildPath: "/_build",
+            BuildPath: new NodePath("/_build"),
             Links: DeployableLinks,
             PinUrl: OwnPin);
         var deployable = new DeployableStatus(info);

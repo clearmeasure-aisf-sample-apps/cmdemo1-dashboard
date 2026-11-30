@@ -77,9 +77,9 @@ public class EnvironmentStatusEdgeCaseTests
         new(
             name,
             FrontDoor: null,
-            HealthPath: DeployableInfo.DefaultHealthPath,
-            AlivePath: DeployableInfo.DefaultAlivePath,
-            VersionPath: DeployableInfo.DefaultVersionPath,
+            HealthPath: new NodePath(DeployableInfo.DefaultHealthPath),
+            AlivePath: new NodePath(DeployableInfo.DefaultAlivePath),
+            VersionPath: new NodePath(DeployableInfo.DefaultVersionPath),
             Nodes: nodes,
             PinUrl: pin,
             PinHistoryUrl: pinHistory);

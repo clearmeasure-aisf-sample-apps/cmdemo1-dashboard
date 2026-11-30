@@ -10,8 +10,8 @@ public class TrafficPlanEdgeCaseTests
 {
     private static readonly NodeInfo Primary = new("east", "eastus", NodeInfo.PrimaryRole, new Uri("https://east.example.net"));
 
-    private static DeployableInfo Deployable(string name, Uri? frontDoor, IReadOnlyList<NodeInfo> nodes, IReadOnlyList<string>? paths = null) =>
-        new(name, frontDoor, DeployableInfo.DefaultHealthPath, DeployableInfo.DefaultAlivePath, DeployableInfo.DefaultVersionPath, nodes, TrafficPaths: paths);
+    private static DeployableInfo Deployable(string name, Uri? frontDoor, IReadOnlyList<NodeInfo> nodes, IReadOnlyList<NodePath>? paths = null) =>
+        new(name, frontDoor, new NodePath(DeployableInfo.DefaultHealthPath), new NodePath(DeployableInfo.DefaultAlivePath), new NodePath(DeployableInfo.DefaultVersionPath), nodes, TrafficPaths: paths);
 
     private static TrafficPlan Plan(string name) => new(name, [new Uri($"https://{name}.example.net/")], [$"ui at {name}.example.net"]);
 
@@ -19,7 +19,7 @@ public class TrafficPlanEdgeCaseTests
 
     [Fact]
     public void TheDefaultPathsAreTheStartPageAlone() =>
-        Assert.Equal(["/"], TrafficPlan.DefaultPaths);
+        Assert.Equal([new NodePath("/")], TrafficPlan.DefaultPaths);
 
     [Fact]
     public void TheCheckIntervalIsTenWholeSeconds()
@@ -131,7 +131,7 @@ public class TrafficPlanEdgeCaseTests
     public void PathsAreJoinedWithOneSlashOntoAFrontDoorThatHasAPath()
     {
         var door = new Uri("https://fd.example.net/app/");
-        var plan = TrafficPlan.For(new EnvironmentInfo("uat", null, [Deployable("ui", door, [], ["api/summary", "/health"])]))!;
+        var plan = TrafficPlan.For(new EnvironmentInfo("uat", null, [Deployable("ui", door, [], [new NodePath("api/summary"), new NodePath("/health")])]))!;
 
         Assert.Equal(
             ["https://fd.example.net/app/api/summary", "https://fd.example.net/app/health"],
@@ -142,7 +142,7 @@ public class TrafficPlanEdgeCaseTests
     [Fact]
     public void ARepeatedPathIsCalledAsOftenAsItIsListed()
     {
-        var plan = TrafficPlan.For(new EnvironmentInfo("uat", null, [Deployable("ui", null, [Primary], ["/", "/"])]))!;
+        var plan = TrafficPlan.For(new EnvironmentInfo("uat", null, [Deployable("ui", null, [Primary], [new NodePath("/"), new NodePath("/")])]))!;
 
         Assert.Equal(2, plan.Addresses.Count);
         Assert.Single(plan.Targets);
@@ -153,7 +153,7 @@ public class TrafficPlanEdgeCaseTests
     {
         var plan = TrafficPlan.For(new EnvironmentInfo("uat", null,
         [
-            Deployable("api", new Uri("https://api.example.net"), [], ["/a", "/b"]),
+            Deployable("api", new Uri("https://api.example.net"), [], [new NodePath("/a"), new NodePath("/b")]),
             Deployable("ui", null, [Primary]),
         ]))!;
 

@@ -100,7 +100,7 @@ public static class TopologyParser
         }
 
         return ReadOptionalPath(dashboard, BuildPathField) is { } build
-            ? new DashboardInfo(JsonRead.Text(dashboard, NameField) ?? DashboardInfo.DefaultName, build)
+            ? new DashboardInfo(JsonRead.Text(dashboard, NameField) ?? DashboardInfo.DefaultName, build.Value)
             : null;
     }
 
@@ -375,22 +375,24 @@ public static class TopologyParser
         return true;
     }
 
-    private static string ReadPath(JsonElement parent, string property, string fallback) =>
-        ReadOptionalPath(parent, property) ?? fallback;
+    /// <summary>A path the file names, or the default it falls back to: the record is made of the word as it stands, so
+    /// the path invariants stand where the path is asked.</summary>
+    private static NodePath ReadPath(JsonElement parent, string property, string fallback) =>
+        ReadOptionalPath(parent, property) ?? new NodePath(fallback);
 
     /// <summary>An optional path, or none: <see cref="JsonRead.Text"/> answers null for anything but a word.</summary>
-    private static string? ReadOptionalPath(JsonElement parent, string property) =>
-        SitePath.Parse(JsonRead.Text(parent, property));
+    private static NodePath? ReadOptionalPath(JsonElement parent, string property) =>
+        SitePath.Parse(JsonRead.Text(parent, property)) is { } path ? new NodePath(path) : null;
 
     /// <summary>An optional array of paths; null when absent, an error for anything but strings.</summary>
-    private static List<string>? ReadPaths(JsonElement parent, string property, string parentPath, List<string> errors)
+    private static List<NodePath>? ReadPaths(JsonElement parent, string property, string parentPath, List<string> errors)
     {
         if (!TryReadOptionalArray(parent, property, parentPath, errors, out var array))
         {
             return null;
         }
 
-        var paths = new List<string>();
+        var paths = new List<NodePath>();
         foreach (var element in array.EnumerateArray())
         {
             if (element.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(element.GetString()))
@@ -400,7 +402,7 @@ public static class TopologyParser
             }
 
             // Deliberately untrimmed (#1041): a padded entry stays the path it was written as.
-            paths.Add(SitePath.WithFront(element.GetString()!));
+            paths.Add(new NodePath(SitePath.WithFront(element.GetString()!)));
         }
 
         return paths;

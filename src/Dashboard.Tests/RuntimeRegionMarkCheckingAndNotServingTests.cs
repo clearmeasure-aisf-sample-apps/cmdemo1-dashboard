@@ -61,9 +61,9 @@ public class RuntimeRegionMarkCheckingAndNotServingTests
             new DeployableInfo(
                 "ui",
                 FrontDoor: null,
-                DeployableInfo.DefaultHealthPath,
-                DeployableInfo.DefaultAlivePath,
-                DeployableInfo.DefaultVersionPath,
+                new NodePath(DeployableInfo.DefaultHealthPath),
+                new NodePath(DeployableInfo.DefaultAlivePath),
+                new NodePath(DeployableInfo.DefaultVersionPath),
                 [new NodeInfo(NodeName, "westus3", NodeInfo.PrimaryRole, AppUrl)]),
         ]);
 

@@ -267,7 +267,7 @@ public class TopologyParserEdgeCaseTests
             """);
 
         Assert.Equal("/build-facts.json", topology.System.Dashboard!.BuildPath);
-        Assert.Equal("/_build", topology.Environments[0].Deployables[0].BuildPath);
+        Assert.Equal("/_build", topology.Environments[0].Deployables[0].BuildPath!.Value);
     }
 
     [Fact]
@@ -284,12 +284,12 @@ public class TopologyParserEdgeCaseTests
     {
         var read = Deployable($$"""{ "healthPath": {{path}}, "alivePath": {{path}}, "versionPath": {{path}} }""");
 
-        Assert.Equal(DeployableInfo.DefaultHealthPath, read.HealthPath);
-        Assert.Equal(DeployableInfo.DefaultAlivePath, read.AlivePath);
-        Assert.Equal(DeployableInfo.DefaultVersionPath, read.VersionPath);
-        Assert.Equal("/_healthcheck", read.HealthPath);
-        Assert.Equal("/alive", read.AlivePath);
-        Assert.Equal("/_version", read.VersionPath);
+        Assert.Equal(DeployableInfo.DefaultHealthPath, read.HealthPath.Value);
+        Assert.Equal(DeployableInfo.DefaultAlivePath, read.AlivePath.Value);
+        Assert.Equal(DeployableInfo.DefaultVersionPath, read.VersionPath.Value);
+        Assert.Equal("/_healthcheck", read.HealthPath.Value);
+        Assert.Equal("/alive", read.AlivePath.Value);
+        Assert.Equal("/_version", read.VersionPath.Value);
     }
 
     [Theory]
@@ -299,7 +299,7 @@ public class TopologyParserEdgeCaseTests
     [InlineData("\"/health/x\"", "/health/x")]
     [InlineData("\"/~\"", "/~")]
     public void APathKeepsItsOwnFrontAndTakesTheOneItLacks(string path, string expected) =>
-        Assert.Equal(expected, Deployable($$"""{ "healthPath": {{path}} }""").HealthPath);
+        Assert.Equal(expected, Deployable($$"""{ "healthPath": {{path}} }""").HealthPath.Value);
 
     /// <summary>The three paths the page reads only when an app says it has them are nothing when the file gives
     /// nothing of them - and, unlike the three above, they have no default to fall back to: an app that names no
@@ -324,9 +324,9 @@ public class TopologyParserEdgeCaseTests
     {
         var read = Deployable($$"""{ "telemetryPath": {{path}}, "buildPath": {{path}}, "healthDetailPath": {{path}} }""");
 
-        Assert.Equal(expected, read.TelemetryPath);
-        Assert.Equal(expected, read.BuildPath);
-        Assert.Equal(expected, read.HealthDetailPath);
+        Assert.Equal(expected, read.TelemetryPath!.Value);
+        Assert.Equal(expected, read.BuildPath!.Value);
+        Assert.Equal(expected, read.HealthDetailPath!.Value);
     }
 
     /// <summary>The traffic paths are the paths of the file in the order of the file, each with its front slash - and
@@ -337,8 +337,8 @@ public class TopologyParserEdgeCaseTests
     {
         var read = Deployable("""{ "trafficPaths": [ "/", "api/workorders/summary", "/_version" ] }""");
 
-        Assert.Equal(["/", "/api/workorders/summary", "/_version"], read.TrafficPaths!);
-        Assert.Equal(["/ api ", "/"], Deployable("""{ "trafficPaths": [ " api ", "/" ] }""").TrafficPaths!);
+        Assert.Equal(["/", "/api/workorders/summary", "/_version"], read.TrafficPaths!.Select(path => path.Value));
+        Assert.Equal(["/ api ", "/"], Deployable("""{ "trafficPaths": [ " api ", "/" ] }""").TrafficPaths!.Select(path => path.Value));
     }
 
     /// <summary>The traffic paths the file gives are read in the order of the file; the list that is <c>null</c> is no

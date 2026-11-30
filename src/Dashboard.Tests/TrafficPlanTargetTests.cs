@@ -15,7 +15,7 @@ public class TrafficPlanTargetTests
     private static readonly NodeInfo North = new("north", "northus", NodeInfo.StandbyRole, new Uri("https://north.example.net"));
 
     private static DeployableInfo Deployable(string name, Uri? frontDoor, IReadOnlyList<NodeInfo> nodes) =>
-        new(name, frontDoor, DeployableInfo.DefaultHealthPath, DeployableInfo.DefaultAlivePath, DeployableInfo.DefaultVersionPath, nodes);
+        new(name, frontDoor, new NodePath(DeployableInfo.DefaultHealthPath), new NodePath(DeployableInfo.DefaultAlivePath), new NodePath(DeployableInfo.DefaultVersionPath), nodes);
 
     private static string PlanSource() => File.ReadAllText(MarkupGuards.SourcePath(Path.Combine("Health", "TrafficPlan.cs")));
 

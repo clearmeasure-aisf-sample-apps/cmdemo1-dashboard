@@ -21,7 +21,7 @@ public sealed class RuntimePayloadBuilderEdgeCaseTests
         new(alias, kind, alias, url, deployable, Ids: ids);
 
     private static DeployableStatus Deployable() =>
-        new(new DeployableInfo("ui", null, "/_healthcheck", "/alive", "/_version", []));
+        new(new DeployableInfo("ui", null, new NodePath("/_healthcheck"), new NodePath("/alive"), new NodePath("/_version"), []));
 
     // ---------------------------------------------------------------- constants
 

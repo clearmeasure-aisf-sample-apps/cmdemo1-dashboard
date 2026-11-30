@@ -174,7 +174,7 @@ public class HealthDetailTests
     {
         var topology = TopologyReading.Valid(Topology);
 
-        Assert.Equal(DetailPath, topology.Environments[0].Deployables[0].HealthDetailPath);
+        Assert.Equal(DetailPath, topology.Environments[0].Deployables[0].HealthDetailPath!.Value);
         Assert.Null(topology.Environments[1].Deployables[0].HealthDetailPath);
         Assert.Null(TopologyReading.Valid("""{ "environments": [ { "name": "uat", "deployables": [ { "healthDetailPath": null, "nodes": [] } ] } ] }""").Environments[0].Deployables[0].HealthDetailPath);
     }

@@ -10,7 +10,7 @@ public class TargetStatusFactoryTests
     private static LinkSet Links(string url) => new([new KeyValuePair<string, Uri>(LinkSet.Portal, new Uri(url))]);
 
     private static DeployableInfo Deployable(Uri? frontDoor, LinkSet? links = null, params NodeInfo[] nodes) =>
-        new("ui", frontDoor, "/_healthcheck", "/alive", "/_version", nodes, Links: links);
+        new("ui", frontDoor, new NodePath("/_healthcheck"), new NodePath("/alive"), new NodePath("/_version"), nodes, Links: links);
 
     [Fact]
     public void ANodeTileTakesEachPartFromItsOwnPartOfTheNode()

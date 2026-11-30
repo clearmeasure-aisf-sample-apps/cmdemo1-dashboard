@@ -67,7 +67,7 @@ public class TopologyEdgeCaseTests
     private static readonly DashboardInfo Dashboard = new(DashboardInfo.DefaultName, "/build-facts.json");
 
     private static DeployableInfo Deployable(Uri? frontDoor) =>
-        new("ui", frontDoor, DeployableInfo.DefaultHealthPath, DeployableInfo.DefaultAlivePath, DeployableInfo.DefaultVersionPath, OneNode);
+        new("ui", frontDoor, new NodePath(DeployableInfo.DefaultHealthPath), new NodePath(DeployableInfo.DefaultAlivePath), new NodePath(DeployableInfo.DefaultVersionPath), OneNode);
 
     private static readonly DeployableInfo AtDoor = Deployable(Door);
     private static readonly DeployableInfo NoDoor = Deployable(null);
@@ -181,7 +181,7 @@ public class TopologyEdgeCaseTests
 
     public static TheoryData<IReadOnlyList<EnvironmentInfo>, bool> FrontDoorShapes()
     {
-        var doorWithoutNodes = new DeployableInfo("api", Door, DeployableInfo.DefaultHealthPath, DeployableInfo.DefaultAlivePath, DeployableInfo.DefaultVersionPath, []);
+        var doorWithoutNodes = new DeployableInfo("api", Door, new NodePath(DeployableInfo.DefaultHealthPath), new NodePath(DeployableInfo.DefaultAlivePath), new NodePath(DeployableInfo.DefaultVersionPath), []);
         var secondDoor = Deployable(OtherDoor);
 
         return new TheoryData<IReadOnlyList<EnvironmentInfo>, bool>
@@ -208,7 +208,7 @@ public class TopologyEdgeCaseTests
         Assert.True(topology.HasFrontDoor);
 
         Assert.True((topology with { System = BareSystem, Generated = null, Cluster = null }).HasFrontDoor);
-        Assert.True((topology with { Environments = [FullEnvironment with { Deployables = [AtDoor with { HealthPath = "/health", VersionPath = "/v" }] }] }).HasFrontDoor);
+        Assert.True((topology with { Environments = [FullEnvironment with { Deployables = [AtDoor with { HealthPath = new NodePath("/health"), VersionPath = new NodePath("/v") }] }] }).HasFrontDoor);
         Assert.True((topology with { Environments = [FullEnvironment with { Deployables = [AtDoor with { Links = Links }] }] }).HasFrontDoor);
 
         Assert.False((topology with { Environments = [FullEnvironment with { Deployables = [NoDoor] }] }).HasFrontDoor);

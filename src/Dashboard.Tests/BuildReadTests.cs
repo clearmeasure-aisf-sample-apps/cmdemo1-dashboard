@@ -15,11 +15,11 @@ public class BuildReadTests
         new(new DeployableInfo(
             "ui",
             null,
-            DeployableInfo.DefaultHealthPath,
-            DeployableInfo.DefaultAlivePath,
-            DeployableInfo.DefaultVersionPath,
+            new NodePath(DeployableInfo.DefaultHealthPath),
+            new NodePath(DeployableInfo.DefaultAlivePath),
+            new NodePath(DeployableInfo.DefaultVersionPath),
             [new NodeInfo("app-west", "westus3", NodeInfo.PrimaryRole, new Uri("https://app-west.example.net"))],
-            BuildPath: "/_build"));
+            BuildPath: new NodePath("/_build")));
 
     [Fact]
     public void NotYetIsNothingAskedAndDueForEveryVersionAndForNone()

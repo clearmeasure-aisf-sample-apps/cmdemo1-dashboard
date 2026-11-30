@@ -67,11 +67,11 @@ public class DeployableStatusTileAndRecordEdgeCaseTests
         new(
             name,
             frontDoor,
-            DeployableInfo.DefaultHealthPath,
-            DeployableInfo.DefaultAlivePath,
-            DeployableInfo.DefaultVersionPath,
+            new NodePath(DeployableInfo.DefaultHealthPath),
+            new NodePath(DeployableInfo.DefaultAlivePath),
+            new NodePath(DeployableInfo.DefaultVersionPath),
             nodes ?? [Node("app-west")],
-            BuildPath: buildPath,
+            BuildPath: buildPath is null ? null : new NodePath(buildPath),
             PinUrl: pinUrl,
             Links: links);
 

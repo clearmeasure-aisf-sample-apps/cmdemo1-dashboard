@@ -41,8 +41,8 @@ public class SampleTopologyTests
         {
             var ui = Assert.Single(environment.Deployables);
             Assert.Equal("ui", ui.Name);
-            Assert.Equal("/_healthcheck", ui.HealthPath);
-            Assert.Equal("/_healthcheck/detailed", ui.HealthDetailPath);
+            Assert.Equal("/_healthcheck", ui.HealthPath.Value);
+            Assert.Equal("/_healthcheck/detailed", ui.HealthDetailPath!.Value);
             var node = Assert.Single(ui.Nodes);
             Assert.Equal($"ca-cmdemo1-{environment.Name}-ui", node.Name);
             Assert.Equal($"https://ca-cmdemo1-{environment.Name}-ui.example.southcentralus.azurecontainerapps.io/", node.Url.AbsoluteUri);

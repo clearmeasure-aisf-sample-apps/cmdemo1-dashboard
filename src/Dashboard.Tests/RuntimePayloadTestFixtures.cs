@@ -40,7 +40,7 @@ internal static class RuntimePayloadTestFixtures
     /// <summary>A deployable of the topology, with the project's page in Octopus Deploy and the build its node reports.</summary>
     public static DeployableStatus Deployable(Uri? project = null, BuildInfo? build = null)
     {
-        var deployable = new DeployableStatus(new DeployableInfo("ui", null, "/_healthcheck", "/alive", "/_version", [], ProjectUrl: project));
+        var deployable = new DeployableStatus(new DeployableInfo("ui", null, new NodePath("/_healthcheck"), new NodePath("/alive"), new NodePath("/_version"), [], ProjectUrl: project));
         deployable.RecordBuild(build, build?.Version);
         return deployable;
     }

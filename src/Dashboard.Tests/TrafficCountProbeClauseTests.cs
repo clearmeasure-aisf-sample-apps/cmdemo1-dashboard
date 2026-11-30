@@ -37,16 +37,6 @@ public class TrafficCountProbeClauseTests
     [Fact]
     public void TheNoAnswerWordsAreWrittenOnceInTheApp()
     {
-        var src = Path.Combine(TestPaths.RepoRoot(), "src", "Dashboard");
-        var writers = Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories)
-            .Concat(Directory.EnumerateFiles(src, "*.razor", SearchOption.AllDirectories))
-            .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
-                && !file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-            .Where(file => File.ReadLines(file).Any(line => !line.TrimStart().StartsWith("///", StringComparison.Ordinal)
-                && line.Contains("\"no answer", StringComparison.Ordinal)))
-            .Select(Path.GetFileName)
-            .ToList();
-
-        Assert.Equal(["ProbeDefaults.cs"], writers);
+        Assert.Equal(["ProbeDefaults.cs"], TestPaths.FilesSaying("\"no answer", extensions: ["cs", "razor"]));
     }
 }

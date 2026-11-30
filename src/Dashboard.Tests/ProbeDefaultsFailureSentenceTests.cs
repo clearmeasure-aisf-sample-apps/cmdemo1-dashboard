@@ -1,52 +1,23 @@
 using System.Reflection;
+using Dashboard.Health;
 
 namespace Dashboard.Tests;
 
 /// <summary>
 /// The failure sentences a probe says, named once on <c>ProbeDefaults</c> (#2520): the node's <c>NodeProber</c> used
 /// to hand them by private consts, so a rewording could not be shared the way <see cref="ProbeDefaultsNotReadableTests" />
-/// holds the readers' shared clause. The class that holds them, <c>ProbeDefaults</c>, is internal to an app that
-/// declares no <c>InternalsVisibleTo</c>, so the test reaches them by name under a nested <c>ProbeDefaults</c>, the
-/// way <see cref="ProbeTransportEdgeCaseTests" /> does, and writes <c>ProbeDefaults.NoAnswerSentence(...)</c> as the
-/// app does.
+/// holds the readers' shared clause. The class that holds them, <c>ProbeDefaults</c>, is internal, so the test
+/// references it directly the way <see cref="ProbeTransportEdgeCaseTests" /> does, and writes
+/// <c>ProbeDefaults.NoAnswerSentence(...)</c> as the app does.
 /// </summary>
 public class ProbeDefaultsFailureSentenceTests
 {
-    /// <summary>The internal <c>Dashboard.Health.ProbeDefaults</c>, reached by reflection under its own name, so the
-    /// tests below write <c>ProbeDefaults.NoAnswerSentence(...)</c>, <c>ProbeDefaults.NodeNotReadable</c> and
-    /// <c>ProbeDefaults.NothingAnswers</c> as the app does.</summary>
-    private static class ProbeDefaults
-    {
-        private static Type Type =>
-            typeof(NodeProber).Assembly.GetType("Dashboard.Health.ProbeDefaults", throwOnError: true)!;
-
-        public static string NodeNotReadable =>
-            (string)Type.GetField("NodeNotReadable", BindingFlags.Public | BindingFlags.Static)!.GetValue(null)!;
-
-        public static string NothingAnswers =>
-            (string)Type.GetField("NothingAnswers", BindingFlags.Public | BindingFlags.Static)!.GetValue(null)!;
-
-        public static string NoAnswerSentence(TimeSpan timeout)
-        {
-            var method = Type.GetMethod("NoAnswerSentence", BindingFlags.Public | BindingFlags.Static, [typeof(TimeSpan)]);
-            Assert.NotNull(method);
-            return (string)method.Invoke(null, [timeout])!;
-        }
-
-        public static string DidNotAnswerInTime(Uri address)
-        {
-            var method = Type.GetMethod("DidNotAnswerInTime", BindingFlags.Public | BindingFlags.Static, [typeof(Uri)]);
-            Assert.NotNull(method);
-            return (string)method.Invoke(null, [address])!;
-        }
-    }
-
     /// <summary>The two sentence consts are consts of the app, not fields a test could reach another way: they are
     /// literal on the type the app keeps to itself.</summary>
     [Fact]
     public void TheFailureSentencesAreConstsOnTheAppType()
     {
-        var type = typeof(NodeProber).Assembly.GetType("Dashboard.Health.ProbeDefaults", throwOnError: true)!;
+        var type = typeof(ProbeDefaults);
 
         Assert.True(type.GetField("NodeNotReadable", BindingFlags.Public | BindingFlags.Static)!.IsLiteral, "NodeNotReadable is a const.");
         Assert.True(type.GetField("NothingAnswers", BindingFlags.Public | BindingFlags.Static)!.IsLiteral, "NothingAnswers is a const.");

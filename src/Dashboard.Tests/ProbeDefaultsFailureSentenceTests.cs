@@ -1,4 +1,5 @@
 using System.Reflection;
+using Dashboard.Health;
 
 namespace Dashboard.Tests;
 

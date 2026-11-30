@@ -19,6 +19,34 @@ public sealed record VersionAssessment(
     private const string DiffersWord = "Differs";
     private const string NotComparedWord = "Not compared";
     private const string NoPinnedVersion = "No pinned version";
+
+    /// <summary>The headline while the pinned version is still being read: <c>Reading the pinned version</c>.</summary>
+    private const string ReadingHeadline = "Reading the pinned version";
+
+    /// <summary>The headline when the pinned-version file could not be read: <c>Pinned version not known</c>.</summary>
+    private const string PinnedUnknownHeadline = "Pinned version not known";
+
+    /// <summary>
+    /// The reason said when the file could not be read and no reason came with it:
+    /// <c>versions.json could not be read: no reason given.</c>
+    /// </summary>
+    private const string NoReasonGiven = "no reason given";
+
+    /// <summary>The lead of the headline before the pinned version: <c>Pinned 2.4.43</c>.</summary>
+    private const string PinnedLead = "Pinned ";
+
+    /// <summary>The verb between a node's label and the version it runs: <c>westus3 runs 2.4.43</c>.</summary>
+    private const string RunsWord = " runs ";
+
+    /// <summary>
+    /// The words between the node count and the version when the nodes are in sync, read by both the all-nodes and
+    /// the some-nodes arm: <c>all 3 nodes run 2.4.43</c> and <c>2 of 3 nodes run 2.4.43</c>.
+    /// </summary>
+    private const string NodesRunWord = " nodes run ";
+
+    /// <summary>The clause when the deployable has no nodes to compare: <c>Not compared: the deployable has no nodes.</c></summary>
+    private const string NoNodes = "the deployable has no nodes";
+
     /// <summary>
     /// The separator between the node clauses of <see cref="Nodes"/>: the one <see cref="CardParts.PartSeparator" />
     /// holds, so the node list never drifts from the card lines beside it. The name is kept so the join reads as the
@@ -53,7 +81,7 @@ public sealed record VersionAssessment(
         {
             case PinnedVersionsState.NotTracked:
             case PinnedVersionsState.Pending:
-                return Without(VersionState.Pending, "Reading the pinned version", null);
+                return Without(VersionState.Pending, ReadingHeadline, null);
             case PinnedVersionsState.Missing:
                 return Without(
                     VersionState.NotDeployed,
@@ -62,8 +90,8 @@ public sealed record VersionAssessment(
             case PinnedVersionsState.Unavailable:
                 return Without(
                     VersionState.PinnedUnknown,
-                    "Pinned version not known",
-                    $"{file} could not be read: {pinned.Detail ?? "no reason given"}.");
+                    PinnedUnknownHeadline,
+                    $"{file} could not be read: {pinned.Detail ?? NoReasonGiven}.");
         }
 
         if (VersionText.Display(pinned.Of(deployable)) is not { } version)
@@ -81,7 +109,7 @@ public sealed record VersionAssessment(
             tally.Matching,
             tally.Differing,
             tally.Unknown,
-            $"Pinned {version}",
+            $"{PinnedLead}{version}",
             Describe(tally, version));
     }
 
@@ -110,7 +138,7 @@ public sealed record VersionAssessment(
     }
 
     /// <summary>The node clause a single node says: its label and the version it runs.</summary>
-    private static string Runs(string label, string version) => $"{label} runs {version}";
+    private static string Runs(string label, string version) => $"{label}{RunsWord}{version}";
 
     /// <summary>Joins a list of node clauses with the separator a sentence of nodes uses.</summary>
     private static string Nodes(IEnumerable<string> clauses) => string.Join(NodeSeparator, clauses);
@@ -124,9 +152,9 @@ public sealed record VersionAssessment(
             // A node in Differing always has a non-null Running: Tally only puts a node there when Running is non-null.
             VersionState.Differs => $"{DiffersWord}{WordLead}{Nodes(differing.Select(node => Runs(node.Label, node.Running!)))}",
             VersionState.InSync when matching.Count == 1 => $"{InSyncWord}{WordLead}{Runs(matching[0].Label, version)}",
-            VersionState.InSync when matching.Count == total => $"{InSyncWord}{WordLead}all {total} nodes run {version}",
-            VersionState.InSync => $"{InSyncWord}{WordLead}{matching.Count} of {total} nodes run {version}",
-            _ when total == 0 => $"{NotComparedWord}{WordLead}the deployable has no nodes",
+            VersionState.InSync when matching.Count == total => $"{InSyncWord}{WordLead}all {total}{NodesRunWord}{version}",
+            VersionState.InSync => $"{InSyncWord}{WordLead}{matching.Count} of {total}{NodesRunWord}{version}",
+            _ when total == 0 => $"{NotComparedWord}{WordLead}{NoNodes}",
             _ => NotComparedWord,
         };
         if (unknown.Count == 0)

@@ -9,14 +9,18 @@ namespace Dashboard.Tests;
 public class CoberturaKeyRegressionTests
 {
     /// <summary>
+    /// The full text of <c>scripts/Write-BuildFacts.ps1</c>.
+    /// </summary>
+    private static string BuildFactsScriptText => TestPaths.ScriptText("Write-BuildFacts.ps1");
+
+    /// <summary>
     /// The script no longer builds pipe-delimited string keys in <c>Merge-CoberturaClass</c>: a leftover
     /// <c>$classKey|</c> literal is the collision-prone pattern this guard exists to remove.
     /// </summary>
     [Fact]
     public void ScriptDoesNotUsePipeDelimitedStringKeysForCoberturaEntries()
     {
-        var scriptPath = Path.Combine(TestPaths.RepoRoot(), "scripts", "Write-BuildFacts.ps1");
-        var text = File.ReadAllText(scriptPath);
+        var text = BuildFactsScriptText;
 
         Assert.DoesNotContain("$classKey|", text, StringComparison.Ordinal);
     }
@@ -29,8 +33,7 @@ public class CoberturaKeyRegressionTests
     [Fact]
     public void MethodsLoopDoesNotAssignComplexityByDirectIndex()
     {
-        var scriptPath = Path.Combine(TestPaths.RepoRoot(), "scripts", "Write-BuildFacts.ps1");
-        var text = File.ReadAllText(scriptPath);
+        var text = BuildFactsScriptText;
 
         Assert.DoesNotMatch(new System.Text.RegularExpressions.Regex(@"Complexity\s*\[[^\]]*\]\s*=", System.Text.RegularExpressions.RegexOptions.Singleline), text);
     }
@@ -43,8 +46,7 @@ public class CoberturaKeyRegressionTests
     [Fact]
     public void ComplexityMergeUsesMergeDictionaryValueNotBareIndexAssignment()
     {
-        var scriptPath = Path.Combine(TestPaths.RepoRoot(), "scripts", "Write-BuildFacts.ps1");
-        var text = File.ReadAllText(scriptPath);
+        var text = BuildFactsScriptText;
 
         Assert.DoesNotMatch(new System.Text.RegularExpressions.Regex(@"^\s*\$Totals\.Complexity\[\["), text);
         Assert.Contains("-dictionary $Totals.Complexity", text, StringComparison.Ordinal);
@@ -57,8 +59,7 @@ public class CoberturaKeyRegressionTests
     [Fact]
     public void ScriptDefinesLineKeyAndMethodKeyNotStringKey()
     {
-        var scriptPath = Path.Combine(TestPaths.RepoRoot(), "scripts", "Write-BuildFacts.ps1");
-        var text = File.ReadAllText(scriptPath);
+        var text = BuildFactsScriptText;
 
         Assert.Contains("class LineKey", text, StringComparison.Ordinal);
         Assert.Contains("class MethodKey", text, StringComparison.Ordinal);
@@ -71,8 +72,7 @@ public class CoberturaKeyRegressionTests
     [Fact]
     public void ScriptDefinesTheValueObjectBaseClass()
     {
-        var scriptPath = Path.Combine(TestPaths.RepoRoot(), "scripts", "Write-BuildFacts.ps1");
-        var text = File.ReadAllText(scriptPath);
+        var text = BuildFactsScriptText;
 
         Assert.Contains("class ValueObjectBase", text, StringComparison.Ordinal);
     }
@@ -83,8 +83,7 @@ public class CoberturaKeyRegressionTests
     [Fact]
     public void LineKeyInheritsValueObjectBase()
     {
-        var scriptPath = Path.Combine(TestPaths.RepoRoot(), "scripts", "Write-BuildFacts.ps1");
-        var text = File.ReadAllText(scriptPath);
+        var text = BuildFactsScriptText;
 
         Assert.Matches(new System.Text.RegularExpressions.Regex(@"class LineKey\s*:\s*ValueObjectBase"), text);
     }
@@ -95,8 +94,7 @@ public class CoberturaKeyRegressionTests
     [Fact]
     public void MethodKeyInheritsValueObjectBase()
     {
-        var scriptPath = Path.Combine(TestPaths.RepoRoot(), "scripts", "Write-BuildFacts.ps1");
-        var text = File.ReadAllText(scriptPath);
+        var text = BuildFactsScriptText;
 
         Assert.Matches(new System.Text.RegularExpressions.Regex(@"class MethodKey\s*:\s*ValueObjectBase"), text);
     }
@@ -108,8 +106,7 @@ public class CoberturaKeyRegressionTests
     [Fact]
     public void LineKeyDoesNotDefineItsOwnEqualsOrGetHashCode()
     {
-        var scriptPath = Path.Combine(TestPaths.RepoRoot(), "scripts", "Write-BuildFacts.ps1");
-        var text = File.ReadAllText(scriptPath);
+        var text = BuildFactsScriptText;
 
         var body = ClassBody(text, "LineKey");
         Assert.DoesNotContain("Equals(", body, StringComparison.Ordinal);
@@ -123,8 +120,7 @@ public class CoberturaKeyRegressionTests
     [Fact]
     public void MethodKeyDoesNotDefineItsOwnEqualsOrGetHashCode()
     {
-        var scriptPath = Path.Combine(TestPaths.RepoRoot(), "scripts", "Write-BuildFacts.ps1");
-        var text = File.ReadAllText(scriptPath);
+        var text = BuildFactsScriptText;
 
         var body = ClassBody(text, "MethodKey");
         Assert.DoesNotContain("Equals(", body, StringComparison.Ordinal);
@@ -138,8 +134,7 @@ public class CoberturaKeyRegressionTests
     [Fact]
     public void ValueObjectBaseUsesOrdinalComparisonAndHashCode()
     {
-        var scriptPath = Path.Combine(TestPaths.RepoRoot(), "scripts", "Write-BuildFacts.ps1");
-        var text = File.ReadAllText(scriptPath);
+        var text = BuildFactsScriptText;
 
         var body = ClassBody(text, "ValueObjectBase");
         Assert.Contains("[StringComparison]::Ordinal", body, StringComparison.Ordinal);

@@ -27,8 +27,10 @@ internal static class Shares
     /// The format of a whole number: no decimal, in the invariant culture - <c>63</c>, <c>40</c>, <c>0</c>. The one
     /// owner of the whole-number format: <see cref="WholePercent" /> writes its number with it, and
     /// <see cref="Health.TimeText.Rounded" /> and <see cref="Cluster.ClusterText.MillicoreFormat" />
-    /// (through it, the MiB and KiB rows of <see cref="Cluster.ClusterText.Memory" />) read it too, so a whole
-    /// percent, a rounded length and a millicore or MiB count can never drift apart.
+    /// (through it, the MiB and KiB rows of <see cref="Cluster.ClusterText.Memory" />),
+    /// <see cref="Health.VitalsText.Cpu" /> and <see cref="Health.VitalsText.Memory" /> (a whole cpu percent and a
+    /// megabyte count) and <see cref="Health.CostText.EstimateShare" /> (the estimate's whole percent) read it too,
+    /// so a whole percent, a rounded length and a millicore, MiB or MB count can never drift apart.
     /// </summary>
     internal const string WholeFormat = "0";
 

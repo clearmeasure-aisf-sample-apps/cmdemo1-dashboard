@@ -70,7 +70,7 @@ public class PinnedVersionsReaderEdgeCaseTests
 
         var error = await Assert.ThrowsAsync<ArgumentNullException>(() => reader.ReadAsync(Address, CancellationToken.None));
 
-        Assert.Equal("timeProvider", error.ParamName);
+        Assert.Equal("time", error.ParamName);
         Assert.Empty(handler.RequestedUrls);
 
         await Assert.ThrowsAsync<ArgumentNullException>(() => reader.ReadKustomizationAsync(Address, "ui", CancellationToken.None));

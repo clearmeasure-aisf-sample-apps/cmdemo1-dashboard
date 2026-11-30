@@ -33,8 +33,8 @@ public class ProbeTransportSendAsyncTests
     private static readonly Uri Address = new("https://node.example.net/");
 
     /// <summary>
-    /// The timed overload: the address, the wait, the clock and the completion option named through the
-    /// <see cref="ProbeTransport.ProbeRequest" />, the caller's cancellation linked. The call's own task is
+    /// The timed overload: the address, the wait and the completion option named through the
+    /// <see cref="ProbeTransport.ProbeRequest" />, the clock and the caller's cancellation linked. The call's own task is
     /// awaited, and the raw <see cref="HttpResponseMessage" /> it holds is what comes back. The caller's
     /// cancellation still throws out of the call, and a probe timeout (with the caller not cancelled) also throws
     /// <see cref="OperationCanceledException" /> - the caller distinguishes the two via
@@ -42,18 +42,16 @@ public class ProbeTransportSendAsyncTests
     /// </summary>
     private static async Task<HttpResponseMessage> SendTimedAsync(
         HttpClient http,
-        Uri address,
-        TimeSpan timeout,
+        ProbeTransport.ProbeRequest request,
         TimeProvider time,
-        HttpCompletionOption completionOption,
         CancellationToken cancellationToken)
     {
-        return await ProbeTransport.SendAsync(http, new ProbeTransport.ProbeRequest(address, completionOption, timeout), time, cancellationToken);
+        return await ProbeTransport.SendAsync(http, request, time, cancellationToken);
     }
 
     /// <summary>
-    /// The untimed overload: the address, the completion option named through the
-    /// <see cref="ProbeTransport.ProbeRequest" />, the caller's cancellation tied in. The send is bound only
+    /// The untimed overload: the address and the completion option named through the
+    /// <see cref="ProbeTransport.ProbeRequest" /> (with <c>NoWait</c>), the caller's cancellation tied in. The send is bound only
     /// to the caller's token - no probe wait - so a caller cancellation throws
     /// <see cref="OperationCanceledException" /> and a browser read failure surfaces as the raw
     /// <see cref="HttpRequestException" />, but there is no probe timeout of its own to surface. The raw
@@ -61,11 +59,10 @@ public class ProbeTransportSendAsyncTests
     /// </summary>
     private static async Task<HttpResponseMessage> SendUntimedAsync(
         HttpClient http,
-        Uri address,
-        HttpCompletionOption completionOption,
+        ProbeTransport.ProbeRequest request,
         CancellationToken cancellationToken)
     {
-        return await ProbeTransport.SendAsync(http, new ProbeTransport.ProbeRequest(address, completionOption, NoWait: true), null, cancellationToken);
+        return await ProbeTransport.SendAsync(http, request, null, cancellationToken);
     }
 
     // ── Timed overload ──────────────────────────────────────────────────────────────────────
@@ -77,7 +74,7 @@ public class ProbeTransportSendAsyncTests
     {
         using var http = new HttpClient(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.OK, "ok, the node is here")));
 
-        var response = await SendTimedAsync(http, Address, Timeout, new SignallingTimeProvider(), HttpCompletionOption.ResponseContentRead, CancellationToken.None);
+        var response = await SendTimedAsync(http, new ProbeTransport.ProbeRequest(Address, HttpCompletionOption.ResponseContentRead, Timeout), new SignallingTimeProvider(), CancellationToken.None);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("ok, the node is here", await response.Content.ReadAsStringAsync(CancellationToken.None));
@@ -91,7 +88,7 @@ public class ProbeTransportSendAsyncTests
     {
         using var http = new HttpClient(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.NotFound, "no such file")));
 
-        var response = await SendTimedAsync(http, Address, Timeout, new SignallingTimeProvider(), HttpCompletionOption.ResponseContentRead, CancellationToken.None);
+        var response = await SendTimedAsync(http, new ProbeTransport.ProbeRequest(Address, HttpCompletionOption.ResponseContentRead, Timeout), new SignallingTimeProvider(), CancellationToken.None);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
@@ -103,7 +100,7 @@ public class ProbeTransportSendAsyncTests
     {
         using var http = new HttpClient(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.InternalServerError, "boom")));
 
-        var response = await SendTimedAsync(http, Address, Timeout, new SignallingTimeProvider(), HttpCompletionOption.ResponseContentRead, CancellationToken.None);
+        var response = await SendTimedAsync(http, new ProbeTransport.ProbeRequest(Address, HttpCompletionOption.ResponseContentRead, Timeout), new SignallingTimeProvider(), CancellationToken.None);
 
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
     }
@@ -119,7 +116,7 @@ public class ProbeTransportSendAsyncTests
         using var http = new HttpClient(new StubHandler((_, cancellation) => StubHandler.NeverAsync(cancellation)));
         using var caller = new CancellationTokenSource();
 
-        var task = SendTimedAsync(http, Address, Timeout, time, HttpCompletionOption.ResponseContentRead, caller.Token);
+        var task = SendTimedAsync(http, new ProbeTransport.ProbeRequest(Address, HttpCompletionOption.ResponseContentRead, Timeout), time, caller.Token);
         await time.AwaitTimerAndAdvance(Timeout);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
@@ -135,7 +132,7 @@ public class ProbeTransportSendAsyncTests
         using var http = new HttpClient(new StubHandler((_, _) => throw new HttpRequestException("the network failed")));
 
         var ex = await Assert.ThrowsAnyAsync<HttpRequestException>(
-            () => SendTimedAsync(http, Address, Timeout, new SignallingTimeProvider(), HttpCompletionOption.ResponseContentRead, CancellationToken.None));
+            () => SendTimedAsync(http, new ProbeTransport.ProbeRequest(Address, HttpCompletionOption.ResponseContentRead, Timeout), new SignallingTimeProvider(), CancellationToken.None));
 
         Assert.Equal("the network failed", ex.Message);
     }
@@ -149,7 +146,7 @@ public class ProbeTransportSendAsyncTests
         using var http = new HttpClient(new StubHandler((_, cancellation) => StubHandler.NeverAsync(cancellation)));
         using var caller = new CancellationTokenSource();
 
-        var task = SendTimedAsync(http, Address, Timeout, time, HttpCompletionOption.ResponseContentRead, caller.Token);
+        var task = SendTimedAsync(http, new ProbeTransport.ProbeRequest(Address, HttpCompletionOption.ResponseContentRead, Timeout), time, caller.Token);
         await time.TimerCreatedAsync();
         caller.Cancel();
 
@@ -166,7 +163,7 @@ public class ProbeTransportSendAsyncTests
     {
         using var http = new HttpClient(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.OK, "ok")));
 
-        var response = await SendUntimedAsync(http, Address, HttpCompletionOption.ResponseContentRead, CancellationToken.None);
+        var response = await SendUntimedAsync(http, new ProbeTransport.ProbeRequest(Address, HttpCompletionOption.ResponseContentRead, NoWait: true), CancellationToken.None);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
@@ -178,7 +175,7 @@ public class ProbeTransportSendAsyncTests
     {
         using var http = new HttpClient(new StubHandler(_ => StubHandler.Answer(HttpStatusCode.NotFound)));
 
-        var response = await SendUntimedAsync(http, Address, HttpCompletionOption.ResponseContentRead, CancellationToken.None);
+        var response = await SendUntimedAsync(http, new ProbeTransport.ProbeRequest(Address, HttpCompletionOption.ResponseContentRead, NoWait: true), CancellationToken.None);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
@@ -191,7 +188,7 @@ public class ProbeTransportSendAsyncTests
         using var http = new HttpClient(new StubHandler((_, _) => throw new HttpRequestException("the network failed")));
 
         var ex = await Assert.ThrowsAnyAsync<HttpRequestException>(
-            () => SendUntimedAsync(http, Address, HttpCompletionOption.ResponseContentRead, CancellationToken.None));
+            () => SendUntimedAsync(http, new ProbeTransport.ProbeRequest(Address, HttpCompletionOption.ResponseContentRead, NoWait: true), CancellationToken.None));
 
         Assert.Equal("the network failed", ex.Message);
     }
@@ -204,7 +201,7 @@ public class ProbeTransportSendAsyncTests
         using var http = new HttpClient(new StubHandler((_, cancellation) => StubHandler.NeverAsync(cancellation)));
         using var caller = new CancellationTokenSource();
 
-        var task = SendUntimedAsync(http, Address, HttpCompletionOption.ResponseContentRead, caller.Token);
+        var task = SendUntimedAsync(http, new ProbeTransport.ProbeRequest(Address, HttpCompletionOption.ResponseContentRead, NoWait: true), caller.Token);
         caller.Cancel();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);

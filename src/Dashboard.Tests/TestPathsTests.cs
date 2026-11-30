@@ -30,27 +30,21 @@ public class TestPathsTests
     [Fact]
     public void FilesSayingExcludesObjAndBinAndSkipsDocCommentLines()
     {
-        var root = Directory.CreateTempSubdirectory("testpaths-").FullName;
+        using var temp = new TempDirectory("testpaths-");
+        var root = temp.FullName;
 
-        try
-        {
-            File.WriteAllText(Path.Combine(root, "SaysIt.cs"), "var words = \"needle words\";\n");
-            File.WriteAllText(Path.Combine(root, "DocOnly.cs"), "/// needle words\n");
-            File.WriteAllText(Path.Combine(root, "notes.txt"), "needle words\n");
+        File.WriteAllText(Path.Combine(root, "SaysIt.cs"), "var words = \"needle words\";\n");
+        File.WriteAllText(Path.Combine(root, "DocOnly.cs"), "/// needle words\n");
+        File.WriteAllText(Path.Combine(root, "notes.txt"), "needle words\n");
 
-            var obj = Path.Combine(root, "obj");
-            Directory.CreateDirectory(obj);
-            File.WriteAllText(Path.Combine(obj, "InObj.cs"), "var words = \"needle words\";\n");
+        var obj = Path.Combine(root, "obj");
+        Directory.CreateDirectory(obj);
+        File.WriteAllText(Path.Combine(obj, "InObj.cs"), "var words = \"needle words\";\n");
 
-            var bin = Path.Combine(root, "bin");
-            Directory.CreateDirectory(bin);
-            File.WriteAllText(Path.Combine(bin, "InBin.cs"), "var words = \"needle words\";\n");
+        var bin = Path.Combine(root, "bin");
+        Directory.CreateDirectory(bin);
+        File.WriteAllText(Path.Combine(bin, "InBin.cs"), "var words = \"needle words\";\n");
 
-            Assert.Equal(["SaysIt.cs"], TestPaths.FilesSaying("needle words", root, "cs"));
-        }
-        finally
-        {
-            Directory.Delete(root, recursive: true);
-        }
+        Assert.Equal(["SaysIt.cs"], TestPaths.FilesSaying("needle words", root, "cs"));
     }
 }

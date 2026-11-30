@@ -26,12 +26,12 @@ public static class FreezeText
     /// frozen until Mon 00:00, and 1 more</c>, <c>... frozen from Sat 19:00 until Sun 19:00</c>.
     /// </summary>
     /// <param name="freeze">The first freeze to say: the one in force before the one that comes.</param>
-    /// <param name="count">How many freezes cover the environment; the rest after the one named are said as <c>, and N more</c> by <see cref="NamedList.More(int, int)"/>.</param>
+    /// <param name="count">How many freezes cover the environment; the rest after the one named are said as <c>, and N more</c> by <see cref="NamedList.AndMore(int, int, string)"/>.</param>
     public static string Sentence(DeploymentFreeze freeze, int count, DateTimeOffset now, TimeZoneInfo zone)
     {
         ArgumentNullException.ThrowIfNull(freeze);
         ArgumentNullException.ThrowIfNull(zone);
-        var more = NamedList.More(count, NamedFreezes) is { } rest ? $", and {rest}" : string.Empty;
+        var more = NamedList.AndMore(count, NamedFreezes, CardParts.PartSeparator);
         var from = freeze.InForceAt(now) ? string.Empty : $" from {DeploymentActivity.When(freeze.Beginning, now, zone)}";
         return $"deployment freeze {freeze.Name}: {Covered(freeze.Projects)} frozen{from} until {DeploymentActivity.When(freeze.To, now, zone)}{more}";
     }

@@ -367,9 +367,7 @@ public sealed record ClusterAssessment(ClusterState State, string Label, string 
     {
         ArgumentNullException.ThrowIfNull(items);
         var named = string.Join(ProblemSeparator, NamedList.Named(items, NamedProblems));
-        return NamedList.More(items.Count, NamedProblems) is { } more
-            ? $"{named}{ProblemSeparator}and {more}"
-            : named;
+        return named + NamedList.AndMore(items.Count, NamedProblems, ProblemSeparator);
     }
 
     /// <summary>

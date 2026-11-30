@@ -15,6 +15,7 @@ public static class NamedList
     /// </summary>
     private const string ListSeparator = CardParts.PartSeparator;
     private const string LastLead = " and ";
+    private const string AndWord = "and ";
     private const string MoreWord = "more";
     /// <summary>
     /// The first <paramref name="most"/> of <paramref name="names"/>, in order. Only those are read, so a caller
@@ -47,6 +48,16 @@ public static class NamedList
         }
 
         return Join(words);
+    }
+
+    /// <summary>
+    /// The tail after the first <paramref name="most"/> of <paramref name="count"/> items, led by <paramref name="separator"/>:
+    /// <c>, and 2 more</c>; empty when none is left.
+    /// </summary>
+    public static string AndMore(int count, int most, string separator)
+    {
+        ArgumentNullException.ThrowIfNull(separator);
+        return More(count, most) is { } more ? $"{separator}{AndWord}{more}" : string.Empty;
     }
 
     /// <summary>Names joined as a sentence does: <c>a</c>, <c>a and b</c>, <c>a, b and c</c>; empty for none.</summary>

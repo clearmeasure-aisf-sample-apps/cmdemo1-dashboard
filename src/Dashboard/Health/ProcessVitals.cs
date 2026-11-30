@@ -108,11 +108,17 @@ public static class VitalsText
     /// <summary>The word <see cref="MemoryDetail" /> says after the thread count, <c> threads</c>.</summary>
     private const string ThreadsWord = " threads";
 
-    /// <summary><c>3 %</c>; one decimal below <see cref="OneDecimalBelow" />.</summary>
+    /// <summary><c>3 %</c>, or <c>3.2 %</c> with <see cref="OneDecimalFormat" /> when <see cref="SaysOneDecimal" /> keeps the tenth.</summary>
     public static string Cpu(double percent) =>
-        percent.ToString(percent < OneDecimalBelow && Math.Round(percent, OneDecimalDigits) != Math.Round(percent)
-            ? OneDecimalFormat
-            : WholeFormat, CultureInfo.InvariantCulture) + PercentSign;
+        percent.ToString(SaysOneDecimal(percent) ? OneDecimalFormat : WholeFormat, CultureInfo.InvariantCulture) + PercentSign;
+
+    /// <summary>
+    /// Whether <see cref="Cpu" /> keeps one decimal: only below <see cref="OneDecimalBelow" />, and only when the
+    /// tenth survives rounding to <see cref="OneDecimalDigits" />. So <c>3.2</c> says <c>3.2 %</c>, but <c>3.04</c>
+    /// says <c>3 %</c> and <c>9.98</c> says <c>10 %</c>: a whole number stays whole.
+    /// </summary>
+    private static bool SaysOneDecimal(double percent) =>
+        percent < OneDecimalBelow && Math.Round(percent, OneDecimalDigits) != Math.Round(percent);
 
     /// <summary><c>412 MB</c>, and from <see cref="MegabytesPerGigabyte" /> MB on <c>1.4 GB</c>.</summary>
     public static string Memory(double megabytes) =>

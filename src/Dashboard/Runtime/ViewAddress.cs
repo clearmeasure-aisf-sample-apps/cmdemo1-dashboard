@@ -39,6 +39,12 @@ public sealed record ViewAddress(DashboardView View, string? Environment = null,
     private const string DatabaseName = "database";
     private const string ApplicationName = "app";
 
+    /// <summary>The character that separates the words of a hash.</summary>
+    private const char SegmentSeparator = '/';
+
+    /// <summary>The mark that opens a hash in the page's bar.</summary>
+    private const char HashMark = '#';
+
     private static readonly ViewAddress PlainRuntime = new(DashboardView.Runtime);
 
     public static ViewAddress Health { get; } = new(DashboardView.Health);
@@ -49,15 +55,15 @@ public sealed record ViewAddress(DashboardView View, string? Environment = null,
 
     public static ViewAddress Parse(string? hash)
     {
-        var text = (hash ?? string.Empty).Trim().TrimStart('#').Trim('/');
-        var slash = text.IndexOf('/', StringComparison.Ordinal);
+        var text = (hash ?? string.Empty).Trim().TrimStart(HashMark).Trim(SegmentSeparator);
+        var slash = text.IndexOf(SegmentSeparator, StringComparison.Ordinal);
         var head = slash < 0 ? text : text[..slash];
         if (string.Equals(head, ClusterName, StringComparison.OrdinalIgnoreCase))
         {
             return Cluster;
         }
 
-        var tail = slash < 0 ? string.Empty : text[(slash + 1)..].Trim('/');
+        var tail = slash < 0 ? string.Empty : text[(slash + 1)..].Trim(SegmentSeparator);
 
         if (string.Equals(head, WorkItemsName, StringComparison.OrdinalIgnoreCase))
         {
@@ -76,7 +82,7 @@ public sealed record ViewAddress(DashboardView View, string? Environment = null,
     /// The first segment of a work items tail: the filter's word, or nothing. A trimmed tail has no slash at either
     /// end, so the first segment is the whole of what stands before the first slash inside it.
     /// </summary>
-    private static string AudienceSegment(string tail) => tail.Split('/', 2)[0];
+    private static string AudienceSegment(string tail) => tail.Split(SegmentSeparator, 2)[0];
 
     /// <summary>
     /// The runtime view a trimmed tail names: no tail is the plain runtime view; a tail whose last segment is
@@ -93,7 +99,7 @@ public sealed record ViewAddress(DashboardView View, string? Environment = null,
             return PlainRuntime;
         }
 
-        var last = tail.LastIndexOf('/');
+        var last = tail.LastIndexOf(SegmentSeparator);
         if (last < 0)
         {
             return new ViewAddress(DashboardView.Runtime, tail);
@@ -104,10 +110,10 @@ public sealed record ViewAddress(DashboardView View, string? Environment = null,
 
         // Application zoom: the text before the last slash ends with "/app".
         // The trimmed tail never begins with a slash, so EndsWith is the whole check - no length guard needed.
-        if (beforeLastSlash.EndsWith($"/{ApplicationName}", StringComparison.OrdinalIgnoreCase))
+        if (beforeLastSlash.EndsWith($"{SegmentSeparator}{ApplicationName}", StringComparison.OrdinalIgnoreCase))
         {
             // Strip the "app" word; TrimEnd handles the edge case of consecutive slashes.
-            var environment = beforeLastSlash[..^ApplicationName.Length].TrimEnd('/');
+            var environment = beforeLastSlash[..^ApplicationName.Length].TrimEnd(SegmentSeparator);
             return ZoomedOr(environment, env => new ViewAddress(DashboardView.Runtime, env, Application: ApplicationText.IsName(lastSegment) ? lastSegment : null));
         }
 
@@ -115,7 +121,7 @@ public sealed record ViewAddress(DashboardView View, string? Environment = null,
         if (string.Equals(lastSegment, DatabaseName, StringComparison.OrdinalIgnoreCase))
         {
             // TrimEnd handles the edge case of consecutive slashes ("uat//database" → "uat/").
-            var environment = beforeLastSlash.TrimEnd('/');
+            var environment = beforeLastSlash.TrimEnd(SegmentSeparator);
             return ZoomedOr(environment, env => new ViewAddress(DashboardView.Runtime, env, Database: true));
         }
 
@@ -152,12 +158,12 @@ public sealed record ViewAddress(DashboardView View, string? Environment = null,
 
         if (ApplicationText.IsName(application))
         {
-            return $"{RuntimeName}/{environment}/{ApplicationName}/{application}";
+            return $"{RuntimeName}{SegmentSeparator}{environment}{SegmentSeparator}{ApplicationName}{SegmentSeparator}{application}";
         }
 
         return database
-            ? $"{RuntimeName}/{environment}/{DatabaseName}"
-            : $"{RuntimeName}/{environment}";
+            ? $"{RuntimeName}{SegmentSeparator}{environment}{SegmentSeparator}{DatabaseName}"
+            : $"{RuntimeName}{SegmentSeparator}{environment}";
     }
 
     /// <summary>
@@ -167,6 +173,6 @@ public sealed record ViewAddress(DashboardView View, string? Environment = null,
     /// </summary>
     private static string WorkItemsHash(WorkAudience audience) =>
         Enum.IsDefined(audience) && WorkItemsText.AudienceHash(audience) is { Length: > 0 } segment
-            ? $"{WorkItemsName}/{segment}"
+            ? $"{WorkItemsName}{SegmentSeparator}{segment}"
             : WorkItemsName;
 }

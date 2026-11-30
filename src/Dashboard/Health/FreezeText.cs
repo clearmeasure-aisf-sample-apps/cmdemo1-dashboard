@@ -17,7 +17,7 @@ public static class FreezeText
         ArgumentNullException.ThrowIfNull(zone);
         return freeze.InForceAt(now)
             ? $"frozen until {DeploymentActivity.When(freeze.To, now, zone)}: {freeze.Name}"
-            : $"freeze from {DeploymentActivity.When(Begins(freeze), now, zone)}: {freeze.Name}";
+            : $"freeze from {DeploymentActivity.When(freeze.Beginning, now, zone)}: {freeze.Name}";
     }
 
     /// <summary>
@@ -32,7 +32,7 @@ public static class FreezeText
         ArgumentNullException.ThrowIfNull(freeze);
         ArgumentNullException.ThrowIfNull(zone);
         var more = NamedList.More(count, NamedFreezes) is { } rest ? $", and {rest}" : string.Empty;
-        var from = freeze.InForceAt(now) ? string.Empty : $" from {DeploymentActivity.When(Begins(freeze), now, zone)}";
+        var from = freeze.InForceAt(now) ? string.Empty : $" from {DeploymentActivity.When(freeze.Beginning, now, zone)}";
         return $"deployment freeze {freeze.Name}: {Covered(freeze.Projects)} frozen{from} until {DeploymentActivity.When(freeze.To, now, zone)}{more}";
     }
 
@@ -49,17 +49,10 @@ public static class FreezeText
         var from = freeze.From is { } begins ? $" from {TimeText.DateAndTime(begins, zone)}" : string.Empty;
         var state = freeze.InForceAt(now)
             ? "In force now"
-            : $"Begins in {TimeText.Span(Begins(freeze) - now)}";
+            : $"Begins in {TimeText.Span(freeze.Beginning - now)}";
         return $"Deployment freeze {freeze.Name}: no deployment of {Covered(freeze.Projects)} to {Covered(freeze.Environments)}{from} until {TimeText.DateAndTime(freeze.To, zone)}. {state}. "
             + "A freeze belongs to the Octopus Deploy instance; a person with the right may override it for one deployment.";
     }
-
-    /// <summary>
-    /// The start of a freeze the page says of that is not in force: one of <see cref="DeploymentActivity"/>'s
-    /// freezes, so one that <see cref="DeploymentFreeze.ComesAt"/> the moment, which only a freeze with a known
-    /// <see cref="DeploymentFreeze.From"/> does. The caller holds that; the record does not.
-    /// </summary>
-    private static DateTimeOffset Begins(DeploymentFreeze freeze) => freeze.From!.Value;
 
     /// <summary>
     /// What a freeze covers, in the words of the page: the names joined, or <c>the system</c> when the list names

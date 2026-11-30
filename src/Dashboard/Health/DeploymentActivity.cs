@@ -164,6 +164,13 @@ public sealed record DeploymentFreeze(
     /// <summary>Not begun at <paramref name="now"/>, and beginning within <see cref="Ahead"/>. True only where <see cref="From"/> is known.</summary>
     public bool ComesAt(DateTimeOffset now) => From is { } from && from > now && from - now <= Ahead && now < To;
 
+    /// <summary>
+    /// The moment the words say a freeze begins: its <see cref="From"/>, which a freeze that <see cref="ComesAt"/> a
+    /// moment always has; a freeze whose start is not known is said to begin no earlier than its <see cref="To"/>.
+    /// The record answers it, so no caller has to believe the start is there.
+    /// </summary>
+    internal DateTimeOffset Beginning => From ?? To;
+
     /// <summary>True when it covers the environment, and the project when one is asked for.</summary>
     public bool Covers(string environment, string? project = null) =>
         Environments.Contains(environment, StringComparer.OrdinalIgnoreCase)

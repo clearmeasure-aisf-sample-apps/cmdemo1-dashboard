@@ -1,0 +1,128 @@
+@* The stats strip for one filter: WIP, cycle, lead, per-week chart, rework, cost, bot/team comparison,
+   column waits, throughput, and merge-to-prod. Every word is decided in C#; this places it. *@
+<section class="work__stats" aria-label="Work item statistics">
+    <article class="card work-stat work-stat--wip">
+        <h3 class="tile__label">In progress</h3>
+        <ul class="work__wip">
+            @foreach (var column in WorkItemsText.Wip(Stats, Shown))
+            {
+                <li><span class="work__wip-count">@column.Count</span> @column.Column</li>
+            }
+        </ul>
+    </article>
+    <article class="card work-stat">
+        <h3 class="tile__label" title="From the start of the work to done">Cycle time</h3>
+        <p>@WorkItemsText.Duration(Stats.CycleTimeHours)</p>
+    </article>
+    <article class="card work-stat">
+        <h3 class="tile__label" title="From when the item was opened to done">Lead time</h3>
+        <p>@WorkItemsText.Duration(Stats.LeadTimeHours)</p>
+    </article>
+    <article class="card work-stat">
+        <h3 class="tile__label">Per week</h3>
+        @if (Chart is null)
+        {
+            <p>@WorkItemsText.NotMetered</p>
+        }
+        else
+        {
+            <WeekChart Chart="Chart" />
+            <p class="work-stat__latest">@WorkItemsText.LatestWeek(Chart)</p>
+        }
+    </article>
+    <article class="card work-stat">
+        <h3 class="tile__label" title="Functional-test failures and reverts">Rework</h3>
+        <p>@WorkItemsText.Rework(Stats.Rework)</p>
+    </article>
+    @if (WorkItemsText.Cost(Stats.Cost, Shown) is { } cost)
+    {
+        <article class="card work-stat">
+            <h3 class="tile__label">Cursor agent cost</h3>
+            <p>@cost</p>
+        </article>
+    }
+    @if (Comparison is { } split)
+    {
+        <article class="card work-stat work-stat--wip">
+            <h3 class="tile__label">Bot and team</h3>
+            <div class="work-compare">
+                <div>
+                    <h4 class="tile__label">Bot</h4>
+                    <p>Cycle @WorkItemsText.Duration(split.BotCycle)</p>
+                    @if (split.BotWeeks is { } botWeeks)
+                    {
+                        <WeekChart Chart="botWeeks" />
+                        <p class="work-stat__latest">@WorkItemsText.LatestWeek(botWeeks)</p>
+                    }
+                </div>
+                <div>
+                    <h4 class="tile__label">Team</h4>
+                    <p>Cycle @WorkItemsText.Duration(split.TeamCycle)</p>
+                    @if (split.TeamWeeks is { } teamWeeks)
+                    {
+                        <WeekChart Chart="teamWeeks" />
+                        <p class="work-stat__latest">@WorkItemsText.LatestWeek(teamWeeks)</p>
+                    }
+                </div>
+            </div>
+        </article>
+    }
+    @if (Waits.Count > 0)
+    {
+        <article class="card work-stat">
+            <h3 class="tile__label">Time in column</h3>
+            @if (WorkBotText.Longest(Waits) is { } longest)
+            {
+                <p>Longest wait: @longest.Column, @WorkItemsText.Duration(longest.Duration)</p>
+            }
+            <ul class="work-timeline">
+                @foreach (var wait in Waits)
+                {
+                    <li>@wait.Column · @WorkItemsText.Duration(wait.Duration)</li>
+                }
+            </ul>
+        </article>
+    }
+    @if (Throughput.Count > 0)
+    {
+        <article class="card work-stat">
+            <h3 class="tile__label">Throughput</h3>
+            <ul class="work-timeline">
+                @foreach (var row in Throughput)
+                {
+                    <li>@WorkBotText.ThroughputLine(row)</li>
+                }
+            </ul>
+        </article>
+    }
+    @if (MergeToProd is not null)
+    {
+        <article class="card work-stat">
+            <h3 class="tile__label" title="From the pull request merging to the production deployment">Merge to prod</h3>
+            <p>@WorkItemsText.Duration(MergeToProd)</p>
+        </article>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public WorkItemsStats Stats { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<WorkItem> Shown { get; set; } = [];
+
+    [Parameter]
+    public WorkWeekChart? Chart { get; set; }
+
+    [Parameter]
+    public WorkComparison? Comparison { get; set; }
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ColumnWait> Waits { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<WorkThroughput> Throughput { get; set; } = [];
+
+    [Parameter]
+    public WorkDuration? MergeToProd { get; set; }
+}

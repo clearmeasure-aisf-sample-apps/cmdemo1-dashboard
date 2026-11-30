@@ -393,7 +393,7 @@ function Read-CoberturaFile {
 }
 
 function Get-CoverageFact {
-    param($Cobertura)
+    param([AllowNull()] [CoberturaFacts]$Cobertura)
 
     if ($null -eq $Cobertura -or $Cobertura.Lines -eq 0) { return $null }
     return [ordered]@{
@@ -403,7 +403,7 @@ function Get-CoverageFact {
 }
 
 function Get-ComplexityFact {
-    param($Cobertura)
+    param([AllowNull()] [CoberturaFacts]$Cobertura)
 
     if ($null -eq $Cobertura -or $Cobertura.MethodComplexities.Count -eq 0) { return $null }
     $measured = $Cobertura.MethodComplexities | Measure-Object -Average -Maximum
@@ -481,6 +481,12 @@ function Get-CoberturaMemo {
 
     return $coberturaMemo.value
 }
+
+# Force the memo now, before the spec loop, so the section's SKIP/PASS line is written immediately after '==> Sections'
+# and ahead of every section line, exactly where the pre-refactor ad-hoc load block wrote it. The spec rows below still
+# declare their Cobertura input through Get-CoberturaMemo; the memo is already evaluated, so it returns the cached
+# value and Read-CoberturaFile runs a single time.
+Get-CoberturaMemo | Out-Null
 
 # The facts, in the order they go into the file: each spec reads its value, and a value that is missing, empty, or
 # unreadable is null in the file and a SKIP line in the log that says why; the build goes on.

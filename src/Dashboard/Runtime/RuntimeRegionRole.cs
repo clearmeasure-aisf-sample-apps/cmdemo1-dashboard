@@ -26,9 +26,6 @@ public static class RuntimeRegionRole
     /// <summary>The page word of the <see cref="Data"/> role, spelled once so <see cref="DatabaseReachable"/> can't drift from it.</summary>
     private const string DatabaseWords = "database";
 
-    /// <summary>The separator between two unprobed roles in <see cref="NotProbed"/>.</summary>
-    private const string RoleSeparator = ", ";
-
     /// <summary>The tail that says the named roles are the ones nothing in the region probes.</summary>
     private const string NotProbedTail = ": not probed";
 
@@ -59,10 +56,10 @@ public static class RuntimeRegionRole
     public const string NothingToSay = "";
 
     /// <summary>
-    /// The roles nothing in the region probes, in the page's words and in the deployment's order, joined with
-    /// <see cref="RoleSeparator"/> and closed with <see cref="NotProbedTail"/>.
+    /// The roles nothing in the region probes, in the page's words and in the deployment's order, joined by
+    /// <see cref="RuntimeTileShared.Names"/> and closed with <see cref="NotProbedTail"/>.
     /// </summary>
-    public static string NotProbed(IEnumerable<string> roles) => string.Join(RoleSeparator, roles.Select(Words)) + NotProbedTail;
+    public static string NotProbed(IEnumerable<string> roles) => RuntimeTileShared.Names(roles.Select(Words)) + NotProbedTail;
 
     /// <summary>
     /// The label of a region with no web app: <see cref="DatabaseReachable"/> when its database is reachable, then the

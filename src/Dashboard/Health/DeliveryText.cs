@@ -29,7 +29,8 @@ public static class AvailabilityText
 
     /// <summary>
     /// What a window with no ended report says in place of <see cref="Count"/>: the word the count stands in for
-    /// while no report has ended in the window.
+    /// while no report has ended in the window. Also the build card's zero-CRAP lead, the word
+    /// <see cref="BuildText" />'s <c>CrapOver</c> puts before the limit when no method is over it.
     /// </summary>
     internal const string NoneCounted = "none";
 

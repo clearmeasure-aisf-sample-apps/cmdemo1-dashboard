@@ -104,8 +104,11 @@ public static class BuildText
     /// <summary>The lead <see cref="CrapOver" /> puts before the CRAP limit: <c>over 30</c>.</summary>
     private const string OverLead = "over";
 
-    /// <summary>The lead <see cref="CrapOver" /> puts before the limit when no method is over it: <c>none over 30</c>.</summary>
-    private const string NoneLead = "none";
+    /// <summary>
+    /// The lead <see cref="CrapOver" /> puts before the limit when no method is over it: <c>none over 30</c>.
+    /// The value is the one <see cref="AvailabilityText.NoneCounted" /> holds, so the two words never drift apart.
+    /// </summary>
+    private const string NoneLead = AvailabilityText.NoneCounted;
 
     /// <summary>What <see cref="Problems(int)" /> says for zero: <c>no problems</c>.</summary>
     private const string NoProblems = "no problems";

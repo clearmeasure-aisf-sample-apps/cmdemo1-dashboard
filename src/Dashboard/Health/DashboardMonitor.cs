@@ -515,6 +515,19 @@ public sealed class DashboardMonitor
     private sealed record TargetEntry(EnvironmentStatus Environment, DeployableStatus Deployable, TargetStatus Target);
 
     /// <summary>
+    /// The three pending asks of one target check: the telemetry, the health detail, and the probe itself, started in
+    /// that order, the probe awaited before the other two are recorded.
+    /// </summary>
+    private sealed record TargetProbeTasks(Task<TelemetrySnapshot?> Telemetry, Task<HealthDetail?> Detail, Task<ProbeResult> Probe);
+
+    /// <summary>Starts the three asks of one target check in their fixed order: telemetry, health detail, probe.</summary>
+    private TargetProbeTasks StartProbeTasks(TargetKindBehavior kind, ProbeKind probe, TargetStatus target, DeployableInfo deployable, CancellationToken cancellationToken) =>
+        new(
+            AskTelemetryAsync(kind, target, deployable, cancellationToken),
+            AskHealthDetailAsync(kind, probe, target, deployable, cancellationToken),
+            _prober.ProbeAsync(new ProbeTarget(target.Url, new NodePath(deployable.PathFor(probe)), new NodePath(deployable.VersionPath)), cancellationToken));
+
+    /// <summary>
     /// The resource-health ask/answer state in one named value: whether the runtime view wants it
     /// (<see cref="Wanted"/>), and whether it was ever asked (<see cref="NeverAsked"/>; the live
     /// <see cref="IntervalRead{T}.LastAsked" /> is null half of the monitor's resource-health read).
@@ -543,20 +556,40 @@ public sealed class DashboardMonitor
 
     private async Task CheckAsync(EnvironmentStatus environment, DeployableStatus status, TargetStatus target, ProbeKind probe, CancellationToken cancellationToken)
     {
+        var (result, before) = await ObserveAsync(status, target, probe, cancellationToken);
+        await RecordAsync(environment, status, target, result, before, cancellationToken);
+    }
+
+    /// <summary>
+    /// The observation half of one target check: probes the endpoint, asks for its telemetry and its health detail,
+    /// and records all three on the target. The target is observed as it stands before anything of this round is
+    /// recorded, so the observation of it is the input of the comparison that follows.
+    /// </summary>
+    private async Task<(ProbeResult Result, NodeObservation Before)> ObserveAsync(DeployableStatus status, TargetStatus target, ProbeKind probe, CancellationToken cancellationToken)
+    {
         var deployable = status.Info;
         var kind = target.Behavior;
 
-        var telemetry = AskTelemetryAsync(kind, target, deployable, cancellationToken);
-        var detail = AskHealthDetailAsync(kind, probe, target, deployable, cancellationToken);
-        var result = await _prober.ProbeAsync(new ProbeTarget(target.Url, new NodePath(deployable.PathFor(probe)), new NodePath(deployable.VersionPath)), cancellationToken);
-        var before = NodeObservation.Of(target) with { Checks = target.LastReadHealthDetail };
+        var tasks = StartProbeTasks(kind, probe, target, deployable, cancellationToken);
+        var result = await tasks.Probe;
+        var before = NodeObservation.BeforeRecording(target);
         target.Record(result with { Probe = probe });
-        target.RecordTelemetry(await telemetry);
-        target.RecordHealthDetail(await detail);
+        target.RecordTelemetry(await tasks.Telemetry);
+        target.RecordHealthDetail(await tasks.Detail);
+        return (result, before);
+    }
+
+    /// <summary>
+    /// The recording half of one target check: compares the target with the observation it had before this round was
+    /// recorded, appends the events the detector found, raises the changed, and then reads the build facts.
+    /// </summary>
+    private async Task RecordAsync(EnvironmentStatus environment, DeployableStatus status, TargetStatus target, ProbeResult result, NodeObservation before, CancellationToken cancellationToken)
+    {
+        var deployable = status.Info;
+        var kind = target.Behavior;
+
         Events.AddRange(EventDetector.Node(
-            // A check without telemetry (the app was down) is compared with the last reading that had some; so are
-            // the entries of the detailed health check (a check that read none, or the probe Liveness, hides no change).
-            before with { Telemetry = before.Telemetry ?? target.Samples.Reverse().Skip(1).FirstOrDefault(sample => sample is not null) },
+            NodeObservation.WithLastTelemetry(before, target),
             NodeObservation.Of(target),
             environment.Name,
             deployable.Name,

@@ -453,28 +453,33 @@ Write-LogLine '==> Sections'
 $github = if ($Repository) { "$($ServerUrl.TrimEnd('/'))/$Repository" } else { '' }
 $commitUrl = if ($github -and $Commit) { "$github/commit/$Commit" } else { '' }
 $buildUrl = if ($github -and $RunId) { "$github/actions/runs/$RunId" } else { '' }
-# One Cobertura merge, read once, feeds the coverage and the complexity sections: a report that is missing or
-# unreadable makes it null, with a line that says why; the sections that need it then skip, and the build goes on.
-$cobertura = $null
-$coberturaFailed = $false
-try {
-    $cobertura = Read-CoberturaFile -Directory $CoveragePath
-}
-catch {
-    $coberturaFailed = $true
-    if ($env:GITHUB_ACTIONS -eq 'true') {
-        Write-LogLine "::warning title=Build facts::The section 'coverage reports' could not be read: $($_.Exception.Message)"
+# One Cobertura merge, read once, feeds the coverage and the complexity sections: the memo below calls
+# Read-CoberturaFile a single time, caches its [CoberturaFacts] (or $null), and writes the section's line on first
+# evaluation; a report that is missing or unreadable makes it null, with a line that says why, and the build goes on.
+$coberturaMemo = [PSCustomObject]@{ evaluated = $false; value = $null }
+function Get-CoberturaMemo {
+    if ($coberturaMemo.evaluated) { return $coberturaMemo.value }
+    $coberturaMemo.evaluated = $true
+    try {
+        $coberturaMemo.value = Read-CoberturaFile -Directory $CoveragePath
+    }
+    catch {
+        if ($env:GITHUB_ACTIONS -eq 'true') {
+            Write-LogLine "::warning title=Build facts::The section 'coverage reports' could not be read: $($_.Exception.Message)"
+        }
+
+        Write-LogLine "SKIP coverage reports: $($_.Exception.Message)"
+        return $null
     }
 
-    Write-LogLine "SKIP coverage reports: $($_.Exception.Message)"
-}
-if ($null -eq $cobertura) {
-    if (-not $coberturaFailed) {
+    if ($null -eq $coberturaMemo.value) {
         Write-LogLine "SKIP coverage reports: no *.cobertura.xml under $CoveragePath (dotnet test --collect:`"XPlat Code Coverage`" writes it)"
     }
-}
-else {
-    Write-LogLine 'PASS coverage reports'
+    else {
+        Write-LogLine 'PASS coverage reports'
+    }
+
+    return $coberturaMemo.value
 }
 
 # The facts, in the order they go into the file: each spec reads its value, and a value that is missing, empty, or
@@ -491,9 +496,9 @@ $factSpecs = @(
     [PSCustomObject]@{ name = 'tests'; missing = "no *.trx under $TestResultsPath (dotnet test --logger trx writes it)"; read = {
         Get-TestFact -Directory $TestResultsPath
     } }
-    [PSCustomObject]@{ name = 'coverage'; missing = 'no coverage report'; read = { Get-CoverageFact -Cobertura $cobertura } }
+    [PSCustomObject]@{ name = 'coverage'; missing = 'no coverage report'; read = { Get-CoverageFact -Cobertura (Get-CoberturaMemo) } }
     [PSCustomObject]@{ name = 'complexity'; missing = 'no coverage report: coverlet writes the complexity of every method there'; read = {
-        Get-ComplexityFact -Cobertura $cobertura
+        Get-ComplexityFact -Cobertura (Get-CoberturaMemo)
     } }
     [PSCustomObject]@{ name = 'crap'; missing = 'the build has no CRAP report and no threshold'; read = { $null } }
     [PSCustomObject]@{ name = 'analysis'; missing = 'the build does not run Qodana'; read = { $null } }

@@ -479,16 +479,8 @@ public sealed class DashboardMonitor
         var deployable = status.Info;
         var kind = target.Behavior;
 
-        // A regional node also reports its calls; a Front Door address would only answer for the node behind it.
-        var telemetry = kind.ReadsTelemetry && deployable.TelemetryPath is { } path
-            ? _prober.ReadTelemetryAsync(new ProbeTarget(target.Url, new NodePath(path)), cancellationToken)
-            : Task.FromResult<TelemetrySnapshot?>(null);
-
-        // And what its health check found, entry by entry: only with the probe Health check, because the detailed
-        // check connects to the database like the health check itself, and Liveness is there to leave it alone.
-        var detail = kind.ReadsHealthDetail && probe == ProbeKind.Health && deployable.HealthDetailPath is { } detailPath
-            ? _prober.ReadHealthDetailAsync(new ProbeTarget(target.Url, new NodePath(detailPath)), cancellationToken)
-            : Task.FromResult<HealthDetail?>(null);
+        var telemetry = AskTelemetryAsync(kind, target, deployable, cancellationToken);
+        var detail = AskHealthDetailAsync(kind, probe, target, deployable, cancellationToken);
         var result = await _prober.ProbeAsync(new ProbeTarget(target.Url, new NodePath(deployable.PathFor(probe)), new NodePath(deployable.VersionPath)), cancellationToken);
         var before = NodeObservation.Of(target) with { Checks = target.LastReadHealthDetail };
         target.Record(result with { Probe = probe });
@@ -507,6 +499,33 @@ public sealed class DashboardMonitor
         RaiseChanged();
 
         await ReadBuildFactsAsync(status, target, result, cancellationToken);
+    }
+
+    /// <summary>
+    /// A regional node also reports its calls; a Front Door address would only answer for the node behind it.
+    /// </summary>
+    private Task<TelemetrySnapshot?> AskTelemetryAsync(TargetKindBehavior kind, TargetStatus target, DeployableInfo deployable, CancellationToken cancellationToken)
+    {
+        if (kind.ReadsTelemetry && deployable.TelemetryPath is { } path)
+        {
+            return _prober.ReadTelemetryAsync(new ProbeTarget(target.Url, new NodePath(path)), cancellationToken);
+        }
+
+        return Task.FromResult<TelemetrySnapshot?>(null);
+    }
+
+    /// <summary>
+    /// And what its health check found, entry by entry: only with the probe Health check, because the detailed
+    /// check connects to the database like the health check itself, and Liveness is there to leave it alone.
+    /// </summary>
+    private Task<HealthDetail?> AskHealthDetailAsync(TargetKindBehavior kind, ProbeKind probe, TargetStatus target, DeployableInfo deployable, CancellationToken cancellationToken)
+    {
+        if (kind.ReadsHealthDetail && probe == ProbeKind.Health && deployable.HealthDetailPath is { } detailPath)
+        {
+            return _prober.ReadHealthDetailAsync(new ProbeTarget(target.Url, new NodePath(detailPath)), cancellationToken);
+        }
+
+        return Task.FromResult<HealthDetail?>(null);
     }
 
     /// <summary>

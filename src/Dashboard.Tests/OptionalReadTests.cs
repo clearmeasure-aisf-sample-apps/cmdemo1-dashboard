@@ -1,5 +1,3 @@
-using Dashboard.Health;
-
 namespace Dashboard.Tests;
 
 /// <summary>
@@ -62,7 +60,7 @@ public class OptionalReadTests
     [Fact]
     public void FromReturnsDefaultOnAFailedOutcome()
     {
-        var spec = OptionalRead.AnyStatus((body, _) => "parsed");
+        var spec = OptionalRead.AnyStatus((_, _) => "parsed");
         var outcome = ProbeTransport.Outcome.OfFailure(ProbeFailureKind.Timeout, "no answer");
 
         Assert.Null(spec.From(outcome, DateTimeOffset.UnixEpoch));
@@ -71,7 +69,7 @@ public class OptionalReadTests
     [Fact]
     public void FromReturnsDefaultWhenTheStatusRuleDoesNotAcceptTheStatus()
     {
-        var spec = OptionalRead.StatusGated((body, _) => "parsed");
+        var spec = OptionalRead.StatusGated((_, _) => "parsed");
         var outcome = ProbeTransport.Outcome.Answer(503, "body");
 
         Assert.Null(spec.From(outcome, DateTimeOffset.UnixEpoch));

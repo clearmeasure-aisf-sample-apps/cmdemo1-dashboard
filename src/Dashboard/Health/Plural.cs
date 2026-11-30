@@ -65,14 +65,22 @@ public static class Plural
         string.Create(CultureInfo.InvariantCulture, $"{count} {Noun(count, singular, plural)}");
 
     /// <summary>
+    /// The format of a count: a whole number with group separators, <c>84,210</c>. Read from the one owner,
+    /// <see cref="Shares.CountFormat" />.
+    /// </summary>
+    private const string CountFormat = Shares.CountFormat;
+
+    /// <summary>
     /// A count a database reports of the rows of a table, grouped in thousands the way
     /// <see cref="DatabaseText.Rows(long)" /> groups them - the one that is exactly one staying singular all the same.
+    /// Its number reads the one owner, <see cref="Shares.CountFormat" />, through <see cref="CountFormat" />,
+    /// so it can never drift from them.
     /// </summary>
     /// <param name="count">How many there are.</param>
     /// <param name="singular">The noun of the one: <c>row</c>.</param>
     /// <param name="plural">The noun of every other count, when it is not the singular plus an <c>s</c>.</param>
     public static string Of(long count, string singular, string? plural = null) =>
-        string.Create(CultureInfo.InvariantCulture, $"{count:#,0} {WordOf(count, singular, plural)}");
+        string.Create(CultureInfo.InvariantCulture, $"{count.ToString(CountFormat, CultureInfo.InvariantCulture)} {WordOf(count, singular, plural)}");
 
     /// <summary>
     /// The rule itself, said once for the whole repository, for nouns, verbs and pronouns alike: a count of exactly

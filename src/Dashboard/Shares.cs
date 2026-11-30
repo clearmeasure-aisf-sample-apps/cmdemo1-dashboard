@@ -64,8 +64,9 @@ internal static class Shares
     /// <summary>
     /// The format of a count: a whole number with thousands grouped and no decimal, in the invariant culture -
     /// <c>84,210</c>, <c>1,234</c>, <c>0</c>. The one owner of the grouped-count format:
-    /// <see cref="Health.BuildText.Count" /> and <see cref="Runtime.DatabaseText.Number" /> read it, so a build count
-    /// and a table's row count can never drift apart.
+    /// <see cref="Health.BuildText.Count" />, <see cref="Runtime.DatabaseText.Number" /> and
+    /// <see cref="Health.Plural.Of(long, string, string?)" /> (through <see cref="Health.Plural.CountFormat" />) read it,
+    /// so a build count, a table's row count and a grouped count-and-noun phrase can never drift apart.
     /// </summary>
     internal const string CountFormat = "#,0";
 

@@ -71,7 +71,7 @@ public class ClusterReaderEdgeCaseTests
 
         var error = await Assert.ThrowsAsync<ArgumentNullException>(() => reader.ReadStatusAsync(new Uri(ClusterFixture.StatusUrl), CancellationToken.None));
 
-        Assert.Equal("timeProvider", error.ParamName);
+        Assert.Equal("time", error.ParamName);
         Assert.Empty(handler.RequestedUrls);
     }
 

@@ -52,7 +52,8 @@ internal static class ProbeTransport
         }
 
         var timeout = request.Timeout ?? throw new ArgumentException("A timed probe needs a timeout.", nameof(request));
-        using var linked = LinkTimeout(caller, timeout, time);
+        var timeProvider = time ?? throw new ArgumentNullException(nameof(time), "A timed probe needs a TimeProvider.");
+        using var linked = LinkTimeout(timeout, timeProvider, caller);
         request.OnLinkedToken?.Invoke(linked.Token);
         return await ReadOutcomeAsync(http, requestMessage, request.Completion,
             oce => caller.IsCancellationRequested
@@ -79,7 +80,8 @@ internal static class ProbeTransport
         }
 
         var timeout = request.Timeout ?? throw new ArgumentException("A timed probe needs a timeout.", nameof(request));
-        using var linked = LinkTimeout(caller, timeout, time);
+        var timeProvider = time ?? throw new ArgumentNullException(nameof(time), "A timed probe needs a TimeProvider.");
+        using var linked = LinkTimeout(timeout, timeProvider, caller);
         request.OnLinkedToken?.Invoke(linked.Token);
         return await SendCoreAsync(http, request.Address, request.Completion, request.Configure, linked.Token);
     }
@@ -172,16 +174,12 @@ internal static class ProbeTransport
     /// own <see cref="CancellationTokenSource" /> (and its timer), whether the wait fired or the caller just moved
     /// on; the returned wait is disposed by its own <c>using</c>.
     /// </summary>
-#pragma warning disable CA1068 // The shared waits take the caller's token first, so the helper keeps the same order.
-    private static LinkedWait LinkTimeout(CancellationToken caller, TimeSpan timeout, TimeProvider? time)
+    private static LinkedWait LinkTimeout(TimeSpan timeout, TimeProvider time, CancellationToken caller)
     {
-        // A null clock is no clock for the timed send: the wait's own source throws
-        // ArgumentNullException (ParamName "timeProvider") where it asks the clock, before the browser is asked.
-        var timeoutCts = new CancellationTokenSource(timeout, time!);
+        var timeoutCts = new CancellationTokenSource(timeout, time);
         var linked = CancellationTokenSource.CreateLinkedTokenSource(caller, timeoutCts.Token);
         return new LinkedWait(linked, timeoutCts);
     }
-#pragma warning restore CA1068
 
     /// <summary>The paired linked source and wait's own <see cref="CancellationTokenSource" /> both disposed together,
     /// so the wait's timer is released whether its token fired or the caller just moved on.</summary>

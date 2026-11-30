@@ -121,6 +121,92 @@ Describe 'Write-BuildFacts.ps1 reader functions' {
     }
 }
 
+Describe 'Write-BuildFacts.ps1 Cobertura result shape' {
+    It 'Read-CoberturaFile returns a [CoberturaFacts] whose type has exactly the typed members Coverage ([CoverageCounts]) and Complexity ([ComplexityCounts])' {
+        # The same fixture Cobertura XML the golden test writes: two methods of complexity 3 and 7; three lines,
+        # the second uncovered, the first two with condition coverage (1/2 and 0/2), so four branches, one covered.
+        $dir = Join-Path $script:work.FullName 'coverage-shape'
+        New-Item -ItemType Directory -Path $dir | Out-Null
+        Set-Content -LiteralPath (Join-Path $dir 'coverage.cobertura.xml') -Value @'
+<?xml version="1.0" encoding="utf-8"?>
+<coverage line-rate="0.6667" branch-rate="0.25" version="1.9" timestamp="1">
+  <packages>
+    <package name="P">
+      <classes>
+        <class name="C" filename="src/C.cs">
+          <methods>
+            <method name="M1" signature="()" complexity="3"/>
+            <method name="M2" signature="()" complexity="7"/>
+          </methods>
+          <lines>
+            <line number="1" hits="1" condition-coverage="50% (1/2)"/>
+            <line number="2" hits="0" condition-coverage="0% (0/2)"/>
+            <line number="3" hits="2"/>
+          </lines>
+        </class>
+      </classes>
+    </package>
+  </packages>
+</coverage>
+'@
+
+        $cobertura = Read-CoberturaFile -Directory $dir
+
+        # The result is a [CoberturaFacts].
+        $cobertura | Should -BeOfType [CoberturaFacts]
+
+        # Its type has exactly the typed members Coverage and Complexity.
+        $members = [CoberturaFacts].GetProperties() | ForEach-Object { $_.Name }
+        $members | Should -Be @('Coverage', 'Complexity')
+
+        # Coverage is a [CoverageCounts] with the int members Lines, LinesCovered, Branches, BranchesCovered.
+        $cobertura.Coverage | Should -BeOfType [CoverageCounts]
+        $coverageMembers = [CoverageCounts].GetProperties() | ForEach-Object { $_.Name }
+        $coverageMembers | Should -Be @('Lines', 'LinesCovered', 'Branches', 'BranchesCovered')
+        # Pester 6's Should -Be does not compare System.Type objects, so the CLR type is asserted by its FullName.
+        [CoverageCounts].GetProperty('Lines').PropertyType.FullName | Should -Be 'System.Int32'
+        [CoverageCounts].GetProperty('LinesCovered').PropertyType.FullName | Should -Be 'System.Int32'
+        [CoverageCounts].GetProperty('Branches').PropertyType.FullName | Should -Be 'System.Int32'
+        [CoverageCounts].GetProperty('BranchesCovered').PropertyType.FullName | Should -Be 'System.Int32'
+        $cobertura.Coverage.Lines | Should -Be 3
+        $cobertura.Coverage.LinesCovered | Should -Be 2
+        $cobertura.Coverage.Branches | Should -Be 4
+        $cobertura.Coverage.BranchesCovered | Should -Be 1
+
+        # Complexity is a [ComplexityCounts] with the int[] member MethodComplexities.
+        $cobertura.Complexity | Should -BeOfType [ComplexityCounts]
+        $complexityMembers = [ComplexityCounts].GetProperties() | ForEach-Object { $_.Name }
+        $complexityMembers | Should -Be @('MethodComplexities')
+        [ComplexityCounts].GetProperty('MethodComplexities').PropertyType.FullName | Should -Be 'System.Int32[]'
+        $cobertura.Complexity.MethodComplexities | Should -Be @(3, 7)
+    }
+
+    It 'the old flat members no longer exist on CoberturaFacts' {
+        foreach ($name in @('Lines', 'LinesCovered', 'Branches', 'BranchesCovered', 'MethodComplexities')) {
+            [CoberturaFacts].GetProperty($name) | Should -Be $null
+        }
+    }
+
+    It 'Get-CoverageFact reads $Cobertura.Coverage' {
+        $cobertura = [CoberturaFacts]::new(
+            [CoverageCounts]::new(3, 2, 4, 1),
+            [ComplexityCounts]::new(@(3, 7)))
+        $coverageFact = Get-CoverageFact -Cobertura $cobertura
+        $coverageFact.linePercent | Should -Be 66.7
+        $coverageFact.branchPercent | Should -Be 25.0
+    }
+
+    It 'Get-ComplexityFact reads $Cobertura.Complexity' {
+        $cobertura = [CoberturaFacts]::new(
+            [CoverageCounts]::new(3, 2, 4, 1),
+            [ComplexityCounts]::new(@(3, 7)))
+        $complexityFact = Get-ComplexityFact -Cobertura $cobertura
+        $complexityFact.average | Should -Be 5.0
+        $complexityFact.max | Should -Be 7
+        $complexityFact.methods | Should -Be 2
+    }
+}
+
 Describe 'Write-BuildFacts.ps1 PASS/SKIP Information lines' {
     It 'PASS code, SKIP tests for an absent TestResults directory, SKIP coverage reports without a Cobertura file - exact lines' {
         $outputPath = Join-Path $script:work.FullName 'build-facts.json'

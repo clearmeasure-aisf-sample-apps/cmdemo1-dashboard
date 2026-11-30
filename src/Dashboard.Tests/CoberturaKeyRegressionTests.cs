@@ -65,4 +65,106 @@ public class CoberturaKeyRegressionTests
         Assert.DoesNotContain("class StringKey", text, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// The script defines the shared <c>ValueObjectBase</c> class that the merge keys inherit.
+    /// </summary>
+    [Fact]
+    public void ScriptDefinesTheValueObjectBaseClass()
+    {
+        var scriptPath = Path.Combine(TestPaths.RepoRoot(), "scripts", "Write-BuildFacts.ps1");
+        var text = File.ReadAllText(scriptPath);
+
+        Assert.Contains("class ValueObjectBase", text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The <c>LineKey</c> class inherits <c>ValueObjectBase</c> rather than standing alone.
+    /// </summary>
+    [Fact]
+    public void LineKeyInheritsValueObjectBase()
+    {
+        var scriptPath = Path.Combine(TestPaths.RepoRoot(), "scripts", "Write-BuildFacts.ps1");
+        var text = File.ReadAllText(scriptPath);
+
+        Assert.Matches(new System.Text.RegularExpressions.Regex(@"class LineKey\s*:\s*ValueObjectBase"), text);
+    }
+
+    /// <summary>
+    /// The <c>MethodKey</c> class inherits <c>ValueObjectBase</c> rather than standing alone.
+    /// </summary>
+    [Fact]
+    public void MethodKeyInheritsValueObjectBase()
+    {
+        var scriptPath = Path.Combine(TestPaths.RepoRoot(), "scripts", "Write-BuildFacts.ps1");
+        var text = File.ReadAllText(scriptPath);
+
+        Assert.Matches(new System.Text.RegularExpressions.Regex(@"class MethodKey\s*:\s*ValueObjectBase"), text);
+    }
+
+    /// <summary>
+    /// The <c>LineKey</c> class body defines only its constructor: it carries no <c>Equals</c> or
+    /// <c>GetHashCode</c> of its own; both come from <c>ValueObjectBase</c>.
+    /// </summary>
+    [Fact]
+    public void LineKeyDoesNotDefineItsOwnEqualsOrGetHashCode()
+    {
+        var scriptPath = Path.Combine(TestPaths.RepoRoot(), "scripts", "Write-BuildFacts.ps1");
+        var text = File.ReadAllText(scriptPath);
+
+        var body = ClassBody(text, "LineKey");
+        Assert.DoesNotContain("Equals(", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("GetHashCode()", body, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The <c>MethodKey</c> class body defines only its constructor: it carries no <c>Equals</c> or
+    /// <c>GetHashCode</c> of its own; both come from <c>ValueObjectBase</c>.
+    /// </summary>
+    [Fact]
+    public void MethodKeyDoesNotDefineItsOwnEqualsOrGetHashCode()
+    {
+        var scriptPath = Path.Combine(TestPaths.RepoRoot(), "scripts", "Write-BuildFacts.ps1");
+        var text = File.ReadAllText(scriptPath);
+
+        var body = ClassBody(text, "MethodKey");
+        Assert.DoesNotContain("Equals(", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("GetHashCode()", body, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The <c>ValueObjectBase</c> class body compares parts with <c>[StringComparison]::Ordinal</c> and hashes them
+    /// with <c>[System.HashCode]</c>.
+    /// </summary>
+    [Fact]
+    public void ValueObjectBaseUsesOrdinalComparisonAndHashCode()
+    {
+        var scriptPath = Path.Combine(TestPaths.RepoRoot(), "scripts", "Write-BuildFacts.ps1");
+        var text = File.ReadAllText(scriptPath);
+
+        var body = ClassBody(text, "ValueObjectBase");
+        Assert.Contains("[StringComparison]::Ordinal", body, StringComparison.Ordinal);
+        Assert.Contains("[System.HashCode]", body, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The body of one top-level <c>class</c> of the script: from the line that starts, at column 0, with
+    /// <c>class </c><paramref name="className"/>, to the next such line, or to the end of the file.
+    /// </summary>
+    private static string ClassBody(string text, string className)
+    {
+        var lines = text.Split('\n');
+        var start = -1;
+        for (var i = 0; i < lines.Length; i++)
+        {
+            if (lines[i].StartsWith($"class {className}", StringComparison.Ordinal)) { start = i; break; }
+        }
+        Assert.True(start >= 0, $"the script does not define class {className}");
+
+        var end = -1;
+        for (var i = start + 1; i < lines.Length; i++)
+        {
+            if (lines[i].StartsWith("class ", StringComparison.Ordinal)) { end = i; break; }
+        }
+        return string.Join('\n', lines[start..(end < 0 ? lines.Length : end)]);
+    }
 }

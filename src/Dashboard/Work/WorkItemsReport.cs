@@ -662,6 +662,30 @@ public sealed record WorkPullRequest(int? Number, Uri? Url, string? State, DateT
     /// <summary>The flat field beside <see cref="ChecksField"/> that carries the checks page.</summary>
     private const string FlatChecksUrlField = "checksUrl";
 
+    /// <summary>A checks word the file uses for checks that passed.</summary>
+    private const string SuccessAlias = "success";
+
+    /// <summary>A checks word the file uses for checks that passed, in past tense.</summary>
+    private const string SucceededAlias = "succeeded";
+
+    /// <summary>A short checks word the file uses for checks that passed.</summary>
+    private const string PassAlias = "pass";
+
+    /// <summary>A checks word the file uses for checks that failed.</summary>
+    private const string FailureAlias = "failure";
+
+    /// <summary>A short checks word the file uses for checks that failed.</summary>
+    private const string FailAlias = "fail";
+
+    /// <summary>A checks word the file uses for checks waiting to start.</summary>
+    private const string QueuedAlias = "queued";
+
+    /// <summary>A checks word the file uses for checks still running, with an underscore.</summary>
+    private const string InProgressAlias = "in_progress";
+
+    /// <summary>A checks word the file uses for checks still running, with a space.</summary>
+    private const string InProgressSpacedAlias = "in progress";
+
     internal static WorkPullRequest? Read(JsonElement element)
     {
         if (element.ValueKind != JsonValueKind.Object)
@@ -695,9 +719,10 @@ public sealed record WorkPullRequest(int? Number, Uri? Url, string? State, DateT
     private static string? CheckWord(string? word) => word?.ToLowerInvariant() switch
     {
         null => null,
-        "success" or "succeeded" or "pass" or "passed" => PassedChecks,
-        "failure" or "failed" or "fail" => FailedChecks,
-        "pending" or "queued" or "in_progress" or "in progress" => PendingChecks,
+        // PassedChecks, FailedChecks and PendingChecks are both the page words and accepted file words, so each maps to itself.
+        SuccessAlias or SucceededAlias or PassAlias or PassedChecks => PassedChecks,
+        FailureAlias or FailedChecks or FailAlias => FailedChecks,
+        PendingChecks or QueuedAlias or InProgressAlias or InProgressSpacedAlias => PendingChecks,
         _ => word!.Trim(),
     };
 }

@@ -157,11 +157,17 @@ internal static class JsonRead
     /// <summary>The word a file uses for its top-level stamp of when it was written.</summary>
     internal const string GeneratedWord = "generated";
 
+    /// <summary>The word a file uses to say it lists only part of what exists.</summary>
+    internal const string TruncatedWord = "truncated";
+
     public static DateTimeOffset? Time(JsonElement? parent, string name) =>
         DateTimeOffset.TryParse(Text(parent, name), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var time) ? time : null;
 
     /// <summary>The file's stamp of when it was written: the time under <see cref="GeneratedWord"/>.</summary>
     public static DateTimeOffset? Generated(JsonElement? root) => Time(root, GeneratedWord);
+
+    /// <summary>Whether the file says it lists only a part: the flag under <see cref="TruncatedWord"/>; false when it is missing or not a boolean.</summary>
+    public static bool Truncated(JsonElement? root) => Flag(root, TruncatedWord) ?? false;
 
     /// <summary>An absolute http or https address: the only kind the dashboard links to.</summary>
     public static Uri? Address(JsonElement? parent, string name) => Address(Text(parent, name));

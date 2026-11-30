@@ -19,7 +19,7 @@ public sealed class TopologyLoader(HttpClient http)
 
         try
         {
-            using var response = await ProbeTransport.SendAsync(http, new ProbeTransport.ProbeRequest(address, Completion: HttpCompletionOption.ResponseContentRead, NoWait: true), null, cancellationToken);
+            using var response = await ProbeTransport.SendAsync(http, ProbeTransport.ProbeRequest.NoWait(address, completion: HttpCompletionOption.ResponseContentRead), null, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
                 return TopologyParseResult.Failed(FileProblems.ServerAnswered((int)response.StatusCode, FileName));

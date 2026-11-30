@@ -24,9 +24,7 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
 
         var started = time.GetTimestamp();
         var outcome = await SendAsync(
-            new ProbeTransport.ProbeRequest(target.ReadAddress,
-                Completion: HttpCompletionOption.ResponseHeadersRead,
-                OnLinkedToken: linkedToken => deferredVersion.Start(linkedToken)),
+            ProbeTransport.ProbeRequest.Timed(target.ReadAddress, Timeout, completion: HttpCompletionOption.ResponseHeadersRead, onLinkedToken: linkedToken => deferredVersion.Start(linkedToken)),
             caller: cancellationToken);
 
         var result = ClassifyOutcome(outcome, started, checkedAt);
@@ -108,7 +106,7 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     private async Task<ContainerAppAnswer> ProbeReadableThenOpaque(ContainerAppAsk ask, long started, CancellationToken caller)
     {
         var readable = await SendAsync(
-            new ProbeTransport.ProbeRequest(ask.Address, Completion: HttpCompletionOption.ResponseContentRead),
+            ProbeTransport.ProbeRequest.Timed(ask.Address, Timeout, completion: HttpCompletionOption.ResponseContentRead),
             caller: caller);
 
         return readable.FailureKind switch
@@ -148,9 +146,8 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     private async Task<ContainerAppAnswer> ProbeOpaqueOnly(ContainerAppAsk ask, long started, CancellationToken caller)
     {
         var opaque = await SendAsync(
-            new ProbeTransport.ProbeRequest(ask.Address,
-                Completion: HttpCompletionOption.ResponseHeadersRead,
-                Configure: request => request.SetBrowserRequestMode(BrowserRequestMode.NoCors)),
+            ProbeTransport.ProbeRequest.Timed(ask.Address, Timeout, completion: HttpCompletionOption.ResponseHeadersRead,
+                configure: request => request.SetBrowserRequestMode(BrowserRequestMode.NoCors)),
             caller: caller);
 
         return opaque.FailureKind is { } failureKind
@@ -181,7 +178,7 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
     private Task<ProbeTransport.Outcome> SendAsync(
         ProbeTransport.ProbeRequest request,
         CancellationToken caller) =>
-        ProbeTransport.GetAsync(http, request with { Timeout = Timeout }, time, caller);
+        ProbeTransport.GetAsync(http, request, time, caller);
 
     /// <summary>
     /// Starts the one-time courtesy version read, routed through the <see cref="NodeReads.VersionRead" /> spec on the probe's
@@ -339,14 +336,14 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
         if (address is null)
             return default;
 
-        var outcome = await SendAsync(new ProbeTransport.ProbeRequest(address, Completion: HttpCompletionOption.ResponseContentRead), caller: cancellationToken);
+        var outcome = await SendAsync(ProbeTransport.ProbeRequest.Timed(address, Timeout, completion: HttpCompletionOption.ResponseContentRead), caller: cancellationToken);
 
         return spec.From(outcome, time.GetUtcNow());
     }
 
     /// <summary>
     /// The read of an optional JSON answer on the probe's pre-linked token: sends the no-wait
-    /// <see cref="ProbeTransport.GetAsync" /> (the <see cref="ProbeTransport.ProbeRequest.NoWait" /> policy: creating no
+    /// <see cref="ProbeTransport.GetAsync" /> (the <see cref="ProbeTransport.ProbeRequest.NoWaitRequest" /> shape: creating no
     /// <see cref="CancellationTokenSource" />, because <paramref name="linkedToken" /> already carries the probe's
     /// wait — the one-timeout-at-most invariant) and parses the answer with the same classify-then-parse tail as
     /// <see cref="ReadAsync{T}" />: null whenever it cannot be read.
@@ -357,7 +354,7 @@ public sealed class NodeProber(HttpClient http, TimeProvider time)
             return default;
 
         var outcome = await ProbeTransport.GetAsync(http,
-            new ProbeTransport.ProbeRequest(address, Completion: HttpCompletionOption.ResponseContentRead, NoWait: true),
+            ProbeTransport.ProbeRequest.NoWait(address, completion: HttpCompletionOption.ResponseContentRead),
             null, linkedToken);
 
         return spec.From(outcome, time.GetUtcNow());

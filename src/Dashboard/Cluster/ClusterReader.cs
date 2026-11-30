@@ -51,7 +51,7 @@ public sealed class ClusterReader(HttpClient http, TimeProvider time)
     private async Task<SourceReading<T>> ReadAsync<T>(Uri address, Func<string?, Parsed<T>> parse, CancellationToken cancellationToken)
         where T : class
     {
-        var outcome = await ProbeTransport.GetAsync(http, new ProbeTransport.ProbeRequest(address, Completion: HttpCompletionOption.ResponseContentRead, Timeout: Timeout), time, cancellationToken);
+        var outcome = await ProbeTransport.GetAsync(http, ProbeTransport.ProbeRequest.Timed(address, Timeout, completion: HttpCompletionOption.ResponseContentRead), time, cancellationToken);
         if (outcome.Failure is { } failure)
         {
             return new SourceReading<T>(SourceState.Unavailable, Detail: failure);

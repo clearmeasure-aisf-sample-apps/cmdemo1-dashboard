@@ -22,25 +22,87 @@ internal enum ProbeFailureKind
 internal static class ProbeTransport
 {
     /// <summary>
-    /// The one value object a probe send is described by: the <see cref="Address" /> the probe reads, the probe's own
-    /// wait (<see cref="Timeout" />, absent where <see cref="NoWait" />), whether the body is read
-    /// (<see cref="Completion" />), and the two optional courtesies: <see cref="Configure" /> shapes the request the
-    /// shared send makes (absent where the plain no-store GET is asked for), and <see cref="OnLinkedToken" /> is
-    /// handed the wait's linked token before the send is made, so a parallel read started there is bound to the same
-    /// wait the send is (run only by the timed send, which is the one that links the wait). The courtesy it started
-    /// is the caller's to await.
+    /// The one value object a probe send is described by, as a record hierarchy mirroring the
+    /// <see cref="Outcome" /> philosophy: the two shapes are mutually exclusive, so the impossible combinations
+    /// (a no-wait send with a timeout, or a timed send without one) are unconstructible.
+    /// <list type="bullet">
+    /// <item><see cref="NoWaitRequest" /> - the send is tied only to the caller's token: no probe wait, no
+    /// <see cref="TimedRequest.OnLinkedToken" /> courtesy. The <see cref="ProbeRequest.Address" /> the probe reads,
+    /// the <see cref="ProbeRequest.Completion" />, and the optional <see cref="ProbeRequest.Configure" /> that shapes
+    /// the request the shared send makes.</item>
+    /// <item><see cref="TimedRequest" /> - the send links the probe's own wait (<see cref="TimedRequest.Timeout" />,
+    /// required) to the caller's cancellation. The <see cref="TimedRequest.OnLinkedToken" /> courtesy is handed the
+    /// wait's linked token before the send is made, so a parallel read started there is bound to the same wait the
+    /// send is (run only by the timed send, which is the one that links the wait). The courtesy it started is the
+    /// caller's to await.</item>
+    /// </list>
     /// </summary>
-    internal sealed record ProbeRequest(Uri Address, HttpCompletionOption Completion = HttpCompletionOption.ResponseHeadersRead, TimeSpan? Timeout = null, Action<HttpRequestMessage>? Configure = null, Action<CancellationToken>? OnLinkedToken = null, bool NoWait = false);
+    internal abstract record ProbeRequest
+    {
+        /// <summary>The address the probe reads.</summary>
+        public abstract Uri Address { get; init; }
+
+        /// <summary>Whether the body is read.</summary>
+        public abstract HttpCompletionOption Completion { get; init; }
+
+        /// <summary>The optional courtesy that shapes the request the shared send makes (absent where the plain no-store GET is asked for).</summary>
+        public abstract Action<HttpRequestMessage>? Configure { get; init; }
+
+        /// <summary>
+        /// A no-wait send: tied only to the caller's token, no probe wait, no linked-token courtesy.
+        /// </summary>
+        internal static ProbeRequest NoWait(
+            Uri address,
+            HttpCompletionOption completion = HttpCompletionOption.ResponseHeadersRead,
+            Action<HttpRequestMessage>? configure = null)
+            => new NoWaitRequest(address, completion, configure);
+
+        /// <summary>
+        /// A timed send: the probe's own wait (<paramref name="timeout" />, required) linked to the caller's
+        /// cancellation, with the optional <paramref name="onLinkedToken" /> courtesy.
+        /// </summary>
+        internal static ProbeRequest Timed(
+            Uri address,
+            TimeSpan timeout,
+            HttpCompletionOption completion = HttpCompletionOption.ResponseHeadersRead,
+            Action<HttpRequestMessage>? configure = null,
+            Action<CancellationToken>? onLinkedToken = null)
+            => new TimedRequest(address, timeout, completion, configure, onLinkedToken);
+
+        /// <summary>
+        /// The no-wait shape: no probe wait, no timeout, no linked-token courtesy. The send is tied only to the
+        /// caller's token, and any <see cref="OperationCanceledException" /> (the caller's included) is the shared
+        /// no-answer word (<see cref="ProbeDefaults.NoAnswer" />), not a throw.
+        /// </summary>
+        internal sealed record NoWaitRequest(
+            Uri Address,
+            HttpCompletionOption Completion = HttpCompletionOption.ResponseHeadersRead,
+            Action<HttpRequestMessage>? Configure = null) : ProbeRequest;
+
+        /// <summary>
+        /// The timed shape: the probe's own wait (<see cref="Timeout" />, required) linked to the caller's
+        /// cancellation, and the optional <see cref="OnLinkedToken" /> courtesy handed the linked token before the
+        /// send is made. The caller's own cancellation still throws; the probe's own wait ending is the shared
+        /// no-answer clause (<see cref="ProbeDefaults.NoAnswerWithin" />).
+        /// </summary>
+        internal sealed record TimedRequest(
+            Uri Address,
+            TimeSpan Timeout,
+            HttpCompletionOption Completion = HttpCompletionOption.ResponseHeadersRead,
+            Action<HttpRequestMessage>? Configure = null,
+            Action<CancellationToken>? OnLinkedToken = null) : ProbeRequest;
+    }
 
     /// <summary>
     /// The one entry point that classifies the shared send: sends the no-store GET described by
-    /// <paramref name="request" /> and hands back the <see cref="Outcome" />. Where <see cref="ProbeRequest.NoWait" />
-    /// is true it creates no <see cref="CancellationTokenSource" />, takes no probe wait, and returns the shared
-    /// no-answer word (<see cref="ProbeDefaults.NoAnswer" />) for any <see cref="OperationCanceledException" /> (the
-    /// caller's included); otherwise it links the probe's own wait (<see cref="ProbeRequest.Timeout" />, required) to
-    /// <paramref name="caller" /> on <paramref name="time" />, invokes <see cref="ProbeRequest.OnLinkedToken" /> with
-    /// the linked token, re-throws the caller's own cancellation, and uses
-    /// <see cref="ProbeDefaults.NoAnswerWithin" /> for the probe's own wait ending.
+    /// <paramref name="request" /> and hands back the <see cref="Outcome" />. Where the request is a
+    /// <see cref="ProbeTransport.ProbeRequest.NoWaitRequest" /> it creates no <see cref="CancellationTokenSource" />,
+    /// takes no probe wait, and returns the shared no-answer word (<see cref="ProbeDefaults.NoAnswer" />) for any
+    /// <see cref="OperationCanceledException" /> (the caller's included); otherwise it links the probe's own wait
+    /// (<see cref="ProbeTransport.ProbeRequest.TimedRequest.Timeout" />, required by the shape) to
+    /// <paramref name="caller" /> on <paramref name="time" />, invokes
+    /// <see cref="ProbeTransport.ProbeRequest.TimedRequest.OnLinkedToken" /> with the linked token, re-throws the
+    /// caller's own cancellation, and uses <see cref="ProbeDefaults.NoAnswerWithin" /> for the probe's own wait ending.
     /// </summary>
     static public async Task<Outcome> GetAsync(HttpClient http, ProbeRequest request, TimeProvider? time, CancellationToken caller)
     {
@@ -48,22 +110,26 @@ internal static class ProbeTransport
         using var _ = wait.Disposal;
         using var requestMessage = BuildRequest(request.Address, request.Configure);
         return await ReadOutcomeAsync(http, requestMessage, request.Completion,
-            request.NoWait
-                ? _ => ProbeDefaults.NoAnswer
-                : oce => caller.IsCancellationRequested
+            request switch
+            {
+                ProbeRequest.NoWaitRequest => _ => ProbeDefaults.NoAnswer,
+                ProbeRequest.TimedRequest timed => oce => caller.IsCancellationRequested
                     ? throw oce
-                    : ProbeDefaults.NoAnswerWithin(wait.Timeout!.Value),
+                    : ProbeDefaults.NoAnswerWithin(timed.Timeout),
+                _ => throw new ArgumentOutOfRangeException(nameof(request), request.GetType(), "Unknown probe request shape.")
+            },
             wait.Token);
     }
 
     /// <summary>
     /// The one entry point that hands the raw answer: sends the no-store GET described by
     /// <paramref name="request" /> and hands the caller the raw <see cref="HttpResponseMessage" /> and the raw
-    /// exceptions to interpret. Where <see cref="ProbeRequest.NoWait" /> is true it delegates to the shared send with
-    /// the <paramref name="caller" /> token (raw exceptions propagate); otherwise it links the probe's own wait
-    /// (<see cref="ProbeRequest.Timeout" />, required) to <paramref name="caller" /> on <paramref name="time" />, invokes
-    /// <see cref="ProbeRequest.OnLinkedToken" /> with the linked token, and delegates to the shared send with the
-    /// linked token.
+    /// exceptions to interpret. Where the request is a <see cref="ProbeTransport.ProbeRequest.NoWaitRequest" /> it
+    /// delegates to the shared send with the <paramref name="caller" /> token (raw exceptions propagate); otherwise
+    /// it links the probe's own wait (<see cref="ProbeTransport.ProbeRequest.TimedRequest.Timeout" />, required by
+    /// the shape) to <paramref name="caller" /> on <paramref name="time" />, invokes
+    /// <see cref="ProbeTransport.ProbeRequest.TimedRequest.OnLinkedToken" /> with the linked token, and delegates to
+    /// the shared send with the linked token.
     /// </summary>
     static public async Task<HttpResponseMessage> SendAsync(HttpClient http, ProbeRequest request, TimeProvider? time, CancellationToken caller)
     {
@@ -73,42 +139,36 @@ internal static class ProbeTransport
     }
 
     /// <summary>
-    /// The impossible-combination guard of the wait: a no-wait send takes no probe wait, so a <see cref="ProbeRequest.Timeout" />
-    /// set with <see cref="ProbeRequest.NoWait" /> is a contradiction and is thrown at the entry point rather than
-    /// silently ignored.
-    /// </summary>
-    private static void ValidateWait(ProbeRequest request)
-    {
-        if (request is { NoWait: true, Timeout: not null })
-            throw new ArgumentException("A no-wait probe takes no timeout.", nameof(request));
-    }
-
-    /// <summary>
-    /// The one wait preamble both sends share: validates the wait (<see cref="ValidateWait" />) and, where the send is
-    /// a <see cref="ProbeRequest.NoWait" /> one, hands back the <paramref name="caller" />'s own token with no timeout
-    /// and no disposal; otherwise resolves the probe's own wait (<see cref="ProbeRequest.Timeout" />, required) and the
-    /// <see cref="TimeProvider" /> (required), links the wait to <paramref name="caller" /> on it via
-    /// <see cref="LinkTimeout" />, invokes <see cref="ProbeRequest.OnLinkedToken" /> with the linked token, and hands
-    /// back the linked token, the resolved timeout, and the <see cref="LinkedWait" /> for the caller's own <c>using</c>.
+    /// The one wait preamble both sends share: where the request is a <see cref="ProbeTransport.ProbeRequest.NoWaitRequest" />,
+    /// hands back the <paramref name="caller" />'s own token with no timeout and no disposal; otherwise (a
+    /// <see cref="ProbeTransport.ProbeRequest.TimedRequest" />) resolves the <see cref="TimeProvider" /> (required),
+    /// links the wait (<see cref="ProbeTransport.ProbeRequest.TimedRequest.Timeout" />) to <paramref name="caller" />
+    /// on it via <see cref="LinkTimeout" />, invokes
+    /// <see cref="ProbeTransport.ProbeRequest.TimedRequest.OnLinkedToken" /> with the linked token, and hands back the
+    /// linked token and the <see cref="LinkedWait" /> for the caller's own <c>using</c>.
     /// </summary>
     private static PreparedWait PrepareWait(ProbeRequest request, TimeProvider? time, CancellationToken caller)
     {
-        ValidateWait(request);
-        if (request.NoWait)
-            return new PreparedWait(caller, null, null);
+        return request switch
+        {
+            ProbeRequest.NoWaitRequest => new PreparedWait(caller, null),
+            ProbeRequest.TimedRequest timed => PrepareTimedWait(timed, time, caller),
+            _ => throw new ArgumentOutOfRangeException(nameof(request), request.GetType(), "Unknown probe request shape.")
+        };
+    }
 
-        var timeout = request.Timeout ?? throw new ArgumentException("A timed probe needs a timeout.", nameof(request));
+    private static PreparedWait PrepareTimedWait(ProbeRequest.TimedRequest timed, TimeProvider? time, CancellationToken caller)
+    {
         var timeProvider = time ?? throw new ArgumentNullException(nameof(time), "A timed probe needs a TimeProvider.");
-        var linked = LinkTimeout(timeout, timeProvider, caller);
-        request.OnLinkedToken?.Invoke(linked.Token);
-        return new PreparedWait(linked.Token, timeout, linked);
+        var linked = LinkTimeout(timed.Timeout, timeProvider, caller);
+        timed.OnLinkedToken?.Invoke(linked.Token);
+        return new PreparedWait(linked.Token, linked);
     }
 
     /// <summary>The resolved wait of one send: the <see cref="Token" /> to send with (the caller's own for a no-wait
-    /// send, the linked token for a timed one), the resolved <see cref="Timeout" /> (absent for a no-wait send), and
-    /// the <see cref="Disposal" /> the caller owns (absent for a no-wait send).</summary>
+    /// send, the linked token for a timed one), and the <see cref="Disposal" /> the caller owns (absent for a no-wait send).</summary>
 #pragma warning disable CA1068 // The wait's token is the identity of the result and leads it; the analyzer wants it last.
-    private sealed record PreparedWait(CancellationToken Token, TimeSpan? Timeout, IDisposable? Disposal);
+    private sealed record PreparedWait(CancellationToken Token, IDisposable? Disposal);
 #pragma warning restore CA1068
 
     /// <summary>A GET that the browser neither answers from its cache nor stores in it.</summary>

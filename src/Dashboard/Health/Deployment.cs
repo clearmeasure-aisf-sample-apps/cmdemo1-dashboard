@@ -82,14 +82,10 @@ public sealed record Deployment(
     private const string CanceledState = "canceled";
     /// <summary>
     /// True while it has not ended: queued, executing or waiting. A state the page does not know counts while the
-    /// file gives it no end.
+    /// file gives it no end. The one home the page answers the flight of a state from is
+    /// <see cref="DeploymentStateInfo.InFlight" />.
     /// </summary>
-    public bool InFlight => State switch
-    {
-        DeploymentState.Queued or DeploymentState.Executing or DeploymentState.Waiting => true,
-        DeploymentState.Unknown => Finished is null,
-        _ => false,
-    };
+    public bool InFlight => DeploymentStateInfo.InFlight(State, Finished);
 
     /// <summary>
     /// In flight, always; ended, until <see cref="DeploymentsReport.EndedFor"/> after its end. One that ended at a

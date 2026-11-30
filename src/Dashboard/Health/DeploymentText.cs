@@ -30,12 +30,12 @@ public static class DeploymentText
         var what = What(deployment.Project, deployment.Release);
         var where = deployment.Environment;
         var ago = deployment.Finished is { } ended ? $" {Ago(now - ended)}" : string.Empty;
-        return deployment.State switch
+        return DeploymentStateInfo.Of(deployment.State).Sentence switch
         {
-            DeploymentState.Queued => $"{what} is queued for {where}",
-            DeploymentState.Executing => $"deploying {what} to {where}",
-            DeploymentState.Waiting => DeploymentWait.Asks(deployment.WaitsFor, what, where),
-            _ when Ended(deployment.State, what, where, ago) is { } sentence => sentence,
+            DeploymentSentenceKind.Queued => $"{what} is queued for {where}",
+            DeploymentSentenceKind.Executing => $"deploying {what} to {where}",
+            DeploymentSentenceKind.Waiting => DeploymentWait.Asks(deployment.WaitsFor, what, where),
+            DeploymentSentenceKind.Ended => Ended(deployment.State, what, where, ago)!,
             _ => $"{what} in {where}: {deployment.StateText}",
         };
     }
@@ -190,15 +190,10 @@ public static class DeploymentText
 
     /// <summary>
     /// The shape of a mark's dot, as the word its class and the runtime payload carry: <see cref="ExecutingShape"/>,
-    /// <see cref="QueuedShape"/>, <see cref="WaitingShape"/> and <see cref="EndedShape"/>.
+    /// <see cref="QueuedShape"/>, <see cref="WaitingShape"/> and <see cref="EndedShape"/>. The word the state's row in
+    /// <see cref="DeploymentStateInfo" /> carries.
     /// </summary>
-    public static string Shape(DeploymentState state) => state switch
-    {
-        DeploymentState.Executing => ExecutingShape,
-        DeploymentState.Queued => QueuedShape,
-        DeploymentState.Waiting => WaitingShape,
-        _ => EndedShape,
-    };
+    public static string Shape(DeploymentState state) => DeploymentStateInfo.Of(state).Shape;
 
     /// <summary>What the marks are and how old, for the tooltip of a list of them.</summary>
     public static string Help(DateTimeOffset? generated, TimeZoneInfo zone)

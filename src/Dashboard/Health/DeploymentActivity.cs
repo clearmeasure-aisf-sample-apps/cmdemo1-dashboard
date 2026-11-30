@@ -371,20 +371,13 @@ public static class DeploymentActivity
         var age = deployment.CountsFrom is { } since ? DeploymentText.Age(now - since) : null;
         var sentence = DeploymentText.Sentence(deployment, now);
         var title = DeploymentText.Detail(deployment, now) is { } detail ? $"{sentence} ({detail})" : sentence;
-        switch (deployment.State)
+        return DeploymentStateInfo.Of(deployment.State).Sentence switch
         {
-            case DeploymentState.Waiting:
-                return OfWait(deployment, now, age, title);
-
-            case DeploymentState.Executing:
-                return new ActivityLine(ActivityKind.Deploying, $"{DeployingLead}{deployment.Release}{After(age)}{By(deployment.StartedBy, ByLead)}", title, deployment.Url);
-
-            case DeploymentState.Queued:
-                return new ActivityLine(ActivityKind.Queued, $"{deployment.Release}{QueuedTail}{After(age)}", title, deployment.Url);
-
-            default:
-                return new ActivityLine(ActivityKind.Queued, $"{deployment.Release}{StateTextLead}{deployment.StateText}", title, deployment.Url);
-        }
+            DeploymentSentenceKind.Waiting => OfWait(deployment, now, age, title),
+            DeploymentSentenceKind.Executing => new ActivityLine(ActivityKind.Deploying, $"{DeployingLead}{deployment.Release}{After(age)}{By(deployment.StartedBy, ByLead)}", title, deployment.Url),
+            DeploymentSentenceKind.Queued => new ActivityLine(ActivityKind.Queued, $"{deployment.Release}{QueuedTail}{After(age)}", title, deployment.Url),
+            _ => new ActivityLine(ActivityKind.Queued, $"{deployment.Release}{StateTextLead}{deployment.StateText}", title, deployment.Url),
+        };
     }
 
     /// <summary>
@@ -476,7 +469,7 @@ public static class DeploymentActivity
         {
             < DaysBeforeWeekday => TimeOfDayFormat,
             < DaysBeforeDate => WeekdayFormat,
-            _ => DateFormat,
+            _ => DateFormat
         };
         return local.ToString(format, CultureInfo.InvariantCulture);
     }

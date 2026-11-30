@@ -117,16 +117,9 @@ public sealed record DeploymentsReport(DateTimeOffset? Generated, IReadOnlyList<
 
     /// <summary>Where a deployment stands among the marks: a <see cref="MarkPlace"/>, which is a place in the marks and
     /// not a number of <see cref="DeploymentState"/>.</summary>
-    internal static MarkPlace Rank(Deployment deployment) => deployment.State switch
-    {
-        DeploymentState.Waiting => MarkPlace.Waiting,
-        DeploymentState.Executing => MarkPlace.Executing,
-        DeploymentState.Queued => MarkPlace.Queued,
-        DeploymentState.Failed => MarkPlace.Failed,
-        DeploymentState.Canceled => MarkPlace.Canceled,
-        DeploymentState.Succeeded => MarkPlace.Succeeded,
-        _ => deployment.InFlight ? MarkPlace.UnknownInFlight : MarkPlace.UnknownEnded,
-    };
+    internal static MarkPlace Rank(Deployment deployment) =>
+        DeploymentStateInfo.Of(deployment.State).Place
+            ?? (deployment.InFlight ? MarkPlace.UnknownInFlight : MarkPlace.UnknownEnded);
 }
 
 /// <summary>

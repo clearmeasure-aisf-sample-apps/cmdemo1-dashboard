@@ -164,7 +164,12 @@ public static class HealthDetailText
     /// <summary>The tail word of <see cref="Summary" />'s every-entry-healthy sentence: <c>4 checks healthy</c>.</summary>
     private const string HealthyTail = "healthy";
 
-    /// <summary>The state's word: a mark is never colour alone.</summary>
+    /// <summary>
+    /// The state's word: a mark is never colour alone. The mark's <c>Healthy</c> reads <see cref="HealthClassifier.HealthyWord" />,
+    /// but the mark is its own vocabulary: its wire word is the lowercase <c>healthy</c> that ASP.NET Core's health checks write and
+    /// <see cref="HealthDetail.Parse" /> reads (<c>SaidHealthy</c>), a different spelling and a different format from the page's badge word
+    /// and from <see cref="ContainerAppProbe.HealthyWord" /> (the container app's payload word), deliberately free to differ from both.
+    /// </summary>
     public static string Label(CheckState state) => state switch
     {
         CheckState.Healthy => HealthClassifier.HealthyWord,

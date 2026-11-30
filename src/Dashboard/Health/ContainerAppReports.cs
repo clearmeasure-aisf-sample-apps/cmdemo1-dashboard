@@ -53,7 +53,12 @@ public enum HourlyCheckResult
     Unreachable,
 }
 
-/// <summary>The lower-case words of <see cref="HourlyCheckResult"/>, as the file writes them and the box says them.</summary>
+/// <summary>
+/// The lower-case words of <see cref="HourlyCheckResult"/>, as the file writes them and the box says them. This is the hourly report's
+/// own vocabulary: the lowercase <c>healthy</c> the runbook writes into <c>delivery.json</c>, the runbook's word, not the page's
+/// probe's word. It is defined by the report's wire format, deliberately free to differ from <see cref="ContainerAppProbe.HealthyWord" />
+/// (the container app's payload word) and from the page's badge word <see cref="HealthClassifier.HealthyWord" />.
+/// </summary>
 public static class HourlyCheckResultWords
 {
     private const string HealthyWord = "healthy";
@@ -79,7 +84,12 @@ public static class HourlyCheckResultWords
     };
 }
 
-/// <summary>What one hourly health report found for a container app, and when.</summary>
+/// <summary>
+/// What one hourly health report found for a container app, and when. The word for <see cref="Healthy" /> is the lowercase
+/// <c>healthy</c> of <see cref="HourlyCheckResultWords" />: the runbook's word in <c>delivery.json</c>, its own vocabulary,
+/// deliberately free to differ from <see cref="ContainerAppProbe.HealthyWord" /> (the container app's payload word) and from the
+/// page's badge word <see cref="HealthClassifier.HealthyWord" />.
+/// </summary>
 /// <param name="Result"><see cref="Healthy"/>, <see cref="Unhealthy"/> or <see cref="Unreachable"/>.</param>
 /// <param name="At">When that report ended.</param>
 public sealed record HourlyCheck(HourlyCheckResult Result, DateTimeOffset At)

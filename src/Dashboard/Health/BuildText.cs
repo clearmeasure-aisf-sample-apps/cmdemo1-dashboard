@@ -50,9 +50,11 @@ public static class BuildText
 
     /// <summary>
     /// The format of a percent and of a number: at most one decimal, none for a whole number - <c>81.2</c>, <c>80</c>.
-    /// <see cref="Percent" /> and <see cref="Number" /> both read it, so they round the same way.
+    /// <see cref="Percent" /> and <see cref="Number" /> both read it, so they round the same way. The one
+    /// <see cref="Dashboard.Shares.TenthFormat" /> reads it, so a number of the "Code" card can never say a tenth
+    /// differently from the availability and rework lines.
     /// </summary>
-    private const string OneDecimalFormat = "0.#";
+    private const string OneDecimalFormat = Dashboard.Shares.TenthFormat;
 
     /// <summary>The noun <see cref="Problems(int)" /> counts with: <c>1 problem</c>, <c>2 problems</c>.</summary>
     private const string ProblemNoun = "problem";

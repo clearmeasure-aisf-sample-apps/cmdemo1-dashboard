@@ -23,7 +23,7 @@ public class BinaryUnitsOwnerTests
         var field = typeof(BinaryUnits).GetField("Step", BindingFlags.NonPublic | BindingFlags.Static);
 
         Assert.NotNull(field);
-        Assert.True(field.IsLiteral, "BinaryUnits.Step is a compile-time const.");
+        Assert.True(field!.IsLiteral, "BinaryUnits.Step is a compile-time const.");
         Assert.Equal(1024d, field.GetValue(null));
     }
 
@@ -36,7 +36,7 @@ public class BinaryUnitsOwnerTests
         var field = typeof(ClusterText).GetField("BinaryStep", BindingFlags.NonPublic | BindingFlags.Static);
 
         Assert.NotNull(field);
-        Assert.True(field.IsLiteral, "ClusterText.BinaryStep is a compile-time const.");
+        Assert.True(field!.IsLiteral, "ClusterText.BinaryStep is a compile-time const.");
         Assert.Equal(BinaryUnits.Step, field.GetValue(null));
     }
 
@@ -47,7 +47,7 @@ public class BinaryUnitsOwnerTests
         var field = typeof(VitalsText).GetField("MegabytesPerGigabyte", BindingFlags.NonPublic | BindingFlags.Static);
 
         Assert.NotNull(field);
-        Assert.True(field.IsLiteral, "VitalsText.MegabytesPerGigabyte is a compile-time const.");
+        Assert.True(field!.IsLiteral, "VitalsText.MegabytesPerGigabyte is a compile-time const.");
         Assert.Equal(BinaryUnits.Step, field.GetValue(null));
     }
 

@@ -497,10 +497,13 @@ public sealed record WorkItemIdentity(int? Number, string? Title, Uri? Url, stri
     /// <summary>The file's word for an item's current column, and for the column a visit was in.</summary>
     internal const string ColumnWord = "column";
 
+    /// <summary>The file's word for an item's title.</summary>
+    private const string TitleWord = "title";
+
     internal static WorkItemIdentity Read(JsonElement element) =>
         new(
             JsonRead.Count(element, NumberWord),
-            JsonRead.Text(element, "title"),
+            JsonRead.Text(element, TitleWord),
             JsonRead.Address(element, UrlWord),
             JsonRead.Text(element, StateWord),
             JsonRead.Text(element, ColumnWord));
@@ -534,6 +537,45 @@ public sealed record WorkItem(
     WorkRework? Rework = null,
     WorkNote? Blocker = null)
 {
+    /// <summary>The file's word for an item's column history.</summary>
+    private const string ColumnHistoryWord = "columnHistory";
+
+    /// <summary>The file's word for an item's assignee.</summary>
+    private const string AssigneeWord = "assignee";
+
+    /// <summary>The file's word for an item's Cursor sessions.</summary>
+    private const string CursorSessionsWord = "cursorSessions";
+
+    /// <summary>The file's word for an item's pull requests.</summary>
+    private const string PullRequestsWord = "prs";
+
+    /// <summary>The file's word for an item's release candidate.</summary>
+    private const string ReleaseCandidateWord = "releaseCandidate";
+
+    /// <summary>The file's word for an item's environments.</summary>
+    private const string EnvironmentsWord = "environments";
+
+    /// <summary>The file's word for an item's cost in US dollars.</summary>
+    private const string CostUsdWord = "costUsd";
+
+    /// <summary>The file's word for whose work an item is.</summary>
+    private const string WorkerWord = "worker";
+
+    /// <summary>The file's word for an item's latest status comment.</summary>
+    private const string LatestStatusCommentWord = "latestStatusComment";
+
+    /// <summary>The file's word for an item's blocker note. It is a field name on the item, not the kind value <see cref="WorkNote.BlockerKind" /> that a note gives.</summary>
+    private const string BlockerWord = "blocker";
+
+    /// <summary>The file's word for an item's flat status. It is a field name on the item, not the kind value <see cref="WorkNote.StatusKind" /> that a note gives.</summary>
+    private const string StatusWord = "status";
+
+    /// <summary>The file's word for an item's flat status page.</summary>
+    private const string StatusUrlWord = "statusUrl";
+
+    /// <summary>The file's word for an item's flat status moment.</summary>
+    private const string StatusAtWord = "statusAt";
+
     internal static WorkItem? Read(JsonElement element)
     {
         if (element.ValueKind != JsonValueKind.Object)
@@ -543,21 +585,21 @@ public sealed record WorkItem(
 
         var item = new WorkItem(
             WorkItemIdentity.Read(element),
-            [.. JsonRead.Items(element, "columnHistory").Select(ColumnVisit.Read).OfType<ColumnVisit>()],
-            JsonRead.Text(element, "assignee"),
+            [.. JsonRead.Items(element, ColumnHistoryWord).Select(ColumnVisit.Read).OfType<ColumnVisit>()],
+            JsonRead.Text(element, AssigneeWord),
             JsonRead.Text(element, WorkThroughput.AgentWord),
-            JsonRead.Addresses(element, "cursorSessions"),
-            [.. JsonRead.Items(element, "prs").Select(WorkPullRequest.Read).OfType<WorkPullRequest>()],
-            ReleaseCandidate.Read(JsonRead.Section(element, "releaseCandidate")),
-            WorkItemEnvironments.Read(JsonRead.Section(element, "environments")),
-            JsonRead.Number(element, "costUsd"),
+            JsonRead.Addresses(element, CursorSessionsWord),
+            [.. JsonRead.Items(element, PullRequestsWord).Select(WorkPullRequest.Read).OfType<WorkPullRequest>()],
+            ReleaseCandidate.Read(JsonRead.Section(element, ReleaseCandidateWord)),
+            WorkItemEnvironments.Read(JsonRead.Section(element, EnvironmentsWord)),
+            JsonRead.Number(element, CostUsdWord),
             ReadWorker(element),
             ItemRework(element),
             Note(element));
         return ReadParts.Said(item.Identity.Number, item.Identity.Title, item.Identity.Url, item.Identity.Column) ? item : null;
     }
 
-    private static WorkWorker ReadWorker(JsonElement element) => WorkAudienceWords.WorkerOf(JsonRead.Text(element, "worker"));
+    private static WorkWorker ReadWorker(JsonElement element) => WorkAudienceWords.WorkerOf(JsonRead.Text(element, WorkerWord));
 
     /// <summary><see cref="WorkRework.FtFailuresWord"/> and <see cref="WorkRework.RevertsWord"/> on the item. The older <see cref="WorkRework.SectionWord"/> object is used when those are absent.</summary>
     private static WorkRework? ItemRework(JsonElement element)
@@ -571,11 +613,11 @@ public sealed record WorkItem(
 
     /// <summary>The first note found, in order: <c>latestStatusComment</c>, <c>blocker</c>, <c>comment</c>, then <c>status</c> with <c>statusUrl</c> and <c>statusAt</c>.</summary>
     private static WorkNote? Note(JsonElement element) =>
-        StatusComment(JsonRead.Section(element, "latestStatusComment"))
-        ?? WorkNote.Read(JsonRead.Section(element, "blocker"))
+        StatusComment(JsonRead.Section(element, LatestStatusCommentWord))
+        ?? WorkNote.Read(JsonRead.Section(element, BlockerWord))
         ?? WorkNote.Read(JsonRead.Section(element, WorkNote.CommentWord))
-        ?? (JsonRead.Text(element, "status") is { } status
-            ? new WorkNote(status, JsonRead.Address(element, "statusUrl"), JsonRead.Time(element, "statusAt"))
+        ?? (JsonRead.Text(element, StatusWord) is { } status
+            ? new WorkNote(status, JsonRead.Address(element, StatusUrlWord), JsonRead.Time(element, StatusAtWord))
             : null);
 
     /// <summary><c>latestStatusComment</c>: a link, when it was written, and whether it is a status or a blocker.</summary>
@@ -606,6 +648,15 @@ public sealed record WorkItem(
 /// <param name="Hours">How long it spent there, including up to the run while it is still there.</param>
 public sealed record ColumnVisit(string? Column, DateTimeOffset? EnteredAt, DateTimeOffset? LeftAt = null, double? Hours = null)
 {
+    /// <summary>The file's word for when a visit entered its column.</summary>
+    private const string EnteredAtWord = "enteredAt";
+
+    /// <summary>The file's word for when a visit left its column.</summary>
+    private const string LeftAtWord = "leftAt";
+
+    /// <summary>The file's word for how long a visit spent in its column.</summary>
+    private const string HoursWord = "hours";
+
     internal static ColumnVisit? Read(JsonElement element)
     {
         if (element.ValueKind != JsonValueKind.Object)
@@ -615,9 +666,9 @@ public sealed record ColumnVisit(string? Column, DateTimeOffset? EnteredAt, Date
 
         var visit = new ColumnVisit(
             JsonRead.Text(element, WorkItemIdentity.ColumnWord),
-            JsonRead.Time(element, "enteredAt"),
-            JsonRead.Time(element, "leftAt"),
-            JsonRead.Number(element, "hours"));
+            JsonRead.Time(element, EnteredAtWord),
+            JsonRead.Time(element, LeftAtWord),
+            JsonRead.Number(element, HoursWord));
         return ReadParts.Said(visit.Column, visit.EnteredAt, visit.LeftAt, visit.Hours) ? visit : null;
     }
 }

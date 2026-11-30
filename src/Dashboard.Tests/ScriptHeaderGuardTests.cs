@@ -86,7 +86,7 @@ public class ScriptHeaderGuardTests
     [InlineData("$ProgressPreference = 'SilentlyContinue'")]
     public void RemovingARequiredLineFromTheSampleScriptIsReportedMissing(string line)
     {
-        var lines = File.ReadAllLines(Path.Combine(TestPaths.RepoRoot(), "scripts", "Write-BuildFacts.ps1"));
+        var lines = TestPaths.ScriptLines("Write-BuildFacts.ps1");
 
         var without = line switch
         {

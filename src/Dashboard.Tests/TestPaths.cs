@@ -22,6 +22,12 @@ internal static class TestPaths
         return File.ReadAllText(Path.Combine(RepoRoot(), "scripts", scriptName));
     }
 
+    /// <summary>The lines of the script named <paramref name="scriptName" /> under <c>scripts</c> of the repository.</summary>
+    internal static string[] ScriptLines(string scriptName)
+    {
+        return File.ReadAllLines(Path.Combine(RepoRoot(), "scripts", scriptName));
+    }
+
     /// <summary>The file names of the files under <c>src/Dashboard</c> of the repository (or under <paramref name="src" />
     /// when given) whose extension is one of <paramref name="extensions"/>, that say <paramref name="needle"/> on a line
     /// that is not a <c>///</c> doc-comment line; files under an <c>obj/</c> or a <c>bin/</c> directory are excluded.</summary>

@@ -45,8 +45,11 @@ public static class BuildText
     /// </summary>
     private const string BelowOneMark = "<1";
 
-    /// <summary>The format of a count: a whole number with group separators, <c>84,210</c>.</summary>
-    private const string CountFormat = "N0";
+    /// <summary>
+    /// The format of a count: a whole number with group separators, <c>84,210</c>. Read from the one owner,
+    /// <see cref="Dashboard.Shares.CountFormat" />.
+    /// </summary>
+    private const string CountFormat = Dashboard.Shares.CountFormat;
 
     /// <summary>
     /// The format of a percent and of a number: at most one decimal, none for a whole number - <c>81.2</c>, <c>80</c>.

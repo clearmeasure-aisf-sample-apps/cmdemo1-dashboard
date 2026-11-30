@@ -43,4 +43,33 @@ public class ServingIconTests
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => ServingIcon.PathData((ServingState)99));
     }
+
+    [Fact]
+    public void DotsPathHoldsThePinnedLiteral()
+    {
+        Assert.Equal("M3.9 8h.2M7.9 8h.2M11.9 8h.2", ServingIcon.DotsPath);
+    }
+
+    [Fact]
+    public void PendingAndNoNodesBothReturnDotsPath()
+    {
+        Assert.Equal(ServingIcon.DotsPath, ServingIcon.PathData(ServingState.Pending));
+        Assert.Equal(ServingIcon.DotsPath, ServingIcon.PathData(ServingState.NoNodes));
+    }
+
+    [Fact]
+    public void DotsLiteralAppearsOnceInProductionCode()
+    {
+        var files = TestPaths.FilesSaying("M3.9 8h.2M7.9 8h.2M11.9 8h.2", null, "cs", "razor");
+        Assert.Equal(["ServingIcon.cs"], files);
+    }
+
+    [Fact]
+    public void VersionIconReferencesDotsPath()
+    {
+        var versionIconPath = Path.Combine(TestPaths.RepoRoot(), "src", "Dashboard", "Components", "VersionIcon.razor");
+        var text = File.ReadAllText(versionIconPath);
+        Assert.Contains("ServingIcon.DotsPath", text);
+        Assert.DoesNotContain("M3.9 8h.2M7.9 8h.2M11.9 8h.2", text);
+    }
 }

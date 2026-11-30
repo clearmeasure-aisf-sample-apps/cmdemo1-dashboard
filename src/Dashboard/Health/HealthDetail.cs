@@ -152,8 +152,12 @@ public static class HealthDetailText
     /// <summary>The lead words of <see cref="Failed" />'s sentence, before the list of the entries that failed.</summary>
     private const string NotHealthyLead = "Not healthy: ";
 
-    /// <summary>The separator between the entries in <see cref="Failed" />'s list.</summary>
-    private const string ListSeparator = ", ";
+    /// <summary>
+    /// The separator between the entries in <see cref="Failed" />'s list. Reads the one value
+    /// <see cref="CardParts.PartSeparator" /> holds; the name is kept so the health tile's words read as the health
+    /// tile's words.
+    /// </summary>
+    private const string ListSeparator = CardParts.PartSeparator;
 
     /// <summary>
     /// The noun of the checks a detailed health check counts, asked of <see cref="Plural" /> by

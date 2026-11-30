@@ -119,9 +119,10 @@ public static class BuildText
 
     /// <summary>
     /// The separator between the shares of the bar in words, <see cref="Describe" />, and between a share's parts in
-    /// its hover text, <see cref="ShareTitle" />: a comma and a space, <c>C# 73 %, Razor 12 %</c>.
+    /// its hover text, <see cref="ShareTitle" />: a comma and a space, <c>C# 73 %, Razor 12 %</c>. Reads the one value
+    /// <see cref="CardParts.PartSeparator" /> holds; the name is kept so the bar's words read as the bar's words.
     /// </summary>
-    private const string ListSeparator = ", ";
+    private const string ListSeparator = CardParts.PartSeparator;
 
     /// <summary>What the page calls itself next to the dashboard's name: the chip of its heading.</summary>
     public const string ThisPage = "this page";

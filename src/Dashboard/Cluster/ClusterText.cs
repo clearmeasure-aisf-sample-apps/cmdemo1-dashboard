@@ -33,8 +33,12 @@ public static class ClusterText
     /// <summary>The millicores in one core: the cluster reads CPU in millicores and says it in cores.</summary>
     internal const double MillicoresPerCore = 1000;
 
-    /// <summary>The format of a whole number: a count of millicores, of MiB or of KiB.</summary>
-    private const string WholeFormat = "0";
+    /// <summary>
+    /// The format of a whole number: a count of millicores, of MiB or of KiB. Reads the one
+    /// <see cref="Shares.WholeFormat" /> the whole dashboard stands on, so a millicore or MiB count and a whole
+    /// percent can never drift apart.
+    /// </summary>
+    private const string WholeFormat = Shares.WholeFormat;
 
     /// <summary>The format of a pod's CPU below one core: a whole number of millicores.</summary>
     private const string MillicoreFormat = WholeFormat;

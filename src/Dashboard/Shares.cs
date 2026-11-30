@@ -23,8 +23,14 @@ internal static class Shares
     /// <summary>The suffix every percent word ends with, a space and the sign: <c>63 %</c>.</summary>
     internal const string PercentSign = " %";
 
-    /// <summary>The format of the whole number <see cref="WholePercent" /> writes after rounding: <c>63</c>.</summary>
-    private const string WholeFormat = "0";
+    /// <summary>
+    /// The format of a whole number: no decimal, in the invariant culture - <c>63</c>, <c>40</c>, <c>0</c>. The one
+    /// owner of the whole-number format: <see cref="WholePercent" /> writes its number with it, and
+    /// <see cref="Health.TimeText.Rounded" /> and <see cref="Cluster.ClusterText.MillicoreFormat" />
+    /// (through it, the MiB and KiB rows of <see cref="Cluster.ClusterText.Memory" />) read it too, so a whole
+    /// percent, a rounded length and a millicore or MiB count can never drift apart.
+    /// </summary>
+    internal const string WholeFormat = "0";
 
     /// <summary>The number of decimal places <see cref="TenthPercent" /> rounds to: one tenth of a percent.</summary>
     internal const int TenthDecimals = 1;

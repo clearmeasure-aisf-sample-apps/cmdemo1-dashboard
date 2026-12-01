@@ -100,4 +100,68 @@ public class RuntimeFrontDoorTilesFileTests
 
         Assert.Equal(["NeutralTile", "NoAddress"], shared);
     }
+
+    /// <summary>
+    /// #3063: the tile-line words are named as private consts beside <c>WebAppsWord</c>. This source scan pins that
+    /// the file declares each new const.
+    /// </summary>
+    [Fact]
+    public void TheFrontDoorTilesDeclareTheTileLineWordConsts()
+    {
+        var source = FrontDoorTiles;
+
+        var expectedConsts = new[]
+        {
+            "private const string NoHealthyOriginWords",
+            "private const string NoOriginsWords",
+            "private const string OriginsBeingCheckedWords",
+            "private const string NotCheckedYetWords",
+            "private const string VersionNotKnownWords",
+            "private const string ReadingPinnedWords",
+            "private const string NoPinnedWords",
+            "private const string PinnedNotKnownWords",
+            "private const string RotatesOverLead",
+            "private const string RoutesToLead",
+            "private const string VersionLead",
+            "private const string DiffersFromPinnedLead",
+            "private const string PinnedLead",
+            "private const string RegionsTail",
+            "private const string PriorityOneTail",
+            "private const string FailedOverTail",
+            "private const string InSyncTail",
+            "private const string NotComparedTail"
+        };
+
+        foreach (var expected in expectedConsts)
+        {
+            Assert.Contains(expected, source, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    /// #3063: each former inline literal appears exactly once in the file (in its const declaration), so the word
+    /// is not typed inline anywhere else.
+    /// </summary>
+    [Fact]
+    public void TheFormerInlineLiteralsAppearExactlyOnceAsConsts()
+    {
+        var source = FrontDoorTiles;
+
+        var literals = new[]
+        {
+            "no healthy origin",
+            "no origins in the topology",
+            "origins being checked",
+            "not checked yet",
+            "version not known",
+            "reading the pinned version",
+            "no pinned version",
+            "pinned version not known"
+        };
+
+        foreach (var literal in literals)
+        {
+            Assert.Equal(1, MarkupGuards.CountOccurrences(source, $"\"{literal}\""));
+        }
+    }
 }

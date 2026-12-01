@@ -33,14 +33,14 @@ internal static class RuntimeFrontDoorTiles
     {
         ServingState.Primary when assessment.Rotation is { } rotation => new RuntimeTileLine(
             assessment.Serving.Count == rotation.Count
-                ? string.Create(CultureInfo.InvariantCulture, $"rotates over {rotation.Count} regions")
-                : string.Create(CultureInfo.InvariantCulture, $"rotates over {assessment.Serving.Count} of {rotation.Count} regions"),
+                ? string.Create(CultureInfo.InvariantCulture, $"{RotatesOverLead}{rotation.Count}{RegionsTail}")
+                : string.Create(CultureInfo.InvariantCulture, $"{RotatesOverLead}{assessment.Serving.Count} of {rotation.Count}{RegionsTail}"),
             RuntimeLineTone.Plain),
-        ServingState.Primary => new RuntimeTileLine($"routes to {assessment.Expected!.Label} (priority 1)", RuntimeLineTone.Plain),
-        ServingState.FailedOver => new RuntimeTileLine($"routes to {assessment.Expected!.Label} (failed over)", RuntimeLineTone.Serving),
-        ServingState.Down => new RuntimeTileLine("no healthy origin", RuntimeLineTone.Plain),
-        ServingState.NoNodes => new RuntimeTileLine("no origins in the topology", RuntimeLineTone.Muted),
-        _ => new RuntimeTileLine("origins being checked", RuntimeLineTone.Muted),
+        ServingState.Primary => new RuntimeTileLine($"{RoutesToLead}{assessment.Expected!.Label}{PriorityOneTail}", RuntimeLineTone.Plain),
+        ServingState.FailedOver => new RuntimeTileLine($"{RoutesToLead}{assessment.Expected!.Label}{FailedOverTail}", RuntimeLineTone.Serving),
+        ServingState.Down => new RuntimeTileLine(NoHealthyOriginWords, RuntimeLineTone.Plain),
+        ServingState.NoNodes => new RuntimeTileLine(NoOriginsWords, RuntimeLineTone.Muted),
+        _ => new RuntimeTileLine(OriginsBeingCheckedWords, RuntimeLineTone.Muted),
     };
 
     /// <summary>
@@ -56,6 +56,60 @@ internal static class RuntimeFrontDoorTiles
 
     /// <summary>The ending the three agreement arms share: <c>the web apps</c>.</summary>
     private const string WebAppsWord = "the web apps";
+
+    /// <summary>The routing words when no origin is healthy: <c>no healthy origin</c>.</summary>
+    private const string NoHealthyOriginWords = "no healthy origin";
+
+    /// <summary>The routing words when the topology names no origins: <c>no origins in the topology</c>.</summary>
+    private const string NoOriginsWords = "no origins in the topology";
+
+    /// <summary>The routing words while the origins are still being checked: <c>origins being checked</c>.</summary>
+    private const string OriginsBeingCheckedWords = "origins being checked";
+
+    /// <summary>The lead of the routing line that rotates: <c>rotates over </c>.</summary>
+    private const string RotatesOverLead = "rotates over ";
+
+    /// <summary>The lead of the routing line that routes to a node: <c>routes to </c>.</summary>
+    private const string RoutesToLead = "routes to ";
+
+    /// <summary>The tail of a routing line over whole regions: <c> regions</c>.</summary>
+    private const string RegionsTail = " regions";
+
+    /// <summary>The tail of the routing line when the primary serves: <c> (priority 1)</c>.</summary>
+    private const string PriorityOneTail = " (priority 1)";
+
+    /// <summary>The tail of the routing line when the primary has failed over: <c> (failed over)</c>.</summary>
+    private const string FailedOverTail = " (failed over)";
+
+    /// <summary>The facts when the target has no last result: <c>not checked yet</c>.</summary>
+    private const string NotCheckedYetWords = "not checked yet";
+
+    /// <summary>The facts when the version is not known: <c>version not known</c>.</summary>
+    private const string VersionNotKnownWords = "version not known";
+
+    /// <summary>The lead of the version text part: <c>version </c>.</summary>
+    private const string VersionLead = "version ";
+
+    /// <summary>The pinned line while the pinned version is still being read: <c>reading the pinned version</c>.</summary>
+    private const string ReadingPinnedWords = "reading the pinned version";
+
+    /// <summary>The pinned line when nothing is pinned for the environment: <c>no pinned version</c>.</summary>
+    private const string NoPinnedWords = "no pinned version";
+
+    /// <summary>The pinned line when the pinned version cannot be read: <c>pinned version not known</c>.</summary>
+    private const string PinnedNotKnownWords = "pinned version not known";
+
+    /// <summary>The lead of the pinned line when the running version differs: <c>differs from pinned </c>.</summary>
+    private const string DiffersFromPinnedLead = "differs from pinned ";
+
+    /// <summary>The lead of the pinned line when the running version matches: <c>pinned </c>.</summary>
+    private const string PinnedLead = "pinned ";
+
+    /// <summary>The tail of the pinned line when the running version matches: <c>: in sync</c>.</summary>
+    private const string InSyncTail = ": in sync";
+
+    /// <summary>The tail of the pinned line when the running version was not compared: <c>: not compared</c>.</summary>
+    private const string NotComparedTail = ": not compared";
 
     /// <summary>A Front Door endpoint the deployment found no address for: not deployed yet.</summary>
     internal static RuntimeTile Undeployed(RuntimeNode node) =>
@@ -74,7 +128,7 @@ internal static class RuntimeFrontDoorTiles
         var last = target.Last;
         var facts = last switch
         {
-            null => "not checked yet",
+            null => NotCheckedYetWords,
             { StatusCode: null } => ProbeDefaults.NoAnswer,
             _ => HistoryText.ResultFacts(last, RuntimePayloadBuilder.PartSeparator),
         };
@@ -125,10 +179,10 @@ internal static class RuntimeFrontDoorTiles
     {
         if (target.Version is not { } version)
         {
-            return new RuntimeTileLine("version not known", RuntimeLineTone.Muted);
+            return new RuntimeTileLine(VersionNotKnownWords, RuntimeLineTone.Muted);
         }
 
-        return RuntimeTileLine.Of(RuntimeLineTone.Strong, [new RuntimeTextPart("version "), new RuntimeTextPart(version, deployable is null ? null : VersionLink(deployable, version))]);
+        return RuntimeTileLine.Of(RuntimeLineTone.Strong, [new RuntimeTextPart(VersionLead), new RuntimeTextPart(version, deployable is null ? null : VersionLink(deployable, version))]);
     }
 
     /// <summary>Where a version leads: the release in Octopus Deploy, or else the commit of the build with that version.</summary>
@@ -160,12 +214,12 @@ internal static class RuntimeFrontDoorTiles
         bool Has(IReadOnlyList<NodeVersion> nodes) => nodes.Any(node => node.Label == label);
         return versions.State switch
         {
-            VersionState.Pending => new RuntimeTileLine("reading the pinned version", RuntimeLineTone.Unknown),
-            VersionState.NotDeployed => new RuntimeTileLine("no pinned version", RuntimeLineTone.Unknown),
-            VersionState.PinnedUnknown => new RuntimeTileLine("pinned version not known", RuntimeLineTone.Unknown),
-            _ when Has(versions.Differing) => new RuntimeTileLine($"differs from pinned {versions.Pinned}", RuntimeLineTone.Differs),
-            _ when Has(versions.Matching) => new RuntimeTileLine($"pinned {versions.Pinned}: in sync", RuntimeLineTone.InSync),
-            _ => new RuntimeTileLine($"pinned {versions.Pinned}: not compared", RuntimeLineTone.Unknown),
+            VersionState.Pending => new RuntimeTileLine(ReadingPinnedWords, RuntimeLineTone.Unknown),
+            VersionState.NotDeployed => new RuntimeTileLine(NoPinnedWords, RuntimeLineTone.Unknown),
+            VersionState.PinnedUnknown => new RuntimeTileLine(PinnedNotKnownWords, RuntimeLineTone.Unknown),
+            _ when Has(versions.Differing) => new RuntimeTileLine($"{DiffersFromPinnedLead}{versions.Pinned}", RuntimeLineTone.Differs),
+            _ when Has(versions.Matching) => new RuntimeTileLine($"{PinnedLead}{versions.Pinned}{InSyncTail}", RuntimeLineTone.InSync),
+            _ => new RuntimeTileLine($"{PinnedLead}{versions.Pinned}{NotComparedTail}", RuntimeLineTone.Unknown),
         };
     }
 }

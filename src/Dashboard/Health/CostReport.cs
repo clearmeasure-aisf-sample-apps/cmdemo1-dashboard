@@ -299,6 +299,9 @@ public static class CostText
     /// </summary>
     private const string ServiceSeparator = CardParts.PartSeparator;
 
+    /// <summary>The lead of a period word that says a day or month the rendering does not stand in: <c>in</c>.</summary>
+    private const string InLead = "in ";
+
     /// <summary>The format of a month named for a viewer of a different month: <c>September</c>.</summary>
     private const string MonthName = "MMMM";
 
@@ -329,7 +332,7 @@ public static class CostText
     /// <summary>A month of the file named for a viewer who stands in another one: <c>in September</c>,
     /// <c>in September 2025</c>. Its name is the invariant one, whatever the reader's culture, as is every day
     /// of a cost.</summary>
-    private static string In(string format, DateOnly day) => $"in {day.ToString(format, CultureInfo.InvariantCulture)}";
+    private static string In(string format, DateOnly day) => $"{InLead}{day.ToString(format, CultureInfo.InvariantCulture)}";
 
     /// <summary>The calendar day of <paramref name="now"/> in <see cref="DayZone"/>, whatever zone its moment carries: the one day every period word of a cost is counted from.</summary>
     private static DateOnly UtcDay(DateTimeOffset now) => DateOnly.FromDateTime(now.UtcDateTime);
@@ -340,8 +343,12 @@ public static class CostText
     /// <summary>The word of the one day that is the UTC day before the rendering.</summary>
     private static string Yesterday() => "yesterday";
 
-    /// <summary>The word of the middle amount: the seven days the file's <c>last7Days</c> sum covers, whatever day the rendering stands on.</summary>
-    private static string LastSevenDays() => "in 7 days";
+    /// <summary>
+    /// The word of the middle amount: the seven days the file's <c>last7Days</c> sum covers, whatever day the
+    /// rendering stands on. The week's words come from <see cref="AvailabilityText.WeekWindow" />, so the cost line
+    /// and the availability line cannot drift apart.
+    /// </summary>
+    private static string LastSevenDays() => $"{InLead}{AvailabilityText.WeekWindow}";
 
     /// <summary>The date a day is said by when it is not the UTC day before the rendering.</summary>
     private static string OnDay(DateOnly day) => $"on {Date(day)}";

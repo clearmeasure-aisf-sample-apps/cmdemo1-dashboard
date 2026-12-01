@@ -252,7 +252,7 @@ public static class CostText
         };
     }
 
-    /// <summary>The three amounts with their days: <c>$1.52 yesterday</c>, <c>$9.80 in 7 days</c>, <c>$11.02 this month</c>.</summary>
+    /// <summary>The three amounts with their days: <c>$1.52 yesterday</c>, <c>$9.80</c> in the week's window (<see cref="AvailabilityText.WeekWindow" />), <c>$11.02 this month</c>.</summary>
     public static IReadOnlyList<CostPart> Parts(CostAmounts amounts, string? currency, DateOnly? asOf, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(amounts);
@@ -264,7 +264,7 @@ public static class CostText
         ];
     }
 
-    /// <summary><c>$1.52 yesterday · $9.80 in 7 days · $11.02 this month · as of 2026-10-06 (UTC)</c>.</summary>
+    /// <summary>The parts joined with <see cref="PartSeparator" />, the middle one in the week's window (<see cref="AvailabilityText.WeekWindow" />), the as-of day last when the file names one.</summary>
     public static string Line(CostAmounts amounts, CostReport report, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(report);
@@ -326,10 +326,14 @@ public static class CostText
 
     public static string Date(DateOnly day) => day.ToString(DayFormat, CultureInfo.InvariantCulture);
 
+    /// <summary>The lead word the days a cost says with <c>in </c> hang after, read beside <see cref="In" /> and
+    /// <see cref="LastSevenDays" /> so the lead is one word.</summary>
+    private const string InLead = "in ";
+
     /// <summary>A month of the file named for a viewer who stands in another one: <c>in September</c>,
     /// <c>in September 2025</c>. Its name is the invariant one, whatever the reader's culture, as is every day
     /// of a cost.</summary>
-    private static string In(string format, DateOnly day) => $"in {day.ToString(format, CultureInfo.InvariantCulture)}";
+    private static string In(string format, DateOnly day) => $"{InLead}{day.ToString(format, CultureInfo.InvariantCulture)}";
 
     /// <summary>The calendar day of <paramref name="now"/> in <see cref="DayZone"/>, whatever zone its moment carries: the one day every period word of a cost is counted from.</summary>
     private static DateOnly UtcDay(DateTimeOffset now) => DateOnly.FromDateTime(now.UtcDateTime);
@@ -340,8 +344,10 @@ public static class CostText
     /// <summary>The word of the one day that is the UTC day before the rendering.</summary>
     private static string Yesterday() => "yesterday";
 
-    /// <summary>The word of the middle amount: the seven days the file's <c>last7Days</c> sum covers, whatever day the rendering stands on.</summary>
-    private static string LastSevenDays() => "in 7 days";
+    /// <summary>The word of the middle amount: the week's window word, read from <see cref="AvailabilityText.WeekWindow" />
+    /// beside its own lead, so the cost line and the availability line can never drift apart on the same seven-day
+    /// span.</summary>
+    private static string LastSevenDays() => $"{InLead}{AvailabilityText.WeekWindow}";
 
     /// <summary>The date a day is said by when it is not the UTC day before the rendering.</summary>
     private static string OnDay(DateOnly day) => $"on {Date(day)}";

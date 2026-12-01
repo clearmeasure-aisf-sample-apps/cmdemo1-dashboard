@@ -29,8 +29,11 @@ internal static class Shares
     /// <see cref="Health.TimeText.Rounded" /> and <see cref="Cluster.ClusterText.MillicoreFormat" />
     /// (through it, the MiB and KiB rows of <see cref="Cluster.ClusterText.Memory" />),
     /// <see cref="Health.VitalsText.Cpu" /> and <see cref="Health.VitalsText.Memory" /> (a whole cpu percent and a
-    /// megabyte count) and <see cref="Health.CostText.EstimateShare" /> (the estimate's whole percent) read it too,
-    /// so a whole percent, a rounded length and a millicore, MiB or MB count can never drift apart.
+    /// megabyte count), <see cref="Health.CostText.EstimateShare" /> (the estimate's whole percent),
+    /// <see cref="Health.ProbeDefaults.NoAnswerWithin" /> (the probe timeout's whole seconds) and
+    /// <see cref="Health.ContainerAppText" />'s wake sentence (the scale-to-zero grace's whole seconds) read it too,
+    /// so a whole percent, a rounded length, a millicore, MiB or MB count and a whole-second wait can never drift
+    /// apart. The format rounds half away from zero (2.5 s reads 3 s), unlike <see cref="Math.Round(double)" />.
     /// </summary>
     internal const string WholeFormat = "0";
 

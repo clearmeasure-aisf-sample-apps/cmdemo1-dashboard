@@ -24,7 +24,7 @@ public class RuntimeFrontDoorTilesFileTests
         "CheckedTitle(",
         "HistoryWords(",
         "static RuntimeTileLine VersionLine(",
-        "static RuntimeTileLine? PinnedLine(",
+        "static RuntimeTileLine? PinnedLine("
     ];
 
     [Theory]
@@ -99,5 +99,92 @@ public class RuntimeFrontDoorTilesFileTests
             .Order(StringComparer.Ordinal);
 
         Assert.Equal(["NeutralTile", "NoAddress"], shared);
+    }
+
+    /// <summary>#3063: the tile-line words are named as private consts beside WebAppsWord. The source scan below pins
+    /// that every new const is declared in the file.</summary>
+    public static TheoryData<string> NewTileLineConsts =>
+    [
+        "NoHealthyOriginWords",
+        "NoOriginsWords",
+        "OriginsBeingCheckedWords",
+        "NotCheckedYetWords",
+        "VersionNotKnownWords",
+        "ReadingPinnedWords",
+        "NoPinnedWords",
+        "PinnedNotKnownWords",
+        "RotatesOverLead",
+        "RoutesToLead",
+        "VersionLead",
+        "DiffersFromPinnedLead",
+        "PinnedLead",
+        "RegionsTail",
+        "PriorityOneTail",
+        "FailedOverTail",
+        "InSyncTail",
+        "NotComparedTail"
+    ];
+
+    [Theory]
+    [MemberData(nameof(NewTileLineConsts))]
+    public void TheFrontDoorTilesDeclareEachTileLineConst(string constName)
+    {
+        Assert.Contains($"private const string {constName} =", FrontDoorTiles, StringComparison.Ordinal);
+    }
+
+    /// <summary>#3063: the former inline literals each appear exactly once in the file — in their const declaration.
+    /// No switch arm or interpolation still retypes them.</summary>
+    public static TheoryData<string> FormerInlineLiterals =>
+    [
+        "\"no healthy origin\"",
+        "\"no origins in the topology\"",
+        "\"origins being checked\"",
+        "\"not checked yet\"",
+        "\"version not known\"",
+        "\"reading the pinned version\"",
+        "\"no pinned version\"",
+        "\"pinned version not known\"",
+        "\"rotates over \"",
+        "\"routes to \"",
+        "\"version \"",
+        "\"differs from pinned \"",
+        "\"pinned \"",
+        "\" regions\"",
+        "\" (priority 1)\"",
+        "\" (failed over)\"",
+        ": in sync\"",
+        ": not compared\"",
+    ];
+
+    [Theory]
+    [MemberData(nameof(FormerInlineLiterals))]
+    public void EachFormerLiteralAppearsExactlyOnceInTheConst(string literal)
+    {
+        Assert.Equal(1, MarkupGuards.CountOccurrences(FrontDoorTiles, literal));
+    }
+
+    /// <summary>#3063: behaviour — PinnedLine still produces the exact words for each VersionState.</summary>
+    [Fact]
+    public void ThePinnedLineProducesTheExpectedWordsForEachVersionState()
+    {
+        var target = new TargetStatus(TargetKind.Node, "node-a", new Uri("https://a.example.com"));
+
+        // Pending → "reading the pinned version"
+        var pending = new VersionAssessment(VersionState.Pending, null, [], [], [], "Reading the pinned version", null);
+        var pendingLine = RuntimeFrontDoorTiles.PinnedLine(pending, target);
+        Assert.NotNull(pendingLine);
+        Assert.Equal("reading the pinned version", pendingLine.Text);
+
+        // NotDeployed → "no pinned version"
+        var notDeployed = new VersionAssessment(VersionState.NotDeployed, null, [], [], [], "No pinned version", null);
+        var notDeployedLine = RuntimeFrontDoorTiles.PinnedLine(notDeployed, target);
+        Assert.NotNull(notDeployedLine);
+        Assert.Equal("no pinned version", notDeployedLine.Text);
+
+        // PinnedUnknown → "pinned version not known"
+        var unknown = new VersionAssessment(VersionState.PinnedUnknown, null, [], [], [], "Pinned version not known", null);
+        var unknownLine = RuntimeFrontDoorTiles.PinnedLine(unknown, target);
+        Assert.NotNull(unknownLine);
+        Assert.Equal("pinned version not known", unknownLine.Text);
     }
 }

@@ -33,14 +33,14 @@ internal static class RuntimeFrontDoorTiles
     {
         ServingState.Primary when assessment.Rotation is { } rotation => new RuntimeTileLine(
             assessment.Serving.Count == rotation.Count
-                ? string.Create(CultureInfo.InvariantCulture, $"rotates over {rotation.Count} regions")
-                : string.Create(CultureInfo.InvariantCulture, $"rotates over {assessment.Serving.Count} of {rotation.Count} regions"),
+                ? string.Create(CultureInfo.InvariantCulture, $"{RotatesOverLead}{rotation.Count}{RegionsTail}")
+                : string.Create(CultureInfo.InvariantCulture, $"{RotatesOverLead}{assessment.Serving.Count} of {rotation.Count}{RegionsTail}"),
             RuntimeLineTone.Plain),
-        ServingState.Primary => new RuntimeTileLine($"routes to {assessment.Expected!.Label} (priority 1)", RuntimeLineTone.Plain),
-        ServingState.FailedOver => new RuntimeTileLine($"routes to {assessment.Expected!.Label} (failed over)", RuntimeLineTone.Serving),
-        ServingState.Down => new RuntimeTileLine("no healthy origin", RuntimeLineTone.Plain),
-        ServingState.NoNodes => new RuntimeTileLine("no origins in the topology", RuntimeLineTone.Muted),
-        _ => new RuntimeTileLine("origins being checked", RuntimeLineTone.Muted),
+        ServingState.Primary => new RuntimeTileLine($"{RoutesToLead}{assessment.Expected!.Label}{PriorityOneTail}", RuntimeLineTone.Plain),
+        ServingState.FailedOver => new RuntimeTileLine($"{RoutesToLead}{assessment.Expected!.Label}{FailedOverTail}", RuntimeLineTone.Serving),
+        ServingState.Down => new RuntimeTileLine(NoHealthyOriginWords, RuntimeLineTone.Plain),
+        ServingState.NoNodes => new RuntimeTileLine(NoOriginsWords, RuntimeLineTone.Muted),
+        _ => new RuntimeTileLine(OriginsBeingCheckedWords, RuntimeLineTone.Muted),
     };
 
     /// <summary>
@@ -56,6 +56,60 @@ internal static class RuntimeFrontDoorTiles
 
     /// <summary>The ending the three agreement arms share: <c>the web apps</c>.</summary>
     private const string WebAppsWord = "the web apps";
+
+    /// <summary>The words of the routing line when no healthy origin answers.</summary>
+    private const string NoHealthyOriginWords = "no healthy origin";
+
+    /// <summary>The words of the routing line when the topology has no origins.</summary>
+    private const string NoOriginsWords = "no origins in the topology";
+
+    /// <summary>The words of the routing line while the origins are being checked.</summary>
+    private const string OriginsBeingCheckedWords = "origins being checked";
+
+    /// <summary>The words of the checked tile's facts when the target has no last result.</summary>
+    private const string NotCheckedYetWords = "not checked yet";
+
+    /// <summary>The words of the version line when the version is not known.</summary>
+    private const string VersionNotKnownWords = "version not known";
+
+    /// <summary>The words of the pinned line while the pinned version is being read.</summary>
+    private const string ReadingPinnedWords = "reading the pinned version";
+
+    /// <summary>The words of the pinned line when nothing is pinned for the environment.</summary>
+    private const string NoPinnedWords = "no pinned version";
+
+    /// <summary>The words of the pinned line when the pinned version is not known.</summary>
+    private const string PinnedNotKnownWords = "pinned version not known";
+
+    /// <summary>The lead of the routing line's rotation sentence: <c>rotates over </c>.</summary>
+    private const string RotatesOverLead = "rotates over ";
+
+    /// <summary>The lead of the routing line's direct-route sentence: <c>routes to </c>.</summary>
+    private const string RoutesToLead = "routes to ";
+
+    /// <summary>The lead of the version line's text part: <c>version </c>.</summary>
+    private const string VersionLead = "version ";
+
+    /// <summary>The lead of the pinned line when the version differs from pinned: <c>differs from pinned </c>.</summary>
+    private const string DiffersFromPinnedLead = "differs from pinned ";
+
+    /// <summary>The lead of the pinned line's in-sync and not-compared sentences: <c>pinned </c>.</summary>
+    private const string PinnedLead = "pinned ";
+
+    /// <summary>The tail of the routing line's rotation sentence: <c> regions</c>.</summary>
+    private const string RegionsTail = " regions";
+
+    /// <summary>The tail of the routing line's primary sentence: <c> (priority 1)</c>.</summary>
+    private const string PriorityOneTail = " (priority 1)";
+
+    /// <summary>The tail of the routing line's failed-over sentence: <c> (failed over)</c>.</summary>
+    private const string FailedOverTail = " (failed over)";
+
+    /// <summary>The tail of the pinned line's in-sync sentence: <c>: in sync</c>.</summary>
+    private const string InSyncTail = ": in sync";
+
+    /// <summary>The tail of the pinned line's not-compared sentence: <c>: not compared</c>.</summary>
+    private const string NotComparedTail = ": not compared";
 
     /// <summary>A Front Door endpoint the deployment found no address for: not deployed yet.</summary>
     internal static RuntimeTile Undeployed(RuntimeNode node) =>
@@ -74,7 +128,7 @@ internal static class RuntimeFrontDoorTiles
         var last = target.Last;
         var facts = last switch
         {
-            null => "not checked yet",
+            null => NotCheckedYetWords,
             { StatusCode: null } => ProbeDefaults.NoAnswer,
             _ => HistoryText.ResultFacts(last, RuntimePayloadBuilder.PartSeparator),
         };
@@ -125,10 +179,10 @@ internal static class RuntimeFrontDoorTiles
     {
         if (target.Version is not { } version)
         {
-            return new RuntimeTileLine("version not known", RuntimeLineTone.Muted);
+            return new RuntimeTileLine(VersionNotKnownWords, RuntimeLineTone.Muted);
         }
 
-        return RuntimeTileLine.Of(RuntimeLineTone.Strong, [new RuntimeTextPart("version "), new RuntimeTextPart(version, deployable is null ? null : VersionLink(deployable, version))]);
+        return RuntimeTileLine.Of(RuntimeLineTone.Strong, [new RuntimeTextPart(VersionLead), new RuntimeTextPart(version, deployable is null ? null : VersionLink(deployable, version))]);
     }
 
     /// <summary>Where a version leads: the release in Octopus Deploy, or else the commit of the build with that version.</summary>
@@ -160,12 +214,12 @@ internal static class RuntimeFrontDoorTiles
         bool Has(IReadOnlyList<NodeVersion> nodes) => nodes.Any(node => node.Label == label);
         return versions.State switch
         {
-            VersionState.Pending => new RuntimeTileLine("reading the pinned version", RuntimeLineTone.Unknown),
-            VersionState.NotDeployed => new RuntimeTileLine("no pinned version", RuntimeLineTone.Unknown),
-            VersionState.PinnedUnknown => new RuntimeTileLine("pinned version not known", RuntimeLineTone.Unknown),
-            _ when Has(versions.Differing) => new RuntimeTileLine($"differs from pinned {versions.Pinned}", RuntimeLineTone.Differs),
-            _ when Has(versions.Matching) => new RuntimeTileLine($"pinned {versions.Pinned}: in sync", RuntimeLineTone.InSync),
-            _ => new RuntimeTileLine($"pinned {versions.Pinned}: not compared", RuntimeLineTone.Unknown),
+            VersionState.Pending => new RuntimeTileLine(ReadingPinnedWords, RuntimeLineTone.Unknown),
+            VersionState.NotDeployed => new RuntimeTileLine(NoPinnedWords, RuntimeLineTone.Unknown),
+            VersionState.PinnedUnknown => new RuntimeTileLine(PinnedNotKnownWords, RuntimeLineTone.Unknown),
+            _ when Has(versions.Differing) => new RuntimeTileLine($"{DiffersFromPinnedLead}{versions.Pinned}", RuntimeLineTone.Differs),
+            _ when Has(versions.Matching) => new RuntimeTileLine($"{PinnedLead}{versions.Pinned}{InSyncTail}", RuntimeLineTone.InSync),
+            _ => new RuntimeTileLine($"{PinnedLead}{versions.Pinned}{NotComparedTail}", RuntimeLineTone.Unknown),
         };
     }
 }

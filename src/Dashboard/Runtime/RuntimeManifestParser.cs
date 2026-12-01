@@ -345,7 +345,7 @@ public static class RuntimeManifestParser
     private const string Url = "url";
     private const string Environments = "environments";
     private const string LinksWord = "links";
-    private const string EnvironmentWord = "environment";
+    private const string EnvironmentWord = JsonRead.EnvironmentWord;
     private const string ManifestWord = "manifest";
     private const string SvgWord = "svg";
     private const string DatabaseWord = "database";

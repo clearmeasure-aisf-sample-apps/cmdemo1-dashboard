@@ -157,6 +157,9 @@ internal static class JsonRead
     /// <summary>The word a file uses for its top-level stamp of when it was written.</summary>
     internal const string GeneratedWord = "generated";
 
+    /// <summary>The word a manifest uses for the name of the environment it describes.</summary>
+    internal const string EnvironmentWord = "environment";
+
     /// <summary>The word a file uses to say it lists only part of what exists.</summary>
     internal const string TruncatedWord = "truncated";
 

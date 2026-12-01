@@ -87,7 +87,7 @@ public static class DatabaseParser
     internal const string ColumnsField = "columns";
 
     /// <summary>The file word of the environment's name, required in the manifest.</summary>
-    private const string EnvironmentField = "environment";
+    private const string EnvironmentField = JsonRead.EnvironmentWord;
 
     /// <summary>The file word of the database's name, required in the manifest.</summary>
     private const string DatabaseField = "database";

@@ -96,6 +96,12 @@ public sealed record ContainerAppAnswer(
 
     private const string AnsweredWord = "answered";
 
+    /// <summary>The follow-up for an answer from a path that is not a health check.</summary>
+    private const string NotHealthCheckSentence = "The page could not classify the answer as a health check.";
+
+    /// <summary>What follows <see cref="HistoryText.Status" /> of a 404 at the health path: the app is down.</summary>
+    private const string DownAtHealthPathTail = " at the health path (including Azure's \"Container App - Unavailable\" page for a deleted app) means the app is down, not that it is responding.";
+
     public bool Answered => StatusCode is not null || Opaque;
 
     private string Lead(string when) => $"Last probe {when}: {Path}";
@@ -127,8 +133,8 @@ public sealed record ContainerAppAnswer(
     /// 404 at the health path, which means the app is down rather than responding.
     /// </summary>
     public string? CannotTell() =>
-        Answered && !ReadsHealth ? "The page could not classify the answer as a health check."
-        : StatusCode is ContainerAppProbe.NotFound ? "HTTP 404 at the health path (including Azure's \"Container App - Unavailable\" page for a deleted app) means the app is down, not that it is responding."
+        Answered && !ReadsHealth ? NotHealthCheckSentence
+        : StatusCode is ContainerAppProbe.NotFound ? HistoryText.Status(ContainerAppProbe.NotFound) + DownAtHealthPathTail
         : null;
 }
 

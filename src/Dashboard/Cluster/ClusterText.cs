@@ -20,7 +20,7 @@ public static class ClusterText
     /// number, in the invariant culture. A share past either end stands on that end.
     /// </summary>
     public static string MeterValue(double percent) =>
-        Math.Round(Math.Clamp(percent, MeterEmpty, MeterFull)).ToString(CultureInfo.InvariantCulture);
+        Math.Round(Math.Clamp(percent, MeterEmpty, MeterFull)).ToString(WholeFormat, CultureInfo.InvariantCulture);
 
     /// <summary>
     /// What a screen reader hears for the meter's value: the number in words, then its share of the whole when it
@@ -34,9 +34,9 @@ public static class ClusterText
     internal const double MillicoresPerCore = 1000;
 
     /// <summary>
-    /// The format of a whole number: a count of millicores, of MiB or of KiB. Reads the one
-    /// <see cref="Shares.WholeFormat" /> the whole dashboard stands on, so a millicore or MiB count and a whole
-    /// percent can never drift apart.
+    /// The format of a whole number: a count of millicores, of MiB or of KiB, and the whole number the meter's
+    /// bar stands on (<see cref="MeterValue" />). Reads the one <see cref="Shares.WholeFormat" /> the whole
+    /// dashboard stands on, so a millicore or MiB count and a whole percent can never drift apart.
     /// </summary>
     private const string WholeFormat = Shares.WholeFormat;
 

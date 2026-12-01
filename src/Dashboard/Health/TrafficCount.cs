@@ -56,6 +56,33 @@ public sealed record TrafficCount(int Sent, int Answered, int Failed, int Unansw
     private const string EndedWord = "ended";
 
     /// <summary>
+    /// The subject of the end sentence, before its word: <c>Traffic </c> - the word <see cref="TrafficPlan.TrafficWord" />
+    /// owns, so a run's start and end sentences begin alike.
+    /// </summary>
+    private const string TrafficLead = TrafficPlan.TrafficWord + " ";
+
+    /// <summary>The lead of the end sentence's counts, after its word: <c>Traffic ended: </c>.</summary>
+    private const string EndedLead = ": ";
+
+    /// <summary>The lead of the line of a run that is over: <c>Done: 119 sent, 119 answered.</c>.</summary>
+    private const string DoneLead = "Done: ";
+
+    /// <summary>
+    /// The separator between the counts and what follows them: the one <see cref="TooltipClauses.ClauseSeparator" />
+    /// holds, <c>119 sent, 99 answered; 12 s left.</c>.
+    /// </summary>
+    private const string ClauseSeparator = TooltipClauses.ClauseSeparator;
+
+    /// <summary>The words after the seconds still to send: <c>12 s left</c>.</summary>
+    private const string LeftWords = " left";
+
+    /// <summary>The lead of what the panel waits for once the sending is over: <c>waiting for their answers</c>.</summary>
+    private const string WaitingForLead = "waiting for ";
+
+    /// <summary>The end of every line next to the button: <c>Done: 119 sent, 119 answered.</c>.</summary>
+    private const string SentenceEnd = ".";
+
+    /// <summary>
     /// The numbers, which add up to the first: <c>119 sent, 99 answered, 20 on their way</c>. What is zero is left
     /// out, except the answered.
     /// </summary>
@@ -76,12 +103,12 @@ public sealed record TrafficCount(int Sent, int Answered, int Failed, int Unansw
     /// waits for, then <c>Done: 119 sent, 119 answered.</c>
     /// </summary>
     public string Status(int secondsLeft) =>
-        Over ? $"Done: {Counts}."
-        : Sending ? string.Create(CultureInfo.InvariantCulture, $"{Counts}; {secondsLeft} {TimeText.SecondsUnit} left.")
-        : $"{Counts}; waiting for {Plural.Agreement(OnTheirWay, ItsAnswerWords, TheirAnswersWords)}.";
+        Over ? $"{DoneLead}{Counts}{SentenceEnd}"
+        : Sending ? $"{Counts}{ClauseSeparator}{Part(secondsLeft, TimeText.SecondsUnit + LeftWords)}{SentenceEnd}"
+        : $"{Counts}{ClauseSeparator}{WaitingForLead}{Plural.Agreement(OnTheirWay, ItsAnswerWords, TheirAnswersWords)}{SentenceEnd}";
 
     /// <summary>The event at the end of a run: <c>Traffic ended: 119 sent, 119 answered</c>.</summary>
-    public string Ended(bool stopped) => $"Traffic {(stopped ? StoppedWord : EndedWord)}: {Counts}";
+    public string Ended(bool stopped) => $"{TrafficLead}{(stopped ? StoppedWord : EndedWord)}{EndedLead}{Counts}";
 
     /// <summary>
     /// The length of a reading: five numbers. The refusal of <see cref="From(IReadOnlyList{int})" /> says the same

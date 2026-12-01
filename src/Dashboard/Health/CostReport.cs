@@ -21,10 +21,8 @@ public sealed record CostReport(DateTimeOffset? Generated, string? Currency, Dat
     public const string SharedName = "shared";
 
     // The words of the cost file, named once here so a rename in the contract cannot silently read null
-    // while the true word sits untyped elsewhere.
-
-    /// <summary>The word of the array of environment entries.</summary>
-    private const string EnvironmentsWord = "environments";
+    // while the true word sits untyped elsewhere. The environments word lives on <see cref="JsonRead"/>
+    // (#3053): it is shared with the delivery file, and the one owner of the shared root word is there.
 
     /// <summary>The word of the whole-system sums.</summary>
     private const string SystemWord = "system";
@@ -83,7 +81,7 @@ public sealed record CostReport(DateTimeOffset? Generated, string? Currency, Dat
                 return null;
             }
 
-            var entries = JsonRead.Items(root, EnvironmentsWord).Select(CostEntry.Read).OfType<CostEntry>().ToList();
+            var entries = JsonRead.Environments(root).Select(CostEntry.Read).OfType<CostEntry>().ToList();
             var system = JsonRead.Section(root, SystemWord) is { } total ? CostAmounts.Read(total) : null;
             var asOf = ReadDay(root);
             return entries.Count == 0 && system is null

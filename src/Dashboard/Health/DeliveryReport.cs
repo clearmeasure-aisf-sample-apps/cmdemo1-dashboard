@@ -46,9 +46,6 @@ public sealed record DeliveryReport(DateTimeOffset? Generated, IReadOnlyList<Del
     /// <summary>The name of the entry of the system project itself.</summary>
     public const string SystemName = "system";
 
-    /// <summary>The list of environments at the root of the file, read in <c>Parse</c>.</summary>
-    private const string EnvironmentsWord = "environments";
-
     /// <summary>The deployables of an environment, read in <c>Parse</c>.</summary>
     private const string DeployablesWord = "deployables";
 
@@ -77,7 +74,7 @@ public sealed record DeliveryReport(DateTimeOffset? Generated, IReadOnlyList<Del
                 return null;
             }
 
-            var environments = JsonRead.Items(root, EnvironmentsWord)
+            var environments = JsonRead.Environments(root)
                 .Select(environment => (Name: JsonRead.Text(environment, DeliveryFileWords.Name), Element: environment))
                 .Where(environment => environment.Name is not null)
                 .Select(environment => new DeliveryEnvironment(

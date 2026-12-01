@@ -160,6 +160,9 @@ internal static class JsonRead
     /// <summary>The word a file uses to say it lists only part of what exists.</summary>
     internal const string TruncatedWord = "truncated";
 
+    /// <summary>The word a file uses for its array of environment entries at the root.</summary>
+    internal const string EnvironmentsWord = "environments";
+
     public static DateTimeOffset? Time(JsonElement? parent, string name) =>
         DateTimeOffset.TryParse(Text(parent, name), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var time) ? time : null;
 
@@ -168,6 +171,9 @@ internal static class JsonRead
 
     /// <summary>Whether the file says it lists only a part: the flag under <see cref="TruncatedWord"/>; false when it is missing or not a boolean.</summary>
     public static bool Truncated(JsonElement? root) => Flag(root, TruncatedWord) ?? false;
+
+    /// <summary>The file's environment entries: the items of the array under <see cref="EnvironmentsWord"/>; empty when it is missing or not an array.</summary>
+    public static IEnumerable<JsonElement> Environments(JsonElement? root) => Items(root, EnvironmentsWord);
 
     /// <summary>An absolute http or https address: the only kind the dashboard links to.</summary>
     public static Uri? Address(JsonElement? parent, string name) => Address(Text(parent, name));

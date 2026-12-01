@@ -46,6 +46,12 @@ public sealed record ClusterStatus(
     /// <summary>A file younger than this is never stale, however often the collector writes.</summary>
     public static readonly TimeSpan MinimumStaleAfter = TimeSpan.FromSeconds(60);
 
+    /// <summary>The word the file uses for how often the collector writes.</summary>
+    private const string IntervalSecondsWord = "intervalSeconds";
+
+    /// <summary>The word the file uses for the version of the cluster's API server.</summary>
+    private const string KubernetesVersionWord = "kubernetesVersion";
+
     /// <summary>The age from which the file is stale: the <see cref="ClusterStaleness"/> of the collector's interval.</summary>
     public TimeSpan StaleAfter => new ClusterStaleness(IntervalSeconds).After;
 
@@ -77,8 +83,8 @@ public sealed record ClusterStatus(
 
                 return new Parsed<ClusterStatus>(new ClusterStatus(
                     JsonRead.Generated(root),
-                    JsonRead.Count(root, "intervalSeconds"),
-                    JsonRead.Text(root, "kubernetesVersion"),
+                    JsonRead.Count(root, IntervalSecondsWord),
+                    JsonRead.Text(root, KubernetesVersionWord),
                     JsonRead.Named(root, NodesWord, ClusterNode.Read),
                     JsonRead.Named(root, NamespacesWord, ClusterNamespace.Read)));
             },
@@ -119,14 +125,26 @@ public sealed record ResourceUse(double? Usage, double? Requests, double? Limits
     /// <summary>The word a node or a pod element uses for its memory resource object.</summary>
     internal const string MemoryWord = "memory";
 
+    /// <summary>The word a resource object uses for what is used now.</summary>
+    private const string UsageWord = "usage";
+
+    /// <summary>The word a resource object uses for what the pods ask for.</summary>
+    private const string RequestsWord = "requests";
+
+    /// <summary>The word a resource object uses for what the pods may use at most.</summary>
+    private const string LimitsWord = "limits";
+
+    /// <summary>The word a node's resource object uses for what it offers to pods.</summary>
+    private const string AllocatableWord = "allocatable";
+
     internal static ResourceUse Read(JsonElement? section) =>
         section is null
             ? None
             : new ResourceUse(
-                Usage: JsonRead.Number(section, "usage"),
-                Requests: JsonRead.Number(section, "requests"),
-                Limits: JsonRead.Number(section, "limits"),
-                Allocatable: JsonRead.Number(section, "allocatable"));
+                Usage: JsonRead.Number(section, UsageWord),
+                Requests: JsonRead.Number(section, RequestsWord),
+                Limits: JsonRead.Number(section, LimitsWord),
+                Allocatable: JsonRead.Number(section, AllocatableWord));
 
     /// <summary>The resource of <paramref name="word" /> under <paramref name="element" />; <see cref="None" /> when the element does not say it.</summary>
     internal static ResourceUse Of(JsonElement element, string word) => Read(JsonRead.Section(element, word));
@@ -161,24 +179,48 @@ public sealed record ClusterNode(
     /// <summary>Ready and under no pressure. A cordoned node is still a healthy one.</summary>
     public bool IsHealthy => Ready && Pressures.Count == 0;
 
+    /// <summary>The word a node element uses for its pressures list.</summary>
+    private const string PressuresWord = "pressures";
+
+    /// <summary>The word a node element uses for its cordoned flag.</summary>
+    private const string UnschedulableWord = "unschedulable";
+
+    /// <summary>The word a node element uses for the pool it belongs to.</summary>
+    private const string PoolWord = "pool";
+
+    /// <summary>The word a node element uses for the size of its virtual machine.</summary>
+    private const string SizeWord = "size";
+
+    /// <summary>The word a node element uses for its availability zone.</summary>
+    private const string ZoneWord = "zone";
+
+    /// <summary>The word a node element uses for its kubelet version.</summary>
+    private const string KubeletVersionWord = "kubeletVersion";
+
+    /// <summary>The word a node element uses for when it was created.</summary>
+    private const string CreatedAtWord = "createdAt";
+
+    /// <summary>The word a node's pod-count object uses for the number of pods.</summary>
+    private const string CountWord = "count";
+
     internal static ClusterNode Read(string name, JsonElement element)
     {
         var pods = JsonRead.Section(element, ClusterStatus.PodsWord);
         return new ClusterNode(
             name,
             JsonRead.Flag(element, ClusterStatus.ReadyWord) ?? false,
-            [.. JsonRead.Items(element, "pressures")
+            [.. JsonRead.Items(element, PressuresWord)
                 .Where(pressure => pressure.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(pressure.GetString()))
                 .Select(pressure => pressure.GetString()!.Trim())],
-            JsonRead.Flag(element, "unschedulable") ?? false,
-            JsonRead.Text(element, "pool"),
-            JsonRead.Text(element, "size"),
-            JsonRead.Text(element, "zone"),
-            JsonRead.Text(element, "kubeletVersion"),
-            JsonRead.Time(element, "createdAt"),
+            JsonRead.Flag(element, UnschedulableWord) ?? false,
+            JsonRead.Text(element, PoolWord),
+            JsonRead.Text(element, SizeWord),
+            JsonRead.Text(element, ZoneWord),
+            JsonRead.Text(element, KubeletVersionWord),
+            JsonRead.Time(element, CreatedAtWord),
             ResourceUse.Of(element, ResourceUse.CpuWord),
             ResourceUse.Of(element, ResourceUse.MemoryWord),
-            JsonRead.Count(pods, "count"),
+            JsonRead.Count(pods, CountWord),
             JsonRead.Count(pods, ClusterStatus.CapacityWord));
     }
 }
@@ -193,11 +235,14 @@ public sealed record ClusterNamespace(string Name, IReadOnlyList<ClusterPod> Pod
     /// <summary>The volume claims of the namespace; never null.</summary>
     public IReadOnlyList<ClusterVolume> Volumes { get; init; } = Volumes ?? throw new ArgumentNullException(nameof(Volumes));
 
+    /// <summary>The word a namespace element uses for its volume claims list.</summary>
+    private const string VolumesWord = "volumes";
+
     internal static ClusterNamespace Read(string name, JsonElement element) =>
         new(
             name,
             JsonRead.Named(element, ClusterStatus.PodsWord, ClusterPod.Read),
-            JsonRead.Named(element, "volumes", ClusterVolume.Read));
+            JsonRead.Named(element, VolumesWord, ClusterVolume.Read));
 }
 
 /// <summary>One pod.</summary>
@@ -236,19 +281,43 @@ public sealed record ClusterPod(
     /// <summary>What the page calls the pod: its workload, or its own name without one.</summary>
     public string Label => Workload ?? Name;
 
+    /// <summary>The word a pod element uses for the name of its workload.</summary>
+    private const string WorkloadWord = "workload";
+
+    /// <summary>The word a pod element uses for the kind of its workload.</summary>
+    private const string KindWord = "kind";
+
+    /// <summary>The word a pod element uses for the node it runs on.</summary>
+    private const string NodeWord = "node";
+
+    /// <summary>The word a pod element uses for its container count.</summary>
+    private const string ContainersWord = "containers";
+
+    /// <summary>The word a pod element uses for the count of containers that are ready.</summary>
+    private const string ContainersReadyWord = "containersReady";
+
+    /// <summary>The word a pod element uses for how often its containers were started again.</summary>
+    private const string RestartsWord = "restarts";
+
+    /// <summary>The word a pod element uses for the reason a container waits or ended.</summary>
+    private const string ReasonWord = "reason";
+
+    /// <summary>The word a pod element uses for when it started.</summary>
+    private const string StartedAtWord = "startedAt";
+
     internal static ClusterPod Read(string name, JsonElement element) =>
         new(
             Name: name,
-            Workload: JsonRead.Text(element, "workload"),
-            Kind: JsonRead.Text(element, "kind"),
-            Node: JsonRead.Text(element, "node"),
+            Workload: JsonRead.Text(element, WorkloadWord),
+            Kind: JsonRead.Text(element, KindWord),
+            Node: JsonRead.Text(element, NodeWord),
             Phase: JsonRead.Text(element, ClusterStatus.PhaseWord) ?? Unknown,
             Ready: JsonRead.Flag(element, ClusterStatus.ReadyWord) ?? false,
-            Containers: JsonRead.Count(element, "containers"),
-            ContainersReady: JsonRead.Count(element, "containersReady"),
-            Restarts: JsonRead.Count(element, "restarts") ?? 0,
-            Reason: JsonRead.Text(element, "reason"),
-            StartedAt: JsonRead.Time(element, "startedAt"),
+            Containers: JsonRead.Count(element, ContainersWord),
+            ContainersReady: JsonRead.Count(element, ContainersReadyWord),
+            Restarts: JsonRead.Count(element, RestartsWord) ?? 0,
+            Reason: JsonRead.Text(element, ReasonWord),
+            StartedAt: JsonRead.Time(element, StartedAtWord),
             Cpu: ResourceUse.Of(element, ResourceUse.CpuWord),
             Memory: ResourceUse.Of(element, ResourceUse.MemoryWord));
 }

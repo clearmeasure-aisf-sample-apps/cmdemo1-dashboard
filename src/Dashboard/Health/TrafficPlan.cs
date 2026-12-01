@@ -54,8 +54,14 @@ public sealed record TrafficPlan(string Environment, IReadOnlyList<Uri> Addresse
     /// </summary>
     public static readonly TimeSpan CheckEvery = TimeSpan.FromSeconds(CheckEverySeconds);
 
+    /// <summary>
+    /// The subject of a run's start and end sentences: <c>Traffic</c>. The one owner of the word both
+    /// <see cref="Started" /> and <see cref="TrafficCount.Ended" /> begin with, so the two sentences of one run read alike.
+    /// </summary>
+    internal const string TrafficWord = "Traffic";
+
     /// <summary>The lead of the start sentence, before the rate: <c>Traffic started: </c>.</summary>
-    private const string StartedLead = "Traffic started: ";
+    private const string StartedLead = TrafficWord + " started: ";
 
     /// <summary>The rate words of the start sentence: <c>requests a second</c>.</summary>
     private const string PerSecondWords = "requests a second";

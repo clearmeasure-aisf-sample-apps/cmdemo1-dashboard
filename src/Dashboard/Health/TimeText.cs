@@ -25,7 +25,7 @@ public static class TimeText
     /// </summary>
     internal const double HoursUntilDays = UnitsBeforeRollUp * TimeSpan.HoursPerDay;
 
-    /// <summary>Moments newer than this are "just now".</summary>
+    /// <summary>Moments newer than this are <see cref="JustNowWord" />.</summary>
     private static readonly TimeSpan JustNow = TimeSpan.FromMinutes(1);
 
     /// <summary>The time of day: <c>15:04:05</c>.</summary>
@@ -59,6 +59,9 @@ public static class TimeText
 
     /// <summary>The word that turns a length into a moment in the past: <c>3 min</c> → <c>3 min ago</c>.</summary>
     private const string AgoSuffix = " ago";
+
+    /// <summary>What a moment within <see cref="JustNow" /> of the clock (or ahead of it) is said as: <c>just now</c>.</summary>
+    private const string JustNowWord = "just now";
 
     /// <summary>
     /// A length in one whole unit, truncated and in the invariant culture: <c>45 s</c>, <c>3 min</c>, <c>2 h</c>,
@@ -148,5 +151,5 @@ public static class TimeText
 
     /// <summary>How long ago a moment was: <c>just now</c> within a minute (and for a moment ahead of the clock), then <c>3 min ago</c>.</summary>
     public static string Ago(DateTimeOffset then, DateTimeOffset now) =>
-        now - then < JustNow ? "just now" : Before(Span(now - then));
+        now - then < JustNow ? JustNowWord : Before(Span(now - then));
 }

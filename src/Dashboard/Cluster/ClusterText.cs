@@ -396,6 +396,18 @@ public static class ClusterText
     internal const string NotReady = "not ready";
 
     /// <summary>
+    /// The subject a line about the cluster's status file starts with, in the card's headline and in an event:
+    /// <c>The cluster's status file could not be read</c>.
+    /// </summary>
+    internal const string StatusFileSubject = "The cluster's status file";
+
+    /// <summary>
+    /// The subject a line about the collector that writes the status file starts with, in the card's headline and
+    /// in an event: <c>The collector in the cluster writes again</c>.
+    /// </summary>
+    internal const string CollectorSubject = "The collector in the cluster";
+
+    /// <summary>
     /// What an unhealthy pod is said in, in a problem of the cluster card or an event: <see cref="NotReady"/> for a
     /// running pod that names no reason, its <see cref="PodWords"/> as an unhealthy pod otherwise
     /// (<c>CrashLoopBackOff</c>, <c>Pending for 12 min</c>, <c>Failed</c>).

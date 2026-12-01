@@ -30,9 +30,6 @@ public static class ClusterEventDetector
     /// <summary>The words a node or a pod is said with when it is ready again after not being: <c> is ready again</c>.</summary>
     private const string ReadyAgain = " is ready again";
 
-    /// <summary>The words a liveness of the cluster's status file starts with: <c>The cluster's status file</c>.</summary>
-    private const string StatusFile = "The cluster's status file";
-
     /// <summary>
     /// The cluster's status file stopped answering or answers again, or the collector stopped writing or writes
     /// again. Null when nothing changed, and at the first reading.
@@ -48,11 +45,11 @@ public static class ClusterEventDetector
         var reason = ClusterText.Reason(detail);
         var notice = after switch
         {
-            ClusterLiveness.Silent => new ClusterNotice(EventLevel.Problem, $"{StatusFile} stopped answering{reason}"),
-            ClusterLiveness.Unreadable => new ClusterNotice(EventLevel.Problem, $"{StatusFile} could not be read{reason}"),
-            ClusterLiveness.Stale => new ClusterNotice(EventLevel.Problem, "The collector in the cluster stopped writing: the status file is stale"),
-            _ when before == ClusterLiveness.Stale => new ClusterNotice(EventLevel.Good, "The collector in the cluster writes again"),
-            _ => new ClusterNotice(EventLevel.Good, $"{StatusFile} answers again"),
+            ClusterLiveness.Silent => new ClusterNotice(EventLevel.Problem, $"{ClusterText.StatusFileSubject} stopped answering{reason}"),
+            ClusterLiveness.Unreadable => new ClusterNotice(EventLevel.Problem, $"{ClusterText.StatusFileSubject} could not be read{reason}"),
+            ClusterLiveness.Stale => new ClusterNotice(EventLevel.Problem, $"{ClusterText.CollectorSubject} stopped writing: the status file is stale"),
+            _ when before == ClusterLiveness.Stale => new ClusterNotice(EventLevel.Good, $"{ClusterText.CollectorSubject} writes again"),
+            _ => new ClusterNotice(EventLevel.Good, $"{ClusterText.StatusFileSubject} answers again"),
         };
         return ClusterEvent(at, notice);
     }

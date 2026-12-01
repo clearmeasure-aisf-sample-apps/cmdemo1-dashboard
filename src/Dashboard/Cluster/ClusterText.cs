@@ -532,7 +532,9 @@ public static class ClusterText
 
     /// <summary>The tooltip of the link to the cluster's workloads in the Azure portal.</summary>
     public static string WorkloadsTitle(string? cluster) =>
-        LinkText.Portal(cluster is null ? "The cluster's workloads in the Azure portal" : $"The workloads of {cluster} in the Azure portal: deployments, pods and their logs");
+        LinkText.Portal(cluster is null
+            ? LinkText.InPortal("The cluster's workloads")
+            : $"{LinkText.InPortal($"The workloads of {cluster}")}: deployments, pods and their logs");
 
     /// <summary>
     /// A reason as the end of what comes before it: <c>: CrashLoopBackOff</c>, trimmed by <see cref="Words"/>; empty

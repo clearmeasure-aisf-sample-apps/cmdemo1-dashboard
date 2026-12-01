@@ -117,4 +117,32 @@ public class ContainerAppAnswerWordsTests
 
         Assert.Equal(expected, answer.SaidIn("22:00"));
     }
+
+    [Fact]
+    public void CannotTellNotFoundSentenceLeadsWithHistoryTextStatus()
+    {
+        var followUp = new ContainerAppAnswer("/h", true, 404, false, 85, Checked).CannotTell();
+
+        Assert.NotNull(followUp);
+        Assert.StartsWith(HistoryText.Status(404), followUp, StringComparison.Ordinal);
+        Assert.Equal(
+            "HTTP 404 at the health path (including Azure's \"Container App - Unavailable\" page for a deleted app) means the app is down, not that it is responding.",
+            followUp);
+    }
+
+    [Fact]
+    public void CannotTellSaysAnAnswerOffTheHealthPathIsNotAHealthCheck()
+    {
+        var answer = new ContainerAppAnswer("/", false, 404, false, 85, Checked);
+
+        Assert.Equal("The page could not classify the answer as a health check.", answer.CannotTell());
+    }
+
+    [Fact]
+    public void CannotTellIsNullForAHealthyHealthAnswer()
+    {
+        var answer = new ContainerAppAnswer("/h", true, 200, false, 85, Checked, HealthyPayload: true);
+
+        Assert.Null(answer.CannotTell());
+    }
 }

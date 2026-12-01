@@ -29,14 +29,14 @@ public static class DeploymentText
         ArgumentNullException.ThrowIfNull(deployment);
         var what = What(deployment.Project, deployment.Release);
         var where = deployment.Environment;
-        var ago = deployment.Finished is { } ended ? $" {Ago(now - ended)}" : string.Empty;
+        var ago = deployment.Finished is { } ended ? $"{AgeLead}{Ago(now - ended)}" : string.Empty;
         return deployment.State switch
         {
-            DeploymentState.Queued => $"{what} is queued for {where}",
-            DeploymentState.Executing => $"deploying {what} to {where}",
+            DeploymentState.Queued => $"{what}{QueuedForWords}{where}",
+            DeploymentState.Executing => $"{DeployingLead}{what}{ToWords}{where}",
             DeploymentState.Waiting => DeploymentWait.Asks(deployment.WaitsFor, what, where),
             _ when Ended(deployment.State, what, where, ago) is { } sentence => sentence,
-            _ => $"{what} in {where}: {deployment.StateText}",
+            _ => $"{what}{InWords}{where}{StateLead}{deployment.StateText}",
         };
     }
 
@@ -52,9 +52,9 @@ public static class DeploymentText
     /// </summary>
     internal static string? Ended(DeploymentState state, string what, string where, string ago) => state switch
     {
-        DeploymentState.Succeeded => $"{what} reached {where}{ago}",
-        DeploymentState.Failed => $"{what} failed in {where}{ago}",
-        DeploymentState.Canceled => $"{what} was canceled in {where}{ago}",
+        DeploymentState.Succeeded => $"{what}{ReachedWords}{where}{ago}",
+        DeploymentState.Failed => $"{what}{FailedInWords}{where}{ago}",
+        DeploymentState.Canceled => $"{what}{CanceledInWords}{where}{ago}",
         _ => null,
     };
 
@@ -79,7 +79,7 @@ public static class DeploymentText
     public static string Ago(TimeSpan span) => TimeText.Before(Age(span));
 
     /// <summary>An age still running, for a deployment in flight: <c>3 min so far</c>.</summary>
-    public static string SoFar(int minutes) => $"{Age(TimeSpan.FromMinutes(minutes))} so far";
+    public static string SoFar(int minutes) => $"{Age(TimeSpan.FromMinutes(minutes))}{SoFarTail}";
 
     /// <summary>
     /// The sentence, and for a deployment in flight for how long it has been so (<c>deploying cmdemo2-ui 2.4.43 to
@@ -89,8 +89,8 @@ public static class DeploymentText
     public static string Title(DeploymentMark mark)
     {
         ArgumentNullException.ThrowIfNull(mark);
-        var sentence = mark is { InFlight: true, Minutes: { } minutes } ? $"{mark.Sentence} ({SoFar(minutes)})" : mark.Sentence;
-        return mark.Detail is { } detail ? $"{sentence}\n{detail}" : sentence;
+        var sentence = mark is { InFlight: true, Minutes: { } minutes } ? $"{mark.Sentence}{InFlightOpenParen}{SoFar(minutes)}{InFlightCloseParen}" : mark.Sentence;
+        return mark.Detail is { } detail ? $"{sentence}{DetailSeparator}{detail}" : sentence;
     }
 
     /// <summary>The separator between the titles of a list of marks: one per line.</summary>
@@ -129,6 +129,45 @@ public static class DeploymentText
     /// approvers</c>.
     /// </summary>
     private const string WithWords = " is with ";
+
+    /// <summary>The words that lead to where a deployment is queued: <c>is queued for</c>.</summary>
+    private const string QueuedForWords = " is queued for ";
+
+    /// <summary>The lead of a deployment that is executing: <c>deploying</c>.</summary>
+    private const string DeployingLead = "deploying ";
+
+    /// <summary>The words that lead to the environment of a deployment: <c>to</c>.</summary>
+    private const string ToWords = " to ";
+
+    /// <summary>The words that lead to the environment of a deployment in an unknown state: <c>in</c>.</summary>
+    private const string InWords = " in ";
+
+    /// <summary>The lead before the file's own state word: <c>:</c>.</summary>
+    private const string StateLead = ": ";
+
+    /// <summary>The space that leads to an age that has ended.</summary>
+    private const string AgeLead = " ";
+
+    /// <summary>The words that say a deployment reached its environment: <c>reached</c>.</summary>
+    private const string ReachedWords = " reached ";
+
+    /// <summary>The words that say a deployment failed in its environment: <c>failed in</c>.</summary>
+    private const string FailedInWords = " failed in ";
+
+    /// <summary>The words that say a deployment was canceled in its environment: <c>was canceled in</c>.</summary>
+    private const string CanceledInWords = " was canceled in ";
+
+    /// <summary>The tail of an age still running: <c>so far</c>.</summary>
+    private const string SoFarTail = " so far";
+
+    /// <summary>The open parenthesis around an in-flight age: <c> (</c>.</summary>
+    private const string InFlightOpenParen = " (";
+
+    /// <summary>The close parenthesis after an in-flight age: <c>)</c>.</summary>
+    private const string InFlightCloseParen = ")";
+
+    /// <summary>The separator that puts a mark's detail on its own line: a line break.</summary>
+    private const char DetailSeparator = '\n';
 
     /// <summary>
     /// The words that lead to the age of a question: <c>asked</c> <c>2 h ago</c>.

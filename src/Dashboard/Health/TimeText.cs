@@ -29,18 +29,21 @@ public static class TimeText
     private static readonly TimeSpan JustNow = TimeSpan.FromMinutes(1);
 
     /// <summary>The time of day: <c>15:04:05</c>.</summary>
-    private const string ClockFormat = "HH:mm:ss";
+    private const string ClockFormat = $"{MinuteClockFormat}:ss";
 
     /// <summary>The calendar date as the dashboard writes it: <c>2026-10-04</c>.</summary>
     public const string DateFormat = "yyyy-MM-dd";
 
+    /// <summary>The time of day to the minute: <c>19:00</c>.</summary>
+    internal const string MinuteClockFormat = "HH:mm";
+
     /// <summary>Date and time to the minute with the offset from UTC: <c>2026-10-04 17:00 -05:00</c>.</summary>
-    private const string DateAndTimeFormat = $"{DateFormat} HH:mm zzz";
+    private const string DateAndTimeFormat = $"{DateFormat} {MinuteClockFormat} zzz";
 
     /// <summary>
     /// The UTC machine-readable form for a <c>time</c> element's <c>datetime</c> attribute: <c>2026-10-04T22:00:00Z</c>.
     /// </summary>
-    private const string IsoFormat = $"{DateFormat}'T'HH:mm:ss'Z'";
+    private const string IsoFormat = $"{DateFormat}'T'{MinuteClockFormat}:ss'Z'";
 
     /// <summary>The word a length in milliseconds is said in: <c>85 ms</c>, <c>42.1 ms</c>.</summary>
     public const string MillisecondsUnit = "ms";

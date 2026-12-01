@@ -160,6 +160,9 @@ internal static class JsonRead
     /// <summary>The word a file uses to say it lists only part of what exists.</summary>
     internal const string TruncatedWord = "truncated";
 
+    /// <summary>The word a manifest uses for the name of the environment it describes.</summary>
+    internal const string EnvironmentWord = "environment";
+
     public static DateTimeOffset? Time(JsonElement? parent, string name) =>
         DateTimeOffset.TryParse(Text(parent, name), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var time) ? time : null;
 

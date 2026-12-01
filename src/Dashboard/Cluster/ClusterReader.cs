@@ -34,6 +34,9 @@ public sealed record SourceReading<T>(SourceState State, T? Value = null, string
 /// </summary>
 public sealed class ClusterReader(HttpClient http, TimeProvider time)
 {
+    /// <summary>The lead of the detail of an answer that is not the file: <c>the address answered HTTP 404</c>.</summary>
+    private const string AnsweredLead = "the address answered ";
+
     /// <summary>How long the answer may take: as long as a node's.</summary>
     public TimeSpan Timeout { get; init; } = ProbeDefaults.DefaultTimeout;
 
@@ -60,12 +63,12 @@ public sealed class ClusterReader(HttpClient http, TimeProvider time)
         var status = outcome.Status!.Value;
         if (status == (int)HttpStatusCode.NotFound)
         {
-            return new SourceReading<T>(SourceState.Missing, Detail: "the address answered HTTP 404");
+            return new SourceReading<T>(SourceState.Missing, Detail: AnsweredLead + HistoryText.Status(status));
         }
 
         if (status is < (int)HttpStatusCode.OK or >= (int)HttpStatusCode.MultipleChoices)
         {
-            return new SourceReading<T>(SourceState.Unavailable, Detail: $"the address answered HTTP {status}");
+            return new SourceReading<T>(SourceState.Unavailable, Detail: AnsweredLead + HistoryText.Status(status));
         }
 
         var parsed = parse(outcome.Body);

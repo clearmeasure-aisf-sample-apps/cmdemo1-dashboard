@@ -270,7 +270,7 @@ public static class EventDetector
         var label = HealthClassifier.Label(after.State);
         var facts = after.Last switch
         {
-            { StatusCode: { } status } => string.Create(CultureInfo.InvariantCulture, $" (HTTP {status})"),
+            { StatusCode: { } status } => $" ({HistoryText.Status(status)})",
             { Detail: { } detail } => TextReason.Reason(detail),
             _ => string.Empty,
         };

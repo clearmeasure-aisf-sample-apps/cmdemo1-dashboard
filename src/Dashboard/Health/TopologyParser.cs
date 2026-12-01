@@ -110,7 +110,7 @@ public static class TopologyParser
         var environments = new List<EnvironmentInfo>();
         if (!root.TryGetProperty(Section, out var array) || array.ValueKind != JsonValueKind.Array)
         {
-            errors.Add($"{Section}: missing or not an array.");
+            errors.Add(FileProblems.MissingOrNotAnArray(Section));
             return environments;
         }
 
@@ -368,7 +368,7 @@ public static class TopologyParser
 
         if (array.ValueKind != JsonValueKind.Array)
         {
-            errors.Add($"{parentPath}.{property}: not an array.");
+            errors.Add(FileProblems.NotAnArrayAt($"{parentPath}.{property}"));
             return false;
         }
 

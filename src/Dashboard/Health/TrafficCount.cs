@@ -55,6 +55,30 @@ public sealed record TrafficCount(int Sent, int Answered, int Failed, int Unansw
     /// <summary>The word of a run that ran out: <c>Traffic ended</c>.</summary>
     private const string EndedWord = "ended";
 
+    /// <summary>The lead of the end sentence, the subject <see cref="TrafficPlan.TrafficWord" /> owns: <c>Traffic </c>.</summary>
+    private const string TrafficLead = TrafficPlan.TrafficWord + " ";
+
+    /// <summary>The lead of the end sentence's numbers, after its word: <c>Traffic ended: </c>.</summary>
+    private const string EndedLead = ": ";
+
+    /// <summary>The lead of the line once a run is over: <c>Done: 119 sent, 119 answered.</c></summary>
+    private const string DoneLead = "Done: ";
+
+    /// <summary>
+    /// The separator between the numbers and what follows them: the one <see cref="TooltipClauses.ClauseSeparator" />
+    /// holds, <c>119 sent, 99 answered; 40 s left.</c>
+    /// </summary>
+    private const string ClauseSeparator = TooltipClauses.ClauseSeparator;
+
+    /// <summary>The words after the seconds still to send: <c>40 s left</c>.</summary>
+    private const string LeftWords = " left";
+
+    /// <summary>The lead of what the panel waits for once the sending is over: <c>waiting for their answers</c>.</summary>
+    private const string WaitingForLead = "waiting for ";
+
+    /// <summary>The end of every sentence of <see cref="Status" />: <c>Done: 119 sent, 119 answered.</c></summary>
+    private const string SentenceEnd = ".";
+
     /// <summary>
     /// The numbers, which add up to the first: <c>119 sent, 99 answered, 20 on their way</c>. What is zero is left
     /// out, except the answered.
@@ -67,7 +91,10 @@ public sealed record TrafficCount(int Sent, int Answered, int Failed, int Unansw
         .Add(OnTheirWay > 0 ? Part(OnTheirWay, Plural.Agreement(OnTheirWay, OnItsWayWords, OnTheirWayWords)) : null)
         .Join();
 
-    /// <summary>One number of <see cref="Counts" /> and its words, the number in the invariant culture: <c>119 sent</c>.</summary>
+    /// <summary>
+    /// One number and its words, the number in the invariant culture: a part of <see cref="Counts" />,
+    /// <c>119 sent</c>, and the seconds left of <see cref="Status" />, <c>40 s</c>.
+    /// </summary>
     private static string Part(int count, string words) =>
         string.Create(CultureInfo.InvariantCulture, $"{count} {words}");
 
@@ -76,12 +103,15 @@ public sealed record TrafficCount(int Sent, int Answered, int Failed, int Unansw
     /// waits for, then <c>Done: 119 sent, 119 answered.</c>
     /// </summary>
     public string Status(int secondsLeft) =>
-        Over ? $"Done: {Counts}."
-        : Sending ? string.Create(CultureInfo.InvariantCulture, $"{Counts}; {secondsLeft} {TimeText.SecondsUnit} left.")
-        : $"{Counts}; waiting for {Plural.Agreement(OnTheirWay, ItsAnswerWords, TheirAnswersWords)}.";
+        Over ? $"{DoneLead}{Counts}{SentenceEnd}"
+        : Sending ? $"{Counts}{ClauseSeparator}{Part(secondsLeft, TimeText.SecondsUnit)}{LeftWords}{SentenceEnd}"
+        : $"{Counts}{ClauseSeparator}{WaitingForLead}{Plural.Agreement(OnTheirWay, ItsAnswerWords, TheirAnswersWords)}{SentenceEnd}";
 
-    /// <summary>The event at the end of a run: <c>Traffic ended: 119 sent, 119 answered</c>.</summary>
-    public string Ended(bool stopped) => $"Traffic {(stopped ? StoppedWord : EndedWord)}: {Counts}";
+    /// <summary>
+    /// The event at the end of a run: <c>Traffic ended: 119 sent, 119 answered</c>. Its subject is the one
+    /// <see cref="TrafficPlan.TrafficWord" /> owns, so it reads like the start sentence of the same run.
+    /// </summary>
+    public string Ended(bool stopped) => $"{TrafficLead}{(stopped ? StoppedWord : EndedWord)}{EndedLead}{Counts}";
 
     /// <summary>
     /// The length of a reading: five numbers. The refusal of <see cref="From(IReadOnlyList{int})" /> says the same

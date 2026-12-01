@@ -55,7 +55,7 @@ internal static class ProbeDefaults
     /// The timeout reads in whole seconds, rounded (2.5 s reads "3 s"), formatted in the invariant culture.
     /// </summary>
     public static string NoAnswerWithin(TimeSpan timeout) =>
-        string.Create(CultureInfo.InvariantCulture, $"{NoAnswer} within {timeout.TotalSeconds:0} {TimeText.SecondsUnit}");
+        string.Create(CultureInfo.InvariantCulture, $"{NoAnswer} within {timeout.TotalSeconds.ToString(Shares.WholeFormat, CultureInfo.InvariantCulture)} {TimeText.SecondsUnit}");
 
     /// <summary>
     /// The timeout clause (<see cref="NoAnswerWithin" />) as a sentence of its own, capitalised and full-stopped:

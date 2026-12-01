@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 
 namespace Dashboard.Health;
@@ -370,6 +371,6 @@ public static class ContainerAppText
     /// <summary>The grace an app that scaled to zero gets, while it has not answered yet; null once it has.</summary>
     private static string? WakeCost(ContainerAppState state) =>
         state is ContainerAppState.Probing or ContainerAppState.Waking
-            ? $"An app that scaled to zero starts on the first request: the page waits up to {ContainerAppProbe.Grace.TotalSeconds:0} seconds for its first answer before it says {NotRespondingWord}."
+            ? $"An app that scaled to zero starts on the first request: the page waits up to {ContainerAppProbe.Grace.TotalSeconds.ToString(Shares.WholeFormat, CultureInfo.InvariantCulture)} seconds for its first answer before it says {NotRespondingWord}."
             : null;
 }

@@ -200,7 +200,7 @@ public sealed record ClusterAssessment(ClusterState State, string Label, string 
         return new ClusterAssessment(
             ClusterState.Unhealthy,
             UnreadableHeadline,
-            "The cluster's status file could not be read",
+            $"{ClusterText.StatusFileSubject} could not be read",
             AzureAndUs(Sentence(reading.Detail), service, now, zone));
     }
 
@@ -222,7 +222,7 @@ public sealed record ClusterAssessment(ClusterState State, string Label, string 
         return new ClusterAssessment(
             ClusterState.Unreachable,
             "Unreachable",
-            "The cluster's status file does not answer",
+            $"{ClusterText.StatusFileSubject} does not answer",
             AzureAndUs(Sentence(reading.Detail), service, now, zone));
     }
 
@@ -232,7 +232,7 @@ public sealed record ClusterAssessment(ClusterState State, string Label, string 
         return new ClusterAssessment(
             ClusterState.Unreachable,
             "Stale",
-            $"The collector in the cluster last wrote {TimeText.Clock(generated, zone)} ({TimeText.Ago(generated, now)})",
+            $"{ClusterText.CollectorSubject} last wrote {TimeText.Clock(generated, zone)} ({TimeText.Ago(generated, now)})",
             AzureAndUs("What is shown below is as of then.", service, now, zone));
     }
 

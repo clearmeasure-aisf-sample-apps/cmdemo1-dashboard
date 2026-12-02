@@ -78,8 +78,8 @@ public static class RuntimeBoxLink
                 {
                     LinkSet.Portal => LinkText.Portal(LinkText.InPortal(resource)),
                     Resources => LinkText.Portal($"The resources in {name}, a query in Azure Resource Graph Explorer"),
-                    Namespaces => LinkText.Portal($"The namespaces of the cluster in the Azure portal: {name} is one of them"),
-                    LinkSet.Workloads => LinkText.Portal($"The workloads of the cluster in the Azure portal: {name} is one of them"),
+                    Namespaces => LinkText.Portal($"{LinkText.InPortal("The namespaces of the cluster")}: {name} is one of them"),
+                    LinkSet.Workloads => LinkText.Portal($"{LinkText.InPortal("The workloads of the cluster")}: {name} is one of them"),
                     Project => $"The project that deploys {name} in Octopus Deploy{LinkText.OctopusSuffix}",
                     _ => SiteTitle(name, address),
                 });

@@ -498,13 +498,13 @@ public static class DeploymentActivity
     private const double DaysBeforeDate = 7;
 
     /// <summary>The time of day: <c>19:00</c>.</summary>
-    private const string TimeOfDayFormat = "HH:mm";
+    private const string TimeOfDayFormat = TimeText.MinuteClockFormat;
 
     /// <summary>The day of the week and the time: <c>Sun 19:00</c>.</summary>
-    private const string WeekdayFormat = "ddd HH:mm";
+    private const string WeekdayFormat = $"ddd {TimeText.MinuteClockFormat}";
 
     /// <summary>The date and the time: <c>12 Oct 19:00</c>.</summary>
-    private const string DateFormat = "d MMM HH:mm";
+    private const string DateFormat = $"d MMM {TimeText.MinuteClockFormat}";
 
     /// <summary>
     /// The words cut to what a line of a node holds, with an ellipsis; the tooltip has them in full. A

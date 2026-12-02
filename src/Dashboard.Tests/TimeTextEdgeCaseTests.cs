@@ -351,6 +351,7 @@ public class TimeTextEdgeCaseTests
             [
                 "String Ago(DateTimeOffset then, DateTimeOffset now)",
                 "String Clock(DateTimeOffset time, TimeZoneInfo zone)",
+                "String ClockAndAgo(DateTimeOffset time, DateTimeOffset now, TimeZoneInfo zone)",
                 "String DateAndTime(DateTimeOffset time, TimeZoneInfo zone)",
                 "String Iso(DateTimeOffset time)",
                 "String Span(TimeSpan span)",

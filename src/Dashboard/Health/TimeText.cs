@@ -149,4 +149,8 @@ public static class TimeText
     /// <summary>How long ago a moment was: <c>just now</c> within a minute (and for a moment ahead of the clock), then <c>3 min ago</c>.</summary>
     public static string Ago(DateTimeOffset then, DateTimeOffset now) =>
         now - then < JustNow ? "just now" : Before(Span(now - then));
+
+    /// <summary>A moment as the page says it, with its age in parentheses: <c>15:10:04 (5 min ago)</c>. The one owner of the clock-and-age joining, so a format change is edited here once and not at every site.</summary>
+    public static string ClockAndAgo(DateTimeOffset time, DateTimeOffset now, TimeZoneInfo zone) =>
+        $"{Clock(time, zone)} ({Ago(time, now)})";
 }

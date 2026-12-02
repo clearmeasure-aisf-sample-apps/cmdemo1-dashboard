@@ -52,7 +52,7 @@ internal static class FileProblems
     public static string NotAnObjectAt(string place) => $"{place}: not an object.";
 
     /// <summary>The server answered a status that is not a success: the status, and the file asked for.</summary>
-    public static string ServerAnswered(int status, string file) => $"The server answered HTTP {status} for {file}.";
+    public static string ServerAnswered(int status, string file) => $"The server answered {HistoryText.Status(status)} for {file}.";
 
     /// <summary>A file could not be read: the subject (a path or the words <c>The file</c>), and the reason.</summary>
     public static string NotLoaded(string file, string reason) => $"{file} could not be loaded: {reason}";

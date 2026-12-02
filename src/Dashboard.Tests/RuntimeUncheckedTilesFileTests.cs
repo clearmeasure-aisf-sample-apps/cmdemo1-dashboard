@@ -62,6 +62,6 @@ public class RuntimeUncheckedTilesFileTests
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal);
 
-        Assert.Equal(["NeutralTile", "NotProbedTile", "UnprobedUnder"], shared);
+        Assert.Equal(["NeutralTile", "NodeTitle", "NotProbedTile", "UnprobedUnder"], shared);
     }
 }

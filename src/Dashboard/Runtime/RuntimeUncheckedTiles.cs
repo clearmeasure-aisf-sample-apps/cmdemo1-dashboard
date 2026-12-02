@@ -37,7 +37,7 @@ internal static class RuntimeUncheckedTiles
             node,
             RuntimePayloadBuilder.NotChecked,
             "not in topology.json",
-            $"{node.Name}: the topology this page loaded has no such address, so it is not checked. Reload the topology, or deploy the dashboard again.");
+            RuntimeTileShared.NodeTitle(node, "the topology this page loaded has no such address, so it is not checked. Reload the topology, or deploy the dashboard again."));
 
     /// <summary>A kind this page does not know, with an address: drawn with it, never probed.</summary>
     private static RuntimeTile OtherNodeTile(RuntimeNode node, Uri url) =>

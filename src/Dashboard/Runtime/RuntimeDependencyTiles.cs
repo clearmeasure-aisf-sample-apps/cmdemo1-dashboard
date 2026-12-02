@@ -46,7 +46,7 @@ internal static class RuntimeDependencyTiles
     {
         if (clients.Count == 0)
         {
-            return RuntimeTileShared.NotProbedTile(node, "no web app that uses it is checked", $"{node.Name}: this page checks no web app that uses it.");
+            return RuntimeTileShared.NotProbedTile(node, "no web app that uses it is checked", RuntimeTileShared.NodeTitle(node, "this page checks no web app that uses it."));
         }
 
         if (node.HealthCheck is not { } check)
@@ -54,7 +54,7 @@ internal static class RuntimeDependencyTiles
             return RuntimeTileShared.NotProbedTile(
                 node,
                 "no health check names it",
-                $"{node.Name}: the system names no entry of the web apps' detailed health check for it (dependencies[].healthCheck in system.json), so this page cannot tell its state.");
+                RuntimeTileShared.NodeTitle(node, "the system names no entry of the web apps' detailed health check for it (dependencies[].healthCheck in system.json), so this page cannot tell its state."));
         }
 
         if (OnlyProbesLiveness(clients))
@@ -62,7 +62,7 @@ internal static class RuntimeDependencyTiles
             return RuntimeTileShared.NotProbedTile(
                 node,
                 RuntimeTileShared.LivenessLine,
-                $"{node.Name}: {LivenessWhy("read what the web apps' health checks found", "its state")}");
+                RuntimeTileShared.NodeTitle(node, LivenessWhy("read what the web apps' health checks found", "its state")));
         }
 
         List<DependencyReading> found = [.. clients.Select(entry => DependencyReading.Of(entry.Target, check)).OfType<DependencyReading>()];
@@ -92,14 +92,14 @@ internal static class RuntimeDependencyTiles
                 node,
                 NotKnown,
                 $"no health check entry {HealthDetailText.Brief(check, CheckNameLength)}",
-                $"{node.Name}: the detailed health check of the web apps that use it has no entry named {check}, so this page cannot tell its state.");
+                RuntimeTileShared.NodeTitle(node, $"the detailed health check of the web apps that use it has no entry named {check}, so this page cannot tell its state."));
         }
 
         return RuntimeTileShared.NeutralTile(
             node,
             NotKnown,
             "no detailed health check answers",
-            $"{node.Name}: no web app that uses it answers its detailed health check, where the entry {check} would tell its state.");
+            RuntimeTileShared.NodeTitle(node, $"no web app that uses it answers its detailed health check, where the entry {check} would tell its state."));
     }
 
     /// <summary>
@@ -143,7 +143,7 @@ internal static class RuntimeDependencyTiles
                 node,
                 RuntimeTileShared.NotConfirmed,
                 "no web app that reports it passes",
-                $"{node.Name}: the entry {check} is healthy, but no web app that reports it passes its own health check, so this page does not call it reachable."),
+                RuntimeTileShared.NodeTitle(node, $"the entry {check} is healthy, but no web app that reports it passes its own health check, so this page does not call it reachable.")),
         };
     }
 
@@ -162,7 +162,7 @@ internal static class RuntimeDependencyTiles
     /// </para>
     /// </summary>
     private static string ReadTitle(RuntimeNode node, string verdict, string names, DateTimeOffset at, TimeZoneInfo zone, HealthCheckEntry entry) =>
-        $"{node.Name}: {verdict}by the health check of {names} (last {TimeText.Clock(at, zone)}). The browser does not call it. {HealthDetailText.Title(entry)}";
+        RuntimeTileShared.NodeTitle(node, $"{verdict}by the health check of {names} (last {TimeText.Clock(at, zone)}). The browser does not call it. {HealthDetailText.Title(entry)}");
 
     /// <summary>
     /// A node reached through the health checks of the apps that use it: healthy, labelled <see cref="Reachable"/>,

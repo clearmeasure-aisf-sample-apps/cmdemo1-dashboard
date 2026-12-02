@@ -6,7 +6,7 @@ namespace Dashboard.Runtime;
 /// The tile vocabulary the database, dependency and container app tile families share: the neutral and not-probed
 /// labels, the liveness line, the waiting tile, and the small set of helpers every family of tiles builds on
 /// (<see cref="NeutralTile"/>, <see cref="NotProbedTile"/>, <see cref="HealthOrNeutral"/>, <see cref="UnprobedUnder"/>,
-/// <see cref="WaitingTile"/>, <see cref="Names"/>). The families reach it through this class; the entry type, the tile
+/// <see cref="WaitingTile"/>, <see cref="Names"/>, <see cref="NodeTitle"/>). The families reach it through this class; the entry type, the tile
 /// context and the description length stay on <see cref="RuntimePayloadBuilder"/>.
 /// </summary>
 internal static class RuntimeTileShared
@@ -41,6 +41,9 @@ internal static class RuntimeTileShared
     /// </summary>
     internal static string Names(IEnumerable<string> names) => string.Join(NameSeparator, names);
 
+    /// <summary>A node tile's tooltip title: the node's name, then why - <c>Orders DB: waiting for the health checks …</c>.</summary>
+    internal static string NodeTitle(RuntimeNode node, string why) => $"{node.Name}: {why}";
+
     internal static RuntimeTile NeutralTile(RuntimeNode node, string label, string line, string title) =>
         new(node.Alias, TileState.Neutral.Word(), label, null, line.Length > 0 ? [new RuntimeTileLine(line, RuntimeLineTone.Muted)] : [], null, title);
 
@@ -54,7 +57,7 @@ internal static class RuntimeTileShared
     /// worked out for not checking it (#1709).
     /// </summary>
     internal static RuntimeTile HealthOrNeutral(RuntimePayloadBuilder.RuntimeTileContext ctx, RuntimeNode node, string why, string label, string line) =>
-        ctx.Health.Tile(node, why) ?? NeutralTile(node, label, line, $"{node.Name}: {why}");
+        ctx.Health.Tile(node, why) ?? NeutralTile(node, label, line, NodeTitle(node, why));
 
     /// <summary>What Resource Health said of a node, or else not probed under <paramref name="why"/> (#1709).</summary>
     internal static RuntimeTile UnprobedUnder(RuntimePayloadBuilder.RuntimeTileContext ctx, RuntimeNode node, string why, string line) =>
@@ -65,6 +68,6 @@ internal static class RuntimeTileShared
     {
         // The label is the dashboard's pending badge word, owned by HealthClassifier; the lowercase state word
         // "checking" is a different word, at the JSON boundary, from TileState.Checking.Word().
-        return new(node.Alias, TileState.Checking.Word(), HealthClassifier.CheckingWord, null, [new RuntimeTileLine("waiting for the health checks", RuntimeLineTone.Muted)], null, $"{node.Name}: waiting for the health checks of the {users} that use it.");
+        return new(node.Alias, TileState.Checking.Word(), HealthClassifier.CheckingWord, null, [new RuntimeTileLine("waiting for the health checks", RuntimeLineTone.Muted)], null, NodeTitle(node, $"waiting for the health checks of the {users} that use it."));
     }
 }

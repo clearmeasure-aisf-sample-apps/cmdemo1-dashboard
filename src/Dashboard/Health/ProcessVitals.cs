@@ -26,6 +26,30 @@ public sealed record ProcessVitals(
     /// <summary>An uptime below this is shown as a restart.</summary>
     public static readonly TimeSpan RecentRestart = TimeSpan.FromMinutes(5);
 
+    /// <summary>The telemetry root's word for the process's vitals object.</summary>
+    private const string ProcessWord = "process";
+
+    /// <summary>The word the vitals object holds the process's share of the machine's processors under.</summary>
+    private const string CpuPercentWord = "cpuPercent";
+
+    /// <summary>The word the vitals object holds the memory the process holds, in megabytes, under.</summary>
+    private const string WorkingSetMbWord = "workingSetMb";
+
+    /// <summary>The word the vitals object holds the managed heap, in megabytes, under.</summary>
+    private const string GcHeapMbWord = "gcHeapMb";
+
+    /// <summary>The word the vitals object holds the process's thread count under.</summary>
+    private const string ThreadsWord = "threads";
+
+    /// <summary>The word the vitals object holds the requests being answered at this moment under.</summary>
+    private const string InFlightWord = "inFlight";
+
+    /// <summary>The word the vitals object holds the exceptions thrown in the last minute under.</summary>
+    private const string ExceptionsPerMinuteWord = "exceptionsPerMinute";
+
+    /// <summary>The word the vitals object holds how long the process has run, in seconds, under.</summary>
+    private const string UptimeSecondsWord = "uptimeSeconds";
+
     /// <summary>The reading of a <c>process</c> object that holds no value: every part unmeasured.</summary>
     private static readonly ProcessVitals Nothing = new(null, null, null, null, null, null, null);
 
@@ -37,20 +61,20 @@ public sealed record ProcessVitals(
     /// <summary>The <c>process</c> object; null when the answer has none (an older app) or it holds no value.</summary>
     internal static ProcessVitals? Read(JsonElement root)
     {
-        var process = JsonRead.Section(root, "process");
+        var process = JsonRead.Section(root, ProcessWord);
         if (process is null)
         {
             return null;
         }
 
         var vitals = new ProcessVitals(
-            JsonRead.Number(process, "cpuPercent"),
-            JsonRead.Number(process, "workingSetMb"),
-            JsonRead.Number(process, "gcHeapMb"),
-            JsonRead.Count(process, "threads"),
-            JsonRead.Count(process, "inFlight"),
-            JsonRead.Count(process, "exceptionsPerMinute"),
-            JsonRead.Long(process, "uptimeSeconds"));
+            JsonRead.Number(process, CpuPercentWord),
+            JsonRead.Number(process, WorkingSetMbWord),
+            JsonRead.Number(process, GcHeapMbWord),
+            JsonRead.Count(process, ThreadsWord),
+            JsonRead.Count(process, InFlightWord),
+            JsonRead.Count(process, ExceptionsPerMinuteWord),
+            JsonRead.Long(process, UptimeSecondsWord));
         return vitals == Nothing ? null : vitals;
     }
 }

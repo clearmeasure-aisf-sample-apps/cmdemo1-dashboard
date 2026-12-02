@@ -53,7 +53,13 @@ public sealed record VersionAssessment(
     /// separator of nodes, not of card parts.
     /// </summary>
     private const string NodeSeparator = CardParts.PartSeparator;
-    private const string WordLead = ": ";
+
+    /// <summary>
+    /// The lead between a version headline and what it says, and the separator before the unknown-nodes clause: the one
+    /// <see cref="CardParts.LabelLead" /> holds, so the headline never drifts from the card lines beside it. The name is
+    /// kept so the join reads as the lead of a word, not of a card part.
+    /// </summary>
+    private const string WordLead = CardParts.LabelLead;
 
     /// <summary>
     /// The separator between the known-nodes clause and the unknown-nodes clause: the version tooltip joins its clauses

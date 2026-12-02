@@ -10,7 +10,10 @@ namespace Dashboard.Health;
 /// resource-health box line), <see cref="DeploymentActivity" /> (the age, by and started-by leads of an activity line),
 /// <c>VitalsText</c> (the of-which lead of a memory tooltip clause) and <c>ClusterText</c> (the meter-label tail of a node's CPU
 /// and memory meters), and the Runtime folder's <see cref="Dashboard.Runtime.DatabaseText" /> and
-/// <see cref="Dashboard.Runtime.RuntimeTileShared" />, read its <see cref="PartSeparator" /> for their own comma lists.
+/// <see cref="Dashboard.Runtime.RuntimeTileShared" />, read its <see cref="PartSeparator" /> for their own comma lists, and
+/// <see cref="DeploymentActivity" /> (the lead before the state word of a deployment the page does not know) and
+/// <see cref="VersionAssessment" /> (the lead of a version headline and of the unknown-nodes clause) read its
+/// <see cref="LabelLead" /> for the one lead between a label and what it says.
 /// </summary>
 public sealed class CardParts
 {
@@ -30,6 +33,14 @@ public sealed class CardParts
     /// <see cref="Dashboard.Runtime.RuntimeTileShared" /> (the app names in a reachable title), read the same value instead of keeping their own copy.
     /// </summary>
     internal const string PartSeparator = ", ";
+
+    /// <summary>
+    /// The one lead between a label and what it says, a colon and a space: <c>2.4.44: paused</c> and
+    /// <c>In sync: all 3 nodes run 2.4.44</c>. Internal so <see cref="DeploymentActivity" /> (the lead before the state
+    /// word of a deployment in a state the page does not know) and <see cref="VersionAssessment" /> (the lead of a version
+    /// headline, and the separator before the unknown-nodes clause) read the same value instead of keeping their own copy.
+    /// </summary>
+    internal const string LabelLead = ": ";
     private const string AsideLead = " ";
 
     private readonly List<string> phrases = [];

@@ -90,6 +90,18 @@ public sealed class DatabaseTextReadTitleTests
     }
 
     [Fact]
+    public void TheLiveAndDeploymentReadLinesShareOneLeadAndDifferOnlyByTheDeploymentTail()
+    {
+        var now = Generated.AddHours(2);
+        var live = DatabaseText.ReadLine(Manifest(), Live(), now);
+        var deployment = DatabaseText.ReadLine(Manifest() with { ReadAt = Generated }, null, now);
+
+        Assert.Equal("Schema read 2 h ago", live);
+        Assert.Equal("Schema read 2 h ago (at the environment's last deployment)", deployment);
+        Assert.Equal(live + " (at the environment's last deployment)", deployment);
+    }
+
+    [Fact]
     public void ANullManifestOrZoneIsRefused()
     {
         Assert.Throws<ArgumentNullException>(() => DatabaseText.ReadTitle(null!, null, Zone));

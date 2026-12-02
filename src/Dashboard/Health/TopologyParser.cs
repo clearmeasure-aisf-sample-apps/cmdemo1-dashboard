@@ -205,35 +205,34 @@ public static class TopologyParser
 
     private static List<DeployableInfo> ReadDeployables(JsonElement environment, string environmentPath, List<string> errors)
     {
-        const string Section = "deployables";
         var deployables = new List<DeployableInfo>();
-        if (!TryReadOptionalArray(environment, Section, environmentPath, errors, out var array))
+        if (!TryReadOptionalArray(environment, DeployablesSection, environmentPath, errors, out var array))
         {
             return deployables;
         }
 
-        foreach (var (element, path, _) in Objects(array, $"{environmentPath}.{Section}", errors))
+        foreach (var (element, path, _) in Objects(array, $"{environmentPath}.{DeployablesSection}", errors))
         {
-            var project = ReadOptionalAddress(element, "projectUrl", path, errors);
-            var frontDoor = ReadOptionalAddress(element, "frontDoor", path, errors);
-            var pin = ReadOptionalAddress(element, "pinUrl", path, errors);
-            var pinHistory = ReadOptionalAddress(element, "pinHistoryUrl", path, errors);
+            var project = ReadOptionalAddress(element, ProjectUrlField, path, errors);
+            var frontDoor = ReadOptionalAddress(element, FrontDoorField, path, errors);
+            var pin = ReadOptionalAddress(element, PinUrlField, path, errors);
+            var pinHistory = ReadOptionalAddress(element, PinHistoryUrlField, path, errors);
             var nodes = ReadNodes(element, path, errors);
             deployables.Add(new DeployableInfo(
                 Name: JsonRead.Text(element, NameField) ?? DeployableInfo.DefaultName,
                 FrontDoor: frontDoor,
-                HealthPath: ReadPath(element, "healthPath", HealthPaths.DefaultHealthPath),
-                AlivePath: ReadPath(element, "alivePath", DeployableInfo.DefaultAlivePath),
-                VersionPath: ReadPath(element, "versionPath", DeployableInfo.DefaultVersionPath),
+                HealthPath: ReadPath(element, HealthPathField, HealthPaths.DefaultHealthPath),
+                AlivePath: ReadPath(element, AlivePathField, DeployableInfo.DefaultAlivePath),
+                VersionPath: ReadPath(element, VersionPathField, DeployableInfo.DefaultVersionPath),
                 Nodes: nodes,
                 ProjectUrl: project,
-                TelemetryPath: ReadOptionalPath(element, "telemetryPath"),
-                TrafficPaths: ReadPaths(element, "trafficPaths", path, errors),
+                TelemetryPath: ReadOptionalPath(element, TelemetryPathField),
+                TrafficPaths: ReadPaths(element, TrafficPathsField, path, errors),
                 BuildPath: ReadOptionalPath(element, BuildPathField),
                 Links: ReadLinks(element),
                 PinUrl: pin,
                 PinHistoryUrl: pinHistory,
-                HealthDetailPath: ReadOptionalPath(element, "healthDetailPath")));
+                HealthDetailPath: ReadOptionalPath(element, HealthDetailPathField)));
         }
 
         return deployables;
@@ -341,6 +340,39 @@ public static class TopologyParser
 
     /// <summary>The element word of the path of a build's facts; shared by <c>system.dashboard</c> and each deployable.</summary>
     private const string BuildPathField = "buildPath";
+
+    /// <summary>The section word of the list of a deployable's entries in an environment.</summary>
+    private const string DeployablesSection = "deployables";
+
+    /// <summary>The element word of the page of the project that deploys the deployable (Octopus Deploy).</summary>
+    private const string ProjectUrlField = "projectUrl";
+
+    /// <summary>The element word of the deployable's public address: its Front Door.</summary>
+    private const string FrontDoorField = "frontDoor";
+
+    /// <summary>The element word of the address of the deployable's own pin, a Kustomize file.</summary>
+    private const string PinUrlField = "pinUrl";
+
+    /// <summary>The element word of the address of the history of the deployable's pin.</summary>
+    private const string PinHistoryUrlField = "pinHistoryUrl";
+
+    /// <summary>The element word of the path of the deployable's full health check.</summary>
+    private const string HealthPathField = "healthPath";
+
+    /// <summary>The element word of the path of the deployable's liveness endpoint.</summary>
+    private const string AlivePathField = "alivePath";
+
+    /// <summary>The element word of the path of the deployable's version report.</summary>
+    private const string VersionPathField = "versionPath";
+
+    /// <summary>The element word of the path of a node's telemetry of its own last-minute calls.</summary>
+    private const string TelemetryPathField = "telemetryPath";
+
+    /// <summary>The element word of the list of the paths the traffic button calls.</summary>
+    private const string TrafficPathsField = "trafficPaths";
+
+    /// <summary>The element word of the path of a node's detailed health check.</summary>
+    private const string HealthDetailPathField = "healthDetailPath";
 
     /// <summary>The sentences the page says a refused part of the file in; the tests pin them letter for letter.</summary>
     private static class Messages

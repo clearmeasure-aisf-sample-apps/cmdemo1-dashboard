@@ -363,7 +363,7 @@ public static class WorkItemsText
     {
         ArgumentNullException.ThrowIfNull(place);
         var version = place.Version is { } deployed ? $" as {deployed}" : string.Empty;
-        var when = place.DeployedAt is { } at ? $", {TimeText.Ago(at, now)}" : string.Empty;
+        var when = place.DeployedAt is { } at ? $"{WhenLead}{TimeText.Ago(at, now)}" : string.Empty;
         return $"Deployed to {place.Name}{version}{when}";
     }
 
@@ -404,5 +404,11 @@ public static class WorkItemsText
     /// is kept so a work line reads as a list.
     /// </summary>
     private const string ListSeparator = CardParts.PartSeparator;
+
+    /// <summary>
+    /// The lead of the optional when tail of a place's title: the shared comma part separator, read from
+    /// <see cref="CardParts.PartSeparator" /> so the tail cannot drift from the rest of the card text.
+    /// </summary>
+    private const string WhenLead = CardParts.PartSeparator;
     private const string ColumnIdPrefix = "work-col-";
 }

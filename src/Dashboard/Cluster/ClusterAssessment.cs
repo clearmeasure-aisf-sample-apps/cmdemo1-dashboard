@@ -143,6 +143,12 @@ public sealed record ClusterAssessment(ClusterState State, string Label, string 
     private const string ReportsLead = "Azure reports the AKS service ";
 
     /// <summary>
+    /// The lead of the optional as-of tail of the AKS reports sentence: the shared comma part separator, read from
+    /// <see cref="Health.CardParts.PartSeparator" /> so the tail cannot drift from the rest of the card text.
+    /// </summary>
+    private const string AsOfLead = CardParts.PartSeparator;
+
+    /// <summary>
     /// The label of the AKS service card when its facts are not known: the reading that could not be read, or the
     /// reading that is read and holds nothing. Read from <see cref="HealthDetailText.NotKnown" /> (#2055) so the word
     /// the Resource Health box and the runtime tiles say cannot drift from the word this card says.
@@ -386,7 +392,7 @@ public sealed record ClusterAssessment(ClusterState State, string Label, string 
             case SourceState.Read when service.Value is { } facts:
                 var states = new[] { facts.Availability?.State, facts.PowerState }.OfType<string>().ToList();
                 var said = states.Count > 0 ? NamedList.Join(states) : facts.ProvisioningState;
-                var asOf = facts.Generated is { } generated ? $", {ClusterText.AsOf(generated, now, zone)}" : string.Empty;
+                var asOf = facts.Generated is { } generated ? $"{AsOfLead}{ClusterText.AsOf(generated, now, zone)}" : string.Empty;
                 return said is null ? null : $"{ReportsLead}{said}{asOf}.";
             default:
                 return $"{NotRead} either.";

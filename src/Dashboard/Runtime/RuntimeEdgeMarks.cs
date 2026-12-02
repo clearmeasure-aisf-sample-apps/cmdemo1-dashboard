@@ -66,7 +66,7 @@ internal static class RuntimeEdgeMarks
 
         var state = CallerState(from);
         var telemetry = from?.Target.Telemetry;
-        var latency = telemetry?.SqlP95Ms is { } p95 ? string.Create(CultureInfo.InvariantCulture, $", {HistoryText.Percentile95(p95)}") : string.Empty;
+        var latency = telemetry?.SqlP95Ms is { } p95 ? string.Create(CultureInfo.InvariantCulture, $"{LatencyLead}{HistoryText.Percentile95(p95)}") : string.Empty;
         var counted = Counted(QueriesWord, telemetry switch
         {
             null => null,
@@ -208,6 +208,12 @@ internal static class RuntimeEdgeMarks
     // web app counted is framed as the last minute's. One home for each, so the edges cannot drift apart.
     private const string CallsWord = "Calls";
     private const string QueriesWord = "Queries";
+
+    /// <summary>
+    /// The lead of the optional p95 tail of a SQL edge's counted sentence: the shared comma part separator, read from
+    /// <see cref="CardParts.PartSeparator" /> so the tail cannot drift from the rest of the card text.
+    /// </summary>
+    private const string LatencyLead = CardParts.PartSeparator;
 
     // The short words under an arrow's number: they stand in the narrow column between two frames of the diagram.
     // An origin's three roles in Front Door's origin group, then the database's and a dependency's arrow words.

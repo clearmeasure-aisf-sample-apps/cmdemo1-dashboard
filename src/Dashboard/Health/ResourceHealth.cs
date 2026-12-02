@@ -12,6 +12,15 @@ namespace Dashboard.Health;
 /// <param name="Generated">When the file's content last changed.</param>
 public sealed record ResourceHealthReport(DateTimeOffset? Generated, IReadOnlyDictionary<string, ResourceHealthReading> Readings)
 {
+    /// <summary>The groups of resources at the root of the file, read in <c>Parse</c>.</summary>
+    private const string ResourcesWord = "resources";
+
+    /// <summary>The resource id of a record, read in <c>Parse</c>.</summary>
+    private const string IdWord = "id";
+
+    /// <summary>The record's Resource Health section, read in <c>Parse</c>.</summary>
+    private const string HealthWord = "health";
+
     public ResourceHealthReading? Find(string id) => Readings.GetValueOrDefault(id);
 
     /// <summary>The readings of the file; null when it is not a JSON object with <c>resources</c>.</summary>
@@ -26,7 +35,7 @@ public sealed record ResourceHealthReport(DateTimeOffset? Generated, IReadOnlyDi
         {
             using var document = JsonDocument.Parse(json);
             var root = document.RootElement;
-            if (JsonRead.Section(root, "resources") is not { } groups)
+            if (JsonRead.Section(root, ResourcesWord) is not { } groups)
             {
                 return null;
             }
@@ -36,7 +45,7 @@ public sealed record ResourceHealthReport(DateTimeOffset? Generated, IReadOnlyDi
             {
                 foreach (var record in group.Value.EnumerateArray())
                 {
-                    if (JsonRead.Text(record, "id") is { } id && ResourceHealthReading.Read(JsonRead.Section(record, "health")) is { } reading)
+                    if (JsonRead.Text(record, IdWord) is { } id && ResourceHealthReading.Read(JsonRead.Section(record, HealthWord)) is { } reading)
                     {
                         readings[id] = reading;
                     }
@@ -67,6 +76,18 @@ public sealed record ResourceHealthReading(string Status, string Source, DateTim
     public const string FromProvisioningState = "provisioningState";
     public const string None = "none";
 
+    /// <summary>The status of a record's health section, read in <c>Read</c>.</summary>
+    private const string StatusWord = "status";
+
+    /// <summary>When the pipeline read the resource, read in <c>Read</c>.</summary>
+    private const string CheckedAtWord = "checkedAt";
+
+    /// <summary>Where the status comes from, read in <c>Read</c>.</summary>
+    private const string SourceWord = "source";
+
+    /// <summary>What Resource Health said in words, read in <c>Read</c>.</summary>
+    private const string SummaryWord = "summary";
+
     /// <summary>
     /// The bounds belong to the reading of <c>containers.json</c>, not to the words of the box: a status longer than
     /// <see cref="LongestStatus"/> is not a word or two and is refused; a summary is cut to <see cref="LongestSummary"/>.
@@ -81,20 +102,20 @@ public sealed record ResourceHealthReading(string Status, string Source, DateTim
     /// <summary>A reading; null without a status of a word or two, or without its time.</summary>
     internal static ResourceHealthReading? Read(JsonElement? section)
     {
-        var status = JsonRead.Text(section, "status")?.ToLowerInvariant();
+        var status = JsonRead.Text(section, StatusWord)?.ToLowerInvariant();
         if (status is not { Length: <= LongestStatus } || !status.All(character => char.IsAsciiLetterLower(character) || character == ' ')
-            || JsonRead.Time(section, "checkedAt") is not { } checkedAt)
+            || JsonRead.Time(section, CheckedAtWord) is not { } checkedAt)
         {
             return null;
         }
 
-        var source = JsonRead.Text(section, "source") switch
+        var source = JsonRead.Text(section, SourceWord) switch
         {
             FromResourceHealth => FromResourceHealth,
             FromProvisioningState => FromProvisioningState,
             _ => None,
         };
-        var summary = JsonRead.Text(section, "summary");
+        var summary = JsonRead.Text(section, SummaryWord);
         return new ResourceHealthReading(status, source, checkedAt, summary is null ? null : Clip.At(summary, LongestSummary));
     }
 }

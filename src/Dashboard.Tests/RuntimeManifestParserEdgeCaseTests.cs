@@ -469,6 +469,19 @@ public class RuntimeManifestParserEdgeCaseTests
     public void EveryKindOfRelationshipIsReadFromItsWordInAnyCase(string kind, RuntimeEdgeKind expected) =>
         Assert.Equal(expected, Edge($$"""{ "id": "a-to-b", "from": "a", "to": "b", "kind": "{{kind}}" }""").Kind);
 
+    /// <summary>The two words a node and a relationship share - <c>sql</c> and <c>dependency</c> - are one word to both
+    /// reads, in any case: the node vocabulary and the relationship vocabulary cannot drift apart on them.</summary>
+    [Theory]
+    [InlineData("sql", RuntimeNodeKind.Sql, RuntimeEdgeKind.Sql)]
+    [InlineData("Sql", RuntimeNodeKind.Sql, RuntimeEdgeKind.Sql)]
+    [InlineData("dependency", RuntimeNodeKind.Dependency, RuntimeEdgeKind.Dependency)]
+    [InlineData("DEPENDENCY", RuntimeNodeKind.Dependency, RuntimeEdgeKind.Dependency)]
+    public void TheWordsANodeAndARelationshipShareAreReadAlikeByBoth(string kind, RuntimeNodeKind node, RuntimeEdgeKind edge)
+    {
+        Assert.Equal(node, Node($$"""{ "alias": "a", "kind": "{{kind}}" }""").Kind);
+        Assert.Equal(edge, Edge($$"""{ "id": "a-to-b", "from": "a", "to": "b", "kind": "{{kind}}" }""").Kind);
+    }
+
     /// <summary>A priority is kept when the JSON holds a whole number of an <c>int</c> - zero, negative and the two
     /// ends of it included - and left out when the number is a fraction or too big for an <c>int</c>. None of that is
     /// an error: a line without its priority is still a line.</summary>

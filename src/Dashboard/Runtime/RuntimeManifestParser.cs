@@ -373,6 +373,20 @@ public static class RuntimeManifestParser
     private const string ArchitectureWord = "architecture";
     private const string IdsWord = "ids";
 
+    /// <summary>The words of the manifest's <c>kind</c> vocabulary, named once: the node and the relationship reads both
+    /// match on these, so a word the two share cannot be spelled two ways.</summary>
+    private const string PersonKind = "person";
+    private const string FrontDoorKind = "frontdoor";
+    private const string WebAppKind = "webapp";
+    private const string SqlKind = "sql";
+    private const string StaticSiteKind = "staticsite";
+    private const string DependencyKindWord = "dependency";
+    private const string ContainerAppKind = "containerapp";
+    private const string ResourceKind = "resource";
+    private const string PublicKind = "public";
+    private const string OriginKind = "origin";
+    private const string DashboardKind = "dashboard";
+
     /// <summary>The longest text kept of an entry of <c>unplaced</c>, and the most entries.</summary>
     public const int LongestUnplacedText = 300;
     public const int MostUnplaced = 500;
@@ -466,24 +480,24 @@ public static class RuntimeManifestParser
 
     private static RuntimeNodeKind NodeKind(string? kind) => kind?.ToLowerInvariant() switch
     {
-        "person" => RuntimeNodeKind.Person,
-        "frontdoor" => RuntimeNodeKind.FrontDoor,
-        "webapp" => RuntimeNodeKind.WebApp,
-        "sql" => RuntimeNodeKind.Sql,
-        "staticsite" => RuntimeNodeKind.StaticSite,
-        "dependency" => RuntimeNodeKind.Dependency,
-        "containerapp" => RuntimeNodeKind.ContainerApp,
-        "resource" => RuntimeNodeKind.Resource,
+        PersonKind => RuntimeNodeKind.Person,
+        FrontDoorKind => RuntimeNodeKind.FrontDoor,
+        WebAppKind => RuntimeNodeKind.WebApp,
+        SqlKind => RuntimeNodeKind.Sql,
+        StaticSiteKind => RuntimeNodeKind.StaticSite,
+        DependencyKindWord => RuntimeNodeKind.Dependency,
+        ContainerAppKind => RuntimeNodeKind.ContainerApp,
+        ResourceKind => RuntimeNodeKind.Resource,
         _ => RuntimeNodeKind.Other,
     };
 
     private static RuntimeEdgeKind EdgeKind(string? kind) => kind?.ToLowerInvariant() switch
     {
-        "public" => RuntimeEdgeKind.Public,
-        "origin" => RuntimeEdgeKind.Origin,
-        "sql" => RuntimeEdgeKind.Sql,
-        "dashboard" => RuntimeEdgeKind.Dashboard,
-        "dependency" => RuntimeEdgeKind.Dependency,
+        PublicKind => RuntimeEdgeKind.Public,
+        OriginKind => RuntimeEdgeKind.Origin,
+        SqlKind => RuntimeEdgeKind.Sql,
+        DashboardKind => RuntimeEdgeKind.Dashboard,
+        DependencyKindWord => RuntimeEdgeKind.Dependency,
         _ => RuntimeEdgeKind.Other,
     };
 }

@@ -28,6 +28,7 @@ internal static class Shares
     /// owner of the whole-number format: <see cref="WholePercent" /> writes its number with it, and
     /// <see cref="Health.TimeText.Rounded" /> and <see cref="Cluster.ClusterText.MillicoreFormat" />
     /// (through it, the MiB and KiB rows of <see cref="Cluster.ClusterText.Memory" />),
+    /// <see cref="Cluster.ClusterText.MeterValue" /> (the meter's whole number),
     /// <see cref="Health.VitalsText.Cpu" /> and <see cref="Health.VitalsText.Memory" /> (a whole cpu percent and a
     /// megabyte count) and <see cref="Health.CostText.EstimateShare" /> (the estimate's whole percent) read it too,
     /// so a whole percent, a rounded length and a millicore, MiB or MB count can never drift apart.

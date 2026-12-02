@@ -57,7 +57,7 @@ public static class EventDetector
         if (Restarted(before.Telemetry, after.Telemetry))
         {
             var uptime = after.Telemetry?.Process?.UptimeSeconds is { } seconds
-                ? $", {VitalsText.Up(seconds)}"
+                ? CardParts.PartSeparator + VitalsText.Up(seconds)
                 : string.Empty;
             events.Add(new DashboardEvent(at, EventKind.Restart, EventLevel.Warning, environment, node, $"{deployable} restarted{uptime}"));
         }

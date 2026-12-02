@@ -66,7 +66,7 @@ public class RuntimeDependencyTilesFileTests
         // type and its shared description length (the description length stays public on the builder), never one of
         // its private helpers.
         Assert.Equal(
-            ["LivenessLine", "Names", "NeutralTile", "NotConfirmed", "NotProbedTile", "WaitingTile", "WebApps"],
+            ["LivenessLine", "Names", "NeutralTile", "NodeTitle", "NotConfirmed", "NotProbedTile", "WaitingTile", "WebApps"],
             RuntimeTileSources.SharedMembers(dependencyTiles, "RuntimeTileShared"));
 
         Assert.Equal(

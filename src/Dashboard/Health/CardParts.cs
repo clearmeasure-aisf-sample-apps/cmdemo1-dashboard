@@ -10,7 +10,9 @@ namespace Dashboard.Health;
 /// resource-health box line), <see cref="DeploymentActivity" /> (the age, by and started-by leads of an activity line),
 /// <c>VitalsText</c> (the of-which lead of a memory tooltip clause) and <c>ClusterText</c> (the meter-label tail of a node's CPU
 /// and memory meters), and the Runtime folder's <see cref="Dashboard.Runtime.DatabaseText" /> and
-/// <see cref="Dashboard.Runtime.RuntimeTileShared" />, read its <see cref="PartSeparator" /> for their own comma lists.
+/// <see cref="Dashboard.Runtime.RuntimeTileShared" />, <c>RuntimeEdgeMarks</c> (the latency tail of the database arrow's tooltip),
+/// <c>EventDetector</c> (the uptime tail of a restart event) and <c>WorkItemsText</c> (the age tail of a place title),
+/// read its <see cref="PartSeparator" /> for their own comma lists.
 /// </summary>
 public sealed class CardParts
 {

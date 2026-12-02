@@ -363,7 +363,7 @@ public static class WorkItemsText
     {
         ArgumentNullException.ThrowIfNull(place);
         var version = place.Version is { } deployed ? $" as {deployed}" : string.Empty;
-        var when = place.DeployedAt is { } at ? $", {TimeText.Ago(at, now)}" : string.Empty;
+        var when = place.DeployedAt is { } at ? AgeLead + TimeText.Ago(at, now) : string.Empty;
         return $"Deployed to {place.Name}{version}{when}";
     }
 
@@ -405,4 +405,7 @@ public static class WorkItemsText
     /// </summary>
     private const string ListSeparator = CardParts.PartSeparator;
     private const string ColumnIdPrefix = "work-col-";
+
+    /// <summary>The lead before the age tail of a place title (<c>, 2 h ago</c>): reads the one owner, <see cref="CardParts.PartSeparator" />, instead of keeping its own copy.</summary>
+    private const string AgeLead = CardParts.PartSeparator;
 }

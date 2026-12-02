@@ -23,6 +23,9 @@ public static class EventDetector
     /// <summary>The lead of a no-healthy-node event: <c>No healthy node: nothing can serve traffic.</c></summary>
     private const string NoHealthyNodeLead = "No healthy node: ";
 
+    /// <summary>The lead before the uptime tail of a restart event (<c>, up 3 min</c>): reads the one owner, <see cref="CardParts.PartSeparator" />, instead of keeping its own copy.</summary>
+    private const string UpLead = CardParts.PartSeparator;
+
     /// <summary>
     /// The events of one endpoint between the check before and this one: its health state, and for a web app the
     /// entries of its detailed health check that changed, a restart and another version. The first check of the page
@@ -57,7 +60,7 @@ public static class EventDetector
         if (Restarted(before.Telemetry, after.Telemetry))
         {
             var uptime = after.Telemetry?.Process?.UptimeSeconds is { } seconds
-                ? $", {VitalsText.Up(seconds)}"
+                ? UpLead + VitalsText.Up(seconds)
                 : string.Empty;
             events.Add(new DashboardEvent(at, EventKind.Restart, EventLevel.Warning, environment, node, $"{deployable} restarted{uptime}"));
         }

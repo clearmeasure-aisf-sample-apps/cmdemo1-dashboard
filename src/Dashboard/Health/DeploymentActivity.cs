@@ -447,7 +447,7 @@ public static class DeploymentActivity
     private const string QueuedTail = " queued";
 
     /// <summary>The lead before the state word of a deployment in an unknown state (<c>2.4.44: paused</c>).</summary>
-    private const string StateTextLead = ": ";
+    private const string StateTextLead = CardParts.LabelLead;
 
     /// <summary>The lead before the age of a line (<c>, 3 min</c>).</summary>
     private const string AgeLead = CardParts.PartSeparator;

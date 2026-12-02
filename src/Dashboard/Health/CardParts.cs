@@ -11,6 +11,9 @@ namespace Dashboard.Health;
 /// <c>VitalsText</c> (the of-which lead of a memory tooltip clause) and <c>ClusterText</c> (the meter-label tail of a node's CPU
 /// and memory meters), and the Runtime folder's <see cref="Dashboard.Runtime.DatabaseText" /> and
 /// <see cref="Dashboard.Runtime.RuntimeTileShared" />, read its <see cref="PartSeparator" /> for their own comma lists.
+/// <see cref="DeploymentActivity" /> (the state-text lead of an activity line) and <see cref="VersionAssessment" />
+/// (the word lead of a version headline) read its <see cref="LabelLead" /> for the one lead between a label and what it
+/// says.
 /// </summary>
 public sealed class CardParts
 {
@@ -30,6 +33,14 @@ public sealed class CardParts
     /// <see cref="Dashboard.Runtime.RuntimeTileShared" /> (the app names in a reachable title), read the same value instead of keeping their own copy.
     /// </summary>
     internal const string PartSeparator = ", ";
+
+    /// <summary>
+    /// The one lead between a label and what it says on a card or tooltip line: a colon and a space, <c>2.4.44: paused</c>
+    /// and <c>In sync: all 3 nodes run 2.4.44</c>. Internal so <see cref="DeploymentActivity" /> (the state-text lead of an
+    /// activity line) and <see cref="VersionAssessment" /> (the word lead of a version headline) read the same value
+    /// instead of keeping their own copy.
+    /// </summary>
+    internal const string LabelLead = ": ";
     private const string AsideLead = " ";
 
     private readonly List<string> phrases = [];

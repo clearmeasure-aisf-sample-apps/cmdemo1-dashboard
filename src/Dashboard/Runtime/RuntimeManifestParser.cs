@@ -68,7 +68,7 @@ public static class RuntimeManifestParser
             var root = document.RootElement;
             if (!root.TryGetProperty(Environments, out var array) || array.ValueKind != JsonValueKind.Array)
             {
-                return RuntimeParseResult<RuntimeIndex>.Failed($"{Environments}: missing or not an array.");
+                return RuntimeParseResult<RuntimeIndex>.Failed(FileProblems.MissingOrNotAnArray(Environments));
             }
 
             var errors = new List<string>();
@@ -230,7 +230,7 @@ public static class RuntimeManifestParser
 
         if (array.ValueKind != JsonValueKind.Array)
         {
-            errors.Add($"{property}: not an array.");
+            errors.Add(FileProblems.NotAnArrayAt(property));
             return items;
         }
 

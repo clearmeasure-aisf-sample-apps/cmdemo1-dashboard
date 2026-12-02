@@ -114,22 +114,25 @@ public sealed record ServingAssessment(
     private static string ExpectedToServe(NodeHealth node) => $"{node.Label} is expected to serve traffic.";
 
     /// <summary>The words <see cref="FrontDoorText" /> says before the healthy arm's <c>healthy.</c> and the not-healthy arm's state: <c>Front Door agrees: it is </c>.</summary>
-    private const string AgreesLead = "Front Door agrees: it is ";
+    private const string AgreesLead = TargetStatus.FrontDoorName + " agrees: it is ";
 
     /// <summary>The words <see cref="FrontDoorText" /> says before both disagrees arms: <c>Front Door disagrees: it is </c>.</summary>
-    private const string DisagreesLead = "Front Door disagrees: it is ";
+    private const string DisagreesLead = TargetStatus.FrontDoorName + " disagrees: it is ";
 
     /// <summary>The words <see cref="FrontDoorText" /> names when <see cref="Expected"/> is null: <c>a node</c>.</summary>
     private const string SomeNode = "a node";
 
     /// <summary>The words <see cref="RotationHeadline" /> says before both returns: <c>Front Door rotates over </c>.</summary>
-    private const string RotatesLead = "Front Door rotates over ";
+    private const string RotatesLead = TargetStatus.FrontDoorName + " rotates over ";
+
+    /// <summary>The words <see cref="FrontDoorText" /> says when <see cref="FrontDoor"/> is <see cref="FrontDoorAgreement.Pending"/>: <c>Front Door is being checked.</c></summary>
+    private const string BeingCheckedSentence = TargetStatus.FrontDoorName + " is being checked.";
 
     /// <summary>Whether the Front Door endpoint shows what the nodes predict; null without a Front Door endpoint.</summary>
     public string? FrontDoorText => FrontDoor switch
     {
         FrontDoorAgreement.NotPresent => null,
-        FrontDoorAgreement.Pending => "Front Door is being checked.",
+        FrontDoorAgreement.Pending => BeingCheckedSentence,
         FrontDoorAgreement.Agrees when FrontDoorState == HealthState.Healthy => $"{AgreesLead}healthy.",
         FrontDoorAgreement.Agrees => $"{AgreesLead}{HealthClassifier.Sentence(FrontDoorState)} too.",
         _ when FrontDoorState == HealthState.Healthy => $"{DisagreesLead}healthy although no node is.",

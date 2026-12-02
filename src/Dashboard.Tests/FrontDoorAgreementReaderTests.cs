@@ -252,4 +252,42 @@ public class FrontDoorAgreementReaderTests
         Assert.Contains(".serving--disagrees {", css, StringComparison.Ordinal);
         Assert.Contains(".serving--disagrees .serving__frontdoor {", css, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// The Pending arm of <see cref="ServingAssessment.FrontDoorText"/> pins its one sentence: the wait is said in the
+    /// owner's word, <see cref="TargetStatus.FrontDoorName"/>, followed by <c>is being checked.</c>
+    /// </summary>
+    [Fact]
+    public void FrontDoorTextForPendingIsTheBeingCheckedSentence()
+    {
+        var assessment = ServingAssessment.Assess(Nodes, Pending);
+
+        Assert.Equal(FrontDoorAgreement.Pending, assessment.FrontDoor);
+        Assert.Equal("Front Door is being checked.", assessment.FrontDoorText);
+    }
+
+    /// <summary>
+    /// Every Front Door sentence the assessment says - the agrees, disagrees and being-checked sentences - opens with
+    /// the owner's word, <see cref="TargetStatus.FrontDoorName"/>: a change to the tile's name moves every sentence
+    /// with it.
+    /// </summary>
+    [Theory]
+    [InlineData(FrontDoorAgreement.Agrees, "Front Door agrees: it is healthy.")]
+    [InlineData(FrontDoorAgreement.Disagrees, "Front Door disagrees: it is unreachable although westus3 is healthy.")]
+    [InlineData(FrontDoorAgreement.Pending, "Front Door is being checked.")]
+    public void EveryFrontDoorSentenceStartsWithTheOwnerName(FrontDoorAgreement agreement, string expected)
+    {
+        var assessment = ServingAssessment.Assess(Nodes, agreement switch
+        {
+            FrontDoorAgreement.Agrees => Healthy,
+            FrontDoorAgreement.Disagrees => Unreachable,
+            _ => Pending
+        });
+
+        Assert.Equal(agreement, assessment.FrontDoor);
+        var text = assessment.FrontDoorText;
+        Assert.NotNull(text);
+        Assert.StartsWith(TargetStatus.FrontDoorName, text, StringComparison.Ordinal);
+        Assert.Equal(expected, text);
+    }
 }

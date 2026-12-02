@@ -21,7 +21,7 @@ public sealed class TargetStatus(TargetKind kind, string name, Uri url, string? 
     /// </summary>
     public const int SampleLength = Trend.Length;
 
-    /// <summary>The one word for a deployable's public address: the name and the label of its tile.</summary>
+    /// <summary>The one word for a deployable's public address: the name and the label of its tile, and the word the serving card's sentences (<see cref="ServingAssessment"/>) read it.</summary>
     public const string FrontDoorName = "Front Door";
 
     /// <summary>The tile of a node of the topology: its name, region, role, address and links, each from its own part.</summary>

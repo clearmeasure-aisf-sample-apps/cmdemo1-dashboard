@@ -16,7 +16,8 @@ namespace Dashboard.Health;
 /// <c>ClusterMonitorEdgeCaseTests</c>) keep the words themselves, so that a change here is a change they see.
 /// </para>
 /// <para>
-/// The whole-sentence members (<see cref="MissingOrEmpty" />, <see cref="NotAnObjectAt" />, <see cref="ServerAnswered" />,
+/// The whole-sentence members (<see cref="MissingOrEmpty" />, <see cref="NotAnObjectAt" />, <see cref="NotAnArrayAt" />,
+/// <see cref="MissingOrNotAnArray" />, <see cref="ServerAnswered" />,
 /// <see cref="NotLoaded" />, <see cref="NoPathOfThisSite" />)
 /// are the ends of a load failure or a bad entry, said by <see cref="Dashboard.Runtime.RuntimeLoader" /> and
 /// <see cref="TopologyLoader" /> when a file of the dashboard's own site cannot be read, and by the readers of
@@ -50,6 +51,20 @@ internal static class FileProblems
     /// refusal of a runtime reader, not a sentence ending: the place, a colon, and the words ending with a full stop.
     /// </summary>
     public static string NotAnObjectAt(string place) => $"{place}: not an object.";
+
+    /// <summary>
+    /// An entry of a file is present but not a JSON array, at <paramref name="place"/> (a dotted path such as
+    /// <c>environments[0].deployables</c> or <c>nodes</c>). Like <see cref="NotAnObjectAt" />, this is a whole refusal of
+    /// a runtime reader: the place, a colon, and the words ending with a full stop.
+    /// </summary>
+    public static string NotAnArrayAt(string place) => $"{place}: not an array.";
+
+    /// <summary>
+    /// A required array of a file is absent, or present but not a JSON array, at <paramref name="place"/> (such as
+    /// <c>environments</c>). Like <see cref="MissingOrEmpty" />, this is a whole refusal of a runtime reader: the place,
+    /// a colon, and the words ending with a full stop.
+    /// </summary>
+    public static string MissingOrNotAnArray(string place) => $"{place}: missing or not an array.";
 
     /// <summary>The server answered a status that is not a success: the status, and the file asked for.</summary>
     public static string ServerAnswered(int status, string file) => $"The server answered HTTP {status} for {file}.";

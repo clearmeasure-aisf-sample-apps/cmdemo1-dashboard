@@ -227,6 +227,24 @@ public static class DatabaseText
     /// <summary>The line the view shows when the live file's tables are not the diagram's.</summary>
     public const string SchemaChanged = "The schema changed since this diagram was drawn: deploy the dashboard again.";
 
+    /// <summary>The lead of the line under the heading, before how long ago: <c>Schema read 2 h ago</c>.</summary>
+    private const string SchemaReadLead = "Schema read ";
+
+    /// <summary>The tail of the line under the heading when the moment is the deployment's, not the live file's.</summary>
+    private const string AtLastDeploymentTail = " (at the environment's last deployment)";
+
+    /// <summary>The lead of the tooltip's sentence that dates the diagram, before the deployment's moment.</summary>
+    private const string DrawnAtLead = " The diagram was drawn at the environment's last deployment, ";
+
+    /// <summary>The lead of the tooltip when its moment is the live file's, before that moment.</summary>
+    private const string LiveCountsLead = "The row counts and the list are of ";
+
+    /// <summary>The lead of the tooltip when its moment is the deployment's, before that moment.</summary>
+    private const string DeploymentReadLead = "The deployment read the schema ";
+
+    /// <summary>The tail of the tooltip when its moment is the deployment's, after that moment.</summary>
+    private const string AsOldAsDeploymentTail = ": the diagram is as old as the environment's last deployment of the dashboard.";
+
     /// <summary>The file word of a column that is a primary key, in the live file's key list.</summary>
     private const string PrimaryKeyWord = "pk";
 
@@ -359,8 +377,8 @@ public static class DatabaseText
     public static string? ReadLine(DatabaseManifest manifest, DatabaseLive? live, DateTimeOffset now) =>
         ReadAt(manifest, live) switch
         {
-            ({ } at, true) => $"Schema read {TimeText.Ago(at, now)}",
-            ({ } at, false) => $"Schema read {TimeText.Ago(at, now)} (at the environment's last deployment)",
+            ({ } at, true) => $"{SchemaReadLead}{TimeText.Ago(at, now)}",
+            ({ } at, false) => $"{SchemaReadLead}{TimeText.Ago(at, now)}{AtLastDeploymentTail}",
             _ => null,
         };
 
@@ -378,10 +396,10 @@ public static class DatabaseText
             return null;
         }
 
-        var drawn = manifest.ReadAt is { } readAt ? $" The diagram was drawn at the environment's last deployment, {TimeText.DateAndTime(readAt, zone)}." : string.Empty;
+        var drawn = manifest.ReadAt is { } readAt ? $"{DrawnAtLead}{TimeText.DateAndTime(readAt, zone)}." : string.Empty;
         return fromLive
-            ? $"The row counts and the list are of {TimeText.DateAndTime(moment, zone)}.{drawn}"
-            : $"The deployment read the schema {TimeText.DateAndTime(moment, zone)}: the diagram is as old as the environment's last deployment of the dashboard.";
+            ? $"{LiveCountsLead}{TimeText.DateAndTime(moment, zone)}.{drawn}"
+            : $"{DeploymentReadLead}{TimeText.DateAndTime(moment, zone)}{AsOldAsDeploymentTail}";
     }
 
     /// <summary>The line of a diagram that draws only the first tables; null for one that draws all.</summary>

@@ -189,6 +189,25 @@ class TestRunFacts {
     }
 }
 
+# The running per-assembly totals of a trx merge: TestRunTotals holds the per-assembly dictionary by name, and its
+# typed Add method applies the merge policy internally - latest-wins for runs of the same assembly (the run that
+# finished later counts) - so Get-TestFact calls the policy on the totals object, not an inline comparison.
+class TestRunTotals {
+    [System.Collections.Generic.Dictionary[[string], [TestRunFacts]]]$ByAssembly
+
+    TestRunTotals() {
+        $this.ByAssembly = [System.Collections.Generic.Dictionary[[string], [TestRunFacts]]]::new()
+    }
+
+    # latest-wins: a key that is not present yet is stored as-is; when it is, the run that finished later wins,
+    # a folder holding two runs of the same assembly counting the later one.
+    [void] Add([TestRunFacts]$result) {
+        $known = $null
+        if (-not $this.ByAssembly.TryGetValue($result.Assembly, [ref]$known)) { $this.ByAssembly[$result.Assembly] = $result; return }
+        if ($result.Finished -gt $known.Finished) { $this.ByAssembly[$result.Assembly] = $result }
+    }
+}
+
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -334,21 +353,19 @@ function Get-TestFact {
 
     if (-not (Test-Path -LiteralPath $Directory -PathType Container)) { return $null }
 
-    $latest = @{}
+    $totals = [TestRunTotals]::new()
     foreach ($file in Get-ChildItem -LiteralPath $Directory -Recurse -File -Filter '*.trx' | Sort-Object -Property FullName) {
         $result = Read-TestResultFile -File $file
         if ($null -eq $result) { continue }
-        if (-not $latest.ContainsKey($result.Assembly) -or $result.Finished -gt $latest[$result.Assembly].Finished) {
-            $latest[$result.Assembly] = $result
-        }
+        $totals.Add($result)
     }
 
-    if ($latest.Count -eq 0) { return $null }
+    if ($totals.ByAssembly.Count -eq 0) { return $null }
 
     # The dashboard's tests are unit tests, all of them: no browser, no network, no database. The kinds an app
     # also has (integration, acceptance) are left out, not zero: the card then says "<n> unit" and claims no more.
     return [ordered]@{
-        unit = [int]($latest.Values | ForEach-Object { $_.Passed } | Measure-Object -Sum).Sum
+        unit = [int]($totals.ByAssembly.Values | ForEach-Object { $_.Passed } | Measure-Object -Sum).Sum
     }
 }
 

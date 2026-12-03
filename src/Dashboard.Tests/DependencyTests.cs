@@ -260,6 +260,25 @@ public class DependencyTests
         Assert.EndsWith("Not so for app-cmdemo2-uat-ui: LlmGateway: Degraded. LlmGateway says degraded. Took 1.5 ms.", gateway.Title, StringComparison.Ordinal);
     }
 
+    /// <summary>#3185: an entry name longer than the line holds is cut, both in the passed line and in the no-entry line.</summary>
+    [Fact]
+    public void ALongEntryNameIsCutInThePassedLineAndInTheNoEntryLine()
+    {
+        const string longName = "LanguageModelGateway";
+        var uat = Uat();
+        foreach (var node in uat.Deployables[0].Nodes)
+        {
+            node.RecordHealthDetail(new HealthDetail([new HealthCheckEntry(longName, CheckState.Healthy)], Now));
+        }
+
+        var passed = Tile(Build(uat, Manifest((Gateway, "LLM gateway", longName))), Gateway);
+        var unnamed = Tile(Build(Uat(), Manifest((Gateway, "LLM gateway", longName))), Gateway);
+
+        Assert.Equal(new RuntimeTileLine("health check LanguageModel… passed", "ok"), Assert.Single(passed.Lines));
+        Assert.Equal(new RuntimeTileLine("no health check entry LanguageModel…", "muted"), Assert.Single(unnamed.Lines));
+        Assert.Contains("has no entry named LanguageModelGateway", unnamed.Title, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void AHealthyEntryOnAWebAppThatFailsItsHealthCheckIsNotConfirmed()
     {

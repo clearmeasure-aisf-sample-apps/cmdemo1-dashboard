@@ -163,19 +163,19 @@ public static class ClusterText
 
     /// <summary>The CPU of a node or of the cluster, in cores: <c>0.81 of 3.86 cores</c>.</summary>
     public static string CoresOf(double usedMillicores, double ofMillicores) =>
-        Against(Cores(usedMillicores), $"{Cores(ofMillicores)} {CoresUnitOf(ofMillicores)}");
+        Against(Cores(usedMillicores), Quantity(Cores(ofMillicores), CoresUnitOf(ofMillicores)));
 
     /// <summary>The CPU of a pod: <c>14 m</c> (millicores, a thousandth of a core) below one core, then <c>1.25 cores</c>.</summary>
     public static string Cpu(double millicores) =>
         millicores < MillicoresPerCore
-            ? $"{Millicores(millicores)} {MillicoreUnit}"
-            : $"{Cores(millicores)} {CoresUnitOf(millicores)}";
+            ? Quantity(Millicores(millicores), MillicoreUnit)
+            : Quantity(Cores(millicores), CoresUnitOf(millicores));
 
     /// <summary>A pod's CPU against its limit: <c>14 of 500 m</c>, <c>38 m of 1 core</c>, <c>1.2 of 2 cores</c>.</summary>
     public static string CpuOf(double usedMillicores, double limitMillicores) =>
         (usedMillicores < MillicoresPerCore, limitMillicores < MillicoresPerCore) switch
         {
-            (true, true) => Against(Millicores(usedMillicores), $"{Millicores(limitMillicores)} {MillicoreUnit}"),
+            (true, true) => Against(Millicores(usedMillicores), Quantity(Millicores(limitMillicores), MillicoreUnit)),
             (false, false) => CoresOf(usedMillicores, limitMillicores),
             _ => Against(Cpu(usedMillicores), Cpu(limitMillicores)),
         };
@@ -212,7 +212,7 @@ public static class ClusterText
     public static string? NodeCpu(ResourceUse cpu)
     {
         ArgumentNullException.ThrowIfNull(cpu);
-        return UseAgainst(cpu.Usage, cpu.Allocatable, CoresOf, used => $"{Cores(used)} {CoresUnit}");
+        return UseAgainst(cpu.Usage, cpu.Allocatable, CoresOf, used => Quantity(Cores(used), CoresUnit));
     }
 
     /// <summary>The accessible name of a node's CPU meter: <c>CPU of aks-…000000, used of what it offers</c>.</summary>
@@ -277,7 +277,7 @@ public static class ClusterText
     public static string Memory(double bytes)
     {
         var (number, unit) = MemoryParts(bytes);
-        return $"{number} {unit}";
+        return Quantity(number, unit);
     }
 
     /// <summary>Memory against a limit or a capacity: <c>258 of 512 MiB</c>, <c>9.2 of 12.5 GiB</c>, <c>258 MiB of 2 GiB</c>.</summary>
@@ -285,7 +285,7 @@ public static class ClusterText
     {
         var (used, usedUnit) = MemoryParts(usedBytes);
         var (of, ofUnit) = MemoryParts(ofBytes);
-        return usedUnit == ofUnit ? Against(used, $"{of} {ofUnit}") : Against($"{used} {usedUnit}", $"{of} {ofUnit}");
+        return usedUnit == ofUnit ? Against(used, Quantity(of, ofUnit)) : Against(Quantity(used, usedUnit), Quantity(of, ofUnit));
     }
 
     /// <summary>
@@ -551,6 +551,12 @@ public static class ClusterText
     /// them, then the whole with its unit - <c>258 of 512 MiB</c>, <c>0.81 of 3.86 cores</c>, <c>3 of 4</c>.
     /// </summary>
     private static string Against(string used, string whole) => used + OfWord + whole;
+
+    /// <summary>
+    /// A quantity as the cluster card says it: the number, one space, its unit - <c>258 MiB</c>, <c>1.25 cores</c>.
+    /// Every quantity the cluster card shows is written this way.
+    /// </summary>
+    private static string Quantity(string number, string unit) => $"{number} {unit}";
 
     /// <summary>
     /// The unit a quantity of CPU is said in: <c>core</c> for a quantity of exactly one core (1000 millicores),

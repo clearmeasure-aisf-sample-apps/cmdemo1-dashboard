@@ -371,6 +371,21 @@ public static class ClusterText
     /// <summary>The Kubernetes condition word the badge says when a node is not ready.</summary>
     private const string NotReadyWord = "NotReady";
 
+    /// <summary>The word a pod's row says when the pod is finished: <c>Finished</c>.</summary>
+    private const string FinishedWord = "Finished";
+
+    /// <summary>The word a pod's row says when the pod is starting, before its reason: <c>Starting</c>.</summary>
+    private const string StartingWord = "Starting";
+
+    /// <summary>The lead of a pod's row while the pod is pending, with its trailing space: <c>Pending for </c>.</summary>
+    private const string PendingForLead = "Pending for ";
+
+    /// <summary>
+    /// The word a running pod's row says when it names no reason: <c>Not ready</c> - the row's capitalised form. The
+    /// lowercase <see cref="NotReady" /> is the form used in a problem or an event.
+    /// </summary>
+    private const string NotReadyRowWord = "Not ready";
+
     /// <summary>
     /// A pod's state in the words of its row: <c>Ready</c>, <c>Finished</c>, <c>Starting</c>, and for an unhealthy one
     /// its reason, or what its phase says (<c>CrashLoopBackOff</c>, <c>Pending for 12 min</c>, <c>Not ready</c>).
@@ -382,12 +397,12 @@ public static class ClusterText
         return state switch
         {
             PodState.Ready => ReadyWord,
-            PodState.Finished => "Finished",
-            PodState.Starting => $"Starting{Reason(pod.Reason)}",
+            PodState.Finished => FinishedWord,
+            PodState.Starting => $"{StartingWord}{Reason(pod.Reason)}",
             _ when phase.Is(PodPhaseKind.Pending) => Age(pod.StartedAt, asOf) is { } age
-                ? $"Pending for {age}{Reason(pod.Reason)}"
+                ? $"{PendingForLead}{age}{Reason(pod.Reason)}"
                 : TextReason.Said(pod.Reason) ?? ClusterPod.Pending,
-            _ when phase.Is(PodPhaseKind.Running) => TextReason.Said(pod.Reason) ?? "Not ready",
+            _ when phase.Is(PodPhaseKind.Running) => TextReason.Said(pod.Reason) ?? NotReadyRowWord,
             _ => TextReason.Said(pod.Reason) ?? pod.Phase,
         };
     }

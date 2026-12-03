@@ -6,6 +6,18 @@ namespace Dashboard.Health;
 /// <param name="Version">The version the node last reported.</param>
 public sealed record NodeVersion(string Label, HealthState State, string? Version)
 {
+    /// <summary>The reason for a <see cref="HealthState.Pending"/> node: <c>centralus is being checked</c>.</summary>
+    private const string BeingCheckedReason = "is being checked";
+
+    /// <summary>The reason for a <see cref="HealthState.Unreachable"/> node: <c>eastus2 is unreachable</c>.</summary>
+    private const string UnreachableReason = "is unreachable";
+
+    /// <summary>The reason for any other state, a node that answered without a version: <c>westus3 reports no version</c>.</summary>
+    private const string NoVersionReason = "reports no version";
+
+    /// <summary>The space between the node's label and its reason: <c>eastus2 is unreachable</c>.</summary>
+    private const string ReasonLead = " ";
+
     /// <summary>
     /// The version the node runs now, without build metadata; null when that is not known. A node that did not answer
     /// its last check is not known, although the dashboard remembers the version it reported before.
@@ -15,11 +27,11 @@ public sealed record NodeVersion(string Label, HealthState State, string? Versio
     /// <summary>Why the running version is not known, as the end of a sentence that starts with the label.</summary>
     public string UnknownReason => State switch
     {
-        HealthState.Pending => "is being checked",
-        HealthState.Unreachable => "is unreachable",
-        _ => "reports no version",
+        HealthState.Pending => BeingCheckedReason,
+        HealthState.Unreachable => UnreachableReason,
+        _ => NoVersionReason,
     };
 
     /// <summary>The node's label and why its running version is not known: <c>eastus2 is unreachable</c>.</summary>
-    internal string UnknownClause => $"{Label} {UnknownReason}";
+    internal string UnknownClause => $"{Label}{ReasonLead}{UnknownReason}";
 }

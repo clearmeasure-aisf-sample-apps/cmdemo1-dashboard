@@ -38,6 +38,21 @@ internal static class WorkWeekCharts
     /// <summary>The label of a bar whose week has no start date.</summary>
     private const string NoStartLabel = "Week";
 
+    /// <summary>The lead after who in the merged-and-deployed sentence, before the merged count.</summary>
+    private const string WhoLead = ": ";
+
+    /// <summary>The tail after the merged count in the merged-and-deployed sentence.</summary>
+    private const string MergedTail = " merged";
+
+    /// <summary>
+    /// The separator between the merged and the deployed counts. The value is read from its owner,
+    /// <see cref="CardParts.PartSeparator" />, so the sentence never drifts from the card-wide comma.
+    /// </summary>
+    private const string CountSeparator = CardParts.PartSeparator;
+
+    /// <summary>The tail after the deployed count in the merged-and-deployed sentence.</summary>
+    private const string DeployedTail = " deployed to prod";
+
     /// <summary>The weekly chart; null when the file gives no week.</summary>
     internal static WorkWeekChart? Chart(IReadOnlyList<WorkWeek> weeks)
     {
@@ -62,7 +77,7 @@ internal static class WorkWeekCharts
     /// tooltip) and current (the other two) is visible at each call site rather than hidden in which overload was used.
     /// </summary>
     internal static string MergedAndDeployed(IFormatProvider culture, string who, int merged, int deployed) =>
-        string.Create(culture, $"{who}: {merged} merged, {deployed} deployed to prod");
+        string.Create(culture, $"{who}{WhoLead}{merged}{MergedTail}{CountSeparator}{deployed}{DeployedTail}");
 
     /// <summary>The newest week, in words under the chart.</summary>
     internal static string LatestWeek(WorkWeekChart chart)

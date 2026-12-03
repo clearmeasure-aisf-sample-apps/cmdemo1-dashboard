@@ -4,7 +4,7 @@ namespace Dashboard.Tests;
 /// The <see cref="HealthStates" /> object mother in <c>TestSupport.cs</c>, pinned where it lives: the four states
 /// by the word the health tests say them, the heap of answers built from the answers given, the heap of answers
 /// that all say the one state, the summary the three counts make, and the summary the states make, counted
-/// through <see cref="HealthSummary.Of" />. The mother is the one place a <see cref="HealthState" /> is named in
+/// through <c>HealthSummary.Of</c>. The mother is the one place a <see cref="HealthState" /> is named in
 /// the tests: the ten health and version files that used to carry their own four aliases and, in
 /// <see cref="HealthSummaryEdgeCaseTests" />, their own <c>Summary</c> and <c>States</c> builders, now name the
 /// states through <see cref="HealthStates" /> and the summary and heap builders through it too - so a new
@@ -77,7 +77,7 @@ public class HealthStatesObjectMotherTests
         Assert.Equal(expected, summary.NotHealthy);
     }
 
-    /// <summary>The summary the answers make is counted through <see cref="HealthSummary.Of" />: one total for
+    /// <summary>The summary the answers make is counted through <see cref="HealthSummary.Of(IEnumerable{HealthState})" />: one total for
     /// each answer, the healthy and the pending counted as they say themselves, and the unreachable the
     /// remainder that is not healthy - three pending answers make a pending summary of three, and a heap that
     /// says everything the enum says makes the counts the header weighs.</summary>

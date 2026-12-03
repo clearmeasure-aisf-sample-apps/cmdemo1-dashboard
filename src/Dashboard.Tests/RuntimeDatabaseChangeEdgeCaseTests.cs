@@ -69,7 +69,7 @@ public class RuntimeDatabaseChangeEdgeCaseTests
     /// Every answer of the two bits, held as it was given: the shown bit and the step bit each keeping their answer
     /// beside the same environment, and the four answers they give together being four values and not one. With the
     /// environment the same in all four it is the two bits alone that tell them apart, so each answer is distinct from
-    /// the other three - a different value (<see cref="Assert.NotEqual{T}" /> and <c>!=</c>) and a different hash -
+    /// the other three - a different value (<c>Assert.NotEqual</c> and <c>!=</c>) and a different hash -
     /// and each falls apart into its three parts, in the order they went in, remade into the value it came from.
     /// </summary>
     [Theory]
@@ -151,7 +151,7 @@ public class RuntimeDatabaseChangeEdgeCaseTests
     /// The environment that is not there at all, kept as the nothing: the record declares its environment a word that
     /// is not to be absent and guards nothing - it throws nothing, trims nothing and falls back to no name of its own
     /// - so a change handed the nothing is a change still, holding the nothing where its name would be, and it stands
-    /// apart from the change whose name is the empty word (<c>!=</c> and <see cref="Assert.NotEqual{T}" />), and the
+    /// apart from the change whose name is the empty word (<c>!=</c> and <c>Assert.NotEqual</c>), and the
     /// one value, every way a change is compared, with every other change whose name is the nothing. What the nothing
     /// means belongs to the address, which is <see cref="ViewAddressTests" /> and not this file: this test says only
     /// that the record keeps the nothing it was given.
@@ -204,7 +204,7 @@ public class RuntimeDatabaseChangeEdgeCaseTests
     /// <summary>
     /// The environment compared in its letters, ordinal, with no case folded: <c>uat</c> and <c>UAT</c> are two names,
     /// so the very same two bits beside them make two changes - <c>!=</c> accepting and <c>==</c> refusing both ways
-    /// round, and <see cref="Assert.NotEqual{T}" /> saying so too - and neither name is re-cased on the way in. The
+    /// round, and <c>Assert.NotEqual</c> saying so too - and neither name is re-cased on the way in. The
     /// name takes its part in the hash as it takes it in the equality, so the two changes are no one key of a table.
     /// </summary>
     [Fact]

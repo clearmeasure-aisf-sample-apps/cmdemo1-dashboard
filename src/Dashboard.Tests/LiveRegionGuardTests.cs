@@ -102,7 +102,7 @@ public class LiveRegionGuardTests
         {
             get
             {
-                var faults = new List<string>();
+                List<string> faults = [];
 
                 foreach (var value in Live)
                 {
@@ -144,18 +144,10 @@ public class LiveRegionGuardTests
                 : [];
 
         /// <summary>Rule four: an <c>aria-atomic</c> or an <c>aria-busy</c> that is neither of the two words.</summary>
-        public List<string> BooleanFlagFaults
-        {
-            get
-            {
-                var faults = new List<string>();
-
-                faults.AddRange(FlagFaults(Name, AtomicAttribute, Atomic));
-                faults.AddRange(FlagFaults(Name, BusyAttribute, Busy));
-
-                return faults;
-            }
-        }
+        public List<string> BooleanFlagFaults => [
+            .. FlagFaults(Name, AtomicAttribute, Atomic),
+            .. FlagFaults(Name, BusyAttribute, Busy)
+        ];
 
         /// <summary>Why the guard refuses this element, one sentence per fault - empty when it is guilty of neither.
         /// Every rule answers at once, so a fixer is not sent back for the next one by the following run.</summary>
@@ -537,7 +529,7 @@ public class LiveRegionGuardTests
     /// above read the rules through are scanned the same way.</summary>
     private static List<Region> Scan(string file, string text)
     {
-        var regions = new List<Region>();
+        List<Region> regions = [];
 
         foreach (var start in MarkupScan.OpeningTags(text))
         {
@@ -605,7 +597,7 @@ public class LiveRegionGuardTests
     /// <c>data-aria-live</c> is never taken for <c>aria-live</c>.</summary>
     private static List<(string Name, string? Value)> AttributesOf(string tag)
     {
-        var attributes = new List<(string Name, string? Value)>();
+        List<(string Name, string? Value)> attributes = [];
         var at = tag.IndexOf('<', StringComparison.Ordinal);
 
         if (at < 0)

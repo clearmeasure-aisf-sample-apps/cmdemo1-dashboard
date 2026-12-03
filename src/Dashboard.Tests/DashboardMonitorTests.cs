@@ -309,18 +309,18 @@ public partial class DashboardMonitorTests
                 + " \"deploymentsUrl\": \"https://raw.example.net/org/demo-system/deployments/deployments.json\","
                 + " \"dashboard\": { \"buildPath\": \"/build-facts.json\" }",
             StringComparison.Ordinal);
-        const string WorkItems = """{ }""";
-        const string Deployments = """{ "deployments": [ ] }""";
-        const string Containers = """
+        const string workItems = """{ }""";
+        const string deployments = """{ "deployments": [ ] }""";
+        const string containers = """
             { "resources": { "nonprod": [ { "id": "/s/kv", "health": { "status": "available", "source": "resourceHealth", "checkedAt": "2026-10-04T21:20:00Z" } } ] } }
             """;
         var handler = new StubHandler(request => request.RequestUri!.AbsolutePath switch
         {
             "/org/demo-system/status/delivery.json" => StubHandler.Answer(HttpStatusCode.OK, Optics.Delivery),
             "/org/demo-system/status/cost.json" => StubHandler.Answer(HttpStatusCode.OK, Optics.Cost),
-            "/org/demo-system/status/workitems.json" => StubHandler.Answer(HttpStatusCode.OK, WorkItems),
-            "/org/demo-system/status/containers.json" => StubHandler.Answer(HttpStatusCode.OK, Containers),
-            "/org/demo-system/deployments/deployments.json" => StubHandler.Answer(HttpStatusCode.OK, Deployments),
+            "/org/demo-system/status/workitems.json" => StubHandler.Answer(HttpStatusCode.OK, workItems),
+            "/org/demo-system/status/containers.json" => StubHandler.Answer(HttpStatusCode.OK, containers),
+            "/org/demo-system/deployments/deployments.json" => StubHandler.Answer(HttpStatusCode.OK, deployments),
             "/build-facts.json" => StubHandler.Answer(HttpStatusCode.OK, Optics.Build),
             _ => Healthy(request),
         });
@@ -387,14 +387,14 @@ public partial class DashboardMonitorTests
     [Fact]
     public async Task ResourceHealthIsAskedOnlyWhileTheRuntimeViewWantsIt()
     {
-        const string Containers = """
+        const string containers = """
             { "resources": { "nonprod": [ ] } }
             """;
         const string slugAndName = "\"slug\": \"demo\", \"name\": \"Demo\"";
         const string slugNameDelivery = "\"slug\": \"demo\", \"name\": \"Demo\", \"deliveryUrl\": \"https://raw.example.net/org/demo-system/status/delivery.json\"";
         var systemFiles = TwoEnvironments.Replace(slugAndName, slugNameDelivery, StringComparison.Ordinal);
         var handler = new StubHandler(request => request.RequestUri!.AbsolutePath == "/org/demo-system/status/containers.json"
-            ? StubHandler.Answer(HttpStatusCode.OK, Containers)
+            ? StubHandler.Answer(HttpStatusCode.OK, containers)
             : Healthy(request));
         var monitor = Monitor(handler, systemFiles);
         int ContainersRequests() => handler.Requests.Count(request => request.RequestUri!.AbsolutePath == "/org/demo-system/status/containers.json");

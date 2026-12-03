@@ -70,9 +70,9 @@ public class DashboardInfoEdgeCaseTests
 
     /// <summary>
     /// The two operators a caller writes - <c>==</c> and <c>!=</c> - asked with the nothing on either side of a
-    /// dashboard. <see cref="TopologyEdgeCaseTests" /> pins <see cref="DashboardInfo.Equals" /> against a record of
+    /// dashboard. <see cref="TopologyEdgeCaseTests" /> pins <see cref="DashboardInfo.Equals(DashboardInfo?)" /> against a record of
     /// another type and the two operators between two dashboards, but it never puts the nothing itself on either
-    /// side of <c>==</c> or <c>!=</c>, and never asks <see cref="DashboardInfo.Equals" /> with a boxed dashboard on
+    /// side of <c>==</c> or <c>!=</c>, and never asks <see cref="DashboardInfo.Equals(DashboardInfo?)" /> with a boxed dashboard on
     /// the other side. Here they are pinned as
     /// <see cref="SystemInfoEdgeCaseTests.TheTwoOperatorsAnswerForTheNothingOnEitherSide" /> pins them of a system:
     /// a dashboard and the nothing are two - <c>==</c> saying false and <c>!=</c> saying true, with the nothing last
@@ -162,11 +162,11 @@ public class DashboardInfoEdgeCaseTests
     /// one name spelled twice.
     /// <para>
     /// The record asks no such rules, and the two dashboards stay two under that reader: <c>==</c> says false,
-    /// <c>!=</c> says true, <see cref="DashboardInfo.Equals" /> says false as the operators do, and the two hash
+    /// <c>!=</c> says true, <see cref="DashboardInfo.Equals(DashboardInfo?)" /> says false as the operators do, and the two hash
     /// apart - so a set of them holds two entries and neither spelling is ever forgiven the other. The dashboard the
     /// record names for itself, <see cref="DashboardInfo.DefaultName" /> beside <c>/build-facts.json</c>, is by
     /// contrast one whether it was made under that reader or under any other - one by <c>==</c>, by
-    /// <see cref="DashboardInfo.Equals" /> and by the one number both of them hash to - and a dashboard says itself
+    /// <see cref="DashboardInfo.Equals(DashboardInfo?)" /> and by the one number both of them hash to - and a dashboard says itself
     /// the same words under the Turkish reader as it does under the invariant one.
     /// </para>
     /// <para>
@@ -236,7 +236,7 @@ public class DashboardInfoEdgeCaseTests
     }
 
     /// <summary>
-    /// The two members a caller really asks of a dashboard - <see cref="DashboardInfo.Equals" /> and
+    /// The two members a caller really asks of a dashboard - <see cref="DashboardInfo.Equals(DashboardInfo?)" /> and
     /// <see cref="DashboardInfo.GetHashCode" /> - asked together, the way a set and a dictionary ask them, as
     /// <see cref="SystemInfoEdgeCaseTests.ASystemIsOneKeyOfASetAndOneKeyOfADictionary" /> asks them of a system: a
     /// named dashboard, a second dashboard of the same two words and a <c>with { }</c> copy of the first are one
@@ -301,7 +301,7 @@ public class DashboardInfoEdgeCaseTests
     /// <c>with { Name = ... }</c> and <c>with { BuildPath = ... }</c> - but never takes a copy that names nothing
     /// (<c>with { }</c>) and never copies a dashboard handed nothing. Both are asked here, the copy being made of the
     /// all-nothing dashboard of <see cref="TwoDashboardsHandedNothingAreOneDashboard" />. A <c>with { }</c> copy of a
-    /// named dashboard is that dashboard - one by <c>==</c>, by <see cref="DashboardInfo.Equals" /> and by the hash
+    /// named dashboard is that dashboard - one by <c>==</c>, by <see cref="DashboardInfo.Equals(DashboardInfo?)" /> and by the hash
     /// both give - and yet not the same object in a second hand (<c>Assert.NotSame</c>): a copy is a dashboard made
     /// anew out of the same two words.
     /// A copy of the all-nothing dashboard that names the name gives a dashboard of that name whose
@@ -472,7 +472,7 @@ public class DashboardInfoEdgeCaseTests
     /// by a prefix of it. Two dashboards each built of its own characters - the name of 512 <c>x</c> and the path of
     /// <c>/</c> followed by 4000 <c>y</c>, which stays 4001 characters long, each word written out twice over so that
     /// the two dashboards share no reference - are one dashboard by <c>==</c>, by
-    /// <see cref="DashboardInfo.Equals" /> and by the hash both give, and they are one entry of a set. The same name
+    /// <see cref="DashboardInfo.Equals(DashboardInfo?)" /> and by the hash both give, and they are one entry of a set. The same name
     /// with one letter added at the end is a second dashboard, and so is the dashboard whose
     /// <see cref="DashboardInfo.Name" /> is the 512 <c>x</c> and whose <see cref="DashboardInfo.BuildPath" /> is the
     /// 4000 <c>y</c> without the leading slash: the whole word is weighed, and no prefix of it stands in for the

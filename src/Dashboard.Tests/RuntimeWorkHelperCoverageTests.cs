@@ -6,8 +6,8 @@ namespace Dashboard.Tests;
 /// <summary>
 /// The runtime and work helpers are static methods: the markup and the other tests call most of them by name, and
 /// the rest stood untested, so that a change to a line nobody reads would go unseen. The methods no other test
-/// called are <see cref="RuntimeBoxLink.Of" /> (a frame, a region, a node), <see cref="WorkItemsText.Number" /> and
-/// <see cref="RuntimeStateMapping.StateOf" /> (a health state, a container app's probe); the tests above call
+/// called are <c>RuntimeBoxLink.Of</c> (a frame, a region, a node), <see cref="WorkItemsText.Number" /> and
+/// <c>RuntimeStateMapping.StateOf</c> (a health state, a container app's probe); the tests above call
 /// them by name with the real values they turn into, and the guard below reads every public static method of
 /// <c>src/Dashboard/Runtime</c> and <c>src/Dashboard/Work</c> and refuses one that no file of
 /// <c>src/Dashboard.Tests</c> calls by name, so the next helper added cannot go untested the way they did. The

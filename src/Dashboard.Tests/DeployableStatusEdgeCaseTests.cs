@@ -10,7 +10,7 @@ namespace Dashboard.Tests;
 /// What is pinned where it belongs is left alone. <see cref="TargetStatusTests" /> pins the tiles a deployable is
 /// built with and reads - the Front Door endpoint named for its end and listed first, the nodes after it in the order
 /// of the file, <see cref="DeployableStatus.HasFrontDoor" /> both ways, a deployable without a <c>frontDoorUrl</c>
-/// holding no Front Door tile, and the tile <see cref="DeployableStatus.Assess" /> expects to serve when the primary
+/// holding no Front Door tile, and the tile <see cref="DeployableStatus.Assess(out TargetStatus?)" /> expects to serve when the primary
 /// is down and when nothing is; <see cref="RotationTests" /> pins <see cref="DeployableStatus.AssessServing" /> over a
 /// rotation of four nodes and the runtime view drawn from it; <see cref="TargetStatusEdgeCaseTests" />,
 /// <see cref="TargetKindEdgeCaseTests" />, <see cref="TargetKindBoundaryEdgeCaseTests" /> and
@@ -512,7 +512,7 @@ public class DeployableStatusEdgeCaseTests
     // ----- the serving decision a round ends with
 
     /// <summary>The decision a round ends with is remembered only when the round says so: none of the three ways of
-    /// deciding - <see cref="DeployableStatus.Assess" />, the same with the tile it expects to serve, and the same
+    /// deciding - <see cref="DeployableStatus.Assess()" />, the same with the tile it expects to serve, and the same
     /// with every tile of a rotation - writes <see cref="DeployableStatus.LastServing" />, which is what lets the next
     /// round compare itself with the last one's decision rather than with its own. What is recorded is kept as the
     /// instance it was handed, replaced by the next recording and by nothing else - and, like
@@ -632,7 +632,7 @@ public class DeployableStatusEdgeCaseTests
     }
 
     /// <summary>A rotation's decision names every tile the deployable holds that serves, in the order of the topology,
-    /// and the tile <see cref="DeployableStatus.Assess" /> expects to serve is the first of them. The match back from
+    /// and the tile <see cref="DeployableStatus.Assess(out TargetStatus?)" /> expects to serve is the first of them. The match back from
     /// the decision's nodes to the deployable's tiles is by the tile and not by what it says: three rows of the file
     /// that write one name, one region, one role and one address are three tiles, and all three stand in the list -
     /// which is what no comparison by value would ever answer. Every read makes its own list, and a list empties as

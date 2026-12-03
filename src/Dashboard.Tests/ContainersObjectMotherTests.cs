@@ -7,7 +7,7 @@ namespace Dashboard.Tests;
 /// Health tests used to retype inline. It is pinned here the way the fixtures are: the fixed moment it reads at, the
 /// id-prefix vocabulary it names, the three source words it reaches for, and the guarantees the app's own read gives
 /// it - found by id whatever its case, a long summary cut to 200, a refused status left out - and that a report built
-/// by <see cref="Containers.Report"/> reads back through the app's own words exactly as a hand-parsed file does, so
+/// by <c>Containers.Report</c> reads back through the app's own words exactly as a hand-parsed file does, so
 /// the builder cannot drift from the read.
 /// </summary>
 public class ContainersObjectMotherTests

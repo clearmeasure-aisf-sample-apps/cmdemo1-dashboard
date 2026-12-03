@@ -161,7 +161,7 @@ internal static class EnumVocabulary
     // ----- a name, read as the enum reads it -----
 
     /// <summary>Each of <paramref name="names" /> is read back by the enum as the defined value it stands for - its own
-    /// <see cref="Enum.Parse{T}"/> reading agreeing with the read, and the spaces a name is padded with the enum's own - and
+    /// <see cref="Enum.Parse{T}(string)"/> reading agreeing with the read, and the spaces a name is padded with the enum's own - and
     /// none of <paramref name="refusals" />, <see langword="null" /> among them allowed, is read at all, case forgiven or
     /// not.</summary>
     /// <typeparam name="T">The enum being pinned.</typeparam>

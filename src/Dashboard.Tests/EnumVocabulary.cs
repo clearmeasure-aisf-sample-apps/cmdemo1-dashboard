@@ -84,7 +84,8 @@ internal static class EnumVocabulary
         foreach (var outside in Outside<T>(first, last))
         {
             Assert.False(Enum.IsDefined(Of<T>(outside)), $"{TypeName<T>()}: {outside} lies outside the vocabulary yet is defined.");
-            Assert.True(Enum.GetName(Of<T>(outside)) is null, $"{TypeName<T>()}: {outside} lies outside the vocabulary yet is named '{Enum.GetName(Of<T>(outside))}'.");
+            string? name = Enum.GetName(Of<T>(outside));
+            Assert.True(name is null, $"{TypeName<T>()}: {outside} lies outside the vocabulary yet is named '{name}'.");
         }
     }
 

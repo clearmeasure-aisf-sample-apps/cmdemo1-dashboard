@@ -56,9 +56,10 @@ public class RuntimeRegionCharacterizationTests
     /// <summary>The one manifest of the fixture: the primary in <see cref="Home"/>, the database in <see cref="Region"/> with the primary's Sql arrow into it, and the region's web apps standing in as the row's answers name them - at their own address when the row says <see cref="Absent"/>, and not in the diagram at all when the row gives no answers, which is how a row reaches the arm of a region that holds no web app.</summary>
     private static RuntimeManifest Fixture(string roles, string answers)
     {
-        List<RuntimeNode> nodes = [new RuntimeNode("app_ui_west", RuntimeNodeKind.WebApp, "ui-west", new Uri(WestUrl), "ui", "primary", "westus3", Home)];
-        nodes.AddRange(Each(answers).Select((answer, index) => App(answer, index)));
-        nodes.Add(new RuntimeNode("sqldb", RuntimeNodeKind.Sql, "sql-cmdemo1-uat", null, null, null, "eastus2", Region));
+        List<RuntimeNode> nodes = [
+            new RuntimeNode("app_ui_west", RuntimeNodeKind.WebApp, "ui-west", new Uri(WestUrl), "ui", "primary", "westus3", Home),
+            .. Each(answers).Select((answer, index) => App(answer, index)),
+            new RuntimeNode("sqldb", RuntimeNodeKind.Sql, "sql-cmdemo1-uat", null, null, null, "eastus2", Region)];
 
         return new RuntimeManifest(
             "uat",

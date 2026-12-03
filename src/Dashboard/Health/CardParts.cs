@@ -9,7 +9,7 @@ namespace Dashboard.Health;
 /// along with <c>ClusterText</c>, <c>WorkItemsText</c> and <c>ApplicationText</c>, and <c>ResourceHealthText</c> (the age lead of a
 /// resource-health box line), <see cref="DeploymentActivity" /> (the age, by and started-by leads of an activity line),
 /// <c>VitalsText</c> (the of-which lead of a memory tooltip clause) and <c>ClusterText</c> (the meter-label tail of a node's CPU
-/// and memory meters), and the Runtime folder's <see cref="Dashboard.Runtime.DatabaseText" /> and
+/// and memory meters), <c>WorkWeekCharts</c> (the two counts of a merged-and-deployed sentence), and the Runtime folder's <see cref="Dashboard.Runtime.DatabaseText" /> and
 /// <see cref="Dashboard.Runtime.RuntimeTileShared" />, read its <see cref="PartSeparator" /> for their own comma lists.
 /// </summary>
 public sealed class CardParts
@@ -25,7 +25,7 @@ public sealed class CardParts
     /// <see cref="ResourceHealthText" /> (the age lead of a resource-health box line),
     /// <see cref="DeploymentActivity" /> (the age, by and started-by leads of an activity line),
     /// <c>VitalsText</c> (the of-which lead of a memory tooltip clause) and <c>ClusterText</c> (the meter-label tail of a node's CPU
-    /// and memory meters), and
+    /// and memory meters), <c>WorkWeekCharts</c> (the merged and deployed counts of a week or bot sentence), and
     /// <see cref="Dashboard.Runtime.DatabaseText" /> (a column's key words) and
     /// <see cref="Dashboard.Runtime.RuntimeTileShared" /> (the app names in a reachable title), read the same value instead of keeping their own copy.
     /// </summary>

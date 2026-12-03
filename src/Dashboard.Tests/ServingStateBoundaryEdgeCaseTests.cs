@@ -239,7 +239,7 @@ public class ServingStateBoundaryEdgeCaseTests
         Assert.Equal((ulong)number, convertible.ToUInt64(CultureInfo.InvariantCulture));
         Assert.Equal((double)number, convertible.ToDouble(CultureInfo.InvariantCulture));
         Assert.Equal(word, convertible.ToString(CultureInfo.InvariantCulture));
-        Assert.Equal(word, convertible.ToString(null));
+        Assert.Equal(word, convertible.ToString(CultureInfo.GetCultureInfo("de-DE")));
         Assert.Equal(number, (int)convertible.ToType(typeof(int), CultureInfo.InvariantCulture)!);
         Assert.Equal(word, (string)convertible.ToType(typeof(string), CultureInfo.InvariantCulture)!);
         Assert.Equal(state, (ServingState)convertible.ToType(typeof(ServingState), CultureInfo.InvariantCulture)!);

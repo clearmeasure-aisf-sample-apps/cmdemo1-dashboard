@@ -625,7 +625,7 @@ public class JsonReadTests
     /// relative address, a scripted one, and the empty word are left out. Unlike <see cref="JsonRead.Strings"/>, the
     /// reading is the list, not a word of it: without an array, or when it holds no address, the answer is an empty
     /// list the record keeps, not a <c>null</c>. The entries are not trimmed before <see cref="JsonRead.Address(string?)" />
-    /// asks <see cref="Uri.TryCreate(Uri?, UriKind)" /> for them: <see cref="Uri" /> strips only its own set of whitespace,
+    /// asks <see cref="Uri.TryCreate(string, UriKind, out Uri)" /> for them: <see cref="Uri" /> strips only its own set of whitespace,
     /// and a padded entry is kept as the address it is, not refused.
     /// </summary>
     [Fact]
@@ -637,10 +637,10 @@ public class JsonReadTests
     }
 
     /// <summary>
-    /// A string entry padded with ASCII spaces is kept: <see cref="Uri.TryCreate(Uri?, UriKind)" /> strips the spaces
+    /// A string entry padded with ASCII spaces is kept: <see cref="Uri.TryCreate(string, UriKind, out Uri)" /> strips the spaces
     /// itself, and the address it makes is the one the file meant. The padding is not trimmed away by the reader -
     /// <see cref="JsonRead.Address(JsonElement)" /> would refuse it through <c>Word</c> - but <see cref="JsonRead.Address(string?)" />
-    /// asks <see cref="Uri.TryCreate(Uri?, UriKind)" /> for the entry as written.
+    /// asks <see cref="Uri.TryCreate(string, UriKind, out Uri)" /> for the entry as written.
     /// </summary>
     [Fact]
     public void AnAddressPaddedWithAsciiSpacesIsKeptBecauseUriStripsItsOwnWhitespace()
@@ -652,7 +652,7 @@ public class JsonReadTests
     }
 
     /// <summary>
-    /// A string entry padded with a non-breaking space (U+00A0) is left out: <see cref="Uri.TryCreate(Uri?, UriKind)" />
+    /// A string entry padded with a non-breaking space (U+00A0) is left out: <see cref="Uri.TryCreate(string, UriKind, out Uri)" />
     /// does not strip it, so the entry is no address as written. This is the one the reader does not fix -
     /// <see cref="JsonRead.Address(JsonElement)" /> would trim it and keep the address, but the list's reading hands
     /// the entry to <see cref="JsonRead.Address(string?)" /> untrimmed, and the address it is not is left out.

@@ -64,32 +64,10 @@ public class CoberturaTotalsGuardTests
         var scriptPath = Path.Combine(TestPaths.RepoRoot(), "scripts", "Write-BuildFacts.ps1");
         var text = File.ReadAllText(scriptPath);
 
-        var body = ClassBody(text, "CoberturaTotals");
+        var body = PowerShellBlocks.Block(text, PowerShellBlocks.Class, "CoberturaTotals");
         Assert.Contains("[System.Collections.Generic.Dictionary[[LineKey], bool]]$LineHits", body, StringComparison.Ordinal);
         Assert.Contains("[System.Collections.Generic.Dictionary[[LineKey], int]]$BranchesCovered", body, StringComparison.Ordinal);
         Assert.Contains("[System.Collections.Generic.Dictionary[[LineKey], int]]$BranchesTotal", body, StringComparison.Ordinal);
         Assert.Contains("[System.Collections.Generic.Dictionary[[MethodKey], int]]$Complexity", body, StringComparison.Ordinal);
-    }
-
-    /// <summary>
-    /// The body of one top-level <c>class</c> of the script: from the line that starts, at column 0, with
-    /// <c>class </c><paramref name="className"/>, to the next such line, or to the end of the file.
-    /// </summary>
-    private static string ClassBody(string text, string className)
-    {
-        var lines = text.Split('\n');
-        var start = -1;
-        for (var i = 0; i < lines.Length; i++)
-        {
-            if (lines[i].StartsWith($"class {className}", StringComparison.Ordinal)) { start = i; break; }
-        }
-        Assert.True(start >= 0, $"the script does not define class {className}");
-
-        var end = -1;
-        for (var i = start + 1; i < lines.Length; i++)
-        {
-            if (lines[i].StartsWith("class ", StringComparison.Ordinal)) { end = i; break; }
-        }
-        return string.Join('\n', lines[start..(end < 0 ? lines.Length : end)]);
     }
 }

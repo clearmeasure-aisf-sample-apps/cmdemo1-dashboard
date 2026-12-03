@@ -63,4 +63,31 @@ public class RuntimeDatabaseTilesFileTests
         // #2556: the per-minute rate of the queries moved with the web app tiles, and the database tiles ask them for it.
         Assert.Contains("RuntimeWebAppTiles.PerMinuteRate(", DatabaseTiles, StringComparison.Ordinal);
     }
+
+    /// <summary>#3176: each fixed word of the database tiles has one named owner, a private const at the top of the class.</summary>
+    public static TheoryData<string, string> NamedWords => new()
+    {
+        { "NotProbedLine", "not probed from the browser" },
+        { "NotProbedWhy", "the database takes no call from a browser, and this page checks no web app that uses it." },
+        { "NoCheckPassesLine", "no health check of its apps passes" },
+        { "CheckNotReadLine", "health check not read" },
+        { "ContainerAppUser", "the container app that uses it" },
+        { "ContainerAppsUser", "the container apps that use it" },
+        { "QueriesNoun", "queries" },
+        { "ConnectWhat", "connect to the database" },
+        { "ConnectTells", "whether it answers" }
+    };
+
+    [Theory]
+    [MemberData(nameof(NamedWords))]
+    public void TheTileWordIsTypedOnceAsItsPrivateConst(string name, string word)
+    {
+        var quoted = $"\"{word}\"";
+
+        var source = DatabaseTiles;
+        var inDocAttributes = MarkupGuards.CountOccurrences(source, $"name={quoted}");
+
+        Assert.Equal(1, MarkupGuards.CountOccurrences(source, quoted) - inDocAttributes);
+        Assert.Contains($"private const string {name} = {quoted};", source, StringComparison.Ordinal);
+    }
 }

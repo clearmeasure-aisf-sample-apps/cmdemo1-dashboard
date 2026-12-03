@@ -26,6 +26,33 @@ internal static class RuntimeDatabaseTiles
     /// <summary>The app itself: the unconfirmed sentence's word for the other possible cause of a container app's failed check.</summary>
     private const string App = "app";
 
+    /// <summary>The muted line of a database no app this page checks uses: nothing the browser asks reaches it.</summary>
+    private const string NotProbedLine = "not probed from the browser";
+
+    /// <summary>The title of a database no app this page checks uses: the browser cannot call it, and no checked web app speaks for it.</summary>
+    private const string NotProbedWhy = "the database takes no call from a browser, and this page checks no web app that uses it.";
+
+    /// <summary>The muted line of a database no passing health check confirms: a failed check may be the app, so it does not say down.</summary>
+    private const string NoCheckPassesLine = "no health check of its apps passes";
+
+    /// <summary>The muted line of a database whose container apps answered without a health check: the answer says nothing of the database.</summary>
+    private const string CheckNotReadLine = "health check not read";
+
+    /// <summary>The one container app that answered without a health check, as the title's subject names it.</summary>
+    private const string ContainerAppUser = "the container app that uses it";
+
+    /// <summary>The several container apps that answered without a health check, as the title's subject names them.</summary>
+    private const string ContainerAppsUser = "the container apps that use it";
+
+    /// <summary>The noun of the web apps' per-minute rate of the database's queries; only the database tiles count queries.</summary>
+    private const string QueriesNoun = "queries";
+
+    /// <summary>What a web app's health check would do that a liveness probe does not: the database's own words, not a dependency's (#1753).</summary>
+    private const string ConnectWhat = "connect to the database";
+
+    /// <summary>What that connection would tell of the database, which a liveness probe leaves unsaid.</summary>
+    private const string ConnectTells = "whether it answers";
+
     /// <summary>A container app with a SQL relationship to the database, and the probe of it when the page has one.</summary>
     private readonly record struct ContainerSqlApp(RuntimeNode App, ContainerAppStatus? Status);
 
@@ -80,13 +107,13 @@ internal static class RuntimeDatabaseTiles
                 node,
                 reached,
                 PassedLine(reached.Count, reached[0].Label, RuntimeTileShared.WebApps),
-                queries.Count == 0 ? null : RuntimeWebAppTiles.PerMinuteRate(queries.Sum(telemetry => telemetry.SqlOfTraffic), "queries"),
+                queries.Count == 0 ? null : RuntimeWebAppTiles.PerMinuteRate(queries.Sum(telemetry => telemetry.SqlOfTraffic), QueriesNoun),
                 queries);
         }
 
         if (RuntimeDependencyTiles.OnlyProbesLiveness(clients))
         {
-            return RuntimeTileShared.UnprobedUnder(ctx, node, RuntimeDependencyTiles.LivenessWhy("connect to the database", "whether it answers"), RuntimeTileShared.LivenessLine);
+            return RuntimeTileShared.UnprobedUnder(ctx, node, RuntimeDependencyTiles.LivenessWhy(ConnectWhat, ConnectTells), RuntimeTileShared.LivenessLine);
         }
 
         if (clients.Any(entry => entry.Target.State == HealthState.Pending))
@@ -98,11 +125,8 @@ internal static class RuntimeDatabaseTiles
     }
 
     /// <summary>No app this page checks uses the database.</summary>
-    private static RuntimeTile DatabaseUnprobed(RuntimePayloadBuilder.RuntimeTileContext ctx, RuntimeNode node)
-    {
-        const string Why = "the database takes no call from a browser, and this page checks no web app that uses it.";
-        return RuntimeTileShared.UnprobedUnder(ctx, node, Why, "not probed from the browser");
-    }
+    private static RuntimeTile DatabaseUnprobed(RuntimePayloadBuilder.RuntimeTileContext ctx, RuntimeNode node) =>
+        RuntimeTileShared.UnprobedUnder(ctx, node, NotProbedWhy, NotProbedLine);
 
     /// <summary>
     /// The database no passing health check confirms: a failed check may be the app, not the database, so it is not
@@ -113,7 +137,7 @@ internal static class RuntimeDatabaseTiles
         RuntimeTileShared.NeutralTile(
             node,
             RuntimeTileShared.NotConfirmed,
-            "no health check of its apps passes",
+            NoCheckPassesLine,
             $"{node.Name}: no {user} that uses it passes its health check, so this page cannot tell whether it answers: the database or the {cause} may be the cause.");
 
     /// <summary>
@@ -178,9 +202,9 @@ internal static class RuntimeDatabaseTiles
 
         if (apps.All(app => app.Status!.State == ContainerAppState.Responding))
         {
-            var who = Plural.Noun(apps.Count, "the container app that uses it", "the container apps that use it");
+            var who = Plural.Noun(apps.Count, ContainerAppUser, ContainerAppsUser);
             var why = $"{who} answered without a health check (the probe was Liveness, or the app does not allow this page's origin), so this page cannot tell whether the database answers.";
-            return RuntimeTileShared.UnprobedUnder(ctx, node, why, "health check not read");
+            return RuntimeTileShared.UnprobedUnder(ctx, node, why, CheckNotReadLine);
         }
 
         return DatabaseUnconfirmed(node, ContainerApp, App);

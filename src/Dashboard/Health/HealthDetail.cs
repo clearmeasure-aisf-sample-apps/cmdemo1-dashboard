@@ -151,6 +151,21 @@ public static class HealthDetailText
     /// <summary>The lead words of <see cref="Failed" />'s sentence, before the list of the entries that failed.</summary>
     private const string NotHealthyLead = "Not healthy: ";
 
+    /// <summary>The lead word of <see cref="Title" />'s duration sentence, before the duration: <c>Took 42.1 ms.</c></summary>
+    private const string TookLead = "Took ";
+
+    /// <summary>
+    /// The stop that ends each of <see cref="Title" />'s sentences - the headline, the check's own words (when they do
+    /// not already end in it) and the duration sentence: <c>DataAccess: Healthy.</c>
+    /// </summary>
+    private const char SentenceEnd = '.';
+
+    /// <summary>
+    /// The separator between <see cref="Title" />'s sentences: the one <see cref="TooltipClauses.SentenceSeparator" />
+    /// holds, so a mark's tooltip joins its sentences the way every other tooltip does.
+    /// </summary>
+    private const char SentenceSeparator = TooltipClauses.SentenceSeparator;
+
     /// <summary>The separator between the entries in <see cref="Failed" />'s list: the one <see cref="CardParts.PartSeparator" /> holds.</summary>
     private const string ListSeparator = CardParts.PartSeparator;
 
@@ -195,18 +210,18 @@ public static class HealthDetailText
     public static string Title(HealthCheckEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        var parts = new List<string> { $"{entry.Name}: {Label(entry.State)}." };
+        var parts = new List<string> { $"{entry.Name}: {Label(entry.State)}{SentenceEnd}" };
         if (entry.Description is { } description)
         {
-            parts.Add(description.EndsWith('.') ? description : $"{description}.");
+            parts.Add(description.EndsWith(SentenceEnd) ? description : $"{description}{SentenceEnd}");
         }
 
         if (entry.DurationMs is { } duration)
         {
-            parts.Add($"Took {Duration(duration)}.");
+            parts.Add($"{TookLead}{Duration(duration)}{SentenceEnd}");
         }
 
-        return string.Join(' ', parts);
+        return string.Join(SentenceSeparator, parts);
     }
 
     /// <summary><c>42.1 ms</c>; under a tenth of a millisecond <c>under 0.1 ms</c>; from a second on <c>1.2 s</c>.</summary>

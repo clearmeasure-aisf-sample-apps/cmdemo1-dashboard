@@ -347,7 +347,7 @@ public static class ClusterText
 
     /// <summary><c>as of 15:10:04 (5 min ago)</c>.</summary>
     public static string AsOf(DateTimeOffset generated, DateTimeOffset now, TimeZoneInfo zone) =>
-        $"as of {TimeText.Clock(generated, zone)} ({TimeText.Ago(generated, now)})";
+        $"as of {TimeText.ClockAndAgo(generated, now, zone)}";
 
     /// <summary>The note under Azure's facts when they are old; null while they are not.</summary>
     public static string? OldFacts(AksService service, DateTimeOffset now)

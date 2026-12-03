@@ -8,7 +8,8 @@ namespace Dashboard.Tests;
 /// (<c>15:04:05</c>), the same moment with its day and its distance from UTC
 /// (<c>2026-10-04 17:00 -05:00</c>), the machine-readable instant of a <c>&lt;time&gt;</c> element
 /// (<c>2026-10-04T22:00:05Z</c>), a length of time in one whole unit (<c>3 min</c>) and the age of a moment
-/// (<c>just now</c>, <c>5 h ago</c>). Two of the five take a time zone, which makes the zone the one argument of
+/// (<c>just now</c>, <c>5 h ago</c>), and the clock followed by its age in parentheses
+/// (<c>15:10:04 (5 min ago)</c>). Three of the six take a time zone, which makes the zone the one argument of
 /// the class that can be absent, that can stand on half an hour, that can keep a daylight rule of its own and that
 /// can be too far west or too far east to hold the moment at all.
 /// <para>
@@ -35,8 +36,8 @@ namespace Dashboard.Tests;
 /// them otherwise reads them. Then the thresholds again at the smallest step a <see cref="TimeSpan" /> has: one
 /// tick under a minute, two hours and two days is still said in the unit below, and one tick over is not - the
 /// whole numbers the page prints are the whole numbers a drifting clock cannot move. Then the age of the whole
-/// calendar, and the age of two moments an hour apart on a day whose clock moved two. Then the five members
-/// themselves, so that a sixth way of saying a moment has to be written here as well.
+/// calendar, and the age of two moments an hour apart on a day whose clock moved two. Then the six members
+/// themselves, so that a seventh way of saying a moment has to be written here as well.
 /// </para>
 /// <para>
 /// Nothing here reaches the network and nothing asks a clock what time it is: every moment is one the test brought,
@@ -318,16 +319,16 @@ public class TimeTextEdgeCaseTests
 
     // --------------------------------------------------------------------------------------------- the members
 
-    /// <summary>The whole public surface of the class: five ways of saying a moment, all static, all returning a
-    /// <see cref="string" />, each taking exactly the arguments it needs - the two that face a viewer take the zone,
-    /// the instant, the length and the two ages take none. A static holder with nothing to construct, nothing to hold
-    /// and no nested type to hide. A sixth member has to be written here as well, which is the point: a new way of
-    /// saying a moment on this page is a decision somebody has to have made. Its only public fields are the calendar
-    /// date format (<see cref="TimeText.DateFormat" />) and the five duration unit words (<c>ms</c>, <c>s</c>,
+    /// <summary>The whole public surface of the class: six ways of saying a moment, all static, all returning a
+    /// <see cref="string" />, each taking exactly the arguments it needs - the three that face a viewer take the zone,
+    /// the instant, the length and the age take none, and the clock-and-age pairing takes the zone and the age
+    /// together. A static holder with nothing to construct, nothing to hold and no nested type to hide. A seventh
+    /// member has to be written here as well, which is the point: a new way of saying a moment on this page is a
+    /// decision somebody has to have made. Its only public fields are the calendar date format (<see cref="TimeText.DateFormat" />) and the five duration unit words (<c>ms</c>, <c>s</c>,
     /// <c>min</c>, <c>h</c>, <c>d</c>), string constants shared with the cost day, the work chart's week label, the
     /// deployment age, the delivery lead time, the probe latency and the health-check entry duration.</summary>
     [Fact]
-    public void TheHelperIsFiveWaysOfSayingAMomentAndNothingElse()
+    public void TheHelperIsSixWaysOfSayingAMomentAndNothingElse()
     {
         var type = typeof(TimeText);
 
@@ -351,6 +352,7 @@ public class TimeTextEdgeCaseTests
             [
                 "String Ago(DateTimeOffset then, DateTimeOffset now)",
                 "String Clock(DateTimeOffset time, TimeZoneInfo zone)",
+                "String ClockAndAgo(DateTimeOffset time, DateTimeOffset now, TimeZoneInfo zone)",
                 "String DateAndTime(DateTimeOffset time, TimeZoneInfo zone)",
                 "String Iso(DateTimeOffset time)",
                 "String Span(TimeSpan span)",

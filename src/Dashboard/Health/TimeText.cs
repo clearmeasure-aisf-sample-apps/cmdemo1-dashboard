@@ -149,4 +149,12 @@ public static class TimeText
     /// <summary>How long ago a moment was: <c>just now</c> within a minute (and for a moment ahead of the clock), then <c>3 min ago</c>.</summary>
     public static string Ago(DateTimeOffset then, DateTimeOffset now) =>
         now - then < JustNow ? "just now" : Before(Span(now - then));
+
+    /// <summary>
+    /// A moment as a clock time followed by its age in parentheses: <c>15:10:04 (5 min ago)</c> - the one home of
+    /// pairing <see cref="Clock"/> with <see cref="Ago"/>, for <see cref="Dashboard.Cluster.ClusterText.AsOf"/> and
+    /// the stale headline of the cluster view.
+    /// </summary>
+    public static string ClockAndAgo(DateTimeOffset time, DateTimeOffset now, TimeZoneInfo zone) =>
+        $"{Clock(time, zone)} ({Ago(time, now)})";
 }

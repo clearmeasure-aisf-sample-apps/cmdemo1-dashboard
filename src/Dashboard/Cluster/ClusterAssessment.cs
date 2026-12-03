@@ -232,7 +232,7 @@ public sealed record ClusterAssessment(ClusterState State, string Label, string 
         return new ClusterAssessment(
             ClusterState.Unreachable,
             "Stale",
-            $"The collector in the cluster last wrote {TimeText.Clock(generated, zone)} ({TimeText.Ago(generated, now)})",
+            $"The collector in the cluster last wrote {TimeText.ClockAndAgo(generated, now, zone)}",
             AzureAndUs("What is shown below is as of then.", service, now, zone));
     }
 

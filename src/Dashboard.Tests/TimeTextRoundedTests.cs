@@ -22,7 +22,7 @@ public class TimeTextRoundedTests
 
     /// <summary>
     /// <c>Rounded</c> is an internal static on <see cref="TimeText" /> - not a public door, which is why the class's
-    /// surface stays the five ways of saying a moment and nothing else - and it takes the amount and the unit word.
+    /// surface stays the six ways of saying a moment and nothing else - and it takes the amount and the unit word.
     /// </summary>
     [Fact]
     public void RoundedIsInternalAndStaticOnTimeText()
@@ -37,7 +37,7 @@ public class TimeTextRoundedTests
         Assert.Equal(typeof(double), parameters[0].ParameterType);
         Assert.Equal(typeof(string), parameters[1].ParameterType);
 
-        // A public door of that name is not there: the surface of TimeText keeps to its five ways.
+        // A public door of that name is not there: the surface of TimeText keeps to its six ways.
         Assert.Null(typeof(TimeText).GetMethod("Rounded", BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly));
     }
 

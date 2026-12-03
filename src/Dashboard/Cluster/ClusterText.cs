@@ -73,7 +73,7 @@ public static class ClusterText
     /// The unit a memory trend's title says after its numbers, with its leading space: <c> GiB</c>, the word the
     /// memory meter says.
     /// </summary>
-    internal const string GibibyteTrendUnit = " " + GibibyteUnit;
+    internal const string GibibyteTrendUnit = UnitSeparator + GibibyteUnit;
 
     /// <summary>The unit a number of MiB is said with: <c>258 MiB</c>.</summary>
     private const string MebibyteUnit = "MiB";
@@ -109,6 +109,9 @@ public static class ClusterText
 
     /// <summary>The word a used amount is said against its whole: <c>258 of 512 MiB</c>.</summary>
     private const string OfWord = " of ";
+
+    /// <summary>The space between a number and its unit: <c>258 MiB</c>, <c>0.81 cores</c>, <c>14 m</c>.</summary>
+    private const string UnitSeparator = " ";
 
     /// <summary>The tail of a namespace summary line that says how many of its pods are ready: <c>ready</c>.</summary>
     private const string ReadyTail = "ready";
@@ -163,19 +166,19 @@ public static class ClusterText
 
     /// <summary>The CPU of a node or of the cluster, in cores: <c>0.81 of 3.86 cores</c>.</summary>
     public static string CoresOf(double usedMillicores, double ofMillicores) =>
-        Against(Cores(usedMillicores), $"{Cores(ofMillicores)} {CoresUnitOf(ofMillicores)}");
+        Against(Cores(usedMillicores), WithUnit(Cores(ofMillicores), CoresUnitOf(ofMillicores)));
 
     /// <summary>The CPU of a pod: <c>14 m</c> (millicores, a thousandth of a core) below one core, then <c>1.25 cores</c>.</summary>
     public static string Cpu(double millicores) =>
         millicores < MillicoresPerCore
-            ? $"{Millicores(millicores)} {MillicoreUnit}"
-            : $"{Cores(millicores)} {CoresUnitOf(millicores)}";
+            ? WithUnit(Millicores(millicores), MillicoreUnit)
+            : WithUnit(Cores(millicores), CoresUnitOf(millicores));
 
     /// <summary>A pod's CPU against its limit: <c>14 of 500 m</c>, <c>38 m of 1 core</c>, <c>1.2 of 2 cores</c>.</summary>
     public static string CpuOf(double usedMillicores, double limitMillicores) =>
         (usedMillicores < MillicoresPerCore, limitMillicores < MillicoresPerCore) switch
         {
-            (true, true) => Against(Millicores(usedMillicores), $"{Millicores(limitMillicores)} {MillicoreUnit}"),
+            (true, true) => Against(Millicores(usedMillicores), WithUnit(Millicores(limitMillicores), MillicoreUnit)),
             (false, false) => CoresOf(usedMillicores, limitMillicores),
             _ => Against(Cpu(usedMillicores), Cpu(limitMillicores)),
         };
@@ -212,7 +215,7 @@ public static class ClusterText
     public static string? NodeCpu(ResourceUse cpu)
     {
         ArgumentNullException.ThrowIfNull(cpu);
-        return UseAgainst(cpu.Usage, cpu.Allocatable, CoresOf, used => $"{Cores(used)} {CoresUnit}");
+        return UseAgainst(cpu.Usage, cpu.Allocatable, CoresOf, used => WithUnit(Cores(used), CoresUnit));
     }
 
     /// <summary>The accessible name of a node's CPU meter: <c>CPU of aks-…000000, used of what it offers</c>.</summary>
@@ -277,7 +280,7 @@ public static class ClusterText
     public static string Memory(double bytes)
     {
         var (number, unit) = MemoryParts(bytes);
-        return $"{number} {unit}";
+        return WithUnit(number, unit);
     }
 
     /// <summary>Memory against a limit or a capacity: <c>258 of 512 MiB</c>, <c>9.2 of 12.5 GiB</c>, <c>258 MiB of 2 GiB</c>.</summary>
@@ -285,7 +288,7 @@ public static class ClusterText
     {
         var (used, usedUnit) = MemoryParts(usedBytes);
         var (of, ofUnit) = MemoryParts(ofBytes);
-        return usedUnit == ofUnit ? Against(used, $"{of} {ofUnit}") : Against($"{used} {usedUnit}", $"{of} {ofUnit}");
+        return usedUnit == ofUnit ? Against(used, WithUnit(of, ofUnit)) : Against(WithUnit(used, usedUnit), WithUnit(of, ofUnit));
     }
 
     /// <summary>
@@ -551,6 +554,12 @@ public static class ClusterText
     /// them, then the whole with its unit - <c>258 of 512 MiB</c>, <c>0.81 of 3.86 cores</c>, <c>3 of 4</c>.
     /// </summary>
     private static string Against(string used, string whole) => used + OfWord + whole;
+
+    /// <summary>
+    /// A number with its unit, one phrase the CPU and memory members share: the number, the
+    /// <see cref="UnitSeparator" />, then the unit - <c>258 MiB</c>, <c>0.81 cores</c>, <c>14 m</c>.
+    /// </summary>
+    private static string WithUnit(string number, string unit) => number + UnitSeparator + unit;
 
     /// <summary>
     /// The unit a quantity of CPU is said in: <c>core</c> for a quantity of exactly one core (1000 millicores),

@@ -21,7 +21,7 @@ public class EventKindEdgeCaseTests
     [Fact]
     public void TheEightEventKindsAreTheWholeVocabularyInTheirDeclaredOrder()
     {
-        EnumVocabulary.AssertDeclared<EventKind>([EventKind.Health, EventKind.HealthCheck, EventKind.Restart, EventKind.Version, EventKind.Serving, EventKind.Pinned, EventKind.Traffic, EventKind.Cluster], [0, 1, 2, 3, 4, 5, 6, 7], ["Health", "HealthCheck", "Restart", "Version", "Serving", "Pinned", "Traffic", "Cluster"]);
+        EnumVocabulary.AssertDeclared([EventKind.Health, EventKind.HealthCheck, EventKind.Restart, EventKind.Version, EventKind.Serving, EventKind.Pinned, EventKind.Traffic, EventKind.Cluster], [0, 1, 2, 3, 4, 5, 6, 7], ["Health", "HealthCheck", "Restart", "Version", "Serving", "Pinned", "Traffic", "Cluster"]);
     }
 
     /// <summary>Each kind on its own number and its own word, both ways round.</summary>
@@ -48,7 +48,7 @@ public class EventKindEdgeCaseTests
     [Fact]
     public void AnUnsetEventKindIsHealthAndNothingOutsideTheEightIsAKind()
     {
-        EnumVocabulary.AssertUnsetIsFirstAndNothingOutsideIsDefined<EventKind>(EventKind.Health, EventKind.Cluster, 8);
+        EnumVocabulary.AssertUnsetIsFirstAndNothingOutsideIsDefined(EventKind.Health, EventKind.Cluster, 8);
     }
 
     /// <summary>The eight kinds are apart from one another and sort by their numbers, as the declaration orders

@@ -60,7 +60,7 @@ public class SourceStateEdgeCaseTests
     [Fact]
     public void TheFiveSourceStatesAreTheWholeVocabularyInTheirDeclaredOrder()
     {
-        EnumVocabulary.AssertDeclared<SourceState>([SourceState.Pending, SourceState.Read, SourceState.Missing, SourceState.Unavailable, SourceState.Malformed], [0, 1, 2, 3, 4], ["Pending", "Read", "Missing", "Unavailable", "Malformed"]);
+        EnumVocabulary.AssertDeclared([SourceState.Pending, SourceState.Read, SourceState.Missing, SourceState.Unavailable, SourceState.Malformed], [0, 1, 2, 3, 4], ["Pending", "Read", "Missing", "Unavailable", "Malformed"]);
     }
 
     /// <summary>Each state on its own number and on its own word, both ways round: the number is the one the name
@@ -88,7 +88,7 @@ public class SourceStateEdgeCaseTests
     [Fact]
     public void AnUnsetSourceStateIsTheFirstOneAndNothingOutsideTheFiveIsAState()
     {
-        EnumVocabulary.AssertUnsetIsFirstAndNothingOutsideIsDefined<SourceState>(SourceState.Pending, SourceState.Malformed, 5);
+        EnumVocabulary.AssertUnsetIsFirstAndNothingOutsideIsDefined(SourceState.Pending, SourceState.Malformed, 5);
     }
 
     /// <summary>The five states apart from one another and compared by the numbers they stand on: each is its own

@@ -21,7 +21,7 @@ public class EventLevelEdgeCaseTests
     [Fact]
     public void TheFourEventLevelsAreTheWholeVocabularyInTheirDeclaredOrder()
     {
-        EnumVocabulary.AssertDeclared<EventLevel>([EventLevel.Info, EventLevel.Good, EventLevel.Warning, EventLevel.Problem], [0, 1, 2, 3], ["Info", "Good", "Warning", "Problem"]);
+        EnumVocabulary.AssertDeclared([EventLevel.Info, EventLevel.Good, EventLevel.Warning, EventLevel.Problem], [0, 1, 2, 3], ["Info", "Good", "Warning", "Problem"]);
     }
 
     /// <summary>Each level on its own number and its own word, both ways round.</summary>
@@ -44,7 +44,7 @@ public class EventLevelEdgeCaseTests
     [Fact]
     public void AnUnsetEventLevelIsInfoAndNothingOutsideTheFourIsALevel()
     {
-        EnumVocabulary.AssertUnsetIsFirstAndNothingOutsideIsDefined<EventLevel>(EventLevel.Info, EventLevel.Problem, 4);
+        EnumVocabulary.AssertUnsetIsFirstAndNothingOutsideIsDefined(EventLevel.Info, EventLevel.Problem, 4);
     }
 
     /// <summary>The four levels are apart from one another and sort by their numbers, as the declaration orders

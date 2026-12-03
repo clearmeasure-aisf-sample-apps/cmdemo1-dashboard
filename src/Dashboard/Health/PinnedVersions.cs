@@ -151,6 +151,12 @@ public sealed class PinnedVersionsReader(HttpClient http, TimeProvider time)
     public TimeSpan Timeout { get; init; } = ProbeDefaults.DefaultTimeout;
 
     /// <summary>
+    /// The lead of the refusal detail for an answer that is not a success: followed by the status word, it ends a
+    /// sentence, so it stays lowercase and has no full stop.
+    /// </summary>
+    private const string ServerAnsweredLead = "the server answered ";
+
+    /// <summary>
     /// Never throws for a file that cannot be read: that is the result Missing or Unavailable. Only the caller's
     /// cancellation throws.
     /// </summary>
@@ -178,8 +184,9 @@ public sealed class PinnedVersionsReader(HttpClient http, TimeProvider time)
             return PinnedVersions.Missing;
         }
 
-        return answer.Status is { } status && ContainerAppProbe.IsSuccess(status)
+        var status = answer.Status!.Value;
+        return ContainerAppProbe.IsSuccess(status)
             ? parse(answer.Body!)
-            : PinnedVersions.Unavailable($"the server answered HTTP {answer.Status}");
+            : PinnedVersions.Unavailable(ServerAnsweredLead + HistoryText.Status(status));
     }
 }

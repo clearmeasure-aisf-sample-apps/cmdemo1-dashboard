@@ -276,7 +276,7 @@ public static class CostText
     /// <c>as of 2026-10-06 (UTC)</c>: the last day the numbers include; null when the file does not say. The days of a
     /// cost are days in <see cref="DayZone"/>, on a page whose times are the viewer's: the line says so where it names the day.
     /// </summary>
-    public static string? AsOf(DateOnly? asOf) => asOf is { } day ? $"as of {Date(day)} ({DayZone})" : null;
+    public static string? AsOf(DateOnly? asOf) => asOf is { } day ? $"{AsOfLead}{Date(day)}{BracketOpen}{DayZone}{BracketClose}" : null;
 
     /// <summary>The time zone of every day of a cost.</summary>
     public const string DayZone = "UTC";
@@ -324,6 +324,27 @@ public static class CostText
     /// <summary>The tail of the estimate's share clause: <c> of what all pods request</c>.</summary>
     private const string EstimateShareTail = " of what all pods request";
 
+    /// <summary>The lead of the <see cref="AsOf"/> clause: <c>as of </c>.</summary>
+    private const string AsOfLead = "as of ";
+
+    /// <summary>The opening bracket of the zone of <see cref="AsOf"/> and of the share clause of <see cref="EstimateShare"/>: <c> (</c>.</summary>
+    private const string BracketOpen = " (";
+
+    /// <summary>The closing bracket of the zone of <see cref="AsOf"/> and of the share clause of <see cref="EstimateShare"/>: <c>)</c>.</summary>
+    private const string BracketClose = ")";
+
+    /// <summary>The lead of the <see cref="Services"/> line: <c>Most </c>.</summary>
+    private const string ServicesLead = "Most ";
+
+    /// <summary>The label lead of the <see cref="Services"/> line: <c>: </c>.</summary>
+    private const string ServicesLabelLead = ": ";
+
+    /// <summary>The lead of the <see cref="Estimate"/> sentence: <c>plus about </c>.</summary>
+    private const string EstimateLead = "plus about ";
+
+    /// <summary>The subject of the <see cref="Estimate"/> sentence: <c> of what the environments share</c>.</summary>
+    private const string EstimateSubject = " of what the environments share";
+
     public static string Date(DateOnly day) => day.ToString(DayFormat, CultureInfo.InvariantCulture);
 
     /// <summary>A month of the file named for a viewer who stands in another one: <c>in September</c>,
@@ -368,7 +389,7 @@ public static class CostText
     {
         ArgumentNullException.ThrowIfNull(report);
         return services is { Count: > 0 }
-            ? $"Most {Month(report.AsOf, now)}: {string.Join(ServiceSeparator, services.Select(service => ServiceAmount(service, report.Currency)))}"
+            ? $"{ServicesLead}{Month(report.AsOf, now)}{ServicesLabelLead}{string.Join(ServiceSeparator, services.Select(service => ServiceAmount(service, report.Currency)))}"
             : null;
     }
 
@@ -390,7 +411,7 @@ public static class CostText
     /// to the whole percent it stands on, in the invariant culture.
     /// </summary>
     internal static string EstimateShare(double share) =>
-        $" ({EstimatePercent(share).ToString(EstimatePercentFormat, CultureInfo.InvariantCulture)}{Shares.PercentSign}{EstimateShareTail})";
+        $"{BracketOpen}{EstimatePercent(share).ToString(EstimatePercentFormat, CultureInfo.InvariantCulture)}{Shares.PercentSign}{EstimateShareTail}{BracketClose}";
 
     /// <summary>
     /// <c>plus about $2.69 this month of what the environments share (20 % of what all pods request)</c>; null when
@@ -405,7 +426,7 @@ public static class CostText
         }
 
         var share = estimate.Share is { } part ? EstimateShare(part) : string.Empty;
-        return $"plus about {Money(amount, report.Currency)} {Month(report.AsOf, now)} of what the environments share{share}";
+        return $"{EstimateLead}{Money(amount, report.Currency)} {Month(report.AsOf, now)}{EstimateSubject}{share}";
     }
 
     /// <summary>What an estimate is, for its tooltip.</summary>

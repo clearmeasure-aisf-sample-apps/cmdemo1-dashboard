@@ -11,6 +11,9 @@ namespace Dashboard.Health;
 /// <c>VitalsText</c> (the of-which lead of a memory tooltip clause) and <c>ClusterText</c> (the meter-label tail of a node's CPU
 /// and memory meters), and the Runtime folder's <see cref="Dashboard.Runtime.DatabaseText" /> and
 /// <see cref="Dashboard.Runtime.RuntimeTileShared" />, read its <see cref="PartSeparator" /> for their own comma lists.
+/// The three optional tails also read it: <see cref="Dashboard.Runtime.RuntimeEdgeMarks" />'s SQL latency tail
+/// (<c>p95 12 ms</c>), <see cref="EventDetector" />'s restart uptime tail (<c>up 3 min</c>), and
+/// <see cref="Dashboard.Work.WorkItemsText" />'s place-title age tail (<c>2 h ago</c>).
 /// </summary>
 public sealed class CardParts
 {
@@ -28,6 +31,9 @@ public sealed class CardParts
     /// and memory meters), and
     /// <see cref="Dashboard.Runtime.DatabaseText" /> (a column's key words) and
     /// <see cref="Dashboard.Runtime.RuntimeTileShared" /> (the app names in a reachable title), read the same value instead of keeping their own copy.
+    /// The three optional tails that say only the separator plus a value read it too: <see cref="Dashboard.Runtime.RuntimeEdgeMarks" />'s
+    /// SQL latency tail (<c>\", p95 12 ms\"</c>), <see cref="EventDetector" />'s restart uptime tail (<c>\", up 3 min\"</c>), and
+    /// <see cref="Dashboard.Work.WorkItemsText" />'s place-title age tail (<c>\", 2 h ago\"</c>).
     /// </summary>
     internal const string PartSeparator = ", ";
     private const string AsideLead = " ";

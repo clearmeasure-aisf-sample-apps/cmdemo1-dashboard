@@ -363,7 +363,7 @@ public static class WorkItemsText
     {
         ArgumentNullException.ThrowIfNull(place);
         var version = place.Version is { } deployed ? $" as {deployed}" : string.Empty;
-        var when = place.DeployedAt is { } at ? $", {TimeText.Ago(at, now)}" : string.Empty;
+        var when = place.DeployedAt is { } at ? CardParts.PartSeparator + TimeText.Ago(at, now) : string.Empty;
         return $"Deployed to {place.Name}{version}{when}";
     }
 

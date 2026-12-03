@@ -16,7 +16,7 @@ public class WorkWorkerEdgeCaseTests
     [Fact]
     public void TheThreeWorkersAreTheWholeVocabularyInTheirDeclaredOrder()
     {
-        EnumVocabulary.AssertDeclared([WorkWorker.Unknown, WorkWorker.Bot, WorkWorker.Team], [0, 1, 2], ["Unknown", "Bot", "Team"]);
+        EnumVocabulary.AssertDeclared<WorkWorker>([WorkWorker.Unknown, WorkWorker.Bot, WorkWorker.Team], [0, 1, 2], ["Unknown", "Bot", "Team"]);
     }
 
     /// <summary>Each worker on its own number and its own name, both ways round.</summary>

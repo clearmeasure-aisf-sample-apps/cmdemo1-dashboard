@@ -33,7 +33,7 @@ public class CheckStateEdgeCaseTests
     [Fact]
     public void TheFourCheckStatesAreTheWholeVocabularyInTheirDeclaredOrder()
     {
-        EnumVocabulary.AssertDeclared([CheckState.Healthy, CheckState.Degraded, CheckState.Unhealthy, CheckState.Unknown], [0, 1, 2, 3], Words);
+        EnumVocabulary.AssertDeclared<CheckState>([CheckState.Healthy, CheckState.Degraded, CheckState.Unhealthy, CheckState.Unknown], [0, 1, 2, 3], Words);
     }
 
     /// <summary>Each state on its own number and its own word, both ways round: the number is the one the name
@@ -61,7 +61,7 @@ public class CheckStateEdgeCaseTests
     [Fact]
     public void AnUnsetCheckStateIsHealthyAndNothingOutsideTheFourIsAState()
     {
-        EnumVocabulary.AssertUnsetIsFirstAndNothingOutsideIsDefined(CheckState.Healthy, CheckState.Unknown, 4);
+        EnumVocabulary.AssertUnsetIsFirstAndNothingOutsideIsDefined<CheckState>(CheckState.Healthy, CheckState.Unknown, 4);
     }
 
     /// <summary>The four states are apart from one another and sort by their numbers, as the declaration orders

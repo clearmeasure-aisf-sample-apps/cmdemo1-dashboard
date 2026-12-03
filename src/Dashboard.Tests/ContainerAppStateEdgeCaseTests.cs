@@ -84,7 +84,7 @@ public class ContainerAppStateEdgeCaseTests
     [Fact]
     public void TheSixStatesAreTheWholeVocabularyInTheirDeclaredOrder()
     {
-        EnumVocabulary.AssertDeclared([ContainerAppState.Probing, ContainerAppState.Waking, ContainerAppState.Responding, ContainerAppState.Healthy, ContainerAppState.Unhealthy, ContainerAppState.NotResponding], [0, 1, 2, 3, 4, 5], ["Probing", "Waking", "Responding", "Healthy", "Unhealthy", "NotResponding"]);
+        EnumVocabulary.AssertDeclared<ContainerAppState>([ContainerAppState.Probing, ContainerAppState.Waking, ContainerAppState.Responding, ContainerAppState.Healthy, ContainerAppState.Unhealthy, ContainerAppState.NotResponding], [0, 1, 2, 3, 4, 5], ["Probing", "Waking", "Responding", "Healthy", "Unhealthy", "NotResponding"]);
     }
 
     /// <summary>Each of the six states on its own number and on its own name, both ways round: the number is the one
@@ -115,7 +115,7 @@ public class ContainerAppStateEdgeCaseTests
     [Fact]
     public void AnUnsetStateIsTheFirstOneAndNothingOutsideTheSixIsAState()
     {
-        EnumVocabulary.AssertUnsetIsFirstAndNothingOutsideIsDefined(ContainerAppState.Probing, ContainerAppState.NotResponding, 6);
+        EnumVocabulary.AssertUnsetIsFirstAndNothingOutsideIsDefined<ContainerAppState>(ContainerAppState.Probing, ContainerAppState.NotResponding, 6);
     }
 
     /// <summary>The six states apart from one another and compared by the numbers they stand on: each is its own

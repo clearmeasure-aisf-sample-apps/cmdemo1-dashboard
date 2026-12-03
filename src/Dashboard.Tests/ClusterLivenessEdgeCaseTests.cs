@@ -35,7 +35,7 @@ public class ClusterLivenessEdgeCaseTests
     [Fact]
     public void TheFiveWordsOfTheLivenessAreTheFiveThePageKnows()
     {
-        EnumVocabulary.AssertDeclared(
+        EnumVocabulary.AssertDeclared<ClusterLiveness>(
             [ClusterLiveness.Pending, ClusterLiveness.Live, ClusterLiveness.Stale, ClusterLiveness.Silent, ClusterLiveness.Unreadable],
             [0, 1, 2, 3, 4],
             ["Pending", "Live", "Stale", "Silent", "Unreadable"]);

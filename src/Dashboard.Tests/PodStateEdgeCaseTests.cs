@@ -48,7 +48,7 @@ public class PodStateEdgeCaseTests
     [Fact]
     public void TheFourStatesAreTheWholeVocabularyInTheirDeclaredOrder()
     {
-        EnumVocabulary.AssertDeclared([PodState.Ready, PodState.Starting, PodState.Unhealthy, PodState.Finished], [0, 1, 2, 3], ["Ready", "Starting", "Unhealthy", "Finished"]);
+        EnumVocabulary.AssertDeclared<PodState>([PodState.Ready, PodState.Starting, PodState.Unhealthy, PodState.Finished], [0, 1, 2, 3], ["Ready", "Starting", "Unhealthy", "Finished"]);
     }
 
     /// <summary>Each state on its own number and on its own word, both ways round: the number is the one the name
@@ -75,7 +75,7 @@ public class PodStateEdgeCaseTests
     [Fact]
     public void AnUnsetStateIsTheFirstOneAndNothingOutsideTheFourIsAState()
     {
-        EnumVocabulary.AssertUnsetIsFirstAndNothingOutsideIsDefined(PodState.Ready, PodState.Finished, 4);
+        EnumVocabulary.AssertUnsetIsFirstAndNothingOutsideIsDefined<PodState>(PodState.Ready, PodState.Finished, 4);
     }
 
     /// <summary>The four states apart from one another - each is the state of one pod alone, and each is equal to

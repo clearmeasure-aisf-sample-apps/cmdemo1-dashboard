@@ -31,7 +31,7 @@ public class DeploymentStateEdgeCaseTests
     [Fact]
     public void TheSevenDeploymentStatesAreTheWholeVocabularyInTheirDeclaredOrder()
     {
-        EnumVocabulary.AssertDeclared([DeploymentState.Unknown, DeploymentState.Queued, DeploymentState.Executing, DeploymentState.Waiting, DeploymentState.Succeeded, DeploymentState.Failed, DeploymentState.Canceled], [0, 1, 2, 3, 4, 5, 6], Words);
+        EnumVocabulary.AssertDeclared<DeploymentState>([DeploymentState.Unknown, DeploymentState.Queued, DeploymentState.Executing, DeploymentState.Waiting, DeploymentState.Succeeded, DeploymentState.Failed, DeploymentState.Canceled], [0, 1, 2, 3, 4, 5, 6], Words);
     }
 
     /// <summary>Each state on its own number and its own word, both ways round: the number is the one the name
@@ -61,7 +61,7 @@ public class DeploymentStateEdgeCaseTests
     [Fact]
     public void AnUnsetDeploymentStateIsUnknownAndNothingOutsideTheSevenIsAState()
     {
-        EnumVocabulary.AssertUnsetIsFirstAndNothingOutsideIsDefined(DeploymentState.Unknown, DeploymentState.Canceled, 7);
+        EnumVocabulary.AssertUnsetIsFirstAndNothingOutsideIsDefined<DeploymentState>(DeploymentState.Unknown, DeploymentState.Canceled, 7);
     }
 
     /// <summary>The seven states are apart from one another and sort by their numbers, as the declaration orders

@@ -34,7 +34,7 @@ internal static class EnumVocabulary
         ArgumentNullException.ThrowIfNull(values);
         ArgumentNullException.ThrowIfNull(names);
 
-        AssertDeclared(values, [.. Enumerable.Range(0, values.Length)], names);
+        AssertDeclared<T>(values, [.. Enumerable.Range(0, values.Length)], names);
         Assert.True(EqualityComparer<T>.Default.Equals(default, unset), $"{TypeName<T>()}: the unset value is {default(T)}, not {unset}.");
     }
 
@@ -75,12 +75,12 @@ internal static class EnumVocabulary
     /// <typeparam name="T">The enum being pinned.</typeparam>
     public static void AssertNothingOutsideTheVocabularyIsDefined<T>(T first, T last) where T : struct, Enum
     {
-        for (var number = Number(first); number <= Number(last); number++)
+        for (var number = Number<T>(first); number <= Number<T>(last); number++)
         {
             Assert.True(Enum.IsDefined(Of<T>(number)), $"{TypeName<T>()}: {number} lies inside the vocabulary yet is not defined.");
         }
 
-        foreach (var outside in Outside(first, last))
+        foreach (var outside in Outside<T>(first, last))
         {
             Assert.False(Enum.IsDefined(Of<T>(outside)), $"{TypeName<T>()}: {outside} lies outside the vocabulary yet is defined.");
             Assert.True(Enum.GetName(Of<T>(outside)) is null, $"{TypeName<T>()}: {outside} lies outside the vocabulary yet is named '{Enum.GetName(Of<T>(outside))}'.");
@@ -94,17 +94,17 @@ internal static class EnumVocabulary
     public static void AssertSaysItsOwnNumberOutsideTheVocabulary<T>(T first, T last) where T : struct, Enum
     {
         AssertIntEndsSayTheirNumber<T>();
-        AssertOutsideValuesSayTheirNumber(first, last);
+        AssertOutsideValuesSayTheirNumber<T>(first, last);
     }
 
     private static void AssertOutsideValuesSayTheirNumber<T>(T first, T last) where T : struct, Enum
     {
-        foreach (var outside in Outside(first, last))
+        foreach (var outside in Outside<T>(first, last))
         {
             var text = outside.ToString(System.Globalization.CultureInfo.InvariantCulture);
             Assert.True(Of<T>(outside).ToString() == text, $"{TypeName<T>()}: {outside} says '{Of<T>(outside)}', not its number.");
             Assert.True(Enum.TryParse<T>(text, out var read), $"{TypeName<T>()}: '{text}' is not read back.");
-            Assert.True(Number(read) == outside, $"{TypeName<T>()}: '{text}' is read back as {Number(read)}.");
+            Assert.True(Number<T>(read) == outside, $"{TypeName<T>()}: '{text}' is read back as {Number<T>(read)}.");
             Assert.False(Enum.IsDefined(read), $"{TypeName<T>()}: '{text}' is read back as a defined value.");
         }
     }
@@ -151,7 +151,7 @@ internal static class EnumVocabulary
 
         for (var position = 0; position < inOrder.Length; position++)
         {
-            Assert.True(Number(inOrder[position]) == numbers[position], $"{TypeName<T>()}.{inOrder[position]} stands on {Number(inOrder[position])}, not on its number {numbers[position]}.");
+            Assert.True(Number<T>(inOrder[position]) == numbers[position], $"{TypeName<T>()}.{inOrder[position]} stands on {Number<T>(inOrder[position])}, not on its number {numbers[position]}.");
             Assert.True(inOrder[position].ToString() == names[position], $"{TypeName<T>()}.{inOrder[position]} says '{inOrder[position]}', not '{names[position]}'.");
         }
 
@@ -195,7 +195,7 @@ internal static class EnumVocabulary
 
     /// <summary>The numbers the enum's values stand on, in the order it declares them.</summary>
     /// <typeparam name="T">The enum being read.</typeparam>
-    public static int[] Numbers<T>() where T : struct, Enum => [.. Enum.GetValues<T>().Select(v => Number(v))];
+    public static int[] Numbers<T>() where T : struct, Enum => [.. Enum.GetValues<T>().Select(v => Number<T>(v))];
 
     /// <summary>How many values the enum declares.</summary>
     /// <typeparam name="T">The enum being read.</typeparam>
@@ -246,14 +246,14 @@ internal static class EnumVocabulary
 
     private static IEnumerable<int> Outside<T>(T first, T last) where T : struct, Enum
     {
-        if (Number(first) > int.MinValue)
+        if (Number<T>(first) > int.MinValue)
         {
-            yield return Number(first) - 1;
+            yield return Number<T>(first) - 1;
         }
 
-        if (Number(last) < int.MaxValue)
+        if (Number<T>(last) < int.MaxValue)
         {
-            yield return Number(last) + 1;
+            yield return Number<T>(last) + 1;
         }
 
         yield return int.MinValue;

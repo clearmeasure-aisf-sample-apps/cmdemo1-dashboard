@@ -63,10 +63,10 @@ public class EnumVocabularyTests
     [Fact]
     public void AVocabularyThatKeepsTheClaimPassesEveryPart()
     {
-        EnumVocabulary.AssertWholeVocabulary([Three.First, Three.Second, Three.Third], ["First", "Second", "Third"], Three.First);
+        EnumVocabulary.AssertWholeVocabulary<Three>([Three.First, Three.Second, Three.Third], ["First", "Second", "Third"], Three.First);
         EnumVocabulary.AssertUnderlyingTypeAndNotFlags<Three>();
-        EnumVocabulary.AssertNothingOutsideTheVocabularyIsDefined(Three.First, Three.Third);
-        EnumVocabulary.AssertSaysItsOwnNumberOutsideTheVocabulary(Three.First, Three.Third);
+        EnumVocabulary.AssertNothingOutsideTheVocabularyIsDefined<Three>(Three.First, Three.Third);
+        EnumVocabulary.AssertSaysItsOwnNumberOutsideTheVocabulary<Three>(Three.First, Three.Third);
     }
 
     // ----- the whole vocabulary -----
@@ -75,7 +75,7 @@ public class EnumVocabularyTests
     public void AVocabularyMissingAValueFailsAndNamesTheEnum()
     {
         var failure = Assert.ThrowsAny<XunitException>(() =>
-            EnumVocabulary.AssertWholeVocabulary([Three.First, Three.Second], ["First", "Second"], Three.First));
+            EnumVocabulary.AssertWholeVocabulary<Three>([Three.First, Three.Second], ["First", "Second"], Three.First));
 
         Assert.Contains(nameof(Three), failure.Message, StringComparison.Ordinal);
     }
@@ -84,7 +84,7 @@ public class EnumVocabularyTests
     public void ANameMismatchFailsAndNamesTheEnum()
     {
         var failure = Assert.ThrowsAny<XunitException>(() =>
-            EnumVocabulary.AssertWholeVocabulary([Three.First, Three.Second, Three.Third], ["First", "WRONG", "Third"], Three.First));
+            EnumVocabulary.AssertWholeVocabulary<Three>([Three.First, Three.Second, Three.Third], ["First", "WRONG", "Third"], Three.First));
 
         Assert.Contains(nameof(Three), failure.Message, StringComparison.Ordinal);
     }
@@ -93,23 +93,23 @@ public class EnumVocabularyTests
     public void AVocabularyInAnotherOrderFails()
     {
         Assert.ThrowsAny<XunitException>(() =>
-            EnumVocabulary.AssertWholeVocabulary([Three.Second, Three.First, Three.Third], ["Second", "First", "Third"], Three.First));
+            EnumVocabulary.AssertWholeVocabulary<Three>([Three.Second, Three.First, Three.Third], ["Second", "First", "Third"], Three.First));
     }
 
     [Fact]
     public void ANameInAnotherCaseOrSpellingFails()
     {
         Assert.ThrowsAny<XunitException>(() =>
-            EnumVocabulary.AssertWholeVocabulary([Three.First, Three.Second, Three.Third], ["first", "Second", "Third"], Three.First));
+            EnumVocabulary.AssertWholeVocabulary<Three>([Three.First, Three.Second, Three.Third], ["first", "Second", "Third"], Three.First));
         Assert.ThrowsAny<XunitException>(() =>
-            EnumVocabulary.AssertWholeVocabulary([Three.First, Three.Second, Three.Third], ["First", "Second"], Three.First));
+            EnumVocabulary.AssertWholeVocabulary<Three>([Three.First, Three.Second, Three.Third], ["First", "Second"], Three.First));
     }
 
     [Fact]
     public void AnUnsetValueThatIsNotTheFirstFails()
     {
         var failure = Assert.ThrowsAny<XunitException>(() =>
-            EnumVocabulary.AssertWholeVocabulary([Three.First, Three.Second, Three.Third], ["First", "Second", "Third"], Three.Second));
+            EnumVocabulary.AssertWholeVocabulary<Three>([Three.First, Three.Second, Three.Third], ["First", "Second", "Third"], Three.Second));
 
         Assert.Contains("unset", failure.Message, StringComparison.Ordinal);
     }
@@ -118,16 +118,16 @@ public class EnumVocabularyTests
     public void AVocabularyThatSkipsANumberOrStartsPastZeroFails()
     {
         Assert.ThrowsAny<XunitException>(() =>
-            EnumVocabulary.AssertWholeVocabulary([Gapped.Low, Gapped.High], ["Low", "High"], Gapped.Low));
+            EnumVocabulary.AssertWholeVocabulary<Gapped>([Gapped.Low, Gapped.High], ["Low", "High"], Gapped.Low));
         Assert.ThrowsAny<XunitException>(() =>
-            EnumVocabulary.AssertWholeVocabulary([StartsAtOne.One, StartsAtOne.Two], ["One", "Two"], default));
+            EnumVocabulary.AssertWholeVocabulary<StartsAtOne>([StartsAtOne.One, StartsAtOne.Two], ["One", "Two"], default));
     }
 
     [Fact]
     public void NoListHandedIsRefused()
     {
-        Assert.Throws<ArgumentNullException>(() => EnumVocabulary.AssertWholeVocabulary(null!, ["First"], Three.First));
-        Assert.Throws<ArgumentNullException>(() => EnumVocabulary.AssertWholeVocabulary([Three.First], null!, Three.First));
+        Assert.Throws<ArgumentNullException>(() => EnumVocabulary.AssertWholeVocabulary<Three>(null!, ["First"], Three.First));
+        Assert.Throws<ArgumentNullException>(() => EnumVocabulary.AssertWholeVocabulary<Three>([Three.First], null!, Three.First));
     }
 
     // ----- an int underneath, and no set -----
@@ -157,20 +157,20 @@ public class EnumVocabularyTests
     {
         // Handed Second as the last, the helper finds Third defined one above it.
         var failure = Assert.ThrowsAny<XunitException>(() =>
-            EnumVocabulary.AssertNothingOutsideTheVocabularyIsDefined(Three.First, Three.Second));
+            EnumVocabulary.AssertNothingOutsideTheVocabularyIsDefined<Three>(Three.First, Three.Second));
 
         Assert.Contains("outside", failure.Message, StringComparison.Ordinal);
 
         // Handed Second as the first, the helper finds First defined one below it.
         Assert.ThrowsAny<XunitException>(() =>
-            EnumVocabulary.AssertNothingOutsideTheVocabularyIsDefined(Three.Second, Three.Third));
+            EnumVocabulary.AssertNothingOutsideTheVocabularyIsDefined<Three>(Three.Second, Three.Third));
     }
 
     [Fact]
     public void AGapInsideTheVocabularyFails()
     {
         var failure = Assert.ThrowsAny<XunitException>(() =>
-            EnumVocabulary.AssertNothingOutsideTheVocabularyIsDefined(Gapped.Low, Gapped.High));
+            EnumVocabulary.AssertNothingOutsideTheVocabularyIsDefined<Gapped>(Gapped.Low, Gapped.High));
 
         Assert.Contains("inside", failure.Message, StringComparison.Ordinal);
     }
@@ -180,9 +180,9 @@ public class EnumVocabularyTests
     {
         // The top of int is defined, so it is not "outside"; the helper does not step past it into an overflow.
         Assert.ThrowsAny<XunitException>(() =>
-            EnumVocabulary.AssertNothingOutsideTheVocabularyIsDefined(ReachesTheTop.Top, ReachesTheTop.Top));
+            EnumVocabulary.AssertNothingOutsideTheVocabularyIsDefined<ReachesTheTop>(ReachesTheTop.Top, ReachesTheTop.Top));
         Assert.ThrowsAny<XunitException>(() =>
-            EnumVocabulary.AssertSaysItsOwnNumberOutsideTheVocabulary(ReachesTheTop.Top, ReachesTheTop.Top));
+            EnumVocabulary.AssertSaysItsOwnNumberOutsideTheVocabulary<ReachesTheTop>(ReachesTheTop.Top, ReachesTheTop.Top));
     }
 
     // ----- unset + nothing outside -----
@@ -190,14 +190,14 @@ public class EnumVocabularyTests
     [Fact]
     public void AnUnsetValueWithNothingOutsidePasses()
     {
-        EnumVocabulary.AssertUnsetIsFirstAndNothingOutsideIsDefined(Three.First, Three.Third, 3);
+        EnumVocabulary.AssertUnsetIsFirstAndNothingOutsideIsDefined<Three>(Three.First, Three.Third, 3);
     }
 
     [Fact]
     public void AWrongUnsetValueFailsAndNamesTheEnum()
     {
         var failure = Assert.ThrowsAny<XunitException>(() =>
-            EnumVocabulary.AssertUnsetIsFirstAndNothingOutsideIsDefined(Three.Second, Three.Third, 3));
+            EnumVocabulary.AssertUnsetIsFirstAndNothingOutsideIsDefined<Three>(Three.Second, Three.Third, 3));
 
         Assert.Contains(nameof(Three), failure.Message, StringComparison.Ordinal);
     }
@@ -207,7 +207,7 @@ public class EnumVocabularyTests
     {
         // Handed 2, the value standing on it is Third, defined; Above is no longer outside.
         var failure = Assert.ThrowsAny<XunitException>(() =>
-            EnumVocabulary.AssertUnsetIsFirstAndNothingOutsideIsDefined(Three.First, Three.Third, 2));
+            EnumVocabulary.AssertUnsetIsFirstAndNothingOutsideIsDefined<Three>(Three.First, Three.Third, 2));
 
         Assert.Contains(nameof(Three), failure.Message, StringComparison.Ordinal);
     }
@@ -218,7 +218,7 @@ public class EnumVocabularyTests
     public void AnEnumThatNamesTheTopOfIntDoesNotSayItsNumberThere()
     {
         var failure = Assert.ThrowsAny<XunitException>(() =>
-            EnumVocabulary.AssertSaysItsOwnNumberOutsideTheVocabulary(ReachesTheTop.Top, ReachesTheTop.Top));
+            EnumVocabulary.AssertSaysItsOwnNumberOutsideTheVocabulary<ReachesTheTop>(ReachesTheTop.Top, ReachesTheTop.Top));
 
         Assert.Contains(nameof(ReachesTheTop), failure.Message, StringComparison.Ordinal);
     }
@@ -286,14 +286,14 @@ public class EnumVocabularyTests
     [Fact]
     public void AWellFormedIntBackedVocabularyPassesItsDeclaration()
     {
-        EnumVocabulary.AssertDeclared([Tense.Past, Tense.Present, Tense.Future], [0, 1, 2], ["Past", "Present", "Future"]);
+        EnumVocabulary.AssertDeclared<Tense>([Tense.Past, Tense.Present, Tense.Future], [0, 1, 2], ["Past", "Present", "Future"]);
     }
 
     [Fact]
     public void ANameSpelledOtherwiseFailsAndNamesTheEnum()
     {
         var failure = Assert.ThrowsAny<XunitException>(() =>
-            EnumVocabulary.AssertDeclared([Tense.Past, Tense.Present, Tense.Future], [0, 1, 2], ["Past", "Presente", "Future"]));
+            EnumVocabulary.AssertDeclared<Tense>([Tense.Past, Tense.Present, Tense.Future], [0, 1, 2], ["Past", "Presente", "Future"]));
 
         Assert.Contains(nameof(Tense), failure.Message, StringComparison.Ordinal);
     }
@@ -302,7 +302,7 @@ public class EnumVocabularyTests
     public void TheNamesInAnotherOrderFailAndNameTheEnum()
     {
         var failure = Assert.ThrowsAny<XunitException>(() =>
-            EnumVocabulary.AssertDeclared([Tense.Past, Tense.Present, Tense.Future], [0, 1, 2], ["Present", "Past", "Future"]));
+            EnumVocabulary.AssertDeclared<Tense>([Tense.Past, Tense.Present, Tense.Future], [0, 1, 2], ["Present", "Past", "Future"]));
 
         Assert.Contains(nameof(Tense), failure.Message, StringComparison.Ordinal);
     }
@@ -311,7 +311,7 @@ public class EnumVocabularyTests
     public void ANumberNotOnItsPositionFailsAndNamesTheEnum()
     {
         var failure = Assert.ThrowsAny<XunitException>(() =>
-            EnumVocabulary.AssertDeclared([Tense.Past, Tense.Present, Tense.Future], [0, 1, 3], ["Past", "Present", "Future"]));
+            EnumVocabulary.AssertDeclared<Tense>([Tense.Past, Tense.Present, Tense.Future], [0, 1, 3], ["Past", "Present", "Future"]));
 
         Assert.Contains(nameof(Tense), failure.Message, StringComparison.Ordinal);
     }
@@ -320,7 +320,7 @@ public class EnumVocabularyTests
     public void ASetFailsItsDeclarationAndNamesTheEnum()
     {
         var failure = Assert.ThrowsAny<XunitException>(() =>
-            EnumVocabulary.AssertDeclared([Set.None, Set.One, Set.Two], [0, 1, 2], ["None", "One", "Two"]));
+            EnumVocabulary.AssertDeclared<Set>([Set.None, Set.One, Set.Two], [0, 1, 2], ["None", "One", "Two"]));
 
         Assert.Contains(nameof(Set), failure.Message, StringComparison.Ordinal);
     }
@@ -329,7 +329,7 @@ public class EnumVocabularyTests
     public void AnEnumOnALongFailsItsDeclarationAndNamesTheEnum()
     {
         var failure = Assert.ThrowsAny<XunitException>(() =>
-            EnumVocabulary.AssertDeclared([Wide.Only], [0], ["Only"]));
+            EnumVocabulary.AssertDeclared<Wide>([Wide.Only], [0], ["Only"]));
 
         Assert.Contains(nameof(Wide), failure.Message, StringComparison.Ordinal);
     }
@@ -338,7 +338,7 @@ public class EnumVocabularyTests
     public void TheNumbersAndNamesOfDifferentLengthsFailAndNameTheEnum()
     {
         var failure = Assert.ThrowsAny<XunitException>(() =>
-            EnumVocabulary.AssertDeclared([Tense.Past, Tense.Present, Tense.Future], [0, 1], ["Past", "Present", "Future"]));
+            EnumVocabulary.AssertDeclared<Tense>([Tense.Past, Tense.Present, Tense.Future], [0, 1], ["Past", "Present", "Future"]));
 
         Assert.Contains(nameof(Tense), failure.Message, StringComparison.Ordinal);
     }

@@ -72,9 +72,43 @@ BeforeAll {
     # The script resolves its paths through the provider; the expected SKIP lines use the same form.
     $script:resolve = { param([string]$Path) $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path) }
 
-    # The fixture trx for the TestRun shape tests: one passed test, the run finishing at the Times/@finish instant,
-    # the tests having run from My.Tests.dll. Set here (not in a Describe body) so the It blocks see it.
-    $script:trxFixture = @'
+    # Fixture builders (ObjectMothers): each yields the canonical fixture the shape tests read, typed exactly once in
+    # this file - the coverage counts 3, 2, 4, 1, the method complexities @(3, 7), and the two fixture XML strings.
+    function New-CoberturaFixture {
+        # The [CoberturaFacts] the Get-CoverageFact and Get-ComplexityFact shape tests read, beside the Cobertura XML
+        # the shape test writes to its directory: two methods of complexity 3 and 7; three lines, the first two with
+        # condition coverage (1/2 and 0/2), so four branches, one covered, and two lines covered.
+        [PSCustomObject]@{
+            Cobertura = [CoberturaFacts]::new([CoverageCounts]::new(3, 2, 4, 1), [ComplexityCounts]::new(@(3, 7)))
+            Xml = @'
+<?xml version="1.0" encoding="utf-8"?>
+<coverage line-rate="0.6667" branch-rate="0.25" version="1.9" timestamp="1">
+  <packages>
+    <package name="P">
+      <classes>
+        <class name="C" filename="src/C.cs">
+          <methods>
+            <method name="M1" signature="()" complexity="3"/>
+            <method name="M2" signature="()" complexity="7"/>
+          </methods>
+          <lines>
+            <line number="1" hits="1" condition-coverage="50% (1/2)"/>
+            <line number="2" hits="0" condition-coverage="0% (0/2)"/>
+            <line number="3" hits="2"/>
+          </lines>
+        </class>
+      </classes>
+    </package>
+  </packages>
+</coverage>
+'@
+        }
+    }
+
+    function New-TestRunFixture {
+        # The fixture trx for the TestRun shape tests: one passed test, the run finishing at the Times/@finish instant,
+        # the tests having run from My.Tests.dll.
+        @'
 <?xml version="1.0" encoding="utf-8"?>
 <TestRun id="1" name="run" runUser="u" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
   <Times creation="2024-01-01T00:00:00.000Z" start="2024-01-01T00:00:01.000Z" finish="2024-01-01T00:00:02.000Z"/>
@@ -95,6 +129,20 @@ BeforeAll {
   </ResultSummary>
 </TestRun>
 '@
+    }
+
+    # The trx with no Counters node for the $null reader convention test. Set here (not in a Describe body) so the
+    # It blocks see it.
+    $script:trxNoCountersFixture = @'
+<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="1" name="run" runUser="u" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2024-01-01T00:00:00.000Z" start="2024-01-01T00:00:01.000Z" finish="2024-01-01T00:00:02.000Z"/>
+  <ResultSummary outcome="Passed"/>
+</TestRun>
+'@
+
+    # The fixture values the It blocks below read: owned by the builders above, not retyped here.
+    $script:coberturaFixture = (& New-CoberturaFixture).Xml
 
     # The script's Information stream lines, byte for byte.
     function Invoke-BuildFactsLog {
@@ -128,7 +176,7 @@ Describe 'Write-BuildFacts.ps1 reader functions' {
         $dir = Join-Path $script:work.FullName 'testrun-readers'
         New-Item -ItemType Directory -Path $dir | Out-Null
         $trxPath = Join-Path $dir 'run.trx'
-        Set-Content -LiteralPath $trxPath -Value $script:trxFixture
+        Set-Content -LiteralPath $trxPath -Value (New-TestRunFixture)
 
         $result = Read-TestResultFile -File (Get-Item -LiteralPath $trxPath)
 
@@ -143,13 +191,7 @@ Describe 'Write-BuildFacts.ps1 reader functions' {
         $dir = Join-Path $script:work.FullName 'testrun-no-counters'
         New-Item -ItemType Directory -Path $dir | Out-Null
         $trxPath = Join-Path $dir 'run-no-counters.trx'
-        Set-Content -LiteralPath $trxPath -Value @'
-<?xml version="1.0" encoding="utf-8"?>
-<TestRun id="1" name="run" runUser="u" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
-  <Times creation="2024-01-01T00:00:00.000Z" start="2024-01-01T00:00:01.000Z" finish="2024-01-01T00:00:02.000Z"/>
-  <ResultSummary outcome="Passed"/>
-</TestRun>
-'@
+        Set-Content -LiteralPath $trxPath -Value $script:trxNoCountersFixture
 
         Read-TestResultFile -File (Get-Item -LiteralPath $trxPath) | Should -Be $null
     }
@@ -192,28 +234,7 @@ Describe 'Write-BuildFacts.ps1 Cobertura result shape' {
         # the second uncovered, the first two with condition coverage (1/2 and 0/2), so four branches, one covered.
         $dir = Join-Path $script:work.FullName 'coverage-shape'
         New-Item -ItemType Directory -Path $dir | Out-Null
-        Set-Content -LiteralPath (Join-Path $dir 'coverage.cobertura.xml') -Value @'
-<?xml version="1.0" encoding="utf-8"?>
-<coverage line-rate="0.6667" branch-rate="0.25" version="1.9" timestamp="1">
-  <packages>
-    <package name="P">
-      <classes>
-        <class name="C" filename="src/C.cs">
-          <methods>
-            <method name="M1" signature="()" complexity="3"/>
-            <method name="M2" signature="()" complexity="7"/>
-          </methods>
-          <lines>
-            <line number="1" hits="1" condition-coverage="50% (1/2)"/>
-            <line number="2" hits="0" condition-coverage="0% (0/2)"/>
-            <line number="3" hits="2"/>
-          </lines>
-        </class>
-      </classes>
-    </package>
-  </packages>
-</coverage>
-'@
+        Set-Content -LiteralPath (Join-Path $dir 'coverage.cobertura.xml') -Value (New-CoberturaFixture).Xml
 
         $cobertura = Read-CoberturaFile -Directory $dir
 
@@ -253,18 +274,14 @@ Describe 'Write-BuildFacts.ps1 Cobertura result shape' {
     }
 
     It 'Get-CoverageFact reads $Cobertura.Coverage' {
-        $cobertura = [CoberturaFacts]::new(
-            [CoverageCounts]::new(3, 2, 4, 1),
-            [ComplexityCounts]::new(@(3, 7)))
+        $cobertura = (New-CoberturaFixture).Cobertura
         $coverageFact = Get-CoverageFact -Cobertura $cobertura
         $coverageFact.linePercent | Should -Be 66.7
         $coverageFact.branchPercent | Should -Be 25.0
     }
 
     It 'Get-ComplexityFact reads $Cobertura.Complexity' {
-        $cobertura = [CoberturaFacts]::new(
-            [CoverageCounts]::new(3, 2, 4, 1),
-            [ComplexityCounts]::new(@(3, 7)))
+        $cobertura = (New-CoberturaFixture).Cobertura
         $complexityFact = Get-ComplexityFact -Cobertura $cobertura
         $complexityFact.average | Should -Be 5.0
         $complexityFact.max | Should -Be 7
@@ -276,7 +293,7 @@ Describe 'Write-BuildFacts.ps1 TestRun result shape' {
     It 'Read-TestResultFile returns a [TestRunFacts] whose type has exactly the typed members Assembly ([string]), Finished ([datetimeoffset]) and Passed ([int])' {
         $dir = Join-Path $script:work.FullName 'testrun-shape'
         New-Item -ItemType Directory -Path $dir | Out-Null
-        Set-Content -LiteralPath (Join-Path $dir 'run.trx') -Value $script:trxFixture
+        Set-Content -LiteralPath (Join-Path $dir 'run.trx') -Value (New-TestRunFixture)
 
         $result = Read-TestResultFile -File (Get-ChildItem -LiteralPath $dir -Filter '*.trx' | Select-Object -First 1)
 
@@ -300,7 +317,7 @@ Describe 'Write-BuildFacts.ps1 TestRun result shape' {
     It 'Get-TestFact derives its unit total from TestRunFacts' {
         $dir = Join-Path $script:work.FullName 'testrun-fact'
         New-Item -ItemType Directory -Path $dir | Out-Null
-        Set-Content -LiteralPath (Join-Path $dir 'run.trx') -Value $script:trxFixture
+        Set-Content -LiteralPath (Join-Path $dir 'run.trx') -Value (New-TestRunFixture)
 
         $fact = Get-TestFact -Directory $dir
 

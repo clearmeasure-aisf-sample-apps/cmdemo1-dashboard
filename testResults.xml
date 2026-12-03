@@ -1,0 +1,52 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<test-results xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="nunit_schema_2.5.xsd" name="Pester" total="19" errors="0" failures="0" not-run="0" inconclusive="0" ignored="0" skipped="0" invalid="0" date="2026-12-02" time="23:51:31">
+  <environment nunit-version="2.5.8.0" user-domain="" platform="Linux" os-version="6.12.113+" clr-version="10.0.5" cwd="/home/box/factory-wt/cmdemo1-dashboard-2938" machine-name="grok-bot-vm-534424817" user="box" />
+  <culture-info current-culture="" current-uiculture="" />
+  <test-suite type="TestFixture" name="Pester" executed="True" result="Success" success="True" time="2.7297" asserts="0" description="Pester">
+    <results>
+      <test-suite type="TestFixture" name="/home/box/factory-wt/cmdemo1-dashboard-2938/tests/Write-BuildFacts.Tests.ps1" executed="True" result="Success" success="True" time="2.7297" asserts="0" description="/home/box/factory-wt/cmdemo1-dashboard-2938/tests/Write-BuildFacts.Tests.ps1">
+        <results>
+          <test-suite type="TestFixture" name="Write-BuildFacts.ps1 reader functions" executed="True" result="Success" success="True" time="0.4583" asserts="0" description="Write-BuildFacts.ps1 reader functions">
+            <results>
+              <test-case description="Get-TestFact: an absent directory yields $null" name="Write-BuildFacts.ps1 reader functions.Get-TestFact: an absent directory yields $null" time="0.1084" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="Get-TestFact: a directory with no *.trx yields $null" name="Write-BuildFacts.ps1 reader functions.Get-TestFact: a directory with no *.trx yields $null" time="0.0329" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="Read-TestResultFile: a trx with ResultSummary Counters yields a TestRunFacts with Assembly, Finished and Passed" name="Write-BuildFacts.ps1 reader functions.Read-TestResultFile: a trx with ResultSummary Counters yields a TestRunFacts with Assembly, Finished and Passed" time="0.1092" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="Read-TestResultFile: a trx with no Counters node yields $null" name="Write-BuildFacts.ps1 reader functions.Read-TestResultFile: a trx with no Counters node yields $null" time="0.0083" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="Read-CoberturaFile: an absent directory yields $null" name="Write-BuildFacts.ps1 reader functions.Read-CoberturaFile: an absent directory yields $null" time="0.0053" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="Read-CoberturaFile: a directory with no *.cobertura.xml yields $null" name="Write-BuildFacts.ps1 reader functions.Read-CoberturaFile: a directory with no *.cobertura.xml yields $null" time="0.0202" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="Get-CodeFact: a repo with no tracked counted-language files yields $null" name="Write-BuildFacts.ps1 reader functions.Get-CodeFact: a repo with no tracked counted-language files yields $null" time="0.1441" asserts="0" success="True" result="Success" executed="True" />
+            </results>
+          </test-suite>
+          <test-suite type="TestFixture" name="Write-BuildFacts.ps1 Cobertura result shape" executed="True" result="Success" success="True" time="0.632" asserts="0" description="Write-BuildFacts.ps1 Cobertura result shape">
+            <results>
+              <test-case description="Read-CoberturaFile returns a [CoberturaFacts] whose type has exactly the typed members Coverage ([CoverageCounts]) and Complexity ([ComplexityCounts])" name="Write-BuildFacts.ps1 Cobertura result shape.Read-CoberturaFile returns a [CoberturaFacts] whose type has exactly the typed members Coverage ([CoverageCounts]) and Complexity ([ComplexityCounts])" time="0.1224" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="the old flat members no longer exist on CoberturaFacts" name="Write-BuildFacts.ps1 Cobertura result shape.the old flat members no longer exist on CoberturaFacts" time="0.0063" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="Get-CoverageFact reads $Cobertura.Coverage" name="Write-BuildFacts.ps1 Cobertura result shape.Get-CoverageFact reads $Cobertura.Coverage" time="0.0169" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="Get-ComplexityFact reads $Cobertura.Complexity" name="Write-BuildFacts.ps1 Cobertura result shape.Get-ComplexityFact reads $Cobertura.Complexity" time="0.022" asserts="0" success="True" result="Success" executed="True" />
+            </results>
+          </test-suite>
+          <test-suite type="TestFixture" name="Write-BuildFacts.ps1 TestRun result shape" executed="True" result="Success" success="True" time="0.7063" asserts="0" description="Write-BuildFacts.ps1 TestRun result shape">
+            <results>
+              <test-case description="Read-TestResultFile returns a [TestRunFacts] whose type has exactly the typed members Assembly ([string]), Finished ([datetimeoffset]) and Passed ([int])" name="Write-BuildFacts.ps1 TestRun result shape.Read-TestResultFile returns a [TestRunFacts] whose type has exactly the typed members Assembly ([string]), Finished ([datetimeoffset]) and Passed ([int])" time="0.0241" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="Get-TestFact derives its unit total from TestRunFacts" name="Write-BuildFacts.ps1 TestRun result shape.Get-TestFact derives its unit total from TestRunFacts" time="0.0406" asserts="0" success="True" result="Success" executed="True" />
+            </results>
+          </test-suite>
+          <test-suite type="TestFixture" name="Write-BuildFacts.ps1 PASS/SKIP Information lines" executed="True" result="Success" success="True" time="2.1888" asserts="0" description="Write-BuildFacts.ps1 PASS/SKIP Information lines">
+            <results>
+              <test-case description="PASS code, SKIP tests for an absent TestResults directory, SKIP coverage reports without a Cobertura file - exact lines" name="Write-BuildFacts.ps1 PASS/SKIP Information lines.PASS code, SKIP tests for an absent TestResults directory, SKIP coverage reports without a Cobertura file - exact lines" time="0.9371" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="PASS coverage reports when a Cobertura file is present" name="Write-BuildFacts.ps1 PASS/SKIP Information lines.PASS coverage reports when a Cobertura file is present" time="0.5362" asserts="0" success="True" result="Success" executed="True" />
+            </results>
+          </test-suite>
+          <test-suite type="TestFixture" name="Write-BuildFacts.ps1 CoberturaTotals Add* merge policies" executed="True" result="Success" success="True" time="2.2485" asserts="0" description="Write-BuildFacts.ps1 CoberturaTotals Add* merge policies">
+            <results>
+              <test-case description="AddLine: first value stored as-is; later true wins over false (first-or-true)" name="Write-BuildFacts.ps1 CoberturaTotals Add* merge policies.AddLine: first value stored as-is; later true wins over false (first-or-true)" time="0.0233" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="AddBranches: first values stored as-is; later per-key maximum wins (max)" name="Write-BuildFacts.ps1 CoberturaTotals Add* merge policies.AddBranches: first values stored as-is; later per-key maximum wins (max)" time="0.012" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="AddComplexity: first value stored as-is; later per-key maximum wins (max)" name="Write-BuildFacts.ps1 CoberturaTotals Add* merge policies.AddComplexity: first value stored as-is; later per-key maximum wins (max)" time="0.0101" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="AddLine and AddBranches on distinct keys are independent" name="Write-BuildFacts.ps1 CoberturaTotals Add* merge policies.AddLine and AddBranches on distinct keys are independent" time="0.0072" asserts="0" success="True" result="Success" executed="True" />
+            </results>
+          </test-suite>
+        </results>
+      </test-suite>
+    </results>
+  </test-suite>
+</test-results>

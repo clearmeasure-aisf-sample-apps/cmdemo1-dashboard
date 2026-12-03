@@ -57,9 +57,9 @@ public class RuntimeRegionCharacterizationTests
     private static RuntimeManifest Fixture(string roles, string answers)
     {
         List<RuntimeNode> nodes = [
-            new RuntimeNode("app_ui_west", RuntimeNodeKind.WebApp, "ui-west", new Uri(WestUrl), "ui", "primary", "westus3", Home),
+            new("app_ui_west", RuntimeNodeKind.WebApp, "ui-west", new Uri(WestUrl), "ui", "primary", "westus3", Home),
             .. Each(answers).Select((answer, index) => App(answer, index)),
-            new RuntimeNode("sqldb", RuntimeNodeKind.Sql, "sql-cmdemo1-uat", null, null, null, "eastus2", Region)];
+            new("sqldb", RuntimeNodeKind.Sql, "sql-cmdemo1-uat", null, null, null, "eastus2", Region)];
 
         return new RuntimeManifest(
             "uat",

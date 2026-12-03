@@ -173,7 +173,7 @@ public class CodeSizeEdgeCaseTests
 
     /// <summary>
     /// The nothing on either side of the operators: two sizes that are no size at all are one, a size and no size
-    /// are two however the question is asked - the operators, and <see cref="object.Equals" /> asked of the no
+    /// are two however the question is asked - the operators, and <c>object.Equals</c> asked of the no
     /// size and of a word or a number the size is not.
     /// </summary>
     [Fact]

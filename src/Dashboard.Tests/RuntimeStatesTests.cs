@@ -117,7 +117,7 @@ public sealed class RuntimeStatesTests
     // ---------------------------------------------------------------- StateOf word pins (moved from RuntimePayloadHelperTests)
 
     /// <summary>
-    /// Each current state of a container app's probe, pinned to the word <see cref="RuntimeStateMapping.StateOf"/>
+    /// Each current state of a container app's probe, pinned to the word <see cref="RuntimeStateMapping.StateOf(ContainerAppState)"/>
     /// gives it: Healthy and Responding give healthy, Unhealthy gives unhealthy, NotResponding gives unreachable, and
     /// the other states give checking.
     /// </summary>
@@ -159,7 +159,7 @@ public sealed class RuntimeStatesTests
     }
 
     /// <summary>
-    /// Each current state of a health check, pinned to the word <see cref="RuntimeStateMapping.StateOf"/>
+    /// Each current state of a health check, pinned to the word <see cref="RuntimeStateMapping.StateOf(HealthState)"/>
     /// gives it: Healthy gives healthy, Unhealthy gives unhealthy, Unreachable gives unreachable, and Pending
     /// gives checking.
     /// </summary>

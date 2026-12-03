@@ -148,7 +148,7 @@ public class SystemInfoEdgeCaseTests
     }
 
     /// <summary>
-    /// The two members a caller really asks of a system - <see cref="SystemInfo.Equals" /> and
+    /// The two members a caller really asks of a system - <c>SystemInfo.Equals</c> and
     /// <see cref="SystemInfo.GetHashCode" /> - asked together, the way a set and a dictionary ask them: two
     /// systems of the same seven words are one entry of a set, and a <see cref="Dictionary{TKey,TValue}" />
     /// written with one system answers the value when it is asked with an equal copy built from the same
@@ -208,7 +208,7 @@ public class SystemInfoEdgeCaseTests
 
     /// <summary>
     /// The two operators a caller writes - <c>==</c> and <c>!=</c> - asked of the nothing on either side.
-    /// <see cref="TopologyEdgeCaseTests" /> pins <see cref="SystemInfo.Equals" /> against the nothing, against
+    /// <see cref="TopologyEdgeCaseTests" /> pins <c>SystemInfo.Equals</c> against the nothing, against
     /// the word and against another record, and the operators between two systems, but it never puts the
     /// nothing on either side of <c>==</c> or <c>!=</c>. Here the operators are pinned from both sides: a
     /// system and the nothing are two - <c>==</c> saying false and <c>!=</c> saying true, with the nothing

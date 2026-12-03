@@ -5,7 +5,7 @@ namespace Dashboard.Tests;
 /// for a version's <c>&lt;version&gt;.json</c>, declared in <c>src/Dashboard/Runtime/ApplicationView.cs</c>.
 /// <para>
 /// What the other files already pin is left alone. <see cref="ApplicationViewTests" /> and
-/// <see cref="ApplicationTextEdgeCaseTests" /> pin the line <see cref="ApplicationText.ProblemLine" /> says for each
+/// <see cref="ApplicationTextEdgeCaseTests" /> pin the line <c>ApplicationText.ProblemLine</c> says for each
 /// state and its silence for <c>Read</c> and for numbers outside the three; <see cref="ApplicationViewTests" /> pins
 /// which <see cref="ApplicationRead" /> the loader answers with for an answered, a missing and a failed file.
 /// </para>

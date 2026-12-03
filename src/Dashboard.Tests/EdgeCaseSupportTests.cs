@@ -7,7 +7,7 @@ namespace Dashboard.Tests;
 /// The shared edge-case helper <see cref="EdgeCaseSupport.Own" />, and the agreement of the copies the edge-case
 /// files still carry with the shared answers: every private <c>Own</c> says what <see cref="EdgeCaseSupport.Own" />
 /// says, and every private culture harness - the <c>Reader</c>, <c>Under</c> and <c>AsAReaderOf</c> of the files
-/// that ask a record for its parts or its words under another reader - says what <see cref="CultureScope.Says" />
+/// that ask a record for its parts or its words under another reader - says what <c>CultureScope.Says</c>
 /// says and hands the thread's own culture back afterwards, whatever the asking did. A copy held here may be
 /// retired without changing a test's expectation.
 /// </summary>
@@ -104,7 +104,7 @@ public class EdgeCaseSupportTests
 
     // ------------------------------- the private culture harnesses, held to the shared one
 
-    /// <summary>Every private harness that takes a culture says what <see cref="CultureScope.Says" /> says when
+    /// <summary>Every private harness that takes a culture says what <c>CultureScope.Says</c> says when
     /// both are asked the same question as a reader of that culture, and hands the thread's own culture back
     /// afterwards - after an answer, and after the asking throws. The harnesses: <c>Reader</c> in the two work
     /// files, <c>Under</c> in the two resource-health files.</summary>
@@ -130,7 +130,7 @@ public class EdgeCaseSupportTests
         Assert.Same(reader, Thread.CurrentThread.CurrentCulture);
     }
 
-    /// <summary>Every private harness that takes a language name says what <see cref="CultureScope.Says" /> says
+    /// <summary>Every private harness that takes a language name says what <c>CultureScope.Says</c> says
     /// for that name, and hands the thread's own culture back afterwards, whatever the asking did. The harnesses:
     /// <c>AsAReaderOf</c> in the two text files.</summary>
     [Theory]

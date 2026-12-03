@@ -9,18 +9,13 @@ namespace Dashboard.Tests;
 public class CoberturaKeyRegressionTests
 {
     /// <summary>
-    /// The full text of <c>scripts/Write-BuildFacts.ps1</c>.
-    /// </summary>
-    private static string BuildFactsScriptText => TestPaths.ScriptText("Write-BuildFacts.ps1");
-
-    /// <summary>
     /// The script no longer builds pipe-delimited string keys in <c>Merge-CoberturaClass</c>: a leftover
     /// <c>$classKey|</c> literal is the collision-prone pattern this guard exists to remove.
     /// </summary>
     [Fact]
     public void ScriptDoesNotUsePipeDelimitedStringKeysForCoberturaEntries()
     {
-        var text = BuildFactsScriptText;
+        var text = BuildFactsScriptText.ScriptText;
 
         Assert.DoesNotContain("$classKey|", text, StringComparison.Ordinal);
     }
@@ -34,7 +29,7 @@ public class CoberturaKeyRegressionTests
     [Fact]
     public void MethodsLoopDoesNotAssignComplexityByDirectIndex()
     {
-        var text = BuildFactsScriptText;
+        var text = BuildFactsScriptText.ScriptText;
 
         // The call site must use the typed AddComplexity method, never a bare index assignment on $Totals.Complexity.
         Assert.Contains("$Totals.AddComplexity(", text, StringComparison.Ordinal);
@@ -54,7 +49,7 @@ public class CoberturaKeyRegressionTests
     [Fact]
     public void ComplexityMergeUsesAddComplexityNotBareIndexAssignment()
     {
-        var text = BuildFactsScriptText;
+        var text = BuildFactsScriptText.ScriptText;
 
         Assert.DoesNotMatch(new System.Text.RegularExpressions.Regex(@"^\s*\$Totals\.Complexity\[\["), text);
         Assert.Contains("$Totals.AddComplexity(", text, StringComparison.Ordinal);
@@ -68,7 +63,7 @@ public class CoberturaKeyRegressionTests
     [Fact]
     public void ScriptDefinesLineKeyAndMethodKeyNotStringKey()
     {
-        var text = BuildFactsScriptText;
+        var text = BuildFactsScriptText.ScriptText;
 
         Assert.Contains("class LineKey", text, StringComparison.Ordinal);
         Assert.Contains("class MethodKey", text, StringComparison.Ordinal);
@@ -81,7 +76,7 @@ public class CoberturaKeyRegressionTests
     [Fact]
     public void ScriptDefinesTheValueObjectBaseClass()
     {
-        var text = BuildFactsScriptText;
+        var text = BuildFactsScriptText.ScriptText;
 
         Assert.Contains("class ValueObjectBase", text, StringComparison.Ordinal);
     }
@@ -92,7 +87,7 @@ public class CoberturaKeyRegressionTests
     [Fact]
     public void LineKeyInheritsValueObjectBase()
     {
-        var text = BuildFactsScriptText;
+        var text = BuildFactsScriptText.ScriptText;
 
         Assert.Matches(new System.Text.RegularExpressions.Regex(@"class LineKey\s*:\s*ValueObjectBase"), text);
     }
@@ -103,7 +98,7 @@ public class CoberturaKeyRegressionTests
     [Fact]
     public void MethodKeyInheritsValueObjectBase()
     {
-        var text = BuildFactsScriptText;
+        var text = BuildFactsScriptText.ScriptText;
 
         Assert.Matches(new System.Text.RegularExpressions.Regex(@"class MethodKey\s*:\s*ValueObjectBase"), text);
     }
@@ -115,7 +110,7 @@ public class CoberturaKeyRegressionTests
     [Fact]
     public void LineKeyDoesNotDefineItsOwnEqualsOrGetHashCode()
     {
-        var text = BuildFactsScriptText;
+        var text = BuildFactsScriptText.ScriptText;
 
         var body = ClassBody(text, "LineKey");
         Assert.DoesNotContain("Equals(", body, StringComparison.Ordinal);
@@ -129,7 +124,7 @@ public class CoberturaKeyRegressionTests
     [Fact]
     public void MethodKeyDoesNotDefineItsOwnEqualsOrGetHashCode()
     {
-        var text = BuildFactsScriptText;
+        var text = BuildFactsScriptText.ScriptText;
 
         var body = ClassBody(text, "MethodKey");
         Assert.DoesNotContain("Equals(", body, StringComparison.Ordinal);
@@ -143,7 +138,7 @@ public class CoberturaKeyRegressionTests
     [Fact]
     public void ValueObjectBaseUsesOrdinalComparisonAndHashCode()
     {
-        var text = BuildFactsScriptText;
+        var text = BuildFactsScriptText.ScriptText;
 
         var body = ClassBody(text, "ValueObjectBase");
         Assert.Contains("[StringComparison]::Ordinal", body, StringComparison.Ordinal);

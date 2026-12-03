@@ -18,8 +18,7 @@ public class MergePolicyContractGuardTests
     [Fact]
     public void CoberturaTotalsDefinesTypedAddMethods()
     {
-        var scriptPath = Path.Combine(TestPaths.RepoRoot(), "scripts", "Write-BuildFacts.ps1");
-        var text = File.ReadAllText(scriptPath);
+        var text = BuildFactsScriptText.ScriptText;
 
         Assert.Contains("class CoberturaTotals", text, StringComparison.Ordinal);
         Assert.Contains("AddLine([LineKey]", text, StringComparison.Ordinal);
@@ -35,8 +34,7 @@ public class MergePolicyContractGuardTests
     [Fact]
     public void AddMethodsAreVoidWithTypedParameters()
     {
-        var scriptPath = Path.Combine(TestPaths.RepoRoot(), "scripts", "Write-BuildFacts.ps1");
-        var text = File.ReadAllText(scriptPath);
+        var text = BuildFactsScriptText.ScriptText;
 
         Assert.Contains("[void] AddLine", text, StringComparison.Ordinal);
         Assert.Contains("[bool]$hit", text, StringComparison.Ordinal);
@@ -55,8 +53,7 @@ public class MergePolicyContractGuardTests
     [Fact]
     public void TheOldMergeMachineryIsGone()
     {
-        var scriptPath = Path.Combine(TestPaths.RepoRoot(), "scripts", "Write-BuildFacts.ps1");
-        var text = File.ReadAllText(scriptPath);
+        var text = BuildFactsScriptText.ScriptText;
 
         Assert.DoesNotContain("function Merge-DictionaryValue", text, StringComparison.Ordinal);
         Assert.DoesNotContain("class MergeInput", text, StringComparison.Ordinal);
@@ -72,8 +69,7 @@ public class MergePolicyContractGuardTests
     [Fact]
     public void TheCallSitesUseTypedAddMethods()
     {
-        var scriptPath = Path.Combine(TestPaths.RepoRoot(), "scripts", "Write-BuildFacts.ps1");
-        var text = File.ReadAllText(scriptPath);
+        var text = BuildFactsScriptText.ScriptText;
 
         Assert.Contains("$Totals.AddLine(", text, StringComparison.Ordinal);
         Assert.Contains("$Totals.AddBranches(", text, StringComparison.Ordinal);
@@ -89,8 +85,7 @@ public class MergePolicyContractGuardTests
     [Fact]
     public void TheMergePoliciesAreAppliedInternallyViaTryGetValue()
     {
-        var scriptPath = Path.Combine(TestPaths.RepoRoot(), "scripts", "Write-BuildFacts.ps1");
-        var text = File.ReadAllText(scriptPath);
+        var text = BuildFactsScriptText.ScriptText;
 
         Assert.Contains("$this.LineHits.TryGetValue", text, StringComparison.Ordinal);
         Assert.Contains("$this.BranchesCovered.TryGetValue", text, StringComparison.Ordinal);
@@ -105,8 +100,7 @@ public class MergePolicyContractGuardTests
     [Fact]
     public void TheOldFactoryFunctionIsGone()
     {
-        var scriptPath = Path.Combine(TestPaths.RepoRoot(), "scripts", "Write-BuildFacts.ps1");
-        var text = File.ReadAllText(scriptPath);
+        var text = BuildFactsScriptText.ScriptText;
 
         Assert.DoesNotContain("function New-MergeTotals", text, StringComparison.Ordinal);
         Assert.Contains("[CoberturaTotals]::new()", text, StringComparison.Ordinal);

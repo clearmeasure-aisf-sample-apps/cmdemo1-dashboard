@@ -11,11 +11,6 @@ namespace Dashboard.Tests;
 public class CoberturaFactsGuardTests
 {
     /// <summary>
-    /// The full text of <c>scripts/Write-BuildFacts.ps1</c>.
-    /// </summary>
-    private static string BuildFactsScriptText => TestPaths.ScriptText("Write-BuildFacts.ps1");
-
-    /// <summary>
     /// The script defines the split value-object classes: <c>CoberturaFacts</c> plus the <c>CoverageCounts</c> and
     /// <c>ComplexityCounts</c> it nests. Without them, <c>Read-CoberturaFile</c> would fall back to a hashtable and
     /// the named-member reads below would be reading keys again.
@@ -23,7 +18,7 @@ public class CoberturaFactsGuardTests
     [Fact]
     public void ScriptDefinesTheCoberturaFactsSplitValueObjectClasses()
     {
-        var text = BuildFactsScriptText;
+        var text = BuildFactsScriptText.ScriptText;
 
         Assert.Contains("class CoberturaFacts", text, StringComparison.Ordinal);
         Assert.Contains("class CoverageCounts", text, StringComparison.Ordinal);
@@ -38,7 +33,7 @@ public class CoberturaFactsGuardTests
     [Fact]
     public void ReadCoberturaFileReturnsTheCoberturaFactsValueObjectNotAHashtable()
     {
-        var text = BuildFactsScriptText;
+        var text = BuildFactsScriptText.ScriptText;
 
         Assert.Contains("return [CoberturaFacts]::new(", text, StringComparison.Ordinal);
         Assert.DoesNotContain("complexity      = @($totals.Complexity.Values)", text, StringComparison.Ordinal);
@@ -54,7 +49,7 @@ public class CoberturaFactsGuardTests
     [Fact]
     public void CoverageAndComplexityFactsReadNamedMembersNotHashtableKeys()
     {
-        var text = BuildFactsScriptText;
+        var text = BuildFactsScriptText.ScriptText;
 
         Assert.Contains("$Cobertura.Coverage.Lines", text, StringComparison.Ordinal);
         Assert.Contains("$Cobertura.Coverage.LinesCovered", text, StringComparison.Ordinal);

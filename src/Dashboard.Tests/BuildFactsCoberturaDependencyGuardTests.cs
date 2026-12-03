@@ -9,12 +9,6 @@ namespace Dashboard.Tests;
 /// </summary>
 public class BuildFactsCoberturaDependencyGuardTests
 {
-    /// <summary>
-    /// The raw text of <c>scripts/Write-BuildFacts.ps1</c>, compared in the Ordinal sense.
-    /// </summary>
-    private static string ScriptText() =>
-        File.ReadAllText(Path.Combine(TestPaths.RepoRoot(), "scripts", "Write-BuildFacts.ps1"));
-
     private static int Count(string text, string value)
     {
         var count = 0;
@@ -33,7 +27,7 @@ public class BuildFactsCoberturaDependencyGuardTests
     [Fact]
     public void CoverageAndComplexitySpecRowsDeclareTheCoberturaInputViaTheMemo()
     {
-        var text = ScriptText();
+        var text = BuildFactsScriptText.ScriptText;
 
         Assert.Contains("$coberturaOnce = {", text, StringComparison.Ordinal);
         Assert.Contains("Get-CoverageFact -Cobertura (& $coberturaOnce)", text, StringComparison.Ordinal);
@@ -46,7 +40,7 @@ public class BuildFactsCoberturaDependencyGuardTests
     [Fact]
     public void ReadCoberturaFileIsCalledFromTheMemoOnly()
     {
-        var text = ScriptText();
+        var text = BuildFactsScriptText.ScriptText;
 
         Assert.Equal(1, Count(text, "function Read-CoberturaFile"));
         Assert.Equal(1, Count(text, "Read-CoberturaFile -Directory"));
@@ -58,7 +52,7 @@ public class BuildFactsCoberturaDependencyGuardTests
     [Fact]
     public void TheAdHocCoberturaLoadBlockAndItsFailedFlagAreGone()
     {
-        Assert.DoesNotContain("$coberturaFailed", ScriptText(), StringComparison.Ordinal);
+        Assert.DoesNotContain("$coberturaFailed", BuildFactsScriptText.ScriptText, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -67,6 +61,6 @@ public class BuildFactsCoberturaDependencyGuardTests
     [Fact]
     public void TheCoverageReportsLineIsOwnedByReadFactSection()
     {
-        Assert.Contains("Read-FactSection -Name 'coverage reports'", ScriptText(), StringComparison.Ordinal);
+        Assert.Contains("Read-FactSection -Name 'coverage reports'", BuildFactsScriptText.ScriptText, StringComparison.Ordinal);
     }
 }

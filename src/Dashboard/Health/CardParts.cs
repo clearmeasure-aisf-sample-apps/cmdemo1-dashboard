@@ -10,7 +10,8 @@ namespace Dashboard.Health;
 /// resource-health box line), <see cref="DeploymentActivity" /> (the age, by and started-by leads of an activity line),
 /// <c>VitalsText</c> (the of-which lead of a memory tooltip clause) and <c>ClusterText</c> (the meter-label tail of a node's CPU
 /// and memory meters), and the Runtime folder's <see cref="Dashboard.Runtime.DatabaseText" /> and
-/// <see cref="Dashboard.Runtime.RuntimeTileShared" />, read its <see cref="PartSeparator" /> for their own comma lists.
+/// <see cref="Dashboard.Runtime.RuntimeTileShared" />, and the Work folder's <see cref="Dashboard.Work.WorkWeekCharts" />
+/// (between the merged and deployed counts), read its <see cref="PartSeparator" /> for their own comma lists.
 /// </summary>
 public sealed class CardParts
 {
@@ -27,7 +28,8 @@ public sealed class CardParts
     /// <c>VitalsText</c> (the of-which lead of a memory tooltip clause) and <c>ClusterText</c> (the meter-label tail of a node's CPU
     /// and memory meters), and
     /// <see cref="Dashboard.Runtime.DatabaseText" /> (a column's key words) and
-    /// <see cref="Dashboard.Runtime.RuntimeTileShared" /> (the app names in a reachable title), read the same value instead of keeping their own copy.
+    /// <see cref="Dashboard.Runtime.RuntimeTileShared" /> (the app names in a reachable title) and
+    /// <see cref="Dashboard.Work.WorkWeekCharts" /> (between the merged and deployed counts), read the same value instead of keeping their own copy.
     /// </summary>
     internal const string PartSeparator = ", ";
     private const string AsideLead = " ";

@@ -19,6 +19,30 @@ internal static class RuntimeDependencyTiles
     /// <summary>How many characters of a health check entry's name fit the line of a dependency's tile, where no description stands in for it.</summary>
     private const int CheckNameLength = 14;
 
+    /// <summary>The line of a dependency's tile when this page checks no web app that uses it.</summary>
+    private const string NoClientCheckedLine = "no web app that uses it is checked";
+
+    /// <summary>The line of a dependency's tile when the system names no entry of the web apps' detailed health check for it.</summary>
+    private const string NoCheckNamedLine = "no health check names it";
+
+    /// <summary>The lead of a dependency's line when the web apps' detailed health check has no entry of the name the system gives; the entry's name, cut to fit, follows it.</summary>
+    private const string NoEntryLead = "no health check entry ";
+
+    /// <summary>The line of a dependency's tile when no web app that uses it answers its detailed health check.</summary>
+    private const string NoDetailAnswersLine = "no detailed health check answers";
+
+    /// <summary>The line of a dependency's tile when its entry is healthy but no web app that reports it passes its own health check.</summary>
+    private const string NoPassingReporterLine = "no web app that reports it passes";
+
+    /// <summary>The verdict a dependency's title opens with when a web app that passes its health check found the entry healthy.</summary>
+    private const string ReachableVerdict = "reachable, ";
+
+    /// <summary>The tail of a reachable dependency's line after <see cref="CheckWords"/>, when the entry gives no description of its own.</summary>
+    private const string PassedTail = " passed";
+
+    /// <summary>The lead of <see cref="CheckWords"/>: the words before the entry's name, cut to fit.</summary>
+    private const string CheckWordsLead = "health check ";
+
     /// <summary>
     /// One web app's reading of the entry the manifest names: the app, the detailed health check it answered and the
     /// entry found in it. A reading exists only when both were read, so its time and its entry need no null-forgiving.
@@ -46,14 +70,14 @@ internal static class RuntimeDependencyTiles
     {
         if (clients.Count == 0)
         {
-            return RuntimeTileShared.NotProbedTile(node, "no web app that uses it is checked", $"{node.Name}: this page checks no web app that uses it.");
+            return RuntimeTileShared.NotProbedTile(node, NoClientCheckedLine, $"{node.Name}: this page checks no web app that uses it.");
         }
 
         if (node.HealthCheck is not { } check)
         {
             return RuntimeTileShared.NotProbedTile(
                 node,
-                "no health check names it",
+                NoCheckNamedLine,
                 $"{node.Name}: the system names no entry of the web apps' detailed health check for it (dependencies[].healthCheck in system.json), so this page cannot tell its state.");
         }
 
@@ -91,14 +115,14 @@ internal static class RuntimeDependencyTiles
             return RuntimeTileShared.NeutralTile(
                 node,
                 NotKnown,
-                $"no health check entry {HealthDetailText.Brief(check, CheckNameLength)}",
+                $"{NoEntryLead}{HealthDetailText.Brief(check, CheckNameLength)}",
                 $"{node.Name}: the detailed health check of the web apps that use it has no entry named {check}, so this page cannot tell its state.");
         }
 
         return RuntimeTileShared.NeutralTile(
             node,
             NotKnown,
-            "no detailed health check answers",
+            NoDetailAnswersLine,
             $"{node.Name}: no web app that uses it answers its detailed health check, where the entry {check} would tell its state.");
     }
 
@@ -110,7 +134,7 @@ internal static class RuntimeDependencyTiles
     {
         var first = passed[0];
         var names = RuntimeTileShared.Names(passed.Select(reading => reading.Target.Name));
-        var reachable = ReadTitle(node, "reachable, ", names, first.At, ctx.Zone, first.Check);
+        var reachable = ReadTitle(node, ReachableVerdict, names, first.At, ctx.Zone, first.Check);
 
         // One web app reaches it and another says otherwise: reachable, and the line names the one that differs.
         if (!worst.Check.IsHealthy)
@@ -124,7 +148,7 @@ internal static class RuntimeDependencyTiles
 
         var line = first.Check.Description is { } description
             ? HealthDetailText.Brief(description, RuntimePayloadBuilder.DescriptionLength)
-            : $"{CheckWords(check)} passed";
+            : $"{CheckWords(check)}{PassedTail}";
         return ReachableTile(node, new RuntimeTileLine(line, RuntimeLineTone.Ok), null, reachable);
     }
 
@@ -142,17 +166,17 @@ internal static class RuntimeDependencyTiles
             _ => RuntimeTileShared.NeutralTile(
                 node,
                 RuntimeTileShared.NotConfirmed,
-                "no web app that reports it passes",
+                NoPassingReporterLine,
                 $"{node.Name}: the entry {check} is healthy, but no web app that reports it passes its own health check, so this page does not call it reachable."),
         };
     }
 
     /// <summary>The line's words for the named entry when it gives none of its own: "health check" and its name, cut to fit.</summary>
-    private static string CheckWords(string check) => $"health check {HealthDetailText.Brief(check, CheckNameLength)}";
+    private static string CheckWords(string check) => $"{CheckWordsLead}{HealthDetailText.Brief(check, CheckNameLength)}";
 
     /// <summary>
     /// The title of a dependency read from the detailed health check of the web apps that use it, written once for its
-    /// reachable exit (<paramref name="verdict"/> "reachable, ") and its other readings (no verdict): who read it, when,
+    /// reachable exit (<paramref name="verdict"/> <see cref="ReachableVerdict"/>) and its other readings (no verdict): who read it, when,
     /// that the browser does not call it, and the entry's own words (#1753).
     /// <para>
     /// Its words differ from the database's (<c>RuntimeDatabaseTiles.DatabaseReachedTitle</c>) on purpose, so do not merge the two:

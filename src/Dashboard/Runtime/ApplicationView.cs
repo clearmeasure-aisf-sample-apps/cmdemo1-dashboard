@@ -167,6 +167,15 @@ public static class ApplicationText
     /// <summary>The word the view says of the entry assembly, in the alternative text.</summary>
     private const string EntryWord = "entry";
 
+    /// <summary>The lead of the version line: <c>Version </c>, as <see cref="VersionLine" /> says it.</summary>
+    private const string VersionLead = "Version ";
+
+    /// <summary>The tail of the version line for a version a node runs: <c>as it runs</c>.</summary>
+    private const string AsItRunsWords = "as it runs";
+
+    /// <summary>The tail of the version line for a version the environment pins: <c>as pinned</c>.</summary>
+    private const string AsPinnedWords = "as pinned";
+
     /// <summary>A deployable's name as the address takes it: letters, digits, <c>-</c> and <c>_</c>.</summary>
     public static bool IsName(string? deployable) => IsWord(deployable, LongestName, NameMarks);
 
@@ -269,17 +278,21 @@ public static class ApplicationText
     public static string VersionLine(string deployable, ApplicationVersion? version) => version switch
     {
         null => $"The version of {deployable} is not known yet.",
-        { Runs: true } => $"Version {version.Text}, as it runs",
-        _ => $"Version {version.Text}, as pinned",
+        { Runs: true } => $"{VersionLead}{version.Text}{CardParts.PartSeparator}{AsItRunsWords}",
+        _ => $"{VersionLead}{version.Text}{CardParts.PartSeparator}{AsPinnedWords}",
     };
 
     /// <summary>The line's tooltip: where the version is from.</summary>
     public static string VersionTitle(string deployable, string environment, ApplicationVersion? version) => version switch
     {
-        null => $"No node of {deployable} in {environment} reported a version, and the environment pins none: no diagram is asked for.",
+        null => $"{NoNodeReported(deployable, environment)}, and the environment pins none: no diagram is asked for.",
         { Runs: true } => $"The version a node of {deployable} in {environment} reported; the primary's when the nodes run several.",
-        _ => $"No node of {deployable} in {environment} reported a version: this is the one the environment pins in Git.",
+        _ => $"{NoNodeReported(deployable, environment)}: this is the one the environment pins in Git.",
     };
+
+    /// <summary>The lead of the version line's tooltip when no node spoke: <c>No node of ui in uat reported a version</c>.</summary>
+    private static string NoNodeReported(string deployable, string environment) =>
+        $"No node of {deployable} in {environment} reported a version";
 
     /// <summary>
     /// A file of one version, <c>&lt;base&gt;/&lt;version&gt;.json</c> or <c>.svg</c>; null for a version that may

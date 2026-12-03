@@ -95,7 +95,7 @@ public class NodeProberOwnBuildTests
     [InlineData(HttpStatusCode.NotFound, NodeProberMother.OwnBuildFacts)]
     [InlineData(HttpStatusCode.OK, "not json")]
     [InlineData(HttpStatusCode.OK, "")]
-    public async Task AnOwnBuildFileThatIsNotThereOrNotItsJSONIsNoBuildFacts(HttpStatusCode status, string body)
+    public async Task AnOwnBuildFileThatIsNotThereOrNotItsJsonIsNoBuildFacts(HttpStatusCode status, string body)
     {
         var handler = new StubHandler(_ => StubHandler.Answer(status, body));
 

@@ -271,7 +271,7 @@ public static class ResourceHealthText
     /// <summary>The tooltip: the source, then up to <see cref="MostNamed"/> resources described, then how many more.</summary>
     private static string Title(List<(string Id, ResourceHealthReading? Reading)> readings, DateTimeOffset? now, TimeZoneInfo zone)
     {
-        var title = new List<string> { Source };
+        List<string> title = [Source];
         title.AddRange(NamedList.Named(readings.Select(entry => Describe(entry.Id, entry.Reading, now, zone)), MostNamed));
         if (NamedList.More(readings.Count, MostNamed) is { } more)
         {

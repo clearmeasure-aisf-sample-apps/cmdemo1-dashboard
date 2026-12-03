@@ -219,6 +219,29 @@ public class DependencyTests
         Assert.Equal(new RuntimeTileLine("health check LlmGateway passed", "ok"), Assert.Single(Tile(Build(uat), Gateway).Lines));
     }
 
+    /// <summary>
+    /// #3185: the dependency tile's named line words, with an entry name longer than the line holds so it is cut: the
+    /// passed line when the entry gives no words of its own, and the line where no answer has the named entry.
+    /// </summary>
+    [Fact]
+    public void ALongEntryNameIsCutInThePassedLineAndInTheNoEntryLine()
+    {
+        var uat = Uat();
+        foreach (var node in uat.Deployables[0].Nodes)
+        {
+            node.RecordHealthDetail(new HealthDetail([new HealthCheckEntry("LlmGatewayEndpoint", CheckState.Healthy)], Now));
+        }
+
+        var passed = Tile(Build(uat, Manifest((Gateway, "LLM gateway", "LlmGatewayEndpoint"))), Gateway);
+        var missing = Tile(Build(Uat(), Manifest((Gateway, "LLM gateway", "LlmGatewayEndpoint"))), Gateway);
+
+        Assert.Equal(new RuntimeTileLine("health check LlmGatewayEnd… passed", "ok"), Assert.Single(passed.Lines));
+        Assert.Equal(("healthy", "Reachable"), (passed.State, passed.Label));
+        Assert.StartsWith("LLM gateway: reachable, by the health check of ", passed.Title, StringComparison.Ordinal);
+        Assert.Equal(new RuntimeTileLine("no health check entry LlmGatewayEnd…", "muted"), Assert.Single(missing.Lines));
+        Assert.Contains("has no entry named LlmGatewayEndpoint", missing.Title, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("Degraded", "Degraded")]
     [InlineData("Unhealthy", "Unhealthy")]

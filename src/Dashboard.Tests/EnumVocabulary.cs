@@ -56,7 +56,8 @@ internal static class EnumVocabulary
         foreach (var (value, text) in new[] { (outside.Below, expected[0]), (outside.Above, expected[1]), (outside.Lowest, expected[2]), (outside.Highest, expected[3]) })
         {
             Assert.False(Enum.IsDefined(value), $"{TypeName<T>()}: {value} lies outside the vocabulary yet is defined.");
-            Assert.True(Enum.GetName(value) is null, $"{TypeName<T>()}: {value} lies outside the vocabulary yet is named '{Enum.GetName(value)}'.");
+            string? name = Enum.GetName(value);
+            Assert.True(name is null, $"{TypeName<T>()}: {value} lies outside the vocabulary yet is named '{name}'.");
             Assert.True(value.ToString() == text, $"{TypeName<T>()}: {value} says '{value}', not its number {text}.");
         }
     }

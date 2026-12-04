@@ -457,7 +457,7 @@ public static class ApplicationText
     public static string Package(ApplicationPackage package)
     {
         ArgumentNullException.ThrowIfNull(package);
-        return package.Version is { } version ? $"{package.Name} {version}" : package.Name;
+        return CardParts.WithTail(package.Name, package.Version);
     }
 
     /// <summary>

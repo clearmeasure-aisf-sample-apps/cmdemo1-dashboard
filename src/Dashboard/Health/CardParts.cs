@@ -56,4 +56,11 @@ public sealed class CardParts
     /// line is the aside alone; without an aside it is the parts alone.
     /// </summary>
     public string Join(string? aside) => aside is null ? Join() : Count == 0 ? aside : $"{Join()}{AsideLead}{aside}";
+
+    /// <summary>
+    /// Words, then a space and a tail when there is one: <c>Serilog 4.0.1</c>, <c>tdd 2.4.86</c>, <c>#181 merged</c>; the
+    /// words alone without a tail. The per-label sibling of <see cref="Join(string?)" />, read by <c>ApplicationText</c>
+    /// (a package and its version) and <c>WorkItemsText</c> (a place and its version, a pull and its state, a name and its number).
+    /// </summary>
+    internal static string WithTail(string words, string? tail) => tail is null ? words : $"{words}{AsideLead}{tail}";
 }

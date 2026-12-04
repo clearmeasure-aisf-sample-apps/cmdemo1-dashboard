@@ -195,7 +195,7 @@ public static class RuntimeManifestParser
         problem = string.Empty;
         if (string.IsNullOrWhiteSpace(json))
         {
-            problem = "The file is empty.";
+            problem = EmptyFile;
             return false;
         }
 
@@ -205,19 +205,23 @@ public static class RuntimeManifestParser
         }
         catch (JsonException exception)
         {
-            problem = $"The file is not valid JSON (line {exception.LineNumber + 1}, position {exception.BytePositionInLine + 1}).";
+            problem = BrokenAt(exception);
             return false;
         }
 
         if (document.RootElement.ValueKind != JsonValueKind.Object)
         {
             document.Dispose();
-            problem = "The file must contain a JSON object.";
+            problem = NotAnObjectFile;
             return false;
         }
 
         return true;
     }
+
+    /// <summary>The <see cref="BrokenLead"/> refusal at the cut: the reader counts line and position from zero, the page from one.</summary>
+    private static string BrokenAt(JsonException exception) =>
+        $"{BrokenLead} (line {exception.LineNumber + 1}, position {exception.BytePositionInLine + 1}).";
 
     private static List<T> ReadArray<T>(JsonElement root, string property, List<string> errors, Func<JsonElement, string, T?> read)
         where T : class
@@ -372,6 +376,9 @@ public static class RuntimeManifestParser
     private const string HealthPathWord = "healthPath";
     private const string ArchitectureWord = "architecture";
     private const string IdsWord = "ids";
+    private const string EmptyFile = "The file is empty.";
+    private const string NotAnObjectFile = "The file must contain a JSON object.";
+    private const string BrokenLead = "The file is not valid JSON";
 
     /// <summary>The longest text kept of an entry of <c>unplaced</c>, and the most entries.</summary>
     public const int LongestUnplacedText = 300;

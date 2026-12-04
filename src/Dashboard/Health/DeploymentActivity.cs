@@ -379,7 +379,7 @@ public static class DeploymentActivity
     {
         var age = deployment.CountsFrom is { } since ? DeploymentText.Age(now - since) : null;
         var sentence = DeploymentText.Sentence(deployment, now);
-        var title = DeploymentText.Detail(deployment, now) is { } detail ? $"{sentence} ({detail})" : sentence;
+        var title = DeploymentText.Detail(deployment, now) is { } detail ? DeploymentText.WithAside(sentence, detail) : sentence;
         switch (deployment.State)
         {
             case DeploymentState.Waiting:

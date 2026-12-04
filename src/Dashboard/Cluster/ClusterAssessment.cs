@@ -394,11 +394,8 @@ public sealed record ClusterAssessment(ClusterState State, string Label, string 
     }
 
     /// <summary>A reading's reason (the end of a sentence) as a sentence of its own.</summary>
-    internal static string? Sentence(string? detail)
-    {
-        var words = ClusterText.Words(detail);
-        return words.Length == 0 ? null : $"{char.ToUpperInvariant(words[0])}{words[1..]}.";
-    }
+    internal static string? Sentence(string? detail) =>
+        ClusterText.Words(detail) is { Length: > 0 } words ? TextReason.AsSentence(words) : null;
 
     private static string? Join(params string?[] sentences)
     {

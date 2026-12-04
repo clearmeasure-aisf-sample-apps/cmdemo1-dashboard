@@ -306,13 +306,16 @@ public static class ApplicationText
         return WithTail(CountedLead(deployable, version, Plural.Of(count, "assembly", "assemblies")), EntryWord, architecture.Entry);
     }
 
+    /// <summary>The release a diagram is of: <c>ui 1.0.42</c>.</summary>
+    private static string Release(string deployable, string version) => $"{deployable} {version}";
+
     /// <summary>The lead of the no-assemblies alternative text: <c>Architecture of ui 1.0.42: no assemblies</c>.</summary>
     private static string EmptyLead(string deployable, string version) =>
-        $"Architecture of {deployable} {version}: no assemblies";
+        $"Architecture of {Release(deployable, version)}: no assemblies";
 
     /// <summary>The lead of the counted alternative text: <c>Assemblies of ui 1.0.42: 3 assemblies</c>.</summary>
     private static string CountedLead(string deployable, string version, string counted) =>
-        $"Assemblies of {deployable} {version}: {counted}";
+        $"Assemblies of {Release(deployable, version)}: {counted}";
 
     /// <summary>
     /// The optional tail of the alternative text: the value as it stands after its word - <c>, process dotnet
@@ -364,11 +367,11 @@ public static class ApplicationText
 
     /// <summary>The lead of the Failed line: <c>The architecture diagram of ui 1.0.42 could not be read</c>.</summary>
     private static string NotReadLead(string deployable, string version) =>
-        $"The architecture diagram of {deployable} {version} could not be read";
+        $"The architecture diagram of {Release(deployable, version)} could not be read";
 
     /// <summary>The Missing line: <c>No architecture diagram of ui 1.0.42 yet: its repository publishes one with each release.</c></summary>
     private static string NotYetLine(string deployable, string version) =>
-        $"No architecture diagram of {deployable} {version} yet: its repository publishes one with each release.";
+        $"No architecture diagram of {Release(deployable, version)} yet: its repository publishes one with each release.";
 
     /// <summary>The line of a version the page asks no file for.</summary>
     public static string RefusedLine(string deployable) => $"The version of {deployable} names no file: no diagram is asked for.";
@@ -449,7 +452,7 @@ public static class ApplicationText
         return ViewLink.To(
             image,
             "Open the diagram at full size",
-            $"The diagram of {deployable} {version} as its repository published it{RuntimeBoxLink.NewTabSuffix}",
+            $"The diagram of {Release(deployable, version)} as its repository published it{RuntimeBoxLink.NewTabSuffix}",
             noReferrer: true);
     }
 

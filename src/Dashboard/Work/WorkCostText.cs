@@ -22,6 +22,13 @@ internal static class WorkCostText
         return items.Any(item => item.CostUsd is not null);
     }
 
+    /// <summary>The sum of the items' metered amounts; an item without an amount adds nothing.</summary>
+    internal static double MeteredSum(IReadOnlyList<WorkItem> items)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        return items.Sum(item => item.CostUsd ?? 0);
+    }
+
     /// <summary>
     /// <c>$2.00 per item · $18.00 total</c> when at least one item was metered; null otherwise. The published total
     /// wins over the sum of the item amounts, and the file's note is kept only with a published total.
@@ -34,7 +41,7 @@ internal static class WorkCostText
             return null;
         }
 
-        var total = cost?.TotalUsd ?? items.Sum(item => item.CostUsd ?? 0);
+        var total = cost?.TotalUsd ?? MeteredSum(items);
         var amount = Dollars(total);
         var text = $"{Dollars(total / items.Count)} {PerItem}{PartSeparator}{amount} {Total}";
         return cost?.TotalUsd is not null && cost.Note is { } why ? $"{text}{PartSeparator}{why}" : text;

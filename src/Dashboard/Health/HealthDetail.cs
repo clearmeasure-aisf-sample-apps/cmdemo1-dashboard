@@ -130,6 +130,9 @@ public static class HealthDetailText
     /// <summary>How many characters of a failing entry's name the one-line summary holds.</summary>
     private const int NameLength = 20;
 
+    /// <summary>What ends the first sentence <see cref="Brief" /> keeps: a stop followed by a space.</summary>
+    private const string SentenceBreak = ". ";
+
     /// <summary>
     /// The word for a state the checks say nothing about: <c>CheckState.Unknown</c> and any status the dashboard
     /// does not know. Owned by <see cref="HealthDetailText" /> so that <c>ResourceHealthText</c> and
@@ -239,9 +242,17 @@ public static class HealthDetailText
     public static string Brief(string text, int length)
     {
         ArgumentNullException.ThrowIfNull(text);
-        var sentence = text.IndexOf(". ", StringComparison.Ordinal) is var end and >= 0 ? text[..end] : text.TrimEnd('.');
+        var sentence = FirstSentence(text);
         return sentence.Length <= length ? sentence : Ellipsis.Cut(text, length);
     }
+
+    /// <summary>
+    /// The first sentence of <paramref name="text" /> without its stop: cut at the first <see cref="SentenceBreak" />,
+    /// or, when there is none, the whole text with its trailing stops trimmed. <c>Login failed. Retry later.</c> gives
+    /// <c>Login failed</c>; <c>Login failed..</c> gives <c>Login failed</c>; <c>v1.2 failed</c> stays whole.
+    /// </summary>
+    private static string FirstSentence(string text) =>
+        text.IndexOf(SentenceBreak, StringComparison.Ordinal) is var end and >= 0 ? text[..end] : text.TrimEnd('.');
 
     /// <summary>
     /// One entry's phrase in <see cref="Failed" />'s list: its name in brackets with its state and its own words:

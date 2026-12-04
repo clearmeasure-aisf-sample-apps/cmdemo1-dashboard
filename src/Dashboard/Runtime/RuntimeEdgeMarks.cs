@@ -34,7 +34,7 @@ internal static class RuntimeEdgeMarks
         var role = OriginRole(edge, to);
         var state = to is null ? EdgeState.Neutral : Carries(to);
         var telemetry = to?.Target.Telemetry;
-        var text = telemetry is { FrontDoorProbes: > 0 } ? string.Create(CultureInfo.InvariantCulture, $"{role}{RuntimePayloadBuilder.PartSeparator}{telemetry.FrontDoorProbes} probes") : role;
+        var text = telemetry is { FrontDoorProbes: > 0 } ? WithCount(role, telemetry.FrontDoorProbes, ProbesWord) : role;
         var counted = Counted(CallsWord, telemetry is null
             ? null
             : string.Create(CultureInfo.InvariantCulture, $"{telemetry.FromFrontDoor} requests forwarded by Front Door, {telemetry.FrontDoorProbes} Front Door health probes"));
@@ -78,7 +78,7 @@ internal static class RuntimeEdgeMarks
             State: state.Word(),
             Number: Number(telemetry?.SqlOfTraffic),
             Unit: RuntimePayloadBuilder.CallsUnit,
-            Text: telemetry is { SplitsSql: true } ? string.Create(CultureInfo.InvariantCulture, $"{AppQueries}{RuntimePayloadBuilder.PartSeparator}{telemetry.SqlBackground} background") : AppQueries,
+            Text: telemetry is { SplitsSql: true } ? WithCount(AppQueries, telemetry.SqlBackground, BackgroundWord) : AppQueries,
             Title: $"{edge.From} to the database. {state.Sentence()} {counted}",
             Link: from is null || telemetry is null ? null : RuntimeTargetLink.To(from.Target, LinkSet.Dependencies, from.Target.Name),
             Trend: from is null ? null : RuntimeTrend.Of(Trends.Sql(from.Target)));
@@ -204,6 +204,10 @@ internal static class RuntimeEdgeMarks
     /// <summary>A count as the number line says it: <see cref="RuntimePayloadBuilder.NoNumber"/> where there is none.</summary>
     private static string Number(int? value) => value?.ToString(CultureInfo.InvariantCulture) ?? RuntimePayloadBuilder.NoNumber;
 
+    /// <summary>An arrow's text with a count after it: the text, the part separator, then the count and its unit word.</summary>
+    private static string WithCount(string text, int? count, string word) =>
+        string.Create(CultureInfo.InvariantCulture, $"{text}{RuntimePayloadBuilder.PartSeparator}{count} {word}");
+
     // The counting words of an edge's tooltip (#1734): the unit word opens a "per minute" sentence, and a number the
     // web app counted is framed as the last minute's. One home for each, so the edges cannot drift apart.
     private const string CallsWord = "Calls";
@@ -215,6 +219,10 @@ internal static class RuntimeEdgeMarks
     private const string FirstRole = "first, while healthy";
     private const string FallbackRole = "when priority 1 is down";
     private const string AppQueries = "app queries";
+    /// <summary>The unit word after an origin's count of Front Door health probes on its arrow.</summary>
+    private const string ProbesWord = "probes";
+    /// <summary>The unit word after a web app's count of background SQL commands on its arrow to the database.</summary>
+    private const string BackgroundWord = "background";
     private const string OutgoingCalls = "outgoing HTTP calls";
     private const string NotCountedApart = "not counted apart";
 

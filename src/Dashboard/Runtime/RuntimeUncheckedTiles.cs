@@ -27,7 +27,8 @@ internal static class RuntimeUncheckedTiles
     /// </summary>
     private static RuntimeTile UncheckedStaticSiteTile(RuntimePayloadBuilder.RuntimeTileContext ctx, RuntimeNode node)
     {
-        var why = $"the dashboard of this environment{(node.Url is null ? string.Empty : $" ({node.Url.Host})")}. This page does not check it.";
+        const string subject = "the dashboard of this environment";
+        var why = $"{(node.Url is null ? subject : RuntimeTileShared.NameAndHost(subject, node.Url.Host))}. This page does not check it.";
         return RuntimeTileShared.UnprobedUnder(ctx, node, why, node.Url is null ? "its address is not in this deployment" : node.Url.Host);
     }
 
@@ -41,7 +42,7 @@ internal static class RuntimeUncheckedTiles
 
     /// <summary>A kind this page does not know, with an address: drawn with it, never probed.</summary>
     private static RuntimeTile OtherNodeTile(RuntimeNode node, Uri url) =>
-        RuntimeTileShared.NotProbedTile(node, url.Host, $"{node.Name} ({url.Host}): the dashboard does not check it.");
+        RuntimeTileShared.NotProbedTile(node, url.Host, $"{RuntimeTileShared.NameAndHost(node.Name, url.Host)}: the dashboard does not check it.");
 
     /// <summary>
     /// A node with nothing of its own to say: what Resource Health said of it, or not probed under its name. The

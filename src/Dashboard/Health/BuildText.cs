@@ -71,6 +71,12 @@ public static class BuildText
     /// <summary>The unit <see cref="Size(CodeSize)" /> puts after a file count: <c>1,203 files</c>.</summary>
     private const string FilesWord = "files";
 
+    /// <summary>
+    /// The join <see cref="Size(CodeSize)" /> puts between the line count and the file count:
+    /// <c>84,210 lines in 1,203 files</c>.
+    /// </summary>
+    private const string InJoin = " in ";
+
     /// <summary>The lead <see cref="Complexity" /> and <see cref="Crap" /> put before their largest score: <c>worst 34</c>.</summary>
     private const string WorstLead = "worst";
 
@@ -108,6 +114,12 @@ public static class BuildText
     private const string OverLead = "over";
 
     /// <summary>
+    /// The article <see cref="CrapOver" /> puts before the <see cref="ThresholdWord" /> when the build gave no number
+    /// for the limit: <c>over the threshold</c>.
+    /// </summary>
+    private const string TheArticle = "the ";
+
+    /// <summary>
     /// The lead <see cref="CrapOver" /> puts before the limit when no method is over it: <c>none over 30</c>.
     /// The value is the one <see cref="AvailabilityText.NoneCounted" /> holds, so the two words never drift apart.
     /// </summary>
@@ -131,6 +143,13 @@ public static class BuildText
     /// <see cref="CardParts.PartSeparator" /> holds.
     /// </summary>
     private const string ListSeparator = CardParts.PartSeparator;
+
+    /// <summary>
+    /// The lead between a label and what it labels: <see cref="Tests" /> puts it between the total and the kinds,
+    /// <c>1,417: 1,009 unit, 240 integration</c>, and <see cref="ShareTitle" /> between a language's name and its line
+    /// count, <c>C#: 1,234 lines, 73 %</c>.
+    /// </summary>
+    private const string LabelLead = ": ";
 
     /// <summary>What the page calls itself next to the dashboard's name: the chip of its heading.</summary>
     public const string ThisPage = "this page";
@@ -167,7 +186,7 @@ public static class BuildText
         ArgumentNullException.ThrowIfNull(code);
         return (code.LinesOfCode, code.Files) switch
         {
-            ({ } lines, { } files) => $"{Lines(lines)} in {Files(files)}",
+            ({ } lines, { } files) => $"{Lines(lines)}{InJoin}{Files(files)}",
             ({ } lines, null) => Lines(lines),
             (null, { } files) => Files(files),
             _ => null,
@@ -245,7 +264,7 @@ public static class BuildText
     public static string ShareTitle(LanguageShare share)
     {
         ArgumentNullException.ThrowIfNull(share);
-        return $"{share.Name}: {LinesTitle(share)}{ListSeparator}{SharePercent(share.Percent)}";
+        return $"{share.Name}{LabelLead}{LinesTitle(share)}{ListSeparator}{SharePercent(share.Percent)}";
     }
 
     /// <summary>
@@ -267,7 +286,7 @@ public static class BuildText
             .Add(Counted(tests.Unit, UnitKind))
             .Add(Counted(tests.Integration, IntegrationKind))
             .Add(Counted(tests.Acceptance, AcceptanceKind));
-        return parts.Count == 1 ? parts.Join() : $"{Count(tests.Total)}: {parts.Join()}";
+        return parts.Count == 1 ? parts.Join() : $"{Count(tests.Total)}{LabelLead}{parts.Join()}";
     }
 
     /// <summary><c>81.2 % of lines, 70.1 % of branches</c>.</summary>
@@ -312,7 +331,7 @@ public static class BuildText
     /// <summary><c>none over 30</c>, <c>1 method over 30</c>, <c>3 methods over the threshold</c>; null when not counted.</summary>
     private static string? CrapOver(CrapFacts crap)
     {
-        var limit = crap.Threshold is { } threshold ? $"{OverLead} {Number(threshold)}" : $"{OverLead} the {ThresholdWord}";
+        var limit = crap.Threshold is { } threshold ? $"{OverLead} {Number(threshold)}" : $"{OverLead} {TheArticle}{ThresholdWord}";
         return crap.OverThreshold switch
         {
             null => null,

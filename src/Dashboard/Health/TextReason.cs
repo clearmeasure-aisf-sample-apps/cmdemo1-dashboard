@@ -29,6 +29,19 @@ internal static class TextReason
         return words;
     }
 
+    /// <summary>
+    /// Words with their first letter in upper case, in the invariant culture; the rest is left as it is, and empty
+    /// words stay empty.
+    /// </summary>
+    internal static string Capitalized(string words) =>
+        words.Length == 0 ? words : string.Concat(char.ToUpperInvariant(words[0]).ToString(), words[1..]);
+
+    /// <summary>
+    /// Words already trimmed by <see cref="Words"/> as a sentence of their own: <see cref="Capitalized"/>, then the
+    /// one full stop that closes the sentence, the only one said - <c>No answer within 10 s.</c>
+    /// </summary>
+    internal static string AsSentence(string words) => $"{Capitalized(words)}.";
+
     /// <summary>The <see cref="Words"/> of a detail; null when nothing is left of it.</summary>
     internal static string? Said(string? detail) => Words(detail) is { Length: > 0 } words ? words : null;
 }

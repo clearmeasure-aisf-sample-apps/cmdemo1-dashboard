@@ -62,11 +62,7 @@ internal static class ProbeDefaults
     /// <c>No answer within 10 s.</c> A tile that says the silence as a whole sentence reads it here, so no caller
     /// transforms the shared words.
     /// </summary>
-    public static string NoAnswerSentence(TimeSpan timeout)
-    {
-        var clause = NoAnswerWithin(timeout);
-        return $"{char.ToUpperInvariant(clause[0])}{clause[1..]}.";
-    }
+    public static string NoAnswerSentence(TimeSpan timeout) => TextReason.AsSentence(NoAnswerWithin(timeout));
 
     /// <summary>
     /// The sentence the runtime reader says when the architecture's repository did not answer in time:

@@ -87,6 +87,17 @@ public class RuntimeOpenerSharedTests
         Assert.Equal(result.Errors, RuntimeManifestParser.ParseManifest(json).Errors);
     }
 
+    /// <summary>The opener itself counts the line from one too, on a line other than the first: a cut on the second
+    /// line of a document is named as line 2, at the one-based position of the brace the reader stopped at.</summary>
+    [Fact]
+    public void TheOpenerNamesACutOnTheSecondLineCountedFromOne()
+    {
+        var opened = RuntimeManifestParser.TryOpen("{\n  \"a\": }", out _, out var problem);
+
+        Assert.False(opened);
+        Assert.Equal("The file is not valid JSON (line 2, position 8).", problem);
+    }
+
     // ----- The two licenses of the open, of each reader -----
 
     /// <summary>A manifest with a trailing comma and a comment between its members is still the manifest it was: the

@@ -72,6 +72,17 @@ public class KustomizationPinLineEdgeCaseTests
     public void AnyOtherLineIsNoEntry(string line) =>
         Assert.Null(KustomizationPinLine.Of(line));
 
+    [Theory]
+    [InlineData("- newTag: '2.4.15' # pinned", "2.4.15")]
+    [InlineData("- newTag: \"2.4.15\" # pinned", "2.4.15")]
+    [InlineData("- newTag : 2.4.15 # pinned", "2.4.15")]
+    [InlineData("- newTag: # pinned", "")]
+    [InlineData("-newTag: '2.4.15' # pinned", null)]
+    [InlineData("- newTag:'2.4.15' # pinned", null)]
+    [InlineData("- # newTag: '2.4.15'", null)]
+    public void TheListItemSeparatorQuoteAndCommentMarksWorkTogether(string line, string? expected) =>
+        Assert.Equal(expected, KustomizationPinLine.Of(line));
+
     [Fact]
     public void TheReaderTakesTheFirstLineTheGrammarAccepts()
     {

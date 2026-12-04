@@ -72,32 +72,32 @@ public sealed record ServingAssessment(
     /// <summary>A rotation names regions in the plural: the Front Door rotates over several.</summary>
     private string RotationWords(ServingShape.Rotation rotation) => State switch
     {
-        ServingState.Pending => "Checking which regions serve traffic",
+        ServingState.Pending => RotationPending,
         ServingState.Primary => RotationHeadline(rotation.Primaries.Count, rotation.NotHealthy),
         ServingState.FailedOver => FailedOverWords(),
-        _ => "No region is healthy",
+        _ => NoRegionHealthy,
     };
 
     /// <summary>The only node names no primary, no standby and no failover: it serves, or it does not.</summary>
     private string OnlyNodeWords(NodeHealth only) => State switch
     {
-        ServingState.Pending => $"Checking {only.Label}",
-        ServingState.Primary or ServingState.FailedOver => $"Serves traffic: {only.Label}",
-        _ => $"Not serving: {only.Label}",
+        ServingState.Pending => $"{CheckingLead}{only.Label}",
+        ServingState.Primary or ServingState.FailedOver => $"{ServesLead}{only.Label}",
+        _ => $"{NotServingLead}{only.Label}",
     };
 
     /// <summary>A plain deployable names the one node expected to serve.</summary>
     private string PlainWords() => State switch
     {
-        ServingState.NoNodes => "No nodes in the topology",
-        ServingState.Pending => "Checking which region serves traffic",
-        ServingState.Primary => $"Expected to serve traffic: {Expected!.Label} (primary)",
+        ServingState.NoNodes => NoNodesWords,
+        ServingState.Pending => PlainPending,
+        ServingState.Primary => $"{ExpectedLead}{Expected!.Label}{PrimaryTail}",
         ServingState.FailedOver => FailedOverWords(),
-        _ => "No healthy node: nothing can serve traffic",
+        _ => NoHealthyNodeWords,
     };
 
     /// <summary>A rotation and a plain deployable fail over in the same words.</summary>
-    private string FailedOverWords() => $"Failed over to {Expected!.Label}";
+    private string FailedOverWords() => $"{FailedOverLead}{Expected!.Label}";
 
     /// <summary>
     /// Why the deployable failed over; null in every other state, and for a single node. It asks for the only node
@@ -124,6 +124,48 @@ public sealed record ServingAssessment(
 
     /// <summary>The words <see cref="RotationHeadline" /> says before both returns: <c>Front Door rotates over </c>.</summary>
     private const string RotatesLead = "Front Door rotates over ";
+
+    /// <summary>
+    /// The words <see cref="RotationWords" /> says while the rotation is being checked: <c>Checking which regions serve traffic</c>.
+    /// Plural on purpose: a rotation has several regions, unlike <see cref="PlainPending" />.
+    /// </summary>
+    private const string RotationPending = "Checking which regions serve traffic";
+
+    /// <summary>The words <see cref="RotationWords" /> says when no node of the rotation is healthy: <c>No region is healthy</c>.</summary>
+    private const string NoRegionHealthy = "No region is healthy";
+
+    /// <summary>The words <see cref="OnlyNodeWords" /> says before the label while the only node is being checked: <c>Checking </c>.</summary>
+    private const string CheckingLead = "Checking ";
+
+    /// <summary>The words <see cref="OnlyNodeWords" /> says before the label when the only node serves: <c>Serves traffic: </c>.</summary>
+    private const string ServesLead = "Serves traffic: ";
+
+    /// <summary>The words <see cref="OnlyNodeWords" /> says before the label when the only node does not serve: <c>Not serving: </c>.</summary>
+    private const string NotServingLead = "Not serving: ";
+
+    /// <summary>The words <see cref="PlainWords" /> says when the topology has no nodes: <c>No nodes in the topology</c>.</summary>
+    private const string NoNodesWords = "No nodes in the topology";
+
+    /// <summary>
+    /// The words <see cref="PlainWords" /> says while the deployable is being checked: <c>Checking which region serves traffic</c>.
+    /// Singular on purpose: one region serves a plain deployable, unlike <see cref="RotationPending" />.
+    /// </summary>
+    private const string PlainPending = "Checking which region serves traffic";
+
+    /// <summary>The words <see cref="PlainWords" /> says before the primary node's label: <c>Expected to serve traffic: </c>.</summary>
+    private const string ExpectedLead = "Expected to serve traffic: ";
+
+    /// <summary>The words <see cref="PlainWords" /> says after the primary node's label: <c> (primary)</c>.</summary>
+    private const string PrimaryTail = " (primary)";
+
+    /// <summary>
+    /// The words <see cref="PlainWords" /> says when no node is healthy: <c>No healthy node: nothing can serve traffic</c>.
+    /// Not <c>EventDetector.NoHealthyNodeLead</c>, which leads a different event sentence.
+    /// </summary>
+    private const string NoHealthyNodeWords = "No healthy node: nothing can serve traffic";
+
+    /// <summary>The words <see cref="FailedOverWords" /> says before the standby's label: <c>Failed over to </c>.</summary>
+    private const string FailedOverLead = "Failed over to ";
 
     /// <summary>Whether the Front Door endpoint shows what the nodes predict; null without a Front Door endpoint.</summary>
     public string? FrontDoorText => FrontDoor switch

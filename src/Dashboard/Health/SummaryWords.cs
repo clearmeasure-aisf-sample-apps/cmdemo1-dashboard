@@ -21,6 +21,39 @@ public static class SummaryWords
     /// <summary>The tail words of the counted not-healthy sentence: <c>not healthy</c>.</summary>
     private const string NotHealthyTail = "not healthy";
 
+    /// <summary>The space between two words the sentences join: a count and its noun, or the noun and a tail.</summary>
+    private const string WordGap = " ";
+
+    /// <summary>The join between the part and the total of a counted sentence: <c> of </c>.</summary>
+    private const string OfJoin = " of ";
+
+    /// <summary>The lead words of the empty sentence: <c>No </c>.</summary>
+    private const string NoneLead = "No ";
+
+    /// <summary>The tail words of the empty sentence: <c> in the topology</c>.</summary>
+    private const string InTheTopologyTail = " in the topology";
+
+    /// <summary>The lead word of the pending sentence while nothing is healthy yet: <c>Checking </c>.</summary>
+    private const string CheckingLead = "Checking ";
+
+    /// <summary>The join of the pending sentence between the healthy noun and the pending count: <c> healthy, </c>.</summary>
+    private const string HealthyBeingCheckedJoin = " healthy, ";
+
+    /// <summary>The tail words of the pending sentence once some are healthy: <c> being checked</c>.</summary>
+    private const string BeingCheckedTail = " being checked";
+
+    /// <summary>The lead words of the all-healthy sentence for one node: <c>The only </c>.</summary>
+    private const string TheOnlyLead = "The only ";
+
+    /// <summary>The tail words of the all-healthy sentence for one node: <c> is healthy</c>.</summary>
+    private const string IsHealthyTail = " is healthy";
+
+    /// <summary>The lead word of the all-healthy sentence for every other total: <c>All </c>.</summary>
+    private const string AllLead = "All ";
+
+    /// <summary>The tail word of the all-healthy sentence for every other total: <c> healthy</c>.</summary>
+    private const string HealthyTail = " healthy";
+
     /// <summary>
     /// The counted not-healthy sentence, <c>N of M &lt;noun&gt; not healthy</c>, said once here and read from both the
     /// header summary and the per-target detailed-health line, so the two cannot drift apart. The noun is
@@ -31,7 +64,7 @@ public static class SummaryWords
     /// <param name="total">The total the counts fall against.</param>
     /// <param name="singularNoun">The noun of the one: <c>node</c> or <c>check</c>.</param>
     internal static string NotHealthyOf(int notHealthy, int total, string singularNoun) =>
-        string.Create(CultureInfo.InvariantCulture, $"{notHealthy} of {total} {Plural.Noun(total, singularNoun)} {NotHealthyTail}");
+        string.Create(CultureInfo.InvariantCulture, $"{notHealthy}{OfJoin}{total}{WordGap}{Plural.Noun(total, singularNoun)}{WordGap}{NotHealthyTail}");
 
     /// <summary>
     /// The sentence the header announces for the summary's counts: <see cref="HealthSummary.Total" /> is every node
@@ -53,12 +86,17 @@ public static class SummaryWords
 
         return level switch
         {
-            SummaryLevel.Empty => $"No {noun} in the topology",
+            SummaryLevel.Empty => NoneLead + noun + InTheTopologyTail,
             SummaryLevel.Problems => NotHealthyOf(notHealthy, total, NodeNoun),
             SummaryLevel.Pending => healthy == 0
-                ? $"Checking {total} {noun}"
-                : $"{healthy} of {total} {noun} healthy, {pending} being checked",
-            SummaryLevel.AllHealthy => Plural.Noun(total, $"The only {noun} is healthy", $"All {total} {noun} healthy"),
+                ? string.Create(CultureInfo.InvariantCulture, $"{CheckingLead}{total}{WordGap}{noun}")
+                : string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"{healthy}{OfJoin}{total}{WordGap}{noun}{HealthyBeingCheckedJoin}{pending}{BeingCheckedTail}"),
+            SummaryLevel.AllHealthy => Plural.Noun(
+                total,
+                TheOnlyLead + noun + IsHealthyTail,
+                string.Create(CultureInfo.InvariantCulture, $"{AllLead}{total}{WordGap}{noun}{HealthyTail}")),
             _ => throw new ArgumentOutOfRangeException(nameof(summary)),
         };
     }

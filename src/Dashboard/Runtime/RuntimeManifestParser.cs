@@ -195,7 +195,7 @@ public static class RuntimeManifestParser
         problem = string.Empty;
         if (string.IsNullOrWhiteSpace(json))
         {
-            problem = "The file is empty.";
+            problem = EmptyFile;
             return false;
         }
 
@@ -205,19 +205,24 @@ public static class RuntimeManifestParser
         }
         catch (JsonException exception)
         {
-            problem = $"The file is not valid JSON (line {exception.LineNumber + 1}, position {exception.BytePositionInLine + 1}).";
+            problem = BrokenAt(exception);
             return false;
         }
 
         if (document.RootElement.ValueKind != JsonValueKind.Object)
         {
             document.Dispose();
-            problem = "The file must contain a JSON object.";
+            problem = NotAnObjectFile;
             return false;
         }
 
         return true;
     }
+
+    /// <summary>The refusal of <see cref="TryOpen"/> for a file that is no JSON, after <see cref="BrokenLead"/>: the
+    /// reader counts line and position from zero, the page counts them from one.</summary>
+    private static string BrokenAt(JsonException exception) =>
+        $"{BrokenLead} (line {exception.LineNumber + 1}, position {exception.BytePositionInLine + 1}).";
 
     private static List<T> ReadArray<T>(JsonElement root, string property, List<string> errors, Func<JsonElement, string, T?> read)
         where T : class
@@ -372,6 +377,12 @@ public static class RuntimeManifestParser
     private const string HealthPathWord = "healthPath";
     private const string ArchitectureWord = "architecture";
     private const string IdsWord = "ids";
+
+    /// <summary>The three refusals of <see cref="TryOpen"/>, worded once: an empty or blank file, the lead of a file
+    /// that is no JSON (finished by <see cref="BrokenAt"/>) and a file whose root is no object.</summary>
+    private const string EmptyFile = "The file is empty.";
+    private const string BrokenLead = "The file is not valid JSON";
+    private const string NotAnObjectFile = "The file must contain a JSON object.";
 
     /// <summary>The longest text kept of an entry of <c>unplaced</c>, and the most entries.</summary>
     public const int LongestUnplacedText = 300;

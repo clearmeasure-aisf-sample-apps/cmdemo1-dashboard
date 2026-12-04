@@ -70,6 +70,17 @@ public class RuntimeOpenerSharedTests
             DatabaseParser.ParseManifest("""{ "environment": """).Errors);
     }
 
+    /// <summary>The count from one holds past the first line too: a cut on the second line of the file is named as
+    /// line 2, not the zero-based line 1 the JSON reader reports.</summary>
+    [Fact]
+    public void TheOpenerCountsALaterLineFromOne()
+    {
+        var opened = RuntimeManifestParser.TryOpen("{\n  \"a\": }", out _, out var problem);
+
+        Assert.False(opened);
+        Assert.Equal("The file is not valid JSON (line 2, position 8).", problem);
+    }
+
     /// <summary>A file of a root that is no object is refused by the opener rather than by the reader, so the database
     /// view says the runtime parser's sentence for a list and for a number alike - the same two files
     /// <see cref="RuntimeManifestParserJsonEdgeCaseTests" /> pins of the runtime reader.</summary>

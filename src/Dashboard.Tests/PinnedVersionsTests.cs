@@ -128,6 +128,17 @@ public class PinnedVersionsTests
     }
 
     [Fact]
+    public async Task AFailingStatusIsWordedThroughTheSharedStatusWord()
+    {
+        var handler = new StubHandler(_ => StubHandler.Answer(HttpStatusCode.ServiceUnavailable, "busy"));
+
+        var pinned = await Reader(handler).ReadAsync(Address, CancellationToken.None);
+
+        Assert.Equal(PinnedVersionsState.Unavailable, pinned.State);
+        Assert.Equal("the server answered " + HistoryText.Status(503), pinned.Detail);
+    }
+
+    [Fact]
     public async Task ANetworkOrCorsFailureIsUnavailable()
     {
         var handler = new StubHandler(_ => throw new HttpRequestException("TypeError: Failed to fetch"));

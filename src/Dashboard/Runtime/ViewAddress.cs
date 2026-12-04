@@ -110,7 +110,7 @@ public sealed record ViewAddress(DashboardView View, string? Environment = null,
 
         // Application zoom: the text before the last slash ends with "/app".
         // The trimmed tail never begins with a slash, so EndsWith is the whole check - no length guard needed.
-        if (beforeLastSlash.EndsWith($"{SegmentSeparator}{ApplicationName}", StringComparison.OrdinalIgnoreCase))
+        if (beforeLastSlash.EndsWith(SegmentSeparator + ApplicationName, StringComparison.OrdinalIgnoreCase))
         {
             // Strip the "app" word; TrimEnd handles the edge case of consecutive slashes.
             var environment = beforeLastSlash[..^ApplicationName.Length].TrimEnd(SegmentSeparator);
@@ -132,6 +132,9 @@ public sealed record ViewAddress(DashboardView View, string? Environment = null,
     /// <summary>A zoomed address for <paramref name="environment" />, or <see cref="PlainRuntime" /> when the environment is blank.</summary>
     private static ViewAddress ZoomedOr(string environment, Func<string, ViewAddress> zoom) =>
         string.IsNullOrWhiteSpace(environment) ? PlainRuntime : zoom(environment);
+
+    /// <summary>A hash made of <paramref name="segments"/> in order, joined by <see cref="SegmentSeparator"/>: the one rule every multi-word hash is written by.</summary>
+    private static string Hash(params string[] segments) => string.Join(SegmentSeparator, segments);
 
     /// <summary>The hash for this view, without <c>#</c>: empty for the health view.</summary>
     public string ToHash() => View switch
@@ -156,14 +159,14 @@ public sealed record ViewAddress(DashboardView View, string? Environment = null,
             return RuntimeName;
         }
 
-        if (ApplicationText.IsName(application))
+        if (application is not null && ApplicationText.IsName(application))
         {
-            return $"{RuntimeName}{SegmentSeparator}{environment}{SegmentSeparator}{ApplicationName}{SegmentSeparator}{application}";
+            return Hash(RuntimeName, environment, ApplicationName, application);
         }
 
         return database
-            ? $"{RuntimeName}{SegmentSeparator}{environment}{SegmentSeparator}{DatabaseName}"
-            : $"{RuntimeName}{SegmentSeparator}{environment}";
+            ? Hash(RuntimeName, environment, DatabaseName)
+            : Hash(RuntimeName, environment);
     }
 
     /// <summary>
@@ -173,6 +176,6 @@ public sealed record ViewAddress(DashboardView View, string? Environment = null,
     /// </summary>
     private static string WorkItemsHash(WorkAudience audience) =>
         Enum.IsDefined(audience) && WorkItemsText.AudienceHash(audience) is { Length: > 0 } segment
-            ? $"{WorkItemsName}{SegmentSeparator}{segment}"
+            ? Hash(WorkItemsName, segment)
             : WorkItemsName;
 }

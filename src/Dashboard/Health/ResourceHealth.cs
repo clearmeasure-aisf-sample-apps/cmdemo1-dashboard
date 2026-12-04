@@ -313,7 +313,7 @@ public static class ResourceHealthText
             ResourceHealthReading.FromProvisioningState => ProvisioningFallbackClause,
             _ => NeitherAnsweredClause,
         };
-        var when = now is { } moment ? $"{TimeText.DateAndTime(reading.CheckedAt, zone)} ({TimeText.Ago(reading.CheckedAt, moment)})" : TimeText.DateAndTime(reading.CheckedAt, zone);
+        var when = now is { } moment ? TimeText.DateAndTimeAndAgo(reading.CheckedAt, moment, zone) : TimeText.DateAndTime(reading.CheckedAt, zone);
         var summary = reading.Summary is { } said ? $" {said}" : string.Empty;
         return $"{name}: {reading.Status} ({source}), read {when}.{summary}";
     }

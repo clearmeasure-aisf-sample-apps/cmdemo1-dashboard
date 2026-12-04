@@ -125,6 +125,15 @@ public static class TimeText
     public static string DateAndTime(DateTimeOffset time, TimeZoneInfo zone) =>
         TimeZoneInfo.ConvertTime(time, zone).ToString(DateAndTimeFormat, CultureInfo.InvariantCulture);
 
+    /// <summary>
+    /// A moment as its date and time followed by how long ago it was, in brackets:
+    /// <c>2026-10-04 17:00 -05:00 (3 min ago)</c>. The one home of how <see cref="DateAndTime" /> and
+    /// <see cref="Ago" /> are paired, for the resource-health tooltip (<c>ResourceHealthText.Describe</c> in <see cref="ResourceHealthText" />) and
+    /// the hourly-report tooltip (<see cref="HourlyCheckText.Title" />).
+    /// </summary>
+    internal static string DateAndTimeAndAgo(DateTimeOffset time, DateTimeOffset now, TimeZoneInfo zone) =>
+        $"{DateAndTime(time, zone)} ({Ago(time, now)})";
+
     /// <summary>The machine-readable form for the <c>datetime</c> attribute of a <c>time</c> element.</summary>
     public static string Iso(DateTimeOffset time) =>
         time.ToUniversalTime().ToString(IsoFormat, CultureInfo.InvariantCulture);

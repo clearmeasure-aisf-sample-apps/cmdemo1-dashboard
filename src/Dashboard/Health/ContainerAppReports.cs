@@ -169,7 +169,7 @@ public static class HourlyCheckText
         var words = new List<string> { HourlyReportWords.Intro };
         if (reports?.Last is { } last)
         {
-            var when = string.Format(CultureInfo.InvariantCulture, HourlyReportWords.When, TimeText.DateAndTime(last.At, zone), TimeText.Ago(last.At, now));
+            var when = TimeText.DateAndTimeAndAgo(last.At, now, zone);
             var found = RecentResult(reports, now) is null ? HourlyReportWords.StaleReport : HourlyReportWords.RecentReport;
             words.Add(string.Format(CultureInfo.InvariantCulture, found, when, last.Result.Word()));
         }
@@ -236,9 +236,6 @@ public static class HourlyCheckText
         /// <summary>What the hourly report is; said first, always.</summary>
         public const string Intro =
             "Once an hour the pipeline's runbook \"Health report\" in Octopus Deploy asks the app whether it answers, also while no page is open: the history, under the page's own probe.";
-
-        /// <summary>When the newest report ended: {0} the date and time in the viewer's zone, {1} how long ago.</summary>
-        public static readonly CompositeFormat When = CompositeFormat.Parse("{0} ({1})");
 
         /// <summary>The newest report while it is still news: {0} when it ended, {1} what it found.</summary>
         public static readonly CompositeFormat RecentReport =

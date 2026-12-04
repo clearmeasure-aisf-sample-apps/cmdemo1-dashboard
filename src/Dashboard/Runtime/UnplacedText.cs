@@ -47,8 +47,12 @@ public static class UnplacedText
         ];
     }
 
+    /// <summary>The mark between a row's health label and line: <c>Available · Resource Health, 40 min ago</c>. The value
+    /// is the one <see cref="HourlyCheckText.PartSeparator" /> holds, so a row never drifts from the diagram's resource boxes.</summary>
+    private const string PartSeparator = HourlyCheckText.PartSeparator;
+
     private static UnplacedRow Row(RuntimeUnplaced entry, ResourceHealthReport? report, DateTimeOffset? now, TimeZoneInfo zone) =>
         ResourceHealthText.Of(entry.Ids, report, now, zone) is { } words
-            ? new UnplacedRow(entry, $"{words.Label} · {words.Line}", words.Tone, words.Title)
+            ? new UnplacedRow(entry, string.Concat(words.Label, PartSeparator, words.Line), words.Tone, words.Title)
             : new UnplacedRow(entry, NotRead, Health.HealthTone.Muted, NotReadTitle);
 }

@@ -190,6 +190,33 @@ public static class DeliveryText
     /// <summary>A lead time is said in hours below this many hours (two days), then in days: <see cref="TimeText" />'s boundary.</summary>
     private const double HoursBeforeDays = TimeText.HoursUntilDays;
 
+    /// <summary>Between the behind parts and the first environment: <c>2 versions, 3 days behind tdd</c>.</summary>
+    private const string BehindWord = " behind ";
+
+    /// <summary>The lead of the level answer: <c>same as tdd</c>.</summary>
+    private const string SameAsLead = "same as ";
+
+    /// <summary>The noun of the behind line's versions part: <c>2 versions</c>.</summary>
+    private const string VersionNoun = "version";
+
+    /// <summary>The noun of the behind line's days part: <c>3 days</c>.</summary>
+    private const string DayNoun = "day";
+
+    /// <summary>The noun of the frequency line: <c>4 deployments</c>.</summary>
+    private const string DeploymentNoun = "deployment";
+
+    /// <summary>The frequency line's tail when none of its deployments failed: <c>4 deployments, none failed</c>.</summary>
+    private const string NoneFailedWord = "none failed";
+
+    /// <summary>After the failed count of the frequency line: <c>4 deployments, 1 failed</c>.</summary>
+    private const string FailedWord = " failed";
+
+    /// <summary>The lead of the failover line's seconds clause: <c>the standby answered after 44 s</c>.</summary>
+    private const string StandbyAnsweredLead = "the standby answered after ";
+
+    /// <summary>Between the failover line's environment and age and its seconds clause: <c>uat, 17 h ago: the standby answered after 44 s</c>.</summary>
+    private const string TookLead = ": ";
+
     /// <summary>
     /// <c>5.2 h</c>; under an hour <c>40 min</c>; from two days on <c>3.5 d</c>. The minutes go through
     /// <see cref="TimeText.Rounded" />, the other two arms through <see cref="TimeText.Tenth" />. Unlike
@@ -234,7 +261,7 @@ public static class DeliveryText
         var parts = new CardParts().Add(VersionsPart(behind.Versions)).Add(DaysPart(behind.Days));
         if (parts.Count > 0)
         {
-            return $"{parts.Join()} behind {first}";
+            return $"{parts.Join()}{BehindWord}{first}";
         }
 
         return behind.Days is not null ? SameAs(first) : null;
@@ -244,7 +271,7 @@ public static class DeliveryText
     /// The versions part of the behind line: <c>1 version</c>, <c>2 versions</c>; null when nothing is said - no
     /// versions, or a distance of zero the earlier arm already answered.
     /// </summary>
-    private static string? VersionsPart(int? versions) => versions is > 0 ? Plural.Of(versions.Value, "version") : null;
+    private static string? VersionsPart(int? versions) => versions is > 0 ? Plural.Of(versions.Value, VersionNoun) : null;
 
     /// <summary>
     /// The days part of the behind line: <c>3 days</c>; null when the days are not said - absent, or rounding to
@@ -258,11 +285,11 @@ public static class DeliveryText
         }
 
         var whole = (int)Math.Round(value);
-        return whole >= 1 ? Plural.Of(whole, "day") : null;
+        return whole >= 1 ? Plural.Of(whole, DayNoun) : null;
     }
 
     /// <summary>The one home of the answer "this environment is level with the first": <c>same as tdd</c>.</summary>
-    private static string SameAs(string first) => $"same as {first}";
+    private static string SameAs(string first) => $"{SameAsLead}{first}";
 
     /// <summary><c>4 deployments, none failed</c>; null when the file does not count them.</summary>
     public static string? Frequency(DeliveryEntry entry)
@@ -273,16 +300,16 @@ public static class DeliveryText
             return null;
         }
 
-        var deployments = Plural.Of(count, "deployment");
+        var deployments = Plural.Of(count, DeploymentNoun);
         return entry.FailedLast7Days switch
         {
             null => deployments,
-            0 => count == 0 ? deployments : $"{deployments}, none failed",
-            var failed => string.Create(CultureInfo.InvariantCulture, $"{deployments}, {failed} failed"),
+            0 => count == 0 ? deployments : $"{deployments}{CardParts.PartSeparator}{NoneFailedWord}",
+            var failed => string.Create(CultureInfo.InvariantCulture, $"{deployments}{CardParts.PartSeparator}{failed}{FailedWord}"),
         };
     }
 
-    /// <summary><c>uat, 17 h ago: traffic moved to the standby in 44 s</c>.</summary>
+    /// <summary><c>uat, 17 h ago: the standby answered after 44 s</c>.</summary>
     public static string Failover(FailoverTest test, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(test);
@@ -292,8 +319,8 @@ public static class DeliveryText
         var text = parts.Join();
         if (test.Seconds is { } seconds)
         {
-            var took = $"the standby answered after {TimeText.Tenth(seconds, TimeText.SecondsUnit)}";
-            text = text.Length > 0 ? $"{text}: {took}" : took;
+            var took = $"{StandbyAnsweredLead}{TimeText.Tenth(seconds, TimeText.SecondsUnit)}";
+            text = text.Length > 0 ? $"{text}{TookLead}{took}" : took;
         }
 
         return text;

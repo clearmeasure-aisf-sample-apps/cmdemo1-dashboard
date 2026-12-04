@@ -23,6 +23,27 @@ public static class RuntimeBoxLink
 
     public const string NewTabSuffix = " (opens in a new tab)";
 
+    /// <summary>The subscription's frame as a resource in the Azure portal: <c>The Azure subscription</c>, without its name.</summary>
+    private const string SubscriptionWords = "The Azure subscription";
+
+    /// <summary>The words before a resource group's name: <c>The resource group </c>.</summary>
+    private const string ResourceGroupLead = "The resource group ";
+
+    /// <summary>The words before a Front Door profile's name: <c>The Front Door profile </c>.</summary>
+    private const string FrontDoorProfileLead = "The " + TargetStatus.FrontDoorName + " profile ";
+
+    /// <summary>The words before an App Service plan's name: <c>The App Service plan </c>.</summary>
+    private const string PlanLead = "The App Service plan ";
+
+    /// <summary>The words before an AKS cluster's name: <c>The AKS cluster </c>.</summary>
+    private const string ClusterLead = "The AKS cluster ";
+
+    /// <summary>The words before a Static Web App's name: <c>The Static Web App </c>.</summary>
+    private const string StaticSiteLead = "The Static Web App ";
+
+    /// <summary>The words before a database's name: <c>The database </c>.</summary>
+    private const string DatabaseLead = "The database ";
+
     /// <summary>The title of a link to an address a browser opens: <c>ca-web: ca-web.example.io, as a browser opens it (opens in a new tab)</c>.</summary>
     public static string SiteTitle(string name, Uri address) => $"{name}: {address.Host}, as a browser opens it{NewTabSuffix}";
 
@@ -34,11 +55,11 @@ public static class RuntimeBoxLink
         ArgumentNullException.ThrowIfNull(frame);
         return Of(frame.Links, frame.Name, frame.Kind switch
         {
-            RuntimeFrameKinds.Subscription => "The Azure subscription",
-            RuntimeFrameKinds.ResourceGroup => $"The resource group {frame.Name}",
-            RuntimeFrameKinds.FrontDoorProfile => $"The Front Door profile {frame.Name}",
-            RuntimeFrameKinds.Plan => $"The App Service plan {frame.Name}",
-            RuntimeFrameKinds.Cluster => $"The AKS cluster {frame.Name}",
+            RuntimeFrameKinds.Subscription => SubscriptionWords,
+            RuntimeFrameKinds.ResourceGroup => ResourceGroupLead + frame.Name,
+            RuntimeFrameKinds.FrontDoorProfile => FrontDoorProfileLead + frame.Name,
+            RuntimeFrameKinds.Plan => PlanLead + frame.Name,
+            RuntimeFrameKinds.Cluster => ClusterLead + frame.Name,
             _ => frame.Name,
         });
     }
@@ -54,8 +75,8 @@ public static class RuntimeBoxLink
         ArgumentNullException.ThrowIfNull(node);
         return Of(node.Links, node.Name, node.Kind switch
         {
-            RuntimeNodeKind.StaticSite => $"The Static Web App {node.Name}",
-            RuntimeNodeKind.Sql => $"The database {node.Name}",
+            RuntimeNodeKind.StaticSite => StaticSiteLead + node.Name,
+            RuntimeNodeKind.Sql => DatabaseLead + node.Name,
             _ => node.Name,
         });
     }

@@ -22,6 +22,12 @@ public static class UnplacedText
 
     public const string NotReadTitle = "The manifest has no resource id for it, so the page cannot say what Azure Resource Health said of it.";
 
+    /// <summary>
+    /// The separator between a row's health label and line, <c>Available · Resource Health, 40 min ago</c>: reads the owner
+    /// <see cref="HourlyCheckText.PartSeparator" /> so the row says it the way the diagram's resource boxes do.
+    /// </summary>
+    private const string PartSeparator = HourlyCheckText.PartSeparator;
+
     /// <summary>The one line of the list while it is closed: <c>In no environment (3)</c>.</summary>
     public static string Summary(int count) => string.Create(CultureInfo.InvariantCulture, $"In no environment ({count})");
 
@@ -49,6 +55,6 @@ public static class UnplacedText
 
     private static UnplacedRow Row(RuntimeUnplaced entry, ResourceHealthReport? report, DateTimeOffset? now, TimeZoneInfo zone) =>
         ResourceHealthText.Of(entry.Ids, report, now, zone) is { } words
-            ? new UnplacedRow(entry, $"{words.Label} · {words.Line}", words.Tone, words.Title)
+            ? new UnplacedRow(entry, string.Concat(words.Label, PartSeparator, words.Line), words.Tone, words.Title)
             : new UnplacedRow(entry, NotRead, Health.HealthTone.Muted, NotReadTitle);
 }

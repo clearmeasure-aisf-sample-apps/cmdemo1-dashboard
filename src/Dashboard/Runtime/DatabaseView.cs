@@ -86,6 +86,18 @@ public static class DatabaseParser
     /// <summary>The file word of a table's column list, in the manifest and in the live file.</summary>
     internal const string ColumnsField = "columns";
 
+    /// <summary>The file word of a live column's type.</summary>
+    internal const string ColumnTypeField = "type";
+
+    /// <summary>The file word of whether a live column takes nulls.</summary>
+    internal const string NullableField = "nullable";
+
+    /// <summary>
+    /// The file word of a live column's key; its value is lower-cased before <see cref="DatabaseText"/> compares it with
+    /// its key words.
+    /// </summary>
+    internal const string KeyField = "key";
+
     /// <summary>The file word of the environment's name, required in the manifest.</summary>
     private const string EnvironmentField = "environment";
 
@@ -199,9 +211,9 @@ public static class DatabaseParser
         JsonRead.Text(column, TableNameField) is { } name
             ? new DatabaseColumn(
                 name,
-                JsonRead.Text(column, "type") ?? string.Empty,
-                JsonRead.Flag(column, "nullable"),
-                JsonRead.Text(column, "key")?.ToLowerInvariant() ?? string.Empty)
+                JsonRead.Text(column, ColumnTypeField) ?? string.Empty,
+                JsonRead.Flag(column, NullableField),
+                JsonRead.Text(column, KeyField)?.ToLowerInvariant() ?? string.Empty)
             : null;
 
     /// <summary>The live file is fetched by the page itself: only an absolute https address is kept.</summary>

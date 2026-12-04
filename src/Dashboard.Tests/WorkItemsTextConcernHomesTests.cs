@@ -28,7 +28,7 @@ public class WorkItemsTextConcernHomesTests
     [InlineData("WorkAudienceWords", new[] { "AudienceOf", "Hash", "Label", "WorkerLabel", "WorkerOf" })]
     [InlineData("WorkBoard", new[] { "Active", "Counted", "Entered", "RecentlyDone", "Wip" })]
     [InlineData("WorkMeasureText", new[] { "Duration", "Rework" })]
-    [InlineData("WorkCostText", new[] { "Cost", "HasMeteredCost", "ItemCost" })]
+    [InlineData("WorkCostText", new[] { "Cost", "HasMeteredCost", "ItemCost", "MeteredSum" })]
     [InlineData("WorkWeekCharts", new[] { "BarHeight", "Chart", "LatestWeek", "MergedAndDeployed" })]
     public void EachConcernHasAnInternalStaticHomeWithItsOwnMembers(string name, string[] members)
     {

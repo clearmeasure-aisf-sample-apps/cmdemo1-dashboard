@@ -32,15 +32,13 @@ public static class WorkBotText
         var lead = Durations(items, lead: true);
         var weeks = Weeks(items);
         var rework = ReworkOf(items);
-        var spent = items.Sum(item => item.CostUsd ?? 0);
-        var anyCost = items.Any(item => item.CostUsd is not null);
         return new WorkItemsStats(
             Wip(items),
             cycle,
             lead,
             weeks,
             rework,
-            anyCost ? new WorkCost(spent, null) : null,
+            WorkCostText.HasMeteredCost(items) ? new WorkCost(WorkCostText.MeteredSum(items), null) : null,
             null,
             null,
             null);

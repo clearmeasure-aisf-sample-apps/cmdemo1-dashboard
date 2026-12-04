@@ -17,6 +17,9 @@ public sealed record UnplacedRow(RuntimeUnplaced Entry, string Health, string He
 /// </summary>
 public static class UnplacedText
 {
+    /// <summary>The separator between a row's health label and line, read from its owner <see cref="HourlyCheckText.PartSeparator"/> so the row matches the diagram's resource boxes.</summary>
+    private const string PartSeparator = HourlyCheckText.PartSeparator;
+
     /// <summary>The health of an entry without a resource id: there is nothing to look a reading up by.</summary>
     public const string NotRead = "not read";
 
@@ -49,6 +52,6 @@ public static class UnplacedText
 
     private static UnplacedRow Row(RuntimeUnplaced entry, ResourceHealthReport? report, DateTimeOffset? now, TimeZoneInfo zone) =>
         ResourceHealthText.Of(entry.Ids, report, now, zone) is { } words
-            ? new UnplacedRow(entry, $"{words.Label} · {words.Line}", words.Tone, words.Title)
+            ? new UnplacedRow(entry, $"{words.Label}{PartSeparator}{words.Line}", words.Tone, words.Title)
             : new UnplacedRow(entry, NotRead, Health.HealthTone.Muted, NotReadTitle);
 }

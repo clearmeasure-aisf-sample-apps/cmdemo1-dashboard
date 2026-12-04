@@ -21,6 +21,36 @@ public static class SummaryWords
     /// <summary>The tail words of the counted not-healthy sentence: <c>not healthy</c>.</summary>
     private const string NotHealthyTail = "not healthy";
 
+    /// <summary>The join between a counted part and its total in the counted sentences: <c> of </c>.</summary>
+    private const string OfJoin = " of ";
+
+    /// <summary>The lead words of the empty-topology sentence: <c>No </c>.</summary>
+    private const string NoneLead = "No ";
+
+    /// <summary>The tail words of the empty-topology sentence: <c> in the topology</c>.</summary>
+    private const string InTheTopologyTail = " in the topology";
+
+    /// <summary>The lead word of the nothing-answered-yet sentence: <c>Checking </c>.</summary>
+    private const string CheckingLead = "Checking ";
+
+    /// <summary>The join between the healthy count's noun and the pending count: <c> healthy, </c>.</summary>
+    private const string HealthyBeingCheckedJoin = " healthy, ";
+
+    /// <summary>The tail words after the pending count: <c> being checked</c>.</summary>
+    private const string BeingCheckedTail = " being checked";
+
+    /// <summary>The lead words of the lone-node all-healthy sentence: <c>The only </c>.</summary>
+    private const string TheOnlyLead = "The only ";
+
+    /// <summary>The tail words of the lone-node all-healthy sentence: <c> is healthy</c>.</summary>
+    private const string IsHealthyTail = " is healthy";
+
+    /// <summary>The lead word of the counted all-healthy sentence: <c>All </c>.</summary>
+    private const string AllLead = "All ";
+
+    /// <summary>The tail word of the counted all-healthy sentence: <c> healthy</c>.</summary>
+    private const string HealthyTail = " healthy";
+
     /// <summary>
     /// The counted not-healthy sentence, <c>N of M &lt;noun&gt; not healthy</c>, said once here and read from both the
     /// header summary and the per-target detailed-health line, so the two cannot drift apart. The noun is
@@ -31,7 +61,7 @@ public static class SummaryWords
     /// <param name="total">The total the counts fall against.</param>
     /// <param name="singularNoun">The noun of the one: <c>node</c> or <c>check</c>.</param>
     internal static string NotHealthyOf(int notHealthy, int total, string singularNoun) =>
-        string.Create(CultureInfo.InvariantCulture, $"{notHealthy} of {total} {Plural.Noun(total, singularNoun)} {NotHealthyTail}");
+        string.Create(CultureInfo.InvariantCulture, $"{notHealthy}{OfJoin}{total} {Plural.Noun(total, singularNoun)} {NotHealthyTail}");
 
     /// <summary>
     /// The sentence the header announces for the summary's counts: <see cref="HealthSummary.Total" /> is every node
@@ -53,12 +83,15 @@ public static class SummaryWords
 
         return level switch
         {
-            SummaryLevel.Empty => $"No {noun} in the topology",
+            SummaryLevel.Empty => $"{NoneLead}{noun}{InTheTopologyTail}",
             SummaryLevel.Problems => NotHealthyOf(notHealthy, total, NodeNoun),
             SummaryLevel.Pending => healthy == 0
-                ? $"Checking {total} {noun}"
-                : $"{healthy} of {total} {noun} healthy, {pending} being checked",
-            SummaryLevel.AllHealthy => Plural.Noun(total, $"The only {noun} is healthy", $"All {total} {noun} healthy"),
+                ? string.Create(CultureInfo.InvariantCulture, $"{CheckingLead}{total} {noun}")
+                : string.Create(CultureInfo.InvariantCulture, $"{healthy}{OfJoin}{total} {noun}{HealthyBeingCheckedJoin}{pending}{BeingCheckedTail}"),
+            SummaryLevel.AllHealthy => Plural.Noun(
+                total,
+                $"{TheOnlyLead}{noun}{IsHealthyTail}",
+                string.Create(CultureInfo.InvariantCulture, $"{AllLead}{total} {noun}{HealthyTail}")),
             _ => throw new ArgumentOutOfRangeException(nameof(summary)),
         };
     }

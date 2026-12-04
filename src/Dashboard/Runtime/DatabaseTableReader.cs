@@ -11,8 +11,17 @@ namespace Dashboard.Runtime;
 /// </summary>
 public static class DatabaseTableReader
 {
-    /// <summary>The problem of a table without one of its required fields, after its <see cref="Path"/>.</summary>
-    public const string RequiredFields = "alias, qualifiedName and name are required.";
+    /// <summary>The file word of a table's alias, required in the manifest.</summary>
+    internal const string AliasField = "alias";
+
+    /// <summary>The file word of a table's qualified name, required in the manifest.</summary>
+    internal const string QualifiedNameField = "qualifiedName";
+
+    /// <summary>
+    /// The problem of a table without one of its required fields, after its <see cref="Path"/>; built from the words
+    /// <see cref="Read"/> checks, so the two cannot drift apart.
+    /// </summary>
+    public const string RequiredFields = $"{AliasField}, {QualifiedNameField} and {DatabaseParser.TableNameField} are required.";
 
     /// <summary>Where a table is in the manifest: <c>tables[0]</c>.</summary>
     public static string Path(int index) => string.Create(CultureInfo.InvariantCulture, $"tables[{index}]");
@@ -22,8 +31,8 @@ public static class DatabaseTableReader
     /// <param name="index">Its place in the list, for the problem's <see cref="Path"/>.</param>
     public static (DatabaseTable? Table, string? Error) Read(JsonElement element, int index)
     {
-        var alias = JsonRead.Text(element, "alias");
-        var qualifiedName = JsonRead.Text(element, "qualifiedName");
+        var alias = JsonRead.Text(element, AliasField);
+        var qualifiedName = JsonRead.Text(element, QualifiedNameField);
         var name = JsonRead.Text(element, DatabaseParser.TableNameField);
         if (alias is null || qualifiedName is null || name is null)
         {

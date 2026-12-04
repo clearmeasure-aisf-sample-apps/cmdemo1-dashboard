@@ -328,13 +328,9 @@ public static class WorkItemsText
     public static string PullSummary(WorkItem item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        if (item.PullRequests.Count == 0)
-        {
-            return Missing;
-        }
-
-        return string.Join(ListSeparator, item.PullRequests.Select(pull =>
-            pull.State is { } state ? $"{PullLabel(pull)} {state}" : PullLabel(pull)));
+        return item.PullRequests.Count == 0
+            ? Missing
+            : string.Join(ListSeparator, item.PullRequests.Select(pull => CardParts.WithTail(PullLabel(pull), pull.State)));
     }
 
     public static bool IsMerged(string? state) => string.Equals(state, WorkPullRequest.MergedState, StringComparison.OrdinalIgnoreCase);
@@ -356,8 +352,7 @@ public static class WorkItemsText
         return places;
     }
 
-    public static string PlaceLabel(WorkPlace place) =>
-        place.Version is { } version ? $"{place.Name} {version}" : place.Name;
+    public static string PlaceLabel(WorkPlace place) => CardParts.WithTail(place.Name, place.Version);
 
     public static string PlaceTitle(WorkPlace place, DateTimeOffset now)
     {
@@ -393,7 +388,8 @@ public static class WorkItemsText
     private static string NumberMark(int number) => "#" + number.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>The words of a work item or pull request, with its number when the file gives one.</summary>
-    private static string Named(string words, int? number) => number is { } n ? $"{words} {NumberMark(n)}" : words;
+    private static string Named(string words, int? number) =>
+        CardParts.WithTail(words, number is { } n ? NumberMark(n) : null);
 
     private const string PullWords = "Pull request";
     private const string ItemWords = "Work item";

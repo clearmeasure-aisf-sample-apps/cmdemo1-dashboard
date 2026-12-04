@@ -81,6 +81,9 @@ public static class DeploymentText
     /// <summary>An age still running, for a deployment in flight: <c>3 min so far</c>.</summary>
     public static string SoFar(int minutes) => $"{Age(TimeSpan.FromMinutes(minutes))} so far";
 
+    /// <summary>A deployment tooltip's sentence with its aside in brackets: <c>deploying cmdemo2-ui 2.4.43 to uat (3 min so far)</c> (#3253).</summary>
+    internal static string WithAside(string sentence, string aside) => $"{sentence} ({aside})";
+
     /// <summary>
     /// The sentence, and for a deployment in flight for how long it has been so (<c>deploying cmdemo2-ui 2.4.43 to
     /// uat (3 min so far)</c>): a mark's tooltip. Where the file says more (<see cref="DeploymentMark.Detail"/>), that
@@ -89,7 +92,7 @@ public static class DeploymentText
     public static string Title(DeploymentMark mark)
     {
         ArgumentNullException.ThrowIfNull(mark);
-        var sentence = mark is { InFlight: true, Minutes: { } minutes } ? $"{mark.Sentence} ({SoFar(minutes)})" : mark.Sentence;
+        var sentence = mark is { InFlight: true, Minutes: { } minutes } ? WithAside(mark.Sentence, SoFar(minutes)) : mark.Sentence;
         return mark.Detail is { } detail ? $"{sentence}\n{detail}" : sentence;
     }
 

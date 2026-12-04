@@ -348,7 +348,7 @@ public static class RuntimePayloadBuilder
                 node,
                 ThisPage,
                 "serves this dashboard",
-                $"{node.Name} ({node.Url.Host}) serves the page you are looking at.");
+                $"{RuntimeTileShared.NameAndHost(node.Name, node.Url.Host)} serves the page you are looking at.");
         }
 
         if (entry is not null)

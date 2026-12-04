@@ -20,6 +20,12 @@ internal static class RuntimeTileShared
     /// </summary>
     private const string NameSeparator = CardParts.PartSeparator;
 
+    /// <summary>What opens the host after a node's name in a tile's subject: <c>name (host)</c>.</summary>
+    private const string HostLead = " (";
+
+    /// <summary>What closes the host after a node's name in a tile's subject: <c>name (host)</c>.</summary>
+    private const string HostClose = ")";
+
     /// <summary>The label of a neutral tile whose address is not known.</summary>
     internal const string NoAddress = "No address";
 
@@ -40,6 +46,13 @@ internal static class RuntimeTileShared
     /// joined with <see cref="NameSeparator"/>.
     /// </summary>
     internal static string Names(IEnumerable<string> names) => string.Join(NameSeparator, names);
+
+    /// <summary>
+    /// The subject of a tile that names a node with its host in brackets, <c>name (host)</c>: the other-kind node and
+    /// the dashboard static site (<see cref="RuntimeUncheckedTiles"/>) and the site that serves this page
+    /// (<see cref="RuntimePayloadBuilder"/>).
+    /// </summary>
+    internal static string NameAndHost(string name, string host) => name + HostLead + host + HostClose;
 
     internal static RuntimeTile NeutralTile(RuntimeNode node, string label, string line, string title) =>
         new(node.Alias, TileState.Neutral.Word(), label, null, line.Length > 0 ? [new RuntimeTileLine(line, RuntimeLineTone.Muted)] : [], null, title);

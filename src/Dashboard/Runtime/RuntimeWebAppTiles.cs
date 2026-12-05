@@ -14,6 +14,24 @@ internal static class RuntimeWebAppTiles
     /// <summary>The line of a checked node the deployable's serving decision sends traffic through; <see cref="RoleLine"/> says it with the node's role, <see cref="SingleNodeLine"/> bare.</summary>
     private const string ServesTraffic = "serves traffic";
 
+    /// <summary>The line of a healthy checked node the deployable's traffic does not go through; <see cref="RoleLine"/> says it after the node's role.</summary>
+    private const string ReadyNoTraffic = "ready, no traffic";
+
+    /// <summary>The noun of the request count on the traffic line, as in "120 req" per minute.</summary>
+    private const string RequestsNoun = "req";
+
+    /// <summary>The noun of the exception count on the failures line, as in "3 exceptions" per minute.</summary>
+    private const string ExceptionsNoun = "exceptions";
+
+    /// <summary>The noun of the failed request count that leads the failures line, as in "1 error" or "2 errors".</summary>
+    private const string ErrorNoun = "error";
+
+    /// <summary>The lead of the process's CPU share on the process line, as in "CPU 42 %".</summary>
+    private const string CpuLead = "CPU ";
+
+    /// <summary>The tail of the process's count of requests being served on the process line, as in "3 in flight".</summary>
+    private const string InFlightTail = " in flight";
+
     /// <summary>
     /// The web app the monitor checks: its version, the pinned comparison, its numbers, its role and its detailed
     /// health check. Its numbers lead to Application Insights and its name to the web app in Azure.
@@ -74,7 +92,7 @@ internal static class RuntimeWebAppTiles
             ? new RuntimeTileLine($"{role}: {ServesTraffic}", RuntimeLineTone.Serving)
             : target.State switch
             {
-                HealthState.Healthy => new RuntimeTileLine($"{role}: ready, no traffic", RuntimeLineTone.Muted),
+                HealthState.Healthy => new RuntimeTileLine($"{role}: {ReadyNoTraffic}", RuntimeLineTone.Muted),
                 HealthState.Pending => new RuntimeTileLine(role, RuntimeLineTone.Muted),
                 _ => new RuntimeTileLine($"{role}: {RuntimePayloadBuilder.NotServing}", RuntimeLineTone.Plain),
             };
@@ -98,7 +116,7 @@ internal static class RuntimeWebAppTiles
     /// </summary>
     private static IEnumerable<RuntimeTileLine> TelemetryLines(RuntimeNode node, TargetStatus target, TelemetrySnapshot telemetry)
     {
-        var requests = PerMinuteRate(telemetry.Requests, "req");
+        var requests = PerMinuteRate(telemetry.Requests, RequestsNoun);
         var traffic = new List<RuntimeTextPart> { new(requests, RuntimeTargetLink.To(target, LinkSet.Performance, node.Name)) };
         if (telemetry.P95Ms is { } p95)
         {
@@ -111,7 +129,7 @@ internal static class RuntimeWebAppTiles
         var failed = new List<RuntimeTextPart> { new(Errors(telemetry.Errors), RuntimeTargetLink.To(target, LinkSet.Failures, node.Name)) };
         if (vitals?.ExceptionsPerMinute is { } exceptions)
         {
-            failed.Add(new RuntimeTextPart(RuntimePayloadBuilder.PartSeparator + PerMinuteRate(exceptions, "exceptions")));
+            failed.Add(new RuntimeTextPart(RuntimePayloadBuilder.PartSeparator + PerMinuteRate(exceptions, ExceptionsNoun)));
         }
 
         yield return RuntimeTileLine.Of(telemetry.Errors > 0 || vitals?.ExceptionsPerMinute > 0 ? RuntimeLineTone.Warn : RuntimeLineTone.Plain, failed);
@@ -124,7 +142,7 @@ internal static class RuntimeWebAppTiles
         var process = new List<string>();
         if (vitals.CpuPercent is { } cpu)
         {
-            process.Add($"CPU {VitalsText.Cpu(cpu)}");
+            process.Add($"{CpuLead}{VitalsText.Cpu(cpu)}");
         }
 
         if ((vitals.WorkingSetMb ?? vitals.GcHeapMb) is { } memory)
@@ -134,7 +152,7 @@ internal static class RuntimeWebAppTiles
 
         if (vitals.InFlight is { } inFlight)
         {
-            process.Add(string.Create(CultureInfo.InvariantCulture, $"{inFlight} in flight"));
+            process.Add(string.Create(CultureInfo.InvariantCulture, $"{inFlight}{InFlightTail}"));
         }
 
         if (process.Count > 0)
@@ -149,5 +167,5 @@ internal static class RuntimeWebAppTiles
         }
     }
 
-    private static string Errors(int errors) => Plural.Of(errors, "error");
+    private static string Errors(int errors) => Plural.Of(errors, ErrorNoun);
 }

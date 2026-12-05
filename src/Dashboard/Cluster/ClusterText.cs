@@ -128,6 +128,18 @@ public static class ClusterText
     /// <summary>The tail of the platform summary line that says how many of its pods are ready: <c>pods ready</c>.</summary>
     private const string PodsReadyTail = "pods ready";
 
+    /// <summary>The window Azure's numbers are said over when the file does not give its minutes: <c>average, as Azure Monitor reports it</c>.</summary>
+    private const string AsAzureReportsWindow = "average, as Azure Monitor reports it";
+
+    /// <summary>The lead of a window Azure's numbers are averaged over: <c>average of the last </c>.</summary>
+    private const string LastWindowLead = "average of the last ";
+
+    /// <summary>The word a one-minute window is said by, without its number: <c>minute</c>.</summary>
+    private const string MinuteWord = "minute";
+
+    /// <summary>The tail of a window of several minutes, after its number: <c> minutes</c>.</summary>
+    private const string MinutesTail = " minutes";
+
     /// <summary>
     /// The cell a cluster table shows when the cluster file does not give that fact: the dashboard's one empty-cell
     /// mark, reading the one <see cref="TargetStatus.NotGiven" /> the whole dashboard stands on.
@@ -520,9 +532,9 @@ public static class ClusterText
         ArgumentNullException.ThrowIfNull(metrics);
         return metrics.WindowMinutes switch
         {
-            null => "average, as Azure Monitor reports it",
-            1 => "average of the last minute",
-            var minutes => string.Create(CultureInfo.InvariantCulture, $"average of the last {minutes} minutes"),
+            null => AsAzureReportsWindow,
+            1 => LastWindowLead + MinuteWord,
+            var minutes => string.Create(CultureInfo.InvariantCulture, $"{LastWindowLead}{minutes}{MinutesTail}"),
         };
     }
 

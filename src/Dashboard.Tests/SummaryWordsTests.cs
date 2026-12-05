@@ -59,4 +59,19 @@ public class SummaryWordsTests
     [InlineData(7, 5, 0, "problems")]
     public void TheCssClassEachLevelSaysOfItself(int total, int healthy, int pending, string expected) =>
         Assert.Equal(expected, SummaryWords.CssClass(HealthSummary.Of(total, healthy, pending)));
+
+    /// <summary>The four levels each carry their own class word, so no two levels share one hook in the markup.</summary>
+    [Fact]
+    public void TheCssClassWordsAreDistinctAcrossTheFourLevels()
+    {
+        string[] words =
+        [
+            SummaryWords.CssClass(HealthSummary.Of(0, 0, 0)),
+            SummaryWords.CssClass(HealthSummary.Of(3, 1, 2)),
+            SummaryWords.CssClass(HealthSummary.Of(7, 7, 0)),
+            SummaryWords.CssClass(HealthSummary.Of(7, 5, 0))
+        ];
+
+        Assert.Equal(words.Length, words.Distinct(StringComparer.Ordinal).Count());
+    }
 }

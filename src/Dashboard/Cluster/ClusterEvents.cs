@@ -30,6 +30,27 @@ public static class ClusterEventDetector
     /// <summary>The words a node or a pod is said with when it is ready again after not being: <c> is ready again</c>.</summary>
     private const string ReadyAgain = " is ready again";
 
+    /// <summary>The word between a node and its state when it is no longer ready: <c> is </c>.</summary>
+    private const string IsWord = " is ";
+
+    /// <summary>The words after the count of the pod changes past the named ones: <c> more pods changed in this check</c>.</summary>
+    private const string MorePodsTail = " more pods changed in this check";
+
+    /// <summary>The words a change of Azure's verdict on the AKS service starts with: <c>Azure's verdict on </c>.</summary>
+    private const string VerdictLead = "Azure's verdict on ";
+
+    /// <summary>The words a change of the AKS service's power state starts with: <c>The power state of </c>.</summary>
+    private const string PowerStateLead = "The power state of ";
+
+    /// <summary>The words between a pod and its restart count when it restarted: <c> restarted (</c>.</summary>
+    private const string RestartedLead = " restarted (";
+
+    /// <summary>The words that close a pod's restart count: <c>)</c>.</summary>
+    private const string RestartedEnd = ")";
+
+    /// <summary>The words between a pod and what is wrong when it became unhealthy: <c> is unhealthy: </c>.</summary>
+    private const string UnhealthyLead = " is unhealthy: ";
+
     /// <summary>The words a liveness of the cluster's status file starts with: <c>The cluster's status file</c>.</summary>
     private const string StatusFile = "The cluster's status file";
 
@@ -95,7 +116,7 @@ public static class ClusterEventDetector
                 var named = ClusterText.NodeIn(node.Name);
                 yield return node.Ready
                     ? ClusterEvent(at, new ClusterNotice(EventLevel.Good, $"{named}{ReadyAgain}"))
-                    : ClusterEvent(at, new ClusterNotice(EventLevel.Problem, $"{named} is {ClusterText.NotReady}"));
+                    : ClusterEvent(at, new ClusterNotice(EventLevel.Problem, $"{named}{IsWord}{ClusterText.NotReady}"));
             }
         }
     }
@@ -136,7 +157,7 @@ public static class ClusterEventDetector
     /// <summary>The one event that counts the pod changes past the <see cref="NamedPods"/> named; null when none is left over.</summary>
     private static DashboardEvent? Overflow(List<DashboardEvent> changes, DateTimeOffset at) =>
         changes.Count > NamedPods
-            ? ClusterEvent(at, new ClusterNotice(EventLevel.Info, string.Create(CultureInfo.InvariantCulture, $"{changes.Count - NamedPods} more pods changed in this check")))
+            ? ClusterEvent(at, new ClusterNotice(EventLevel.Info, string.Create(CultureInfo.InvariantCulture, $"{changes.Count - NamedPods}{MorePodsTail}")))
             : null;
 
     /// <summary>
@@ -156,12 +177,12 @@ public static class ClusterEventDetector
                 _ when now.Is(AksAvailability.Unavailable) => EventLevel.Problem,
                 _ => EventLevel.Info,
             };
-            events.Add(ServiceEvent(at, new ClusterNotice(level, $"Azure's verdict on {ServiceLead}{verdict}{Arrow}{now}")));
+            events.Add(ServiceEvent(at, new ClusterNotice(level, $"{VerdictLead}{ServiceLead}{verdict}{Arrow}{now}")));
         }
 
         if (new AzureState(before.PowerState) is { IsMissing: false } power && new AzureState(after.PowerState) is { IsMissing: false } current && !power.IsSameAs(current))
         {
-            events.Add(ServiceEvent(at, new ClusterNotice(after.IsRunning ? EventLevel.Good : EventLevel.Info, $"The power state of {ServiceLead}{power}{Arrow}{current}")));
+            events.Add(ServiceEvent(at, new ClusterNotice(after.IsRunning ? EventLevel.Good : EventLevel.Info, $"{PowerStateLead}{ServiceLead}{power}{Arrow}{current}")));
         }
 
         return events;
@@ -182,12 +203,12 @@ public static class ClusterEventDetector
         if (before is not null && after.Restarts > before.Restarts)
         {
             var reason = now != PodState.Ready ? ClusterText.Reason(after.Reason) : string.Empty;
-            return new ClusterNotice(EventLevel.Warning, $"{name} restarted ({ClusterText.Restarts(after.Restarts)}){reason}");
+            return new ClusterNotice(EventLevel.Warning, $"{name}{RestartedLead}{ClusterText.Restarts(after.Restarts)}{RestartedEnd}{reason}");
         }
 
         if (now == PodState.Unhealthy && was != PodState.Unhealthy)
         {
-            return new ClusterNotice(EventLevel.Warning, $"{name} is unhealthy: {ClusterText.UnhealthyWords(after, asOf)}");
+            return new ClusterNotice(EventLevel.Warning, $"{name}{UnhealthyLead}{ClusterText.UnhealthyWords(after, asOf)}");
         }
 
         return was == PodState.Unhealthy && now == PodState.Ready ? new ClusterNotice(EventLevel.Good, $"{name}{ReadyAgain}") : null;

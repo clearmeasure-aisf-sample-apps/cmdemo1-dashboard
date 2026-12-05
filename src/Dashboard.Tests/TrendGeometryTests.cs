@@ -118,4 +118,12 @@ public class TrendGeometryTests
         Assert.Equal(18.0, x);
         Assert.Equal(5.0, y);
     }
+
+    [Fact]
+    public void TheTitleSaysTheCountTheRangeAndTheLastReadingWithTheUnitAndANonWholeMinimum()
+    {
+        var trend = Trend.Of([1.5, 4, 2], "X", " u")!;
+
+        Assert.Equal("X, last 3 checks: 1.5 to 4 u, now 2 u", trend.Title);
+    }
 }

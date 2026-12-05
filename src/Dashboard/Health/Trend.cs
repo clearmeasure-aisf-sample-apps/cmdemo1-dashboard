@@ -36,7 +36,7 @@ public sealed record Trend(IReadOnlyList<double> Points, string Title)
         var points = values.Select(value => Height(value, max)).ToList();
         var title = string.Create(
             CultureInfo.InvariantCulture,
-            $"{what}, last {values.Count} checks: {Number(values.Min())} to {Number(max)}{unit}, now {Number(values[^1])}{unit}");
+            $"{what}{LastLead}{values.Count}{ChecksTail}{Number(values.Min())}{RangeJoin}{Number(max)}{unit}{NowLead}{Number(values[^1])}{unit}");
         return new Trend(points, title);
     }
 
@@ -77,6 +77,24 @@ public sealed record Trend(IReadOnlyList<double> Points, string Title)
     /// tenth can never drift apart.
     /// </summary>
     private const string NumberFormat = Shares.TenthFormat;
+
+    /// <summary>
+    /// The lead before the count of checks in the title: <c>, last </c>. Reads the one
+    /// <see cref="CardParts.PartSeparator" /> the whole dashboard stands on, so the comma-and-space never drifts.
+    /// </summary>
+    private const string LastLead = CardParts.PartSeparator + "last ";
+
+    /// <summary>The tail after the count of checks in the title, before the range: <c> checks: </c>.</summary>
+    private const string ChecksTail = " checks: ";
+
+    /// <summary>The join between the smallest and the largest reading in the title: <c> to </c>.</summary>
+    private const string RangeJoin = " to ";
+
+    /// <summary>
+    /// The lead before the last reading in the title: <c>, now </c>. Reads the one
+    /// <see cref="CardParts.PartSeparator" /> the whole dashboard stands on, so the comma-and-space never drifts.
+    /// </summary>
+    private const string NowLead = CardParts.PartSeparator + "now ";
 
     private static string Number(double value) => value.ToString(NumberFormat, CultureInfo.InvariantCulture);
 

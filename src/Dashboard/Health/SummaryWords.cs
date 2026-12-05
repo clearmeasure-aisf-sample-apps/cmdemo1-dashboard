@@ -21,6 +21,18 @@ public static class SummaryWords
     /// <summary>The tail words of the counted not-healthy sentence: <c>not healthy</c>.</summary>
     private const string NotHealthyTail = "not healthy";
 
+    /// <summary>The CSS class word of an empty topology: <c>empty</c>.</summary>
+    private const string EmptyClass = "empty";
+
+    /// <summary>The CSS class word while checks are still running: <c>pending</c>.</summary>
+    private const string PendingClass = "pending";
+
+    /// <summary>The CSS class word when every node is healthy: <c>allhealthy</c>.</summary>
+    private const string AllHealthyClass = "allhealthy";
+
+    /// <summary>The CSS class word when any node is not healthy: <c>problems</c>.</summary>
+    private const string ProblemsClass = "problems";
+
     /// <summary>
     /// The counted not-healthy sentence, <c>N of M &lt;noun&gt; not healthy</c>, said once here and read from both the
     /// header summary and the per-target detailed-health line, so the two cannot drift apart. The noun is
@@ -86,7 +98,7 @@ public static class SummaryWords
 
     /// <summary>
     /// The CSS class name the summary element carries, the part after <c>summary--</c>. The four are fixed words, named
-    /// here and not derived from <see cref="SummaryLevel.ToString" />, so renaming a level never changes the markup.
+    /// in the private <c>*Class</c> consts and not derived from <see cref="SummaryLevel.ToString" />, so renaming a level never changes the markup.
     /// The style sheet gives them no rule today (the icon and the sentence carry the state); they are a stable hook,
     /// and any <c>.summary--*</c> rule <c>app.css</c> adds must name one of these words (pinned by
     /// <c>SummaryClassGuardTests</c>).
@@ -96,10 +108,10 @@ public static class SummaryWords
         var level = summary.Level;
         return level switch
         {
-            SummaryLevel.Empty => "empty",
-            SummaryLevel.Pending => "pending",
-            SummaryLevel.AllHealthy => "allhealthy",
-            SummaryLevel.Problems => "problems",
+            SummaryLevel.Empty => EmptyClass,
+            SummaryLevel.Pending => PendingClass,
+            SummaryLevel.AllHealthy => AllHealthyClass,
+            SummaryLevel.Problems => ProblemsClass,
             _ => throw new ArgumentOutOfRangeException(nameof(summary)),
         };
     }

@@ -176,6 +176,15 @@ public sealed class ContainerAppProbe(ContainerAppTarget target)
     /// </summary>
     internal const string HealthyWord = "Healthy";
 
+    /// <summary>
+    /// The JSON health report's top-level property whose value is matched against <see cref="HealthyWord" />. Not
+    /// <c>HealthDetail</c>'s entry-level status, which sits inside each of the detailed report's entries.
+    /// </summary>
+    private const string StatusField = "status";
+
+    /// <summary>The first character of a JSON object body; any other start is plain text, not a health report.</summary>
+    private const char ObjectStart = '{';
+
     private DateTimeOffset? _runStartedAt;
     private DateTimeOffset? _lastProbeAt;
     private bool _answeredInRun;
@@ -277,7 +286,7 @@ public sealed class ContainerAppProbe(ContainerAppTarget target)
             return true;
         }
 
-        if (text[0] != '{')
+        if (text[0] != ObjectStart)
         {
             return false;
         }
@@ -286,7 +295,7 @@ public sealed class ContainerAppProbe(ContainerAppTarget target)
         {
             using var document = JsonDocument.Parse(text);
             return document.RootElement.ValueKind == JsonValueKind.Object
-                && document.RootElement.TryGetProperty("status", out var status)
+                && document.RootElement.TryGetProperty(StatusField, out var status)
                 && status.ValueKind == JsonValueKind.String
                 && status.GetString() is { } value
                 && value.Equals(HealthyWord, StringComparison.OrdinalIgnoreCase);

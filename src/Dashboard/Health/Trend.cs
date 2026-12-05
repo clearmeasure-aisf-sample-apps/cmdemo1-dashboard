@@ -36,7 +36,7 @@ public sealed record Trend(IReadOnlyList<double> Points, string Title)
         var points = values.Select(value => Height(value, max)).ToList();
         var title = string.Create(
             CultureInfo.InvariantCulture,
-            $"{what}, last {values.Count} checks: {Number(values.Min())} to {Number(max)}{unit}, now {Number(values[^1])}{unit}");
+            $"{what}{LastLead}{values.Count}{ChecksTail}{Number(values.Min())}{RangeJoin}{Number(max)}{unit}{NowLead}{Number(values[^1])}{unit}");
         return new Trend(points, title);
     }
 
@@ -79,6 +79,24 @@ public sealed record Trend(IReadOnlyList<double> Points, string Title)
     private const string NumberFormat = Shares.TenthFormat;
 
     private static string Number(double value) => value.ToString(NumberFormat, CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// The lead of the title's count of checks: <c>, last </c>. Reads <see cref="CardParts.PartSeparator"/>, so the
+    /// title and the rest of the dashboard part their words the same way.
+    /// </summary>
+    private const string LastLead = CardParts.PartSeparator + "last ";
+
+    /// <summary>The words between the count of checks and the range of the title: <c> checks: </c>.</summary>
+    private const string ChecksTail = " checks: ";
+
+    /// <summary>The join between the smallest and the largest reading of the title: <c> to </c>.</summary>
+    private const string RangeJoin = " to ";
+
+    /// <summary>
+    /// The lead of the title's last reading: <c>, now </c>. Reads <see cref="CardParts.PartSeparator"/>, like
+    /// <see cref="LastLead"/>.
+    /// </summary>
+    private const string NowLead = CardParts.PartSeparator + "now ";
 
     /// <summary>How many decimals an SVG coordinate keeps: <see cref="SvgCoordinates.Digits"/>.</summary>
     private const int CoordinateDigits = SvgCoordinates.Digits;

@@ -157,6 +157,22 @@ public class ClusterTextTests
         Assert.Equal("average, as Azure Monitor reports it", ClusterText.MetricsWindow(new AksMetrics(null, 1, 2, 3)));
     }
 
+    [Theory]
+    [InlineData(null, "average, as Azure Monitor reports it")]
+    [InlineData(1, "average of the last minute")]
+    [InlineData(2, "average of the last 2 minutes")]
+    [InlineData(60, "average of the last 60 minutes")]
+    public void TheMetricsWindowWordingFamilyIsSaidInOneVoice(int? windowMinutes, string expected)
+    {
+        Assert.Equal(expected, ClusterText.MetricsWindow(new AksMetrics(windowMinutes, 1, 2, 3)));
+    }
+
+    [Fact]
+    public void TheOneMinuteMetricsWindowLeavesOutTheCount()
+    {
+        Assert.DoesNotContain("1", ClusterText.MetricsWindow(new AksMetrics(1, 1, 2, 3)), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void TheLinksSayWhereTheyGoAndThatThePortalAsksForASignIn()
     {

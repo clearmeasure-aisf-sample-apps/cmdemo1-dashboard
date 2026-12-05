@@ -102,7 +102,7 @@ public static class TimeText
         string.Create(CultureInfo.InvariantCulture, $"{amount.ToString(TenthFormat, CultureInfo.InvariantCulture)} {unit}");
 
     /// <summary>
-    /// A length rounded to whole units (<see cref="Math.Round" />, to even) in the invariant culture: <c>40 min</c>,
+    /// A length rounded to whole units (<see cref="Math.Round(double)" />, to even) in the invariant culture: <c>40 min</c>,
     /// <c>60 min</c> for 0.9999 h, <c>-150 min</c> for -2.5 h, <c>-0 min</c> for a tiny negative, and <c>0 min</c> for
     /// <see cref="double.Epsilon" /> - the number in <see cref="WholeFormat"/>, a space, then the unit. The one home of
     /// how a length is rounded to its whole unit, the third sibling of <see cref="Whole"/> and <see cref="Tenth"/>, for

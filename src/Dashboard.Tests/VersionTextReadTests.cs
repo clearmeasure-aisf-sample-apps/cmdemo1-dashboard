@@ -6,7 +6,7 @@ namespace Dashboard.Tests;
 /// Pins <see cref="VersionText.Read" />: the one read of a record's shown version, built on
 /// <see cref="VersionText.Display" /> and the <c>version</c> word. Unlike
 /// <see cref="VersionText.FromVersionResponse" />, it stays case-sensitive (it goes through
-/// <c>JsonRead.Text</c> / <see cref="JsonElement.TryGetProperty" />), and it answers null for a parent that is
+/// <c>JsonRead.Text</c> / <see cref="JsonElement.TryGetProperty(string, out JsonElement)" />), and it answers null for a parent that is
 /// not an object or gives no version word.
 /// </summary>
 public class VersionTextReadTests

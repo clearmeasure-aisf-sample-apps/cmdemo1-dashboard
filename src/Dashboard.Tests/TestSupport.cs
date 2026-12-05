@@ -519,7 +519,7 @@ public static class ActivityLines
 /// <see cref="States(HealthState[])" />, and the heap of <see cref="States(HealthState, int)" /> answers that
 /// all say the one state, and the summary the counts make, <see cref="Summary(int, int, int)" />, beside
 /// the summary the states make, <see cref="Summary(HealthState[])" />, counted through
-/// <see cref="HealthSummary.Of" />. This is the one place a <see cref="HealthState" /> is named in the tests:
+/// <c>HealthSummary.Of</c>. This is the one place a <see cref="HealthState" /> is named in the tests:
 /// the health and version files that used to declare their own four aliases and, in
 /// <see cref="HealthSummaryEdgeCaseTests" />, their own <c>Summary</c> and <c>States</c> builders, now name the
 /// states, the summary and the heap builders through <see cref="HealthStates" /> - so a new <c>HealthState</c>,
@@ -554,7 +554,7 @@ public static class HealthStates
     public static HealthSummary Summary(int total, int healthy, int pending) =>
         HealthSummary.Of(total, healthy, pending);
 
-    /// <summary>The summary the answers make, counted through <see cref="HealthSummary.Of" />: one total for each,
+    /// <summary>The summary the answers make, counted through <see cref="HealthSummary.Of(IEnumerable{HealthState})" />: one total for each,
     /// the healthy and the pending of them counted as they say themselves.</summary>
     public static HealthSummary Summary(params HealthState[] states) =>
         HealthSummary.Of(states);

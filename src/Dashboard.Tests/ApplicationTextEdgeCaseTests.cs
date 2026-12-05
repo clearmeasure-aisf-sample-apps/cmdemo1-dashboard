@@ -14,7 +14,7 @@ namespace Dashboard.Tests;
 /// <see cref="ApplicationViewTests" /> pins which node's version <see cref="ApplicationText.Version(IEnumerable{NodeReport}, string)" />
 /// shows, the three lines of <see cref="ApplicationText.VersionLine" />, the reading of a file and the four branches
 /// of <see cref="ApplicationText.KindLine" /> that a file can reach, the two lines of
-/// <see cref="ApplicationText.ProblemLine" /> and its silence when the file was read, the asking of
+/// <c>ApplicationText.ProblemLine</c> and its silence when the file was read, the asking of
 /// <see cref="ApplicationText.File" /> for a plain version and its refusal at the forty-first letter, and the words
 /// <see cref="ApplicationText.AltText" /> says of a diagram that lists assemblies, one of them and none; and
 /// <see cref="ViewLinksTests" /> pins the boxes of a deployable, the heading row's links for one box and for several,

@@ -58,7 +58,7 @@ public class TimeTextRoundedTests
     /// The odd inputs the minutes arm of <see cref="DeliveryText.LeadTime" /> keeps: negative hours keep their mark
     /// and round to even (<c>-150 min</c> for -2.5), a tiny negative rounds to <c>-0 min</c>, and
     /// <see cref="double.Epsilon" /> is <c>0 min</c>. Not a cast through an <c>int</c> - that would turn
-    /// <c>-0</c> into <c>0</c> - but <see cref="Math.Round" /> of the minutes, to the even whole.
+    /// <c>-0</c> into <c>0</c> - but <see cref="Math.Round(double)" /> of the minutes, to the even whole.
     /// </summary>
     [Theory]
     [InlineData(-2.5, "-150 min")]

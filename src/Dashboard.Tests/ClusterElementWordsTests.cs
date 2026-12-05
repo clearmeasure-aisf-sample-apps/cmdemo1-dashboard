@@ -11,7 +11,7 @@ namespace Dashboard.Tests;
 /// <c>false</c> / <c>ClusterPod.Unknown</c> / <c>null</c> while the true word sits untyped in the other.
 /// <para>
 /// The readers are internal and the app declares no <c>InternalsVisibleTo</c>, so every reading here goes through
-/// the public <see cref="ClusterStatus.Parse" /> via <see cref="ClusterFixture.Read" />, as
+/// the public <see cref="ClusterStatus.Parse" /> via <see cref="ClusterFixture.Read(string)" />, as
 /// <see cref="ClusterResourceWordsTests" /> does for the <c>cpu</c> and <c>memory</c> words; the consts' own text is
 /// pinned by reflection, as <see cref="DeploymentStateWordsTests" /> does.
 /// </para>

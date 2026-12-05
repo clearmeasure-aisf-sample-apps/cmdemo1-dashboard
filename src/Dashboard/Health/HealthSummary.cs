@@ -16,7 +16,7 @@ public enum SummaryLevel
 }
 
 /// <summary>
-/// The counts behind the header: every tile counts as one node (Front Door endpoints and web apps). <see cref="Of" />
+/// The counts behind the header: every tile counts as one node (Front Door endpoints and web apps). <c>Of</c>
 /// is the only public way to build a <see cref="HealthSummary" />, and it refuses the counts a round of probes could
 /// never produce, so <see cref="NotHealthy" /> is always in [0, Total].
 /// </summary>

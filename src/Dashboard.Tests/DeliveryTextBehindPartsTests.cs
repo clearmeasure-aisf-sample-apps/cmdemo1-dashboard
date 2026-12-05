@@ -53,7 +53,7 @@ public class DeliveryTextBehindPartsTests
         Assert.Equal(expected, DeliveryText.Behind(new BehindFirst(versions, days), "uat", "tdd"));
 
     /// <summary>
-    /// The positive infinity: the cast of <see cref="Math.Round" />'s positive infinity to an int saturates to
+    /// The positive infinity: the cast of <c>Math.Round</c>'s positive infinity to an int saturates to
     /// <c>int.MaxValue</c>, which is a whole day the card says - a pre-existing quirk the rounding and the cast keep,
     /// pinned here so it is never read as a feature. The negative infinity, by contrast, casts to
     /// <c>int.MinValue</c> and rounds under one day, so it is left out.

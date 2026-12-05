@@ -149,7 +149,7 @@ public class ServingAssessmentEdgeCaseTests
     [Fact]
     public void TheCallersOwnListIsNeitherTheRotationNorAnythingTheRotationFollows()
     {
-        var nodes = new List<NodeHealth> { Primary(Healthy, "a"), Primary(Unhealthy, "b") };
+        List<NodeHealth> nodes = [Primary(Healthy, "a"), Primary(Unhealthy, "b")];
 
         var assessment = ServingAssessment.Assess(nodes, Healthy);
 
@@ -200,10 +200,7 @@ public class ServingAssessmentEdgeCaseTests
     [InlineData(new HealthState[] { Unreachable, Unreachable, Unreachable }, true, 3)]
     public void ARotationIsSeveralPrimariesBehindAFrontDoorEndpoint(HealthState[] primaries, bool frontDoor, int? count)
     {
-        var nodes = new List<NodeHealth>();
-
-        nodes.AddRange(primaries.Select((state, index) => Primary(state, $"r{index + 1}")));
-        nodes.Add(Standby(Healthy, "standby"));
+        List<NodeHealth> nodes = [.. primaries.Select((state, index) => Primary(state, $"r{index + 1}")), Standby(Healthy, "standby")];
 
         var assessment = ServingAssessment.Assess(nodes, frontDoor ? Healthy : null);
 
@@ -288,7 +285,7 @@ public class ServingAssessmentEdgeCaseTests
     public void TheRotationOutranksTheNodeNamedAsTheExpectedOne()
     {
         var stranger = Standby(Healthy, "elsewhere");
-        var rotation = new List<NodeHealth> { Primary(Healthy, "a"), Primary(Unhealthy, "b") };
+        List<NodeHealth> rotation = [Primary(Healthy, "a"), Primary(Unhealthy, "b")];
 
         var assessment = new ServingAssessment(ServingState.Primary, stranger, null, Healthy, null, rotation);
 
@@ -365,7 +362,7 @@ public class ServingAssessmentEdgeCaseTests
     [Fact]
     public void TheWordsOfARotationOutrankTheWordsOfASingleNode()
     {
-        var rotation = new List<NodeHealth> { Primary(Healthy, "a"), Primary(Unhealthy, "b") };
+        List<NodeHealth> rotation = [Primary(Healthy, "a"), Primary(Unhealthy, "b")];
         var both = new ServingAssessment(ServingState.Primary, rotation[0], null, null, rotation[1], rotation);
 
         Assert.NotNull(both.OnlyNode);
@@ -623,7 +620,7 @@ public class ServingAssessmentEdgeCaseTests
         var expected = Primary(Healthy, "westus3");
         var blame = Standby(Unhealthy, "eastus2");
         var only = Primary(Pending, "northeurope");
-        var rotation = new List<NodeHealth> { expected, Primary(Unreachable, "uksouth") };
+        List<NodeHealth> rotation = [expected, Primary(Unreachable, "uksouth")];
 
         var assessment = new ServingAssessment((ServingState)5, expected, blame, Unreachable, only, rotation);
 
@@ -679,7 +676,7 @@ public class ServingAssessmentEdgeCaseTests
     {
         var west = Primary(Healthy, "westus3");
         var east = Primary(Unhealthy, "eastus2");
-        var rotation = new List<NodeHealth> { west, east };
+        List<NodeHealth> rotation = [west, east];
         var one = new ServingAssessment(ServingState.Primary, west, null, Healthy, null, rotation);
 
         var copy = one with { };
@@ -728,7 +725,7 @@ public class ServingAssessmentEdgeCaseTests
         Assert.True(absent == null);
 
         // Two rounds over the same topology: no rotation is one decision twice over, a rotation never is.
-        var nodes = new[] { west, Standby(Unhealthy, "eastus2") };
+        NodeHealth[] nodes = [west, Standby(Unhealthy, "eastus2")];
 
         Assert.Equal(ServingAssessment.Assess(nodes, null), ServingAssessment.Assess(nodes, null));
         Assert.NotEqual(ServingAssessment.Assess(rotation, Healthy), ServingAssessment.Assess([west, east], Healthy));
@@ -743,7 +740,7 @@ public class ServingAssessmentEdgeCaseTests
         var expected = Primary(Healthy, "westus3");
         var blame = Standby(Unhealthy, "eastus2");
         var only = Primary(Pending, "northeurope");
-        var rotation = new List<NodeHealth> { expected, Primary(Unreachable, "uksouth") };
+        List<NodeHealth> rotation = [expected, Primary(Unreachable, "uksouth")];
 
         var made = new ServingAssessment(ServingState.FailedOver, expected, blame, Unreachable, only, rotation);
         var (state, node, failed, frontDoor, single, primaries) = made;
@@ -781,7 +778,7 @@ public class ServingAssessmentEdgeCaseTests
     public void WithChangesOnlyThePartsItNamesAndCarriesTheRestAlong()
     {
         var west = Primary(Healthy, "westus3");
-        var rotation = new List<NodeHealth> { west, Primary(Unhealthy, "eastus2") };
+        List<NodeHealth> rotation = [west, Primary(Unhealthy, "eastus2")];
         var one = new ServingAssessment(ServingState.Primary, west, null, Healthy, null, rotation);
 
         var copy = one with { };
@@ -849,7 +846,7 @@ public class ServingAssessmentEdgeCaseTests
             new ServingAssessment(ServingState.NoNodes, null, null, null).ToString());
 
         var west = Primary(Healthy, "westus3");
-        var rotation = new List<NodeHealth> { west, Primary(Unhealthy, "eastus2") };
+        List<NodeHealth> rotation = [west, Primary(Unhealthy, "eastus2")];
         var words = new ServingAssessment(ServingState.Primary, west, null, Healthy, null, rotation).ToString();
 
         var at = -1;

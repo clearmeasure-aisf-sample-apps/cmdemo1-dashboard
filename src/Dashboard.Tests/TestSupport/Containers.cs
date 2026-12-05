@@ -6,7 +6,7 @@ namespace Dashboard.Tests;
 /// <summary>
 /// One home for the <c>containers.json</c> of the Resource Health tests - the shape every one of them used to retype
 /// inline, as a raw string literal: the same id prefixes, the same <c>checkedAt</c> and the same three
-/// <c>source</c> words. <see cref="Report" /> composes the file in its own words and hands back the
+/// <c>source</c> words. <c>Containers.Report</c> composes the file in its own words and hands back the
 /// <see cref="ResourceHealthReport" /> the app's own read (<see cref="ResourceHealthReport.Parse" />) makes of it, so
 /// the builder is exercised by that read and cannot drift from it - a status the parser would refuse, a
 /// <c>source</c> it would fold to <see cref="ResourceHealthReading.None"/>, or a summary it would cut to 200 all
@@ -97,7 +97,7 @@ internal static class Containers
 
     private static string Iso(DateTimeOffset at) => at.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
 
-    /// <summary>One reading of one resource, in the file's own words: what <see cref="Report"/> composes and parses.</summary>
+    /// <summary>One reading of one resource, in the file's own words: what <c>Containers.Report</c> composes and parses.</summary>
     /// <param name="id">The resource id, whatever its case.</param>
     /// <param name="status">The status, in the file's own letters; the read lowers and bounds it.</param>
     /// <param name="source">The source word; the read folds an unknown one to <see cref="ResourceHealthReading.None"/>.</param>

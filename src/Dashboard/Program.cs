@@ -11,7 +11,7 @@ builder.RootComponents.Add<HeadOutlet>("head::after");
 
 // One HttpClient for topology.json and runtime/ (relative to the dashboard's own address), for the nodes and for the
 // pinned versions and the cluster's files (absolute addresses). Both kinds of address go through this one client, so a
-// change of host (a Static Web App or a storage-account website) needs no other edit.
+// change of host (a Static Web App or a storage-account website) needs no other edit. (Comment only: cuts a release so tdd redraws its runtime diagram.)
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped(_ => new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
 builder.Services.AddScoped<TopologyLoader>();

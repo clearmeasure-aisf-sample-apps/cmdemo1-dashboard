@@ -35,7 +35,7 @@ jobs:
   release:
     needs: ci
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
-    uses: clearmeasure-aisf-sample-apps/cmdemo1-system/.github/workflows/std-release.yml@std-v1.2
+    uses: clearmeasure-aisf-sample-apps/cmdemo1-system/.github/workflows/std-release.yml@std-v1.4
     with:
       std-ref: std-v1.2
       version: ${{ needs.ci.outputs.version }}
